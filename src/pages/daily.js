@@ -1,0 +1,254 @@
+// Daily fixtures page (/en/matches/YYYY-MM-DD): ☆ stars, the 📋 watchlist, odds columns, ⚡ marks.
+import { el } from '../core/dom.js';
+import { onChange } from '../core/storage.js';
+import { Power } from '../services/power.js';
+import { Odds } from '../services/odds.js';
+import { PICKS_KEY, togglePick } from '../services/picks.js';
+import { WATCHLIST_KEY, loadWatchlist, saveWatchlist } from '../services/watchlist-store.js';
+import { getPageDate, scheduleTables, compIdOf, compNames, readRow, starCell } from '../fbref/daily-page.js';
+import { WATCHLIST_CSS } from '../features/watchlist/styles.js';
+import { createWatchlistPanel } from '../features/watchlist/panel.js';
+import { createOddsColumns } from '../features/odds/columns.js';
+import { oddsStrip } from '../features/odds/strip.js';
+import { settingsView } from '../features/watchlist/settings-view.js';
+import { oddsTargets, oddsForInfo, isPastDate } from '../features/odds/targets.js';
+
+const LOG = '[FBref Watchlist]';
+
+export const DAILY_PAGES = /^\/en\/matches\/?(\d{4}-\d{2}-\d{2}\/?)?$/;
+
+export function runDaily({ version }) {
+    const pageDate = getPageDate();
+    if (!pageDate) return;
+
+    const style = document.createElement('style');
+    style.textContent = WATCHLIST_CSS;
+    document.head.appendChild(style);
+
+    // Each star button → what we read from its row.
+    const btnInfo = new WeakMap();
+    const infoOfRow = tr => {
+        const btn = tr.querySelector('.fd-save-btn');
+        return (btn && btnInfo.get(btn)) || null;
+    };
+    const pageInfos = () => [...document.querySelectorAll('.fd-save-btn')].map(b => btnInfo.get(b)).filter(Boolean);
+
+    const state = { view: 'list', busy: '', lastErrors: [] };
+
+    // ── Saved list ──
+    function update(fn) {
+        const next = fn(loadWatchlist());
+        saveWatchlist(next);
+        refreshUI(next);
+    }
+
+    function pick(id, label) {
+        togglePick(id, label);
+        columns.render();
+        panel.renderIfOpen();
+    }
+
+    const columns = createOddsColumns({ infoOf: infoOfRow, onPick: (info, label) => pick(info.id, label) });
+
+    const panel = createWatchlistPanel({
+        state,
+        update,
+        onPick: pick,
+        strip: () => oddsStrip({ pageDate, state, runFetch }),
+        settings: () =>
+            settingsView({
+                version,
+                rerender: () => panel.render(),
+                applyOdds,
+                back: () => panel.showList(),
+                onImported: () => {
+                    applyOdds();
+                    refreshUI();
+                    panel.render();
+                },
+            }),
+    });
+
+    // Brings stars, row highlights, badge and (if open) the panel in line with storage.
+    function refreshUI(list = loadWatchlist()) {
+        const ids = new Set(list.map(m => m.id));
+        /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('.fd-save-btn')).forEach(btn => {
+            const info = btnInfo.get(btn);
+            if (!info) return;
+            const saved = ids.has(info.id);
+            const label = saved ? 'Remove from watchlist' : 'Add to watchlist';
+            btn.classList.toggle('saved', saved);
+            btn.setAttribute('aria-pressed', String(saved));
+            btn.setAttribute('aria-label', label);
+            btn.title = label;
+            const row = btn.closest('tr');
+            if (row) row.classList.toggle('fd-saved-row', saved);
+        });
+        panel.setCount(list.length);
+        panel.renderIfOpen(list);
+    }
+
+    // Power date saved for this row's matchup page, if any.
+    function powerFor(info) {
+        const p = info && Power.get(info.h2hKey);
+        return p ? { date: p.powerDate, count: p.count, url: p.url } : null;
+    }
+
+    // For saved matches on this page: move old IDs to the new format and refresh
+    // score/notes/time/link, ⚡ and odds.
+    function reconcile(infos) {
+        const list = loadWatchlist();
+        let changed = false;
+        for (const info of infos) {
+            const i = list.findIndex(m => m.id === info.id || m.id === info.legacyId);
+            if (i < 0) continue;
+            const old = list[i];
+            const power = powerFor(info);
+            const odds = oddsForInfo(info);
+            const merged = { ...old, ...info.record, id: info.id, url: info.record.url || old.url || '' };
+            if (power) merged.power = power;
+            if (odds) merged.odds = odds;
+            if (JSON.stringify(merged) !== JSON.stringify(old)) {
+                list[i] = merged;
+                changed = true;
+            }
+        }
+        if (changed) saveWatchlist(list);
+        refreshUI(list);
+    }
+
+    // Fills the odds columns and adds odds to saved watchlist entries.
+    function applyOdds() {
+        columns.render();
+        const infos = pageInfos();
+        if (infos.length) reconcile(infos);
+    }
+
+    async function runFetch(auto, force) {
+        if (state.busy || isPastDate(pageDate)) return;
+        const targets = oddsTargets();
+        if (!targets.length) return;
+        state.lastErrors = [];
+        try {
+            const res = await Odds.fetchOdds(
+                pageDate,
+                targets.map(t => t.key),
+                {
+                    force,
+                    onProgress: (i, n, name) => {
+                        state.busy = `Fetching odds ${i}/${n}: ${name}…`;
+                        panel.renderIfOpen();
+                    },
+                },
+            );
+            state.lastErrors = res.errors || [];
+        } catch (err) {
+            state.lastErrors = [err.message];
+        }
+        state.busy = '';
+        applyOdds();
+        panel.renderIfOpen();
+    }
+
+    function toggle(btn) {
+        const info = btnInfo.get(btn);
+        if (!info) return;
+        update(list => {
+            if (list.some(m => m.id === info.id)) return list.filter(m => m.id !== info.id);
+            const entry = { id: info.id, ...info.record, savedAt: Date.now() };
+            const power = powerFor(info);
+            if (power) entry.power = power;
+            const odds = oddsForInfo(info);
+            if (odds) entry.odds = odds;
+            return [...list, entry];
+        });
+    }
+
+    // Adds a ☆ to every fixture row that doesn't have one yet.
+    function scan() {
+        const fresh = [];
+        scheduleTables().forEach(table => {
+            const { comp, legacyComp } = compNames(table);
+            const compId = compIdOf(table);
+            const league = Odds.leagueForComp(compId);
+
+            table.querySelectorAll('tbody tr').forEach(row => {
+                if (row.querySelector('.fd-save-btn')) return;
+                const info = readRow(row, { pageDate, comp, legacyComp, compId });
+                if (!info) return;
+                info.leagueKey = league ? league.key : null;
+
+                const btn = el('button', {
+                    type: 'button',
+                    class: 'fd-save-btn',
+                    on: {
+                        click: e => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            toggle(btn);
+                        },
+                    },
+                });
+                btnInfo.set(btn, info);
+                starCell(row).appendChild(btn);
+                fresh.push(info);
+            });
+        });
+
+        if (fresh.length) {
+            reconcile(fresh);
+            console.log(`${LOG} Added stars to ${fresh.length} rows (page date ${pageDate}).`);
+            applyOdds();
+        }
+    }
+
+    // ── Start ──
+    refreshUI();
+    scan();
+
+    // Odds: optional automatic fetch when the page opens (off by default; see ⚙️).
+    {
+        const s = Odds.settings();
+        applyOdds();
+        if (s.enabled && s.apiKey && s.autoFetch && !isPastDate(pageDate)) runFetch(true, false);
+    }
+
+    // FBref can add tables later, so keep watching for new tables/rows instead of polling.
+    let scheduled = false;
+    function scheduleScan() {
+        if (scheduled) return;
+        scheduled = true;
+        setTimeout(() => {
+            scheduled = false;
+            scan();
+        }, 250);
+    }
+    new MutationObserver(mutations => {
+        for (const m of mutations) {
+            for (const n of m.addedNodes) {
+                if (!(n instanceof Element)) continue;
+                if (/^(TABLE|TBODY|TR)$/.test(n.tagName) || n.querySelector('table')) {
+                    scheduleScan();
+                    return;
+                }
+            }
+        }
+    }).observe(document.body, { childList: true, subtree: true });
+
+    // Keep stars and the panel in sync when another tab changes the list.
+    onChange(WATCHLIST_KEY, (v, remote) => {
+        if (remote) refreshUI();
+    });
+    // An odd selected in another tab.
+    onChange(PICKS_KEY, (v, remote) => {
+        if (remote) {
+            columns.render();
+            panel.renderIfOpen();
+        }
+    });
+    // A power date found in another tab: add ⚡ to matches already in the watchlist.
+    onChange(Power.KEY, () => {
+        const infos = pageInfos();
+        if (infos.length) reconcile(infos);
+    });
+}

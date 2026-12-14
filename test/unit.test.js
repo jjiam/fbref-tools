@@ -1,0 +1,284 @@
+// Fast tests of the pure parts (no browser). Run: node --test test/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { reduceToRoot, getDDDigitSum, getMatchingDDs, powerLabel } from '../src/features/dd/dd-math.js';
+import { similarity, bestSimilarity, norm } from '../src/services/team-match.js';
+import { summarize, dutch } from '../src/services/odds-summary.js';
+import { LEAGUES, leagueForComp } from '../src/services/odds-leagues.js';
+import { Power } from '../src/services/power.js';
+
+// Minimal Violentmonkey storage for the modules that read it.
+function gmMemory() {
+    const store = new Map();
+    globalThis.GM_getValue = (k, d) => (store.has(k) ? structuredClone(store.get(k)) : d);
+    globalThis.GM_setValue = (k, v) => store.set(k, structuredClone(v));
+    return store;
+}
+
+test('DD digit sums reduce fully', () => {
+    assert.equal(reduceToRoot(getDDDigitSum('28')), 1);
+    assert.equal(reduceToRoot(getDDDigitSum('29')), 2);
+    assert.equal(getDDDigitSum('23'), 5);
+    assert.equal(getDDDigitSum('x'), null);
+    assert.deepEqual(getMatchingDDs(5), [5, 14, 23]);
+    assert.deepEqual(getMatchingDDs(1), [1, 10, 19, 28]);
+    assert.deepEqual(getMatchingDDs(2), [2, 11, 20, 29]);
+    assert.equal(powerLabel(11, 3), '12-03');
+});
+
+test('team names match across FBref and The Odds API', () => {
+    assert.ok(similarity('Manchester Utd', 'Manchester United') >= 0.99);
+    assert.ok(similarity("Nott'ham Forest", 'Nottingham Forest') >= 0.99);
+    // A short name inside the full one counts.
+    assert.ok(similarity('Brighton', 'Brighton and Hove Albion') >= 0.6);
+    assert.ok(bestSimilarity(['Brighton', 'Brighton and Hove Albion'], 'Brighton and Hove Albion') >= 0.99);
+    assert.ok(similarity('Atlético Madrid', 'Atletico Madrid') >= 0.99, 'accents are ignored');
+    assert.ok(similarity('Arsenal', 'Chelsea') < 0.6);
+    assert.deepEqual(norm('FC Bayern München'), ['bayern', 'munich']);
+});
+
+test('double chance is the dutched 1X2 price', () => {
+    assert.equal(+dutch(2, 2).toFixed(4), 1);
+    const ev = {
+        id: 'e',
+        home_team: 'A',
+        away_team: 'B',
+        commence_time: 't',
+        bookmakers: [
+            {
+                title: 'Book',
+                markets: [
+                    {
+                        key: 'h2h',
+                        outcomes: [
+                            { name: 'A', price: 2 },
+                            { name: 'B', price: 4 },
+                            { name: 'Draw', price: 4 },
+                        ],
+                    },
+                ],
+            },
+        ],
+    };
+    const s = summarize(ev);
+    assert.equal(s.h2h.home.avg, 2);
+    assert.equal(s.dc.homeDraw.avg, 1.33);
+    assert.equal(s.dc.drawAway.avg, 2);
+    assert.equal(s.books, 1);
+});
+
+test('league list: unique ids, left-out competitions stay out', () => {
+    const ids = LEAGUES.map(l => l.fb);
+    assert.equal(new Set(ids).size, ids.length);
+    assert.equal(new Set(LEAGUES.map(l => l.key)).size, LEAGUES.length);
+    for (const removed of ['33', '183', '18', '17', '65'])
+        assert.equal(leagueForComp(removed), null, `FBref ${removed} must not be fetched`);
+    assert.equal(leagueForComp(9).key, 'soccer_epl');
+    assert.equal(leagueForComp('56').key, 'soccer_austria_bundesliga');
+});
+
+test('power dates: keyed by sorted team ids, expire after 7 days', () => {
+    gmMemory();
+    const k = Power.keyFromHref('/en/stathead/matchup/teams/e4a775cb/8ef52968/Nottingham-Forest-vs-Sunderland-History');
+    assert.equal(k, Power.pairKey('8ef52968', 'e4a775cb'));
+    Power.set(k, { url: '/x', powerDate: '12-13', count: 1, savedAt: Date.now() });
+    assert.equal(Power.get(k).powerDate, '12-13');
+    Power.set('old/old', { savedAt: Date.now() - 8 * 864e5 });
+    assert.equal(Power.get('old/old'), null);
+});
+
+test('backup: export, check and import', async () => {
+    const store = gmMemory();
+    const { exportData, checkBackup, importData, KEYS } = await import('../src/core/storage.js');
+    GM_setValue(KEYS.watchlist, [{ id: '2026-12-13|Premier League|Arsenal|Bournemouth' }]);
+    GM_setValue(KEYS.picks, { '2026-12-13|Premier League|Arsenal|Bournemouth': '1' });
+    GM_setValue(KEYS.oddsCache, { '2026-12-13': {} });
+    const backup = exportData('2.0.0');
+    assert.equal(backup.app, 'fbref-tools');
+    assert.equal(backup.data.oddsCache, undefined, 'fetched odds are not backed up');
+    assert.deepEqual(checkBackup(backup), {
+        matches: 1,
+        powerDates: 0,
+        picks: 1,
+        histories: 0,
+        hasSettings: false,
+        exportedAt: backup.exportedAt,
+    });
+
+    store.clear();
+    importData(JSON.parse(JSON.stringify(backup)));
+    assert.equal(GM_getValue(KEYS.watchlist).length, 1);
+    assert.throws(() => checkBackup({ hello: 1 }), /not an FBref Tools backup/);
+    assert.throws(() => checkBackup({ ...backup, schema: 99 }), /newer version/);
+});
+
+test('storage reads values saved as JSON strings by older versions', async () => {
+    gmMemory();
+    const { readList, readMap } = await import('../src/core/storage.js');
+    GM_setValue('a', JSON.stringify([{ id: 'x' }]));
+    GM_setValue('b', 'not json');
+    assert.deepEqual(readList('a'), [{ id: 'x' }]);
+    assert.deepEqual(readMap('b'), {});
+    assert.deepEqual(readMap('a'), {}, 'an array is not a map');
+});
+
+test('history merge: adds only missing meetings, and refuses a list for other teams', async () => {
+    const { mergeHistory } = await import('../src/services/history-merge.js');
+    const fb = [
+        { dateStr: '2025-12-12', home: 'Emmen', away: 'Helmond Sport', score: '4–1' },
+        { dateStr: '2025-08-22', home: 'Helmond Sport', away: 'Emmen', score: '2–0' },
+    ];
+    const teams = [
+        { id: 'te621', name: 'FC Emmen' },
+        { id: 'te969', name: 'Helmond Sport' },
+    ];
+    const wf = {
+        teams,
+        matches: [
+            { date: '2025-12-12', home: 'te621', away: 'te969', hg: 4, ag: 1 },
+            { date: '2025-08-23', home: 'te969', away: 'te621', hg: 2, ag: 0 }, // a day apart: same meeting
+            { date: '2002-12-13', home: 'te969', away: 'te621', hg: 3, ag: 4, comp: 'Eerste Divisie 2002/2003' },
+        ],
+    };
+    const m = mergeHistory(fb, wf, ['Helmond Sport', 'Emmen']);
+    assert.equal(m.ok, true);
+    assert.deepEqual(m.overlap, { checked: 2, found: 2, disagree: 0 });
+    assert.deepEqual(m.added, [
+        {
+            dateStr: '2002-12-13',
+            home: 'Helmond Sport',
+            away: 'Emmen',
+            score: '3–4',
+            venue: '',
+            comp: 'Eerste Divisie 2002/2003',
+            source: 'wf',
+        },
+    ]);
+
+    // Same teams, but none of FBref's meetings are in it: not used.
+    const wrong = {
+        teams,
+        matches: [
+            { date: '2025-12-12', home: 'te621', away: 'te969', hg: 0, ag: 0 },
+            { date: '2001-01-01', home: 'te621', away: 'te969', hg: 1, ag: 0 },
+        ],
+    };
+    assert.equal(mergeHistory(fb, wrong, ['Helmond Sport', 'Emmen']).ok, false);
+
+    // Nothing to compare and different names: not used.
+    const other = {
+        teams: [
+            { id: 'te1', name: 'Ajax' },
+            { id: 'te2', name: 'PSV' },
+        ],
+        matches: [{ date: '2030-01-01', home: 'te1', away: 'te2', hg: 1, ag: 0 }],
+    };
+    assert.match(mergeHistory(fb, other, ['Helmond Sport', 'Emmen']).reason, /names don't match/);
+});
+
+test('finding an FBref fixture in a worldfootball day list', async () => {
+    gmMemory();
+    const { findGame } = await import('../src/services/wf-store.js');
+    const t = Date.parse('2026-12-14T19:00:00Z');
+    const games = [
+        { id: '1', t, tk: true, h: 'FC Volendam', a: 'FC Eindhoven', hs: 'FC Volendam', as: 'FC Eindhoven' },
+        { id: '2', t, tk: true, h: 'FC Emmen', a: 'Helmond Sport', hs: 'FC Emmen', as: 'Helmond Sport' },
+        { id: '3', t: t + 7 * 864e5, tk: true, h: 'Helmond Sport', a: 'FC Emmen', hs: 'Helmond Sport', as: 'FC Emmen' },
+    ];
+    const fx = { date: '2026-12-14', utc: t, homeNames: ['Emmen'], awayNames: ['Helmond Sport'] };
+    assert.equal(findGame(fx, games).id, '2');
+    assert.equal(findGame({ ...fx, homeNames: ['Helmond Sport'], awayNames: ['Emmen'] }, games).id, '2', 'either way round');
+    assert.equal(findGame({ ...fx, utc: t + 5 * 3600e3 }, games), null, 'kick-off 5 hours apart is another game');
+    assert.equal(findGame({ ...fx, utc: null }, games).id, '2', 'no time: same day');
+});
+
+test('names with dotted initials and club prefixes', () => {
+    assert.deepEqual(norm('S.C. Braga'), ['braga']);
+    assert.deepEqual(norm('S.C Braga'), ['braga']);
+    assert.deepEqual(norm('A.C. Milan'), ['milan']);
+    assert.deepEqual(norm('SL Benfica'), ['benfica']);
+    assert.equal(similarity('Braga', 'S.C. Braga'), 1);
+    assert.equal(similarity('Lazio', 'S.S. Lazio'), 1);
+    // A short name inside a long one counts as a match …
+    assert.ok(similarity('Braga', 'Sporting Clube de Braga') >= 0.8);
+    // … but different clubs of one city still don't.
+    assert.ok(similarity('Manchester Utd', 'Manchester City') < 0.6);
+    assert.ok(similarity('Real Madrid', 'Real Sociedad') < 0.6);
+    assert.equal(similarity('Sporting CP', 'S.C. Braga'), 0);
+});
+
+test('worldfootball lookup: Benfica v Braga, same-kick-off rule, learned names', async () => {
+    gmMemory();
+    const { findGame, candidateGames, learnAlias } = await import('../src/services/wf-store.js');
+    const at = iso => Date.parse(iso);
+    const games = [
+        { id: '12223909', t: at('2026-12-14T20:15:00Z'), tk: true, h: 'SL Benfica', a: 'S.C. Braga', hs: 'Benfica', as: 'S.C. Braga' },
+        {
+            id: '12427001',
+            t: at('2026-12-14T19:00:00Z'),
+            tk: true,
+            h: 'Chelsea FC U21',
+            a: 'Wolverhampton Wanderers U21',
+            hs: 'Chelsea FC U21',
+            as: 'Wolverhamp. U21',
+        },
+        {
+            id: '12427019',
+            t: at('2026-12-14T19:00:00Z'),
+            tk: true,
+            h: 'West Bromwich Albion U21',
+            a: 'Brighton & Hove Albion U21',
+            hs: 'West Brom U21',
+            as: 'Brighton U21',
+        },
+        {
+            id: '12153583',
+            t: at('2026-12-14T20:00:00Z'),
+            tk: true,
+            h: 'Hull City',
+            a: 'Tottenham Hotspur',
+            hs: 'Hull City',
+            as: 'Tottenham',
+        },
+        {
+            id: '12188251',
+            t: at('2026-12-14T20:00:00Z'),
+            tk: true,
+            h: 'RCD Espanyol',
+            a: 'Celta de Vigo',
+            hs: 'RCD Espanyol',
+            as: 'Celta de Vigo',
+        },
+    ];
+    const fx = (home, away, utc) => ({ date: '2026-12-14', utc: at(utc), homeNames: [home], awayNames: [away] });
+
+    assert.equal(findGame(fx('Benfica', 'Braga', '2026-12-14T20:15:00Z'), games).id, '12223909');
+
+    // "Wolves U21" only loosely matches, but Chelsea is clear and the kick-off is the same minute.
+    assert.equal(findGame(fx('Chelsea U21', 'Wolves U21', '2026-12-14T19:00:00Z'), games).id, '12427001');
+    assert.equal(findGame(fx('Chelsea U21', 'Wolves U21', '2026-12-14T21:00:00Z'), games), null, 'loose name needs the same kick-off');
+
+    // Unknown name: offered among the games at that kick-off, best first; after a pick it is found.
+    const odd = fx('Hull City', 'Totnm', '2026-12-14T20:00:00Z');
+    assert.equal(findGame(odd, games), null);
+    const offered = candidateGames(odd, games).map(g => g.id);
+    assert.equal(offered[0], '12153583', 'the game with a matching team first');
+    assert.deepEqual([...offered].sort(), ['12153583', '12188251', '12223909'], 'kick-offs within 15 minutes');
+    learnAlias('Totnm', ['Tottenham Hotspur', 'Tottenham']);
+    assert.equal(findGame(odd, games).id, '12153583');
+});
+
+test('zodiac helpers: sign and degree, whole-sign house from the cusps', async () => {
+    const { signOf, houseFromCusps } = await import('../src/core/zodiac.js');
+    assert.equal(signOf(262.84).text, '22°50′ Sagittarius');
+    assert.equal(signOf(0).text, '0°00′ Aries');
+    assert.equal(signOf(359.9999).text, '0°00′ Aries', 'rounds up into the next sign');
+    assert.equal(signOf(-10).name, 'Pisces');
+    // Whole-sign cusps with the Ascendant in Leo: Leo = 1st house, Sagittarius = 5th, Taurus = 10th, Cancer = 12th.
+    const cusps = [0, 120, 150, 180, 210, 240, 270, 300, 330, 0, 30, 60, 90];
+    assert.equal(houseFromCusps(145.5, cusps), 1);
+    assert.equal(houseFromCusps(262.84, cusps), 5);
+    assert.equal(houseFromCusps(31.5, cusps), 10);
+    assert.equal(houseFromCusps(110.9, cusps), 12);
+});

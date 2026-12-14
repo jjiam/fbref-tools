@@ -1,0 +1,29 @@
+// ==UserScript==
+// @name         FBref Tools — Daily Watchlist + DD Analyzer
+// @namespace    http://tampermonkey.net/
+// @version      {{VERSION}}
+// @description  FBref daily pages: match watchlist with odds and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
+// @author       AI Collaborator
+// @homepageURL  https://github.com/jjiam/fbref-tools
+// @supportURL   https://github.com/jjiam/fbref-tools/issues
+// @updateURL    https://raw.githubusercontent.com/jjiam/fbref-tools/main/dist/fbref-tools.user.js
+// @downloadURL  https://raw.githubusercontent.com/jjiam/fbref-tools/main/dist/fbref-tools.user.js
+// @license      AGPL-3.0-or-later
+// @match        https://fbref.com/en/matches
+// @match        https://fbref.com/en/matches/*
+// @match        https://fbref.com/en/stathead/matchup/teams/*
+// @match        https://www.worldfootball.net/matches-today/*
+// @match        https://www.worldfootball.net/match-report/*
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_addValueChangeListener
+// @grant        GM_xmlhttpRequest
+// @connect      api.the-odds-api.com
+// @connect      query.wikidata.org
+// @connect      www.wikidata.org
+// @connect      nominatim.openstreetmap.org
+// @run-at       document-idle
+// @noframes
+// ==/UserScript==
+//
+// BUILT FILE — do not edit here. Edit src/ and run `npm run build` (see README).

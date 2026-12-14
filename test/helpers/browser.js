@@ -1,0 +1,154 @@
+// Test helpers: open the built userscript on fixture pages in a real browser (Playwright).
+// No site is contacted: requests to fbref.com and worldfootball.net are answered from
+// test/fixtures, and every other request is blocked. The Odds API is replaced by a stand-in.
+//
+// Violentmonkey storage belongs to the script, not to a site, so the stand-in keeps it in
+// Node (one store per browser context) and hands a copy to every page the script runs on.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+export const SCRIPT = readFileSync(path.join(root, 'dist/fbref-tools.user.js'), 'utf8');
+export const fixture = name => readFileSync(path.join(root, 'test/fixtures', name), 'utf8');
+
+// GM_* stand-ins. Reads come from window.__gm (filled from the context's store);
+// writes go to both. GM_xmlhttpRequest answers like The Odds API from window.__API.
+const GM_STUB = `
+window.__gm = window.__gm || {};
+window.GM_getValue = (k, d) => (k in window.__gm ? JSON.parse(window.__gm[k]) : d);
+window.GM_setValue = (k, v) => { const s = JSON.stringify(v); window.__gm[k] = s; window.__gmPush(k, s); };
+window.GM_addValueChangeListener = () => 1;
+window.__reqs = []; window.__credits = 500; window.__API = window.__API || {};
+window.__MOCK = window.__MOCK || [];
+window.GM_xmlhttpRequest = o => {
+  const u = new URL(o.url);
+  window.__reqs.push({ host: u.host, path: u.pathname, params: Object.fromEntries(u.searchParams), key: o.headers['x-api-key'] || null, url: decodeURIComponent(o.url) });
+  if (u.host !== 'api.the-odds-api.com') {
+    const hit = window.__MOCK.find(([re]) => new RegExp(re).test(decodeURIComponent(o.url)));
+    setTimeout(() => o.onload({ status: hit ? 200 : 404, responseText: JSON.stringify(hit ? hit[1] : {}), responseHeaders: '' }), 5);
+    return;
+  }
+  const league = u.pathname.split('/')[3];
+  const cost = (u.searchParams.get('markets') || '').split(',').length;
+  window.__credits -= cost;
+  setTimeout(() => o.onload({
+    status: 200,
+    responseText: JSON.stringify(window.__API[league] || []),
+    responseHeaders: 'x-requests-remaining: ' + window.__credits + '\\r\\nx-requests-used: ' + (500 - window.__credits),
+  }), 5);
+};
+`;
+
+export async function launch() {
+    const executablePath = process.env.CHROME_PATH || (process.env.CI ? undefined : '/usr/bin/google-chrome');
+    return chromium.launch({
+        executablePath,
+        args: ['--no-sandbox', '--disable-background-networking', '--no-pings', '--disable-component-update'],
+    });
+}
+
+// A browser context where pages come from fixtures.
+//   routes: { '/en/matches/2026-12-13': 'daily-….html', 'https://www.worldfootball.net/matches-today/': 'wf-….html' }
+//   (fbref.com paths on their own; other sites with their origin)
+export async function fbrefContext(browser, routes, { now = '2026-12-13T09:00:00', acceptDownloads = false } = {}) {
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads });
+    ctx.__gm = {};
+    await ctx.exposeBinding('__gmPush', (src, k, s) => {
+        ctx.__gm[k] = s;
+    });
+    await ctx.route('**/*', route => {
+        const u = new URL(route.request().url());
+        const known = ['fbref.com', 'www.worldfootball.net', 'cdn.jsdelivr.net'];
+        if (!known.includes(u.hostname)) return route.abort();
+        const name = routes[u.hostname === 'fbref.com' ? u.pathname : u.origin + u.pathname];
+        if (!name && u.hostname !== 'fbref.com' && u.hostname !== 'www.worldfootball.net')
+            return route.fulfill({ status: 404, body: 'not found' });
+        const type = name && name.endsWith('.js') ? 'text/javascript' : 'text/html; charset=utf-8';
+        return route.fulfill({
+            status: 200,
+            contentType: type,
+            headers: { 'access-control-allow-origin': '*' },
+            body: name ? fixture(name) : '<!doctype html><html><body><h1>Not in fixtures</h1></body></html>',
+        });
+    });
+    ctx.__now = now;
+    return ctx;
+}
+
+// Runs the userscript on the page that is loaded now (after a navigation).
+// mock: [[regex source, JSON body], ...] answers for other sites (Wikidata, OpenStreetMap).
+export async function runScript(page, { before, api, mock } = {}) {
+    const ctx = page.context();
+    await page.waitForLoadState('domcontentloaded');
+    await page.evaluate(
+        ([stub, store]) => {
+            window.__gm = store;
+            (0, eval)(stub);
+        },
+        [GM_STUB, ctx.__gm],
+    );
+    if (api)
+        await page.evaluate(a => {
+            window.__API = a;
+        }, api);
+    if (mock)
+        await page.evaluate(m => {
+            window.__MOCK = m;
+        }, mock);
+    if (before) await before(page);
+    await page.addScriptTag({ content: SCRIPT });
+    await page.waitForTimeout(400);
+}
+
+// Opens a page and runs the userscript on it. `before(page)` can seed storage first.
+export async function open(ctx, url, opts = {}) {
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    await page.clock.setFixedTime(new Date(ctx.__now));
+    await page.goto(url);
+    await runScript(page, opts);
+    return { page, errors };
+}
+
+// Clicks something that leaves the page, then runs the userscript on the new page.
+export async function follow(page, locator) {
+    await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), locator.click()]);
+    await page.waitForLoadState('domcontentloaded');
+    await runScript(page);
+}
+
+export const gmGet = (page, key) => page.evaluate(k => (k in window.__gm ? JSON.parse(window.__gm[k]) : null), key);
+export const gmSet = (page, key, v) => page.evaluate(([k, val]) => window.GM_setValue(k, val), [key, v]);
+export const gmClear = page =>
+    page.evaluate(() => {
+        for (const k of Object.keys(window.__gm)) {
+            delete window.__gm[k];
+            window.__gmPush(k, 'null');
+        }
+    });
+
+// The Odds API-style event with three bookmakers.
+export function event(home, away, i, start = '2026-12-13T14:00:00Z') {
+    const bookmakers = [
+        ['Bet365', 0],
+        ['William Hill', 0.05],
+        ['Betfair', 0.1],
+    ].map(([title, k]) => ({
+        key: title.toLowerCase().replace(/ /g, ''),
+        title,
+        markets: [
+            {
+                key: 'h2h',
+                outcomes: [
+                    { name: home, price: +(2.0 + i * 0.1 + k).toFixed(2) },
+                    { name: away, price: +(3.5 + i * 0.1 + k).toFixed(2) },
+                    { name: 'Draw', price: +(3.3 + k).toFixed(2) },
+                ],
+            },
+        ],
+    }));
+    return { id: `ev${i}`, sport_key: 'x', commence_time: start, home_team: home, away_team: away, bookmakers };
+}

@@ -1,0 +1,189 @@
+# FBref Tools
+
+A Violentmonkey userscript for [FBref](https://fbref.com):
+
+- **Daily Match Watchlist** on `/en/matches/YYYY-MM-DD` pages: a ☆ on every fixture, a 📋 watchlist, odds columns (1 · X · 2 · 1X · 12 · X2) from The Odds API, selected odds, and ⚡ on matches with a power date.
+- **DD Sum Predictor** on `/en/stathead/matchup/teams/<id>/<id>/…` pages: an **Analyze** tab that opens the DD panel and saves power dates (current month + the DD you type).
+- **Astro tab** on head-to-head pages: the next game's local kick-off, UTC offset and location (the input for the astro calculations).
+- **Older meetings from worldfootball.net**: FBref's head-to-head often starts around 2014; worldfootball goes back much further. The script saves worldfootball's lists and adds the meetings FBref is missing to the DD analysis.
+
+## Install
+
+1. Install [Violentmonkey](https://violentmonkey.github.io/).
+2. Open **[dist/fbref-tools.user.js](https://raw.githubusercontent.com/jjiam/fbref-tools/main/dist/fbref-tools.user.js)**; Violentmonkey offers to install it.
+3. If an older copy is installed (pasted by hand), this replaces it in place (same name and namespace), so your saved data is kept.
+
+From then on Violentmonkey updates the script itself: the header's `@updateURL` points at that file, and each release raises `@version`.
+Bump `version` in `package.json` for every release; the build copies it into the header.
+
+Your API key is entered in the 📋 watchlist → ⚙️ settings. It is stored in Violentmonkey only, never in this repository.
+
+## Astro tab (head-to-head pages)
+
+An **Astro** tab sits right after **Analyze**. It shows the next game: the earliest row without a score from today on (FBref lists the latest first, so with two unplayed rows it is the lower one).
+
+- **Local kick-off**: FBref's venue time.
+- **UTC offset**: worked out from FBref's venue time and its UTC moment, so it is right for that venue on that day (Doncaster in December: UTC±0; Emmen in December: UTC+1).
+- **Kick-off (UTC)** and **your time**.
+- **Location**: looked up in this order: your fix → Wikidata (the home team by its FBref squad ID, property P8642, and its grounds; then the venue by name) → the home team's ground under another name → OpenStreetMap (can be switched off in ⚙️). Shown with how sure it is and a map link.
+- **Latitude / Longitude fields**: correct the location; the fix is kept for that venue name. Pasting "53.51, -1.11" or a map link fills both. **Use looked-up** forgets the fix.
+
+**Continue →** opens the board for two charts, **T** (kick-off) and **T60** (kick-off + 60 minutes), using the
+coordinates in the boxes and whole-sign houses. Three boxes, side by side:
+
+1. **Table of Significators — T (Inception)**
+2. **Table of Significators — T60 (Inception + 60 minutes)**
+   Houses 1, 7, 2, 8, 10, 4 (no 5th). Columns: House, Designate (home team = TeamA, away = TeamB, their resources,
+   Referee, Pitch), Planets (in that house), Ruler (traditional ruler of the sign on the house, ᴿ retrograde / ˢ stationary,
+   and the house it is in, e.g. "Sun, 5th").
+3. **Significator Aspects — Longitudinal (T, T60)**: conjunction, sextile, square, trine, opposition between the
+   traditional planets, orb ≤ 5°, (A) applying / (S) separating. Each aspect goes to the significator that comes first
+   in the Ruler column (or the only one involved); merged across T and T60 by pair, type and (A)/(S); orbs as
+   degrees.minutes (0.11 = 0°11′); sorted Moon, Sun, Mercury, Venus, Mars, Jupiter, Saturn, then by aspect.
+
+Under each table: the chart's time (UTC) and Ascendant. Only the title sits above each table.
+
+**Positions** (folded) lists each chart's planets for checking. **← Back** returns to the first page.
+
+What comes from the package: the Julian day (`dateToJulianDay`, UTC), planet positions and speeds (`calculatePosition`),
+Ascendant, MC and the twelve cusps (`calculateHouses`, whole signs). The package has no aspects, house placement,
+sign text or significator rules, so those are ours (`src/services/significators.js`, `src/core/zodiac.js`).
+
+The Swiss Ephemeris runs in your browser: `@swisseph/browser` 1.6.0 (WebAssembly) is loaded from cdn.jsdelivr.net the first time
+you click Continue; it is not bundled into the userscript. It then loads the Swiss Ephemeris data files (`loadStandardEphemeris`,
+about 2 MB from jsDelivr, once per page) and calculates with them: these files are Astrodienst's compression of NASA JPL's
+ephemeris. If they can't be loaded, the built-in Moshier ephemeris is used. The line under the board title says which one was used.
+Licence: `@swisseph/browser` is AGPL-3.0, and the Swiss Ephemeris is dual-licensed by Astrodienst (AGPL or commercial).
+
+## Older meetings from worldfootball.net
+
+1. Open worldfootball's **Today** page (or any day: `/matches-today/dnYYYY-MM-DD/`). The script saves that day's games; a small bar confirms it.
+2. On the FBref head-to-head page, click **Analyze**. Under "Parsed … matches" there is a link:
+   - **Older matches on worldfootball →** when the game is in a saved day list (matched by team names and kick-off time), or
+   - **Find … on worldfootball (date) →** when it isn't; it opens that day's list and the script points out the game.
+     If it can't recognise the names, it lists the games at that kick-off to pick from, and remembers your pick.
+3. On worldfootball's head-to-head page the script saves every meeting and shows **← Back to FBref**.
+4. Back on FBref the panel opens by itself: "Parsed 52 matches (16 FBref + 36 worldfootball)". Worldfootball rows are marked **WF** in the history (they have no venue). A checkbox turns them off.
+
+Safety checks: meetings both sites have are kept as FBref's rows (same teams within one day = same meeting). Before anything is added, most of FBref's own meetings must appear in the worldfootball list with the same home team and score; otherwise the list is not used and the panel says why. FBref's own table is never changed.
+
+## Backup
+
+⚙️ settings → **Backup** → **Export** downloads `fbref-tools-backup-YYYY-MM-DD.json` with your watchlist, power dates, selected odds, settings and saved worldfootball head-to-head lists. **Import** restores it after showing what it contains.
+
+The file includes your API key, so keep it private. Fetched odds and credit counts are not included; they are fetched again.
+
+## Development
+
+Requires Node 20 or newer.
+
+```
+npm install
+npm run build        # src/ → dist/fbref-tools.user.js
+npm test             # build, then unit tests and browser tests
+npm run check        # lint + type check + formatting check + tests (what the GitHub workflow runs)
+npm run format       # format the code (Prettier)
+```
+
+Code quality: **ESLint** (`eslint.config.js`, ESLint's own correctness rules plus a few for tidy code; no plugins),
+a **type check** of the JavaScript with TypeScript (`tsconfig.json`, `types/globals.d.ts` for the Violentmonkey
+functions; nothing is converted to TypeScript), and **Prettier** formatting (`.prettierrc.json`: 4 spaces, single
+quotes, 140 columns).
+
+Edit the files in `src/`, never `dist/`. Commit `dist/fbref-tools.user.js` together with the source change. The GitHub workflow fails if the two don't match.
+
+### Layout
+
+```
+src/
+  header.txt            userscript header (version comes from package.json)
+  main.js               starts the module for the current page
+  core/                 storage (all keys, schema version, backup), DOM, dates, kick-off times, zodiac, requests to other sites
+  fbref/                everything that reads FBref's markup
+    daily-page.js         daily fixtures pages: date, tables, rows, competition IDs
+    matchup-page.js       head-to-head pages: history table, upcoming fixtures, next game, tab row
+    team-links.js         squad ID and full team name from a team link (both pages)
+  sources/
+    worldfootball.js      everything that reads worldfootball.net (day lists, head-to-head)
+    wikidata.js           team by FBref squad ID with home grounds; venue search
+    nominatim.js          OpenStreetMap search (fallback)
+  services/             data, no page drawing
+    odds.js               The Odds API: settings, requests, cache, fixture matching
+    odds-leagues.js       FBref competition ID → odds league (edit this to add/remove leagues)
+    odds-summary.js       average/best prices, double chance
+    team-match.js         team-name matching
+    power.js              power dates (shared by both pages)
+    history-merge.js      merging worldfootball meetings into FBref's (with the safety checks)
+    wf-store.js           saved worldfootball day lists, head-to-head lists, the trip in progress
+    geo.js                where a match was played: look-up order, caches, your fixes
+    ephemeris.js          loads @swisseph/browser from jsDelivr; whole-sign chart for 7 planets
+    significators.js      Tables of Significators and Significator Aspects (rulers, aspects, merge, sort)
+    picks.js              selected odds
+    watchlist-store.js    saved matches
+  features/             what you see
+    watchlist/            📋 button, panel, styles, ⚙️ settings view (Odds, Places, Backup sections)
+    odds/                 columns, odds line, Odds settings section
+    dd/                   DD panel, theme, styles, digit-sum maths, worldfootball line (wf-history.js)
+    astro/                Astro tab panel: next game, kick-off, UTC offset, location and its fix; the board;
+                          Places settings section
+    backup.js             Export / Import
+  pages/
+    daily.js              wires the watchlist features together on daily pages
+    matchup.js            adds the Analyze and Astro tabs on head-to-head pages
+    worldfootball.js      saves lists on worldfootball.net and shows the small bar there
+test/
+  unit.test.js          pure functions (no browser)
+  daily.test.js         stars, watchlist, odds, picks, settings
+  matchup.test.js       DD panel, power dates, ⚡ round trip, page routing
+  backup.test.js        Export / Import
+  worldfootball.test.js day list, head-to-head capture, the full round trip, the merge
+  geo.test.js           kick-off offsets, Wikidata/OpenStreetMap answers, the place look-up order
+  astro.test.js         the Astro tab on the real Oxford–Doncaster and Helmond–Emmen pages; the board with a
+                        stand-in for @swisseph/browser (fixtures/fake-swisseph-browser.js, made-up positions)
+  significators.test.js tables, rulers, aspects (A/S), merging and sorting
+  fixtures/             trimmed FBref pages (no scripts, ads or images)
+  helpers/              browser helpers, Violentmonkey and Odds API stand-ins, fixture trimmer
+types/                  type declarations for the type check only (Violentmonkey functions)
+```
+
+### Tests
+
+Browser tests open the built userscript in Chromium through Playwright. Every request to fbref.com and worldfootball.net is answered from `test/fixtures/`, other requests are blocked, and The Odds API, Wikidata and OpenStreetMap are replaced by stand-ins (their coordinates are test values). No test touches the network or uses a real key.
+
+To add a fixture from a page saved in your browser, keep only the parts the script reads:
+
+```
+python3 test/helpers/trim_page.py "Saved page.html" test/fixtures/NAME.html "h1" "#all_games_history"
+```
+
+Selectors used so far: FBref daily pages `"h1" ".prevnext" "table.stats_table"`, FBref head-to-head `"h1" "#all_games_history"`, worldfootball day list `"#hs-content"`, worldfootball head-to-head `".hs-scoreboard" "#hs-content"`.
+
+Locally, `CHROME_PATH` can point at an installed Chrome; otherwise Playwright's own Chromium is used (`npx playwright install chromium`).
+
+## Storage keys
+
+| Key | Holds |
+|---|---|
+| `fbref_watchlist_registry` | saved matches |
+| `fbref_power_dates` | matchup pages with a power date (7 days) |
+| `fbref_odds_settings` | odds options, API key, leagues |
+| `fbref_odds_cache` | fetched odds (last 4 dates) |
+| `fbref_odds_credits` | credits left, from the last request |
+| `fbref_odds_picks` | selected odd per match (30 days) |
+| `fbref_wf_days` | worldfootball day lists (last 7 days) |
+| `fbref_wf_history` | worldfootball head-to-head lists, linked to FBref pages |
+| `fbref_wf_pending` | the FBref page to return to (3 hours) |
+| `fbref_wf_settings` | include worldfootball meetings or not |
+| `fbref_team_aliases` | team names learned from your picks ("Braga" = "S.C. Braga") |
+| `fbref_geo_teams` | teams and their grounds from Wikidata (90 days) |
+| `fbref_geo_venues` | looked-up venues |
+| `fbref_geo_manual` | your venue fixes |
+| `fbref_geo_settings` | OpenStreetMap on/off |
+| `fbref_tools_meta` | storage schema version |
+
+`src/core/storage.js` is the only file that lists them. Future changes to stored data get a migration step there.
+
+## Licence
+
+[AGPL-3.0-or-later](LICENSE). The Astro board uses [`@swisseph/browser`](https://github.com/swisseph-js/swisseph) (AGPL-3.0),
+loaded from jsDelivr at run time; the Swiss Ephemeris itself is dual-licensed by Astrodienst (AGPL or a commercial licence).

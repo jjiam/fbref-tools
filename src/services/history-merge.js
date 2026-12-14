@@ -1,0 +1,92 @@
+// Merging worldfootball.net meetings into FBref's head-to-head history. Pure functions, no page access.
+//
+// Rules:
+//   • FBref wins: a meeting both have is kept as FBref's row (it has the venue).
+//   • Same meeting = same two teams within one day of each other (time zones can shift the date).
+//   • Before anything is added, enough of FBref's own meetings must be found in the worldfootball
+//     list with the same home team and score, so a list for the wrong teams is never merged.
+import { bestSimilarity } from './team-match.js';
+
+const MIN_NAME = 0.6; // team-name similarity needed when there is nothing to compare
+const MIN_OVERLAP = 0.6; // share of FBref's meetings (in the period both cover) that must be found
+
+const dayNum = iso => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5);
+const near = (a, b) => Math.abs(dayNum(a) - dayNum(b)) <= 1;
+
+function parseScore(s) {
+    const m = String(s || '').match(/(\d+)\s*[–-]\s*(\d+)/);
+    return m ? [+m[1], +m[2]] : null;
+}
+
+// fb:  FBref played meetings [{ dateStr, home, away, score }]
+// wf:  { teams: [{ id, name }, { id, name }], matches: [{ id, date, home, away, hg, ag, comp, t, rec }] }
+// fbTeams: the two FBref team names [teamA, teamB]
+// Returns { ok, reason, names: { wfId: fbName }, added: [...], overlap: { checked, found, disagree } }
+export function mergeHistory(fb, wf, fbTeams) {
+    const out = { ok: false, reason: '', names: null, added: [], overlap: { checked: 0, found: 0, disagree: 0 } };
+    if (!wf || !wf.teams || wf.teams.length !== 2 || !Array.isArray(wf.matches)) {
+        out.reason = 'The saved worldfootball list is incomplete.';
+        return out;
+    }
+    const [x, y] = wf.teams;
+    const [A, B] = fbTeams;
+    const first = wf.matches.reduce((d, m) => (!d || m.date < d ? m.date : d), null);
+    const inRange = first ? fb.filter(m => m.dateStr >= first) : [];
+
+    // Try both ways of pairing the teams; keep the one that explains more of FBref's meetings.
+    const tryMap = names => {
+        let found = 0,
+            disagree = 0;
+        for (const f of inRange) {
+            const s = parseScore(f.score);
+            const w = wf.matches.find(
+                m =>
+                    near(m.date, f.dateStr) &&
+                    ((names[m.home] === f.home && names[m.away] === f.away) || (names[m.home] === f.away && names[m.away] === f.home)),
+            );
+            if (!w) continue;
+            if (s && names[w.home] === f.home && w.hg === s[0] && w.ag === s[1]) found++;
+            else disagree++;
+        }
+        return { names, found, disagree };
+    };
+    const straight = tryMap({ [x.id]: A, [y.id]: B });
+    const swapped = tryMap({ [x.id]: B, [y.id]: A });
+    const nameScore = (a, b) => Math.min(bestSimilarity([A], a.name), bestSimilarity([B], b.name));
+    let best;
+    if (straight.found !== swapped.found) best = straight.found > swapped.found ? straight : swapped;
+    else best = nameScore(x, y) >= nameScore(y, x) ? straight : swapped;
+
+    out.names = best.names;
+    out.overlap = { checked: inRange.length, found: best.found, disagree: best.disagree };
+
+    if (inRange.length) {
+        if (best.found / inRange.length < MIN_OVERLAP) {
+            out.reason = `Only ${best.found} of FBref's ${inRange.length} meetings since ${first} are in the worldfootball list.`;
+            return out;
+        }
+    } else {
+        // Nothing to compare: rely on the team names.
+        const score = Math.max(nameScore(x, y), nameScore(y, x));
+        if (score < MIN_NAME) {
+            out.reason = `Team names don't match (${x.name} / ${y.name}).`;
+            return out;
+        }
+    }
+
+    for (const m of wf.matches) {
+        const dup = fb.some(f => near(f.dateStr, m.date));
+        if (dup) continue;
+        out.added.push({
+            dateStr: m.date,
+            home: best.names[m.home],
+            away: best.names[m.away],
+            score: `${m.hg}–${m.ag}`,
+            venue: '',
+            comp: m.comp || '',
+            source: 'wf',
+        });
+    }
+    out.ok = true;
+    return out;
+}

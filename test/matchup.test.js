@@ -1,0 +1,91 @@
+// Head-to-head page: Analyze tab, DD panel, power dates, and the ⚡ back on the daily page.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { launch, fbrefContext, open, gmGet } from './helpers/browser.js';
+
+const MATCHUP = '/en/stathead/matchup/teams/e4a775cb/8ef52968/Nottingham-Forest-vs-Sunderland-History';
+const ROUTES = {
+    '/en/matches/2026-12-13': 'daily-2026-12-13.html',
+    [MATCHUP]: 'matchup-sunderland-forest.html',
+    '/en/matches/abcd1234/Sunderland-Nottingham-Forest-Match-Report': 'matchup-sunderland-forest.html',
+};
+
+let browser;
+before(async () => {
+    browser = await launch();
+});
+after(async () => {
+    await browser.close();
+});
+
+test('Analyze tab opens the DD panel; exact and reduced-sum analysis', async () => {
+    const ctx = await fbrefContext(browser, ROUTES);
+    const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP);
+
+    assert.equal(await page.locator('.filter #fd-btn').textContent(), 'Analyze', "tab sits in FBref's tab row");
+    assert.equal(await page.locator('#fd-saved-list-panel').count(), 0, 'no watchlist on this page');
+    await page.click('#fd-btn');
+    assert.match(await page.locator('.fd-parsed').textContent(), /Parsed 6 matches/, 'unplayed row is skipped');
+    assert.equal(await page.locator('.fd-badge').count(), 6);
+
+    await page.fill('#fd-input', '13');
+    await page.click('#fd-analyze-exact-btn');
+    assert.equal(await page.locator('.fd-hist .fd-date').count(), 4);
+    assert.match(await page.locator('#fd-power').textContent(), /Power dates found 1 \(12-13\)/);
+    assert.deepEqual(await page.$$eval('.fd-hist .fd-venue', v => v.map(x => x.textContent)), [
+        'Town Ground',
+        'Newcastle Road',
+        'City Ground',
+        'Roker Park',
+    ]);
+
+    await page.locator('.fd-team-card').first().click();
+    assert.equal(await page.locator('.fd-col').count(), 3);
+
+    await page.fill('#fd-input', '22'); // 2+2 = 4 → days 4, 13, 22, 31
+    await page.click('#fd-analyze-btn');
+    assert.match(await page.locator('.fd-mode').textContent(), /Matches DD: 4, 13, 22, 31/);
+    assert.equal(await page.locator('.fd-hist .fd-date').count(), 6);
+
+    await page.fill('#fd-input', '40');
+    await page.click('#fd-analyze-btn');
+    assert.match(await page.locator('.fd-error').textContent(), /between 1 and 31/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('a power date found on the matchup page shows ⚡ in the daily watchlist', async () => {
+    const ctx = await fbrefContext(browser, ROUTES);
+
+    const daily1 = await open(ctx, 'https://fbref.com/en/matches/2026-12-13');
+    await daily1.page.locator('#sched_2026-2027_9 tbody tr').nth(1).locator('.fd-save-btn').click(); // Sunderland v Forest
+    await daily1.page.close();
+
+    const m = await open(ctx, 'https://fbref.com' + MATCHUP);
+    await m.page.click('#fd-btn');
+    await m.page.fill('#fd-input', '13');
+    await m.page.click('#fd-analyze-exact-btn');
+    const power = await gmGet(m.page, 'fbref_power_dates');
+    assert.deepEqual(Object.keys(power), ['8ef52968/e4a775cb']);
+    assert.equal(power['8ef52968/e4a775cb'].powerDate, '12-13');
+    // A later analysis with no hits must not erase it.
+    await m.page.fill('#fd-input', '20');
+    await m.page.click('#fd-analyze-exact-btn');
+    assert.equal((await gmGet(m.page, 'fbref_power_dates'))['8ef52968/e4a775cb'].powerDate, '12-13');
+    await m.page.close();
+
+    const daily2 = await open(ctx, 'https://fbref.com/en/matches/2026-12-13');
+    await daily2.page.click('#fd-watchlist-trigger');
+    const title = daily2.page.locator('.fd-watch-item .fd-match-info');
+    assert.match(await title.textContent(), /^Sunderland vs Nottingham⚡/, '⚡ after the match title');
+    assert.match(await daily2.page.locator('.fd-power').getAttribute('title'), /Power date 12-13: 1 match on that day/);
+    await ctx.close();
+});
+
+test('match report pages run neither module', async () => {
+    const ctx = await fbrefContext(browser, ROUTES);
+    const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/abcd1234/Sunderland-Nottingham-Forest-Match-Report');
+    assert.equal(await page.locator('.fd-save-btn, #fd-watchlist-trigger, #fd-btn').count(), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});

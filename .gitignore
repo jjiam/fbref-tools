@@ -1,0 +1,6 @@
+node_modules/
+*.log
+.DS_Store
+# Never commit backups made with Export (they contain your API key) or full saved FBref pages.
+fbref-tools-backup-*.json
+*_FBref.com.html

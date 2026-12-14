@@ -1,0 +1,118 @@
+# Changelog
+
+## 2.6.2 — 2026-12-15
+
+- Published at https://github.com/jjiam/fbref-tools. The header now has `@updateURL` / `@downloadURL`, so Violentmonkey
+  updates the script by itself, plus `@homepageURL`, `@supportURL` and `@license`.
+- Licence: AGPL-3.0-or-later (LICENSE added), matching `@swisseph/browser`.
+
+## 2.6.1 — 2026-12-14
+
+Code quality and house cleaning; no change in behaviour (all 45 tests pass unchanged).
+
+- Checks added: ESLint (core rules), a type check of the JavaScript (TypeScript `checkJs`), Prettier formatting;
+  `npm run check` runs them with the tests, and the GitHub workflow runs them on every push.
+- Fixed what they found: 7 lint issues, 14 type issues (e.g. `fetchOdds` options undocumented, an old Internet Explorer
+  clipboard fallback, `Node`/`Element` mix-ups), all code formatted once.
+- Duplicates removed: one FBref team-link reader (`fbref/team-links.js`) for both pages; date formatting in
+  `core/dates.js` / `core/time.js` (was copied in three places); worldfootball reader uses the shared `clean()`.
+- Clearer data tables: odds outcomes and aspect types use named fields instead of `[label, value]` pairs.
+- ⚙️ settings split by topic: `watchlist/settings-view.js` puts together the Odds, Places and Backup sections,
+  each in its own feature folder.
+- 25 exports used only inside their own file made private.
+- Removed: clean-up code for odds "chips" from v1.2–1.3 (they only ever existed on the page, never in storage).
+
+## 2.6.0 — 2026-12-14
+
+- Astro board: no white boxes behind the tables (only the table rows have a background); "Planets in House" → "Planets";
+  the time and Ascendant moved under each table; the explanation line under the aspects title removed (it is the title's tooltip).
+- JPL precision: the Swiss Ephemeris data files are loaded (`loadStandardEphemeris`, ~2 MB from jsDelivr) and used
+  (`CalculationFlag.SwissEphemeris`). Falls back to Moshier if they can't be loaded; the board says which was used.
+
+## 2.5.0 — 2026-12-14
+
+- The Astro page after **Continue →** is now a board of three boxes: Table of Significators for T and T60
+  (houses 1, 7, 2, 8, 10, 4; House, Designate, Planets in House, Ruler with its house) and Significator Aspects —
+  Longitudinal (T, T60). Positions are folded away below.
+- Uses the package where it can: `dateToJulianDay` for the Julian day, the package's `Planet` enum only, and the cusps
+  from `calculateHouses` for the sign on each house and each planet's house (own date and house arithmetic removed).
+
+## 2.4.0 — 2026-12-14
+
+- New: **Continue →** in the Astro tab. Sends the kick-off (UTC) and the coordinates to the Swiss Ephemeris
+  (`@swisseph/browser` 1.6.0, loaded from jsDelivr on first use) and shows, on a second page, the Julian day,
+  Ascendant, Midheaven and the Sun, Moon, Mercury, Venus, Mars, Jupiter and Saturn: longitude, sign and degree,
+  latitude, speed (℞) and whole-sign house. **← Back** returns.
+
+## 2.3.0 — 2026-12-14
+
+- Removed: the "where & when" marks in the DD panel history (2.2.0).
+- New: **Astro** tab after **Analyze** on head-to-head pages, for the next game:
+  local kick-off (FBref venue time), UTC offset at the venue that day, kick-off in UTC and your time,
+  location (Wikidata → OpenStreetMap) with how sure it is, and Latitude/Longitude fields to correct it.
+- ⚙️ settings: "Places (Astro tab)" (OpenStreetMap on/off, your fixed venues).
+
+## 2.2.0 — 2026-12-14
+
+- New: "where & when" for FBref head-to-head rows in the DD panel (the base for the astro features).
+  - Kick-off: UTC moment and venue UTC offset from FBref, for every row that has a time.
+  - Place: Wikidata (team by FBref squad ID → home grounds; venue search), then OpenStreetMap; cached.
+  - A mark per row (sure / likely / uncertain / unknown; red ring = no kick-off time), details on hover, click to fix.
+  - Summary line: "16 of 16 FBref matches placed (8 sure, 8 likely) · kick-off times exact for 16".
+- ⚙️ settings: Places section (OpenStreetMap on/off, your fixed venues).
+- Backup includes your venue fixes and the place settings.
+- Header: may connect to query.wikidata.org, www.wikidata.org, nominatim.openstreetmap.org.
+
+## 2.1.1 — 2026-12-14
+
+Fixes "Benfica v Braga isn't in the 14.12.2026 list" (worldfootball calls them SL Benfica and S.C. Braga).
+
+- Name matching reads dotted initials as one word ("S.C." = "sc") and ignores more club prefixes (SL, GD, SS, US, NK, KV, CA, SE…).
+- A short name inside a longer one counts ("Braga" in "Sporting Clube de Braga").
+- Same kick-off to the minute: one team matching clearly is enough if the other matches loosely ("Wolves U21" = "Wolverhampton Wanderers U21").
+- Still not recognised: worldfootball's bar lists the games at that kick-off to pick from. The pick is remembered (Export includes it).
+- The accent-stripping pattern is now really written as `\u0300-\u036f` (2.0.0's fix had not been saved).
+
+## 2.1.0 — 2026-12-14
+
+- New: older meetings from worldfootball.net in the DD analysis.
+  - The script also runs on worldfootball's day lists (saves the games) and head-to-head pages (saves every meeting, "← Back to FBref").
+  - The DD panel links to the game's worldfootball head-to-head page, or to its day list when it isn't saved yet.
+  - Meetings FBref lacks are added ("16 FBref + 36 worldfootball"), marked WF, and can be switched off. FBref's table is not changed.
+  - A list is only used when most of FBref's own meetings match it (same home team and score).
+- Backup now includes the saved worldfootball head-to-head lists.
+- Coming back from worldfootball opens the DD panel automatically.
+
+## 2.0.0 — 2026-12-14
+
+Restructured into a project; behaviour unchanged from 1.5.0 apart from the additions below.
+
+- Source split into modules under `src/`, built into the single `dist/fbref-tools.user.js` with esbuild.
+- All storage goes through one module, with a schema version (`fbref_tools_meta`).
+- New: ⚙️ settings → **Backup** → Export / Import.
+- Tests: unit tests and browser tests on trimmed FBref pages, plus a GitHub workflow.
+- Fixed: the accent-stripping pattern in team-name matching is now written as `̀-ͯ` (the file held the raw characters, which editors can mangle).
+
+## 1.5.0
+
+Venue column in the DD panel's chronological match history.
+
+## 1.4.x
+
+Selected odds (one per match, green fill, synced across tabs); "All available leagues" setting; leagues 33, 183, 18, 17 and 65 left out.
+
+## 1.3.x
+
+Odds in six table columns (1 · X · 2 · 1X · 12 · X2) with double chance calculated from 1X2; compact odds in watchlist entries; start-up log lines.
+
+## 1.2.x
+
+Odds from The Odds API: leagues with games read from the page, settings to enable/disable leagues, credits shown.
+
+## 1.1.x
+
+Power dates: found in the DD panel, shown as ⚡ in the watchlist.
+
+## 1.0.0
+
+Daily Match Watchlist v5 and DD Sum Predictor v15.9 combined into one script.

@@ -1,0 +1,26 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      CI: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run format:check
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      # The built userscript is committed (Violentmonkey installs and updates from it),
+      # so it must match the source.
+      - name: dist is up to date
+        run: git diff --exit-code -- dist/ || (echo "::error::Run npm run build and commit dist/fbref-tools.user.js" && exit 1)

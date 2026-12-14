@@ -1,0 +1,226 @@
+// Astro tab: the next game's local kick-off, UTC offset, UTC time and location, with a manual fix.
+// Pages are trimmed copies of FBref's real head-to-head pages. Wikidata is a stand-in (test coordinates).
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { launch, fbrefContext, open, gmGet } from './helpers/browser.js';
+import { nextGame } from '../src/fbref/matchup-page.js';
+
+const OXF = '/en/stathead/matchup/teams/604617a2/03d10d77/Oxford-United-vs-Doncaster-Rovers-History';
+const HEL = '/en/stathead/matchup/teams/9eb5fbc7/01888db1/Helmond-Sport-vs-Emmen-History';
+const ROUTES = { [OXF]: 'matchup-oxford-doncaster.html', [HEL]: 'matchup-helmond-emmen.html' };
+
+const team = (label, ground, names, lon, lat) => ({
+    results: {
+        bindings: [
+            {
+                team: { value: 'http://www.wikidata.org/entity/Q1' },
+                teamLabel: { value: label },
+                ground: { value: 'http://www.wikidata.org/entity/Q2' },
+                groundLabel: { value: ground },
+                coord: { value: `Point(${lon} ${lat})` },
+                names: { value: names },
+            },
+        ],
+    },
+});
+const MOCK = [
+    ['P8642 "03d10d77"', team('Doncaster Rovers', 'Eco-Power Stadium', 'Eco-Power Stadium|Keepmoat Stadium', -1.1139, 53.5096)],
+    ['P8642 "01888db1"', team('FC Emmen', 'De Oude Meerdijk', 'De Oude Meerdijk', 6.9047, 52.7791)],
+    ['wbsearchentities', { search: [] }],
+    ['nominatim', []],
+];
+
+let browser;
+before(async () => {
+    browser = await launch();
+});
+after(async () => {
+    await browser.close();
+});
+
+const field = (page, name) => page.locator(`#fd-astro dt:text-is("${name}") + dd`);
+
+test('the next game is the earliest unplayed fixture from today', () => {
+    const up = [{ date: '2026-12-15' }, { date: '2027-04-13' }];
+    assert.equal(nextGame(up, '2026-12-14').date, '2026-12-15');
+    assert.equal(nextGame(up, '2026-12-16').date, '2027-04-13');
+    assert.equal(nextGame([{ date: '2026-12-14' }], '2026-12-14').date, '2026-12-14', 'today counts');
+    assert.equal(nextGame([{ date: '2026-11-01' }], '2026-12-14').date, '2026-11-01', 'only a past one: use it');
+    assert.equal(nextGame([], '2026-12-14'), null);
+});
+
+test('Astro tab: Doncaster v Oxford United, 19:45 venue time, UTC±0', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, { now: '2026-12-14T12:00:00' });
+    const { page, errors } = await open(ctx, 'https://fbref.com' + OXF, { mock: MOCK });
+
+    // The tab sits right after "Analyze".
+    assert.deepEqual(await page.$$eval('.filter > div', d => d.map(x => x.textContent.trim())), [
+        'All Matches',
+        'Oxford United',
+        'Draws',
+        'Doncaster Rovers',
+        'Analyze',
+        'Astro',
+    ]);
+    await page.click('#fd-astro-btn');
+    await page.waitForSelector('#fd-astro .fa-place strong');
+
+    assert.equal(await field(page, 'Game').textContent(), 'Doncaster v Oxford United');
+    assert.equal(await field(page, 'Competition').textContent(), 'League One');
+    assert.equal(await field(page, 'Date').textContent(), 'Tue 15 Dec 2026 (2026-12-15)');
+    assert.equal(await field(page, 'Venue').textContent(), 'Eco-Power Stadium');
+    assert.equal(await field(page, 'Local kick-off').textContent(), '19:45 venue time');
+    assert.equal(await field(page, 'UTC offset').textContent(), 'UTC±0 at the venue that day');
+    assert.equal(await field(page, 'Kick-off (UTC)').textContent(), '2026-12-15 19:45 UTC');
+    assert.match(
+        await field(page, 'Location').textContent(),
+        /^53\.5096, -1\.1139 sure map ↗Wikidata: Eco-Power Stadium, home ground of Doncaster Rovers/,
+    );
+    assert.equal(await page.inputValue('#fd-astro input[aria-label=Latitude]'), '53.5096');
+
+    // Correct it by hand.
+    await page.fill('#fd-astro input[aria-label=Latitude]', '53.51');
+    await page.fill('#fd-astro input[aria-label=Longitude]', '-1.115');
+    await page.click('#fd-astro button:text("Save")');
+    await page.waitForFunction(() => /Your fix/.test(document.querySelector('#fd-astro .fa-place').textContent));
+    assert.match(await field(page, 'Location').textContent(), /^53\.5100, -1\.1150 sure/);
+    assert.deepEqual(Object.keys(await gmGet(page, 'fbref_geo_manual')), ['eco-power stadium']);
+
+    // Back to the looked-up place.
+    await page.click('#fd-astro button:text("Use looked-up")');
+    await page.waitForFunction(() => /home ground of Doncaster/.test(document.querySelector('#fd-astro .fa-place').textContent));
+    assert.deepEqual(await gmGet(page, 'fbref_geo_manual'), {});
+
+    // Nonsense is refused.
+    await page.fill('#fd-astro input[aria-label=Latitude]', '123');
+    await page.click('#fd-astro button:text("Save")');
+    assert.match(await page.locator('#fd-astro .fa-msg').textContent(), /latitude \(−90 to 90\)/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('Astro tab: one unplayed row today (Emmen, UTC+1); later the other one', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, { now: '2026-12-14T09:00:00' });
+    const { page } = await open(ctx, 'https://fbref.com' + HEL, { mock: MOCK });
+    await page.click('#fd-astro-btn');
+    await page.waitForSelector('#fd-astro .fa-place strong');
+    assert.equal(await field(page, 'Game').textContent(), 'Emmen v Helmond Sport');
+    assert.equal(await field(page, 'Local kick-off').textContent(), '20:00 venue time');
+    assert.equal(await field(page, 'UTC offset').textContent(), 'UTC+1 at the venue that day');
+    assert.equal(await field(page, 'Kick-off (UTC)').textContent(), '2026-12-14 19:00 UTC');
+    await ctx.close();
+
+    const later = await fbrefContext(browser, ROUTES, { now: '2026-12-20T09:00:00' });
+    const p2 = (await open(later, 'https://fbref.com' + HEL, { mock: MOCK })).page;
+    await p2.click('#fd-astro-btn');
+    assert.equal(await field(p2, 'Game').textContent(), 'Helmond Sport v Emmen');
+    assert.equal(await field(p2, 'Date').textContent(), 'Fri 5 Feb 2027 (2027-02-05)');
+    await later.close();
+});
+
+const SWE = 'https://cdn.jsdelivr.net/npm/@swisseph/browser@1.6.0/dist/';
+
+test('Continue: the board — two Tables of Significators (T, T60) and the aspects', async () => {
+    const ctx = await fbrefContext(
+        browser,
+        { ...ROUTES, [SWE + 'swisseph-browser.js']: 'fake-swisseph-browser.js' },
+        { now: '2026-12-14T12:00:00' },
+    );
+    const { page, errors } = await open(ctx, 'https://fbref.com' + OXF, { mock: MOCK });
+    await page.click('#fd-astro-btn');
+    await page.waitForSelector('#fd-astro .fa-place strong');
+    await page.click('#fd-astro button:text("Continue →")');
+    await page.waitForSelector('#fd-astro .fa-board');
+
+    // What was sent: T and T60 as UTC dates (the package's dateToJulianDay), the coordinates in the boxes, whole signs.
+    const swe = await page.evaluate(() => window.__swe);
+    assert.equal(swe.wasmPath, SWE + 'swisseph.wasm');
+    assert.deepEqual(swe.jd, ['2026-12-15T19:45:00.000Z', '2026-12-15T20:45:00.000Z']);
+    assert.deepEqual(
+        swe.houses.map(h => h.slice(1)),
+        [
+            [53.5096, -1.1139, 'W'],
+            [53.5096, -1.1139, 'W'],
+        ],
+    );
+    // The Swiss Ephemeris data files are loaded and used (SwissEphemeris | Speed), and the page says so.
+    assert.equal(swe.files, true);
+    assert.equal(swe.flags, 2 | 256);
+    assert.match(
+        await page.locator('#fd-astro .fa-page:not([hidden]) > .fa-muted').textContent(),
+        /@swisseph\/browser 1\.6\.0 · Swiss Ephemeris files \(JPL-based\)$/,
+    );
+
+    const boxes = page.locator('#fd-astro .fa-board > .fa-box');
+    assert.equal(await boxes.count(), 3);
+    assert.deepEqual(await boxes.locator('.fa-box-title').allTextContents(), [
+        'Table of Significators — T (Inception)',
+        'Table of Significators — T60 (Inception + 60 minutes)',
+        'Significator Aspects — Longitudinal (T, T60)',
+    ]);
+    const table = i =>
+        boxes
+            .nth(i)
+            .locator('tbody tr')
+            .evaluateAll(r => r.map(x => [...x.cells].map(c => c.textContent)));
+    assert.deepEqual(await boxes.nth(0).locator('th').allTextContents(), ['House', 'Designate', 'Planets', 'Ruler']);
+    // Time and Ascendant under each table; no explanation line under the aspects title.
+    assert.match(await boxes.nth(0).locator('.fa-box-foot').textContent(), /^19:45 UTC · Ascendant .+ 25°30′ Leo$/);
+    assert.equal(await boxes.nth(2).locator('.fa-box-sub, .fa-box-foot').count(), 0);
+    assert.deepEqual(await table(0), [
+        ['1', 'Doncaster Rovers', '—', 'Sun, 5th'],
+        ['7', 'Oxford United', 'Venus', 'Saturn, 9th'],
+        ['2', 'Doncaster Rovers resources', '—', 'Mercury, 5th'],
+        ['8', 'Oxford United resources', '—', 'Jupiterᴿ, 12th'],
+        ['10', 'Referee', 'Moon', 'Venus, 7th'],
+        ['4', 'Pitch', '—', 'Mars, 3rd'],
+    ]);
+    assert.equal((await table(1))[0][3], 'Mercury, 4th', 'T60: Ascendant in Virgo');
+    assert.deepEqual(await boxes.nth(2).locator('th').allTextContents(), ['Significator', 'Aspect', 'Orb T', 'Orb T60']);
+    const asp = await table(2);
+    assert.deepEqual(asp.slice(0, 2), [
+        ['Mercury', 'Mercury Sextile Mars (A)', '0.01', '—'],
+        ['Mercury', 'Mercury Sextile Mars (S)', '—', '0.00'],
+    ]);
+    assert.deepEqual(asp[2].slice(0, 3), ['Venus', 'Moon Square Venus (S)', '0.48']);
+
+    // Positions stay available, folded away; Back returns.
+    assert.equal(await page.locator('#fd-astro details.fa-details').getAttribute('open'), null);
+    await page.click('#fd-astro button:text("← Back")');
+    assert.equal(await page.locator('#fd-astro .fa-place').isVisible(), true);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('Continue: without the data files it falls back to Moshier and says so', async () => {
+    const ctx = await fbrefContext(
+        browser,
+        { ...ROUTES, [SWE + 'swisseph-browser.js']: 'fake-swisseph-browser.js' },
+        { now: '2026-12-14T12:00:00' },
+    );
+    const { page } = await open(ctx, 'https://fbref.com' + OXF, {
+        mock: MOCK,
+        before: p =>
+            p.evaluate(() => {
+                window.__sweNoFiles = true;
+            }),
+    });
+    await page.click('#fd-astro-btn');
+    await page.waitForSelector('#fd-astro .fa-place strong');
+    await page.click('#fd-astro button:text("Continue →")');
+    await page.waitForSelector('#fd-astro .fa-board');
+    assert.equal(await page.evaluate(() => window.__swe.flags), 4 | 256);
+    assert.match(await page.locator('#fd-astro .fa-page:not([hidden]) > .fa-muted').textContent(), /· Moshier$/);
+    await ctx.close();
+});
+
+test("Continue: a clear message when the library can't be loaded", async () => {
+    const ctx = await fbrefContext(browser, ROUTES, { now: '2026-12-14T12:00:00' });
+    const { page } = await open(ctx, 'https://fbref.com' + OXF, { mock: MOCK });
+    await page.click('#fd-astro-btn');
+    await page.waitForSelector('#fd-astro .fa-place strong');
+    await page.click('#fd-astro button:text("Continue →")');
+    await page.waitForSelector('#fd-astro .fa-status.fa-err');
+    assert.match(await page.locator('#fd-astro .fa-status').textContent(), /Couldn't load or run the Swiss Ephemeris.*cdn\.jsdelivr\.net/);
+    await ctx.close();
+});

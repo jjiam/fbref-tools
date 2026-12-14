@@ -1,0 +1,200 @@
+// Where & when: kick-off offsets, Wikidata / OpenStreetMap parsing, and the place look-up order.
+// Wikidata and OpenStreetMap are replaced by stand-ins (coordinates here are test values).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { utcOffsetMinutes, formatOffset, utcClock } from '../src/core/time.js';
+import { parsePoint, parseTeam, parseVenues } from '../src/sources/wikidata.js';
+import { parsePlaces } from '../src/sources/nominatim.js';
+
+// Violentmonkey storage and requests, in memory. `routes`: [regex, body] answered in order of match.
+function fakeGM(routes) {
+    const store = new Map();
+    const log = [];
+    globalThis.GM_getValue = (k, d) => (store.has(k) ? structuredClone(store.get(k)) : d);
+    globalThis.GM_setValue = (k, v) => store.set(k, structuredClone(v));
+    globalThis.GM_xmlhttpRequest = o => {
+        log.push(decodeURIComponent(o.url));
+        const hit = routes.find(([re]) => re.test(decodeURIComponent(o.url)));
+        setTimeout(() => o.onload({ status: hit ? 200 : 404, responseText: JSON.stringify(hit ? hit[1] : {}) }), 1);
+    };
+    return { store, log };
+}
+
+// SPARQL answer for a team with grounds: [label, names, lon, lat, start, end]
+const sparqlTeam = (teamQ, teamLabel, grounds) => ({
+    results: {
+        bindings: grounds.map(([label, names, lon, lat, start, end], i) => ({
+            team: { value: `http://www.wikidata.org/entity/${teamQ}` },
+            teamLabel: { value: teamLabel },
+            ground: { value: `http://www.wikidata.org/entity/Q90000${i}` },
+            groundLabel: { value: label },
+            coord: { value: `Point(${lon} ${lat})` },
+            names: { value: names },
+            ...(start ? { start: { value: start + 'T00:00:00Z' } } : {}),
+            ...(end ? { end: { value: end + 'T00:00:00Z' } } : {}),
+        })),
+    },
+});
+const EMPTY_SPARQL = { results: { bindings: [] } };
+
+test('kick-off offsets from FBref (UTC moment + local time)', () => {
+    assert.equal(utcOffsetMinutes(Date.parse('2025-12-12T19:00:00Z'), '20:00'), 60); // Emmen, winter
+    assert.equal(utcOffsetMinutes(Date.parse('2025-08-22T18:00:00Z'), '20:00'), 120); // summer time
+    assert.equal(utcOffsetMinutes(Date.parse('2026-12-13T23:30:00Z'), '00:30'), 60); // local is next day
+    assert.equal(utcOffsetMinutes(Date.parse('2026-12-14T01:00:00Z'), '21:00'), -240); // local is previous day
+    assert.equal(utcOffsetMinutes(Date.parse('2026-12-14T14:00:00Z'), '19:30'), 330); // India
+    assert.equal(utcOffsetMinutes(null, '20:00'), null);
+    assert.equal(formatOffset(60), 'UTC+1');
+    assert.equal(formatOffset(-240), 'UTC−4');
+    assert.equal(formatOffset(330), 'UTC+5:30');
+    assert.equal(formatOffset(0), 'UTC±0');
+    assert.equal(utcClock(Date.parse('2025-12-12T19:00:00Z')), '19:00 UTC');
+});
+
+test('Wikidata and OpenStreetMap answers are read correctly', () => {
+    assert.deepEqual(parsePoint('Point(6.9047 52.7791)'), { lat: 52.7791, lon: 6.9047 });
+    const team = parseTeam(
+        sparqlTeam('Q1', 'FC Emmen', [['De Oude Meerdijk', 'De Oude Meerdijk|JENS Vesting', 6.9047, 52.7791, '1977-01-01', null]]),
+    );
+    assert.deepEqual(team, {
+        qid: 'Q1',
+        name: 'FC Emmen',
+        grounds: [
+            {
+                qid: 'Q900000',
+                label: 'De Oude Meerdijk',
+                names: ['De Oude Meerdijk', 'JENS Vesting'],
+                lat: 52.7791,
+                lon: 6.9047,
+                start: '1977-01-01',
+                end: null,
+            },
+        ],
+    });
+    assert.equal(parseTeam(EMPTY_SPARQL), null);
+
+    const ents = {
+        entities: {
+            Q5: {
+                claims: {
+                    P625: [{ mainsnak: { datavalue: { value: { latitude: 51.5, longitude: -0.1 } } } }],
+                    P31: [{ mainsnak: { datavalue: { value: { id: 'Q483110' } } } }],
+                },
+                labels: { en: { value: 'Wembley Stadium' } },
+                aliases: { en: [{ value: 'New Wembley' }] },
+            },
+            Q6: {
+                claims: {
+                    P625: [{ mainsnak: { datavalue: { value: { latitude: 51.6, longitude: -0.2 } } } }],
+                    P31: [{ mainsnak: { datavalue: { value: { id: 'Q515' } } } }],
+                },
+                labels: { en: { value: 'Wembley' } },
+                descriptions: { en: { value: 'town in London' } },
+            },
+        },
+    };
+    assert.deepEqual(
+        parseVenues(ents, ['Q5', 'Q6']).map(v => v.qid),
+        ['Q5'],
+        'a town is not a venue',
+    );
+
+    const places = parsePlaces([
+        { lat: '51.5', lon: '5.6', display_name: 'Helmond, Netherlands', category: 'boundary', type: 'administrative' },
+        { lat: '51.47', lon: '5.66', display_name: 'Stadion De Braak, Helmond', category: 'leisure', type: 'stadium' },
+    ]);
+    assert.equal(places[0].stadium, true, 'stadiums first');
+});
+
+test('place look-up order: your fix, team ground by name, venue search, ground at date, OpenStreetMap', async () => {
+    const { log } = fakeGM([
+        [
+            /P8642 "01888db1"/,
+            sparqlTeam('Q1', 'FC Emmen', [['De Oude Meerdijk', 'De Oude Meerdijk|JENS Vesting', 6.9047, 52.7791, '1977-01-01', null]]),
+        ],
+        [
+            /P8642 "9eb5fbc7"/,
+            sparqlTeam('Q2', 'Helmond Sport', [['Stadion De Braak', 'Stadion De Braak|Lavans Stadion', 5.6676, 51.4756, null, null]]),
+        ],
+        [/P8642 "aaaaaaaa"/, EMPTY_SPARQL],
+        [/wbsearchentities.*search=Wembley Stadium/, { search: [{ id: 'Q5' }] }],
+        [
+            /wbgetentities.*ids=Q5/,
+            {
+                entities: {
+                    Q5: {
+                        claims: {
+                            P625: [{ mainsnak: { datavalue: { value: { latitude: 51.556, longitude: -0.2796 } } } }],
+                            P31: [{ mainsnak: { datavalue: { value: { id: 'Q483110' } } } }],
+                        },
+                        labels: { en: { value: 'Wembley Stadium' } },
+                    },
+                },
+            },
+        ],
+        [/wbsearchentities/, { search: [] }],
+        [
+            /nominatim.*q=Sportpark Noord/,
+            [{ lat: '52.1', lon: '5.1', display_name: 'Sportpark Noord, Somewhere', category: 'leisure', type: 'stadium' }],
+        ],
+        [/nominatim/, []],
+    ]);
+    const { resolvePlace, setManualPlace } = await import('../src/services/geo.js');
+
+    // Emmen's ground has that name in Wikidata: sure, and no venue search needed.
+    const emmen = await resolvePlace({ venue: 'De Oude Meerdijk', homeSquad: '01888db1', date: '2025-12-12' });
+    assert.equal(emmen.level, 'high');
+    assert.deepEqual([emmen.lat, emmen.lon], [52.7791, 6.9047]);
+    assert.ok(!log.some(u => /search=De Oude Meerdijk/.test(u)));
+
+    // Sponsor name not in Wikidata: Helmond's home ground, likely.
+    const helmond = await resolvePlace({ venue: 'SolarUnie Stadion', homeSquad: '9eb5fbc7', date: '2017-11-03' });
+    assert.equal(helmond.level, 'medium');
+    assert.equal(helmond.label, 'Stadion De Braak');
+    assert.match(helmond.note, /FBref calls it "SolarUnie Stadion"/);
+
+    // Neutral venue: found by its own name even though the home team has another ground.
+    const final = await resolvePlace({ venue: 'Wembley Stadium', homeSquad: '01888db1', date: '2020-05-01' });
+    assert.equal(final.level, 'high');
+    assert.equal(final.label, 'Wembley Stadium');
+
+    // Team not in Wikidata, venue unknown there: OpenStreetMap.
+    const osm = await resolvePlace({ venue: 'Sportpark Noord', homeSquad: 'aaaaaaaa', date: '2020-05-01' });
+    assert.equal(osm.level, 'medium');
+    assert.equal(osm.source, 'osm');
+    assert.match(osm.note, /© OpenStreetMap contributors/);
+
+    // Nothing anywhere.
+    const none = await resolvePlace({ venue: 'Nowhere Park', homeSquad: 'aaaaaaaa', date: '2020-05-01' });
+    assert.equal(none.level, 'none');
+
+    // Cached: asking again sends nothing.
+    const before = log.length;
+    await resolvePlace({ venue: 'De Oude Meerdijk', homeSquad: '01888db1', date: '2024-08-23' });
+    await resolvePlace({ venue: 'SolarUnie Stadion', homeSquad: '9eb5fbc7', date: '2017-02-17' });
+    assert.equal(log.length, before);
+
+    // Your fix wins, for every match at that venue.
+    setManualPlace('Nowhere Park', { lat: 1.5, lon: 2.5, label: 'Nowhere Park' });
+    const fixed = await resolvePlace({ venue: 'Nowhere Park', homeSquad: 'bbbbbbbb', date: '2021-01-01' });
+    assert.deepEqual([fixed.level, fixed.source, fixed.lat], ['high', 'manual', 1.5]);
+});
+
+test('a failed look-up is not remembered as "not found"', async () => {
+    const { store } = fakeGM([]);
+    globalThis.GM_xmlhttpRequest = o => setTimeout(() => o.onerror(), 1);
+    const geo = await import('../src/services/geo.js?fail');
+    const r = await geo.resolvePlace({ venue: 'Somewhere Arena', homeSquad: 'cccccccc', date: '2020-01-01' });
+    assert.equal(r.level, 'none');
+    assert.match(r.note, /Look-up failed/);
+    assert.equal(Object.keys(store.get('fbref_geo_venues') || {}).length, 0);
+});
+
+test('coordinates typed or pasted when fixing a place', async () => {
+    const { parseCoordinates } = await import('../src/services/geo.js');
+    assert.deepEqual(parseCoordinates('52.7783, 6.9051'), { lat: 52.7783, lon: 6.9051 });
+    assert.deepEqual(parseCoordinates('https://www.openstreetmap.org/?mlat=51.4756&mlon=5.6676#map=17'), { lat: 51.4756, lon: 5.6676 });
+    assert.deepEqual(parseCoordinates('https://www.google.com/maps/@51.4756,5.6676,17z'), { lat: 51.4756, lon: 5.6676 });
+    assert.equal(parseCoordinates('hello'), null);
+});

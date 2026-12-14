@@ -1,0 +1,22 @@
+// ⚙️ Settings view inside the watchlist panel: Odds, Places (Astro tab) and Backup sections.
+import { el } from '../../core/dom.js';
+import { oddsSection } from '../odds/settings-section.js';
+import { placesSection } from '../astro/places-settings.js';
+import { backupSection } from '../backup.js';
+
+// rerender(): redraw the panel; applyOdds(): refresh columns/entries; back(): return to the list;
+// onImported(): everything changed after a restore.
+export function settingsView({ version, rerender, applyOdds, back, onImported }) {
+    return el(
+        'div',
+        { class: 'fd-settings' },
+        oddsSection({ rerender, applyOdds }),
+        placesSection(rerender),
+        backupSection({ version, onImported }),
+        el(
+            'div',
+            { class: 'fd-row', style: 'margin-top:10px' },
+            el('button', { class: 'fd-small-btn', type: 'button', on: { click: back } }, '← Back to watchlist'),
+        ),
+    );
+}

@@ -1,0 +1,29 @@
+{
+  "name": "fbref-tools",
+  "version": "2.6.2",
+  "description": "Violentmonkey userscript for FBref: daily match watchlist with odds and power dates, the DD Sum analyzer and the Astro board on head-to-head pages.",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "build": "node build/build.mjs",
+    "test": "node build/build.mjs && node --test test/*.test.js",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "format": "prettier --write src test build eslint.config.js",
+    "format:check": "prettier --check src test build eslint.config.js",
+    "check": "npm run lint && npm run typecheck && npm run format:check && npm test",
+    "fixture": "python3 test/helpers/trim_page.py"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "eslint": "^10.0.0",
+    "playwright": "^1.48.0",
+    "prettier": "^3.8.0",
+    "typescript": "^7.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jjiam/fbref-tools.git"
+  }
+}
