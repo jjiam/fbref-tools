@@ -7,7 +7,8 @@ export const KEYS = {
     watchlist: 'fbref_watchlist_registry', // array of saved matches
     power: 'fbref_power_dates', // { "<teamId>/<teamId>": { url, powerDate, count, dates, savedAt } }
     oddsSettings: 'fbref_odds_settings', // { enabled, autoFetch, apiKey, region, disabled, allLeagues }
-    oddsCache: 'fbref_odds_cache', // { "YYYY-MM-DD": { "<league key>": { at, events } } }
+    oddsCache: 'fbref_odds_cache', // before 2.9.0: { "YYYY-MM-DD": { "<league key>": { at, events } } } (moved into oddsLeagues)
+    oddsLeagues: 'fbref_odds_leagues', // { "<league key>": { at, events, dates: ["YYYY-MM-DD" asked for] } }
     oddsCredits: 'fbref_odds_credits', // { remaining, used, at }
     picks: 'fbref_odds_picks', // { "<match id>": "1" | "X" | "2" | "1X" | "12" | "X2" }
     meta: 'fbref_tools_meta', // { schema, version, updatedAt }

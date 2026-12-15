@@ -1,14 +1,15 @@
 // Odds from The Odds API (the-odds-api.com).
 // Leagues with games are read from the FBref daily page itself (free).
-// Odds are requested only for those leagues that are enabled: 1 request per league,
-// costing (markets × 1 region) credits. Results are kept per date.
+// Odds are bought per league: 1 request (markets × 1 region credits; free when the league has no games)
+// returns all its upcoming games, which are kept until played and reused on every daily page.
+// Nothing is fetched again by itself: ↻ on a competition heading or "Refresh all" re-buys.
 import { KEYS, readObj, write } from '../core/storage.js';
 import { LEAGUES, leagueForComp, leagueByKey } from './odds-leagues.js';
 import { summarize, dutch, round2 } from './odds-summary.js';
 import { bestSimilarity } from './team-match.js';
 
 const API = 'https://api.the-odds-api.com';
-const KEEP_DATES = 4; // odds kept for the last 4 dates
+const PLAYED_AFTER = 3 * 3600e3; // a game's odds are dropped 3 h after kick-off
 const MATCH_MIN = 0.6; // minimum team-name similarity (0–1)
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -120,18 +121,71 @@ function dayWindow(date) {
     };
 }
 
-const oddsFor = date => readObj(KEYS.oddsCache, {})[date] || null;
+// ── Kept odds: per league, all its upcoming games ──
+const inWindow = (ev, { from, to }) => ev.start >= from && ev.start <= to;
+const notPlayed = now => ev => !ev.start || Date.parse(ev.start) > now - PLAYED_AFTER;
 
-// One request per league key; skips leagues already fetched for this date unless forced.
+// Odds saved per date before 2.9.0 are merged into the per-league store once.
+function migrateDateCache(kept) {
+    const old = readObj(KEYS.oddsCache, null);
+    if (!old || !Object.keys(old).length) return kept;
+    for (const [date, leaguesOfDay] of Object.entries(old)) {
+        for (const [key, lg] of Object.entries(leaguesOfDay || {})) {
+            const cur = kept[key] || { at: 0, events: [], dates: [] };
+            const byId = new Map(cur.events.map(e => [e.id || `${e.home}|${e.away}|${e.start}`, e]));
+            (lg.events || []).forEach(e => byId.set(e.id || `${e.home}|${e.away}|${e.start}`, e));
+            kept[key] = { at: Math.max(cur.at, lg.at || 0), events: [...byId.values()], dates: [...new Set([...cur.dates, date])] };
+        }
+    }
+    write(KEYS.oddsLeagues, kept);
+    write(KEYS.oddsCache, {});
+    return kept;
+}
+
+// The store with played games (and past asked-for dates) dropped.
+function store(now = Date.now()) {
+    const raw = migrateDateCache({ ...readObj(KEYS.oddsLeagues, {}) });
+    const today = new Date(now - PLAYED_AFTER).toISOString().slice(0, 10);
+    const out = {};
+    for (const [key, lg] of Object.entries(raw)) {
+        if (!lg) continue;
+        const events = (lg.events || []).filter(notPlayed(now));
+        const dates = (lg.dates || []).filter(d => d >= today);
+        if (events.length || dates.length) out[key] = { at: lg.at || 0, events, dates };
+    }
+    return out;
+}
+const league = key => store()[key] || null;
+
+// A league is held for a page date when its kept games include that date, or it was already bought
+// for that date (so a league the bookmakers don't price that day isn't bought again and again).
+function isHeld(key, date) {
+    const lg = league(key);
+    if (!lg) return false;
+    const win = dayWindow(date);
+    return lg.dates.includes(date) || lg.events.some(e => inWindow(e, win));
+}
+
+// Kept odds for a page date: { "<league key>": { at, events of that day } } (leagues held for it only).
+function oddsFor(date) {
+    const all = store();
+    const win = dayWindow(date);
+    const out = {};
+    for (const [key, lg] of Object.entries(all)) {
+        const events = lg.events.filter(e => inWindow(e, win));
+        if (events.length || lg.dates.includes(date)) out[key] = { at: lg.at, events };
+    }
+    return Object.keys(out).length ? out : null;
+}
+
+// Buys the given leagues for a page date: one request each, skipping leagues already held unless forced.
 /** @param {string} date @param {string[]} keys
  *  @param {{ force?: boolean, onProgress?: (i: number, n: number, name: string) => void }} [opts] */
 async function fetchOdds(date, keys, { force = false, onProgress = undefined } = {}) {
     const mk = markets();
     if (!mk.length) throw new Error('Select at least one market in ⚙️ settings');
     const s = settings();
-    const have = oddsFor(date) || {};
-    const todo = [...new Set(keys)].filter(k => force || !have[k]);
-    const { from, to } = dayWindow(date);
+    const todo = [...new Set(keys)].filter(k => force || !isHeld(k, date));
     const results = {};
     const errors = [];
     for (let i = 0; i < todo.length; i++) {
@@ -139,13 +193,12 @@ async function fetchOdds(date, keys, { force = false, onProgress = undefined } =
         const lg = leagueByKey(key);
         if (onProgress) onProgress(i + 1, todo.length, lg ? lg.name : key);
         try {
+            // No date window: the whole league's upcoming games for the same price.
             const events = await get(`/v4/sports/${key}/odds`, {
                 regions: s.region,
                 markets: mk.join(','),
                 oddsFormat: 'decimal',
                 dateFormat: 'iso',
-                commenceTimeFrom: from,
-                commenceTimeTo: to,
             });
             results[key] = { at: Date.now(), events: (events || []).map(summarize) };
         } catch (err) {
@@ -154,14 +207,12 @@ async function fetchOdds(date, keys, { force = false, onProgress = undefined } =
         }
         await sleep(250);
     }
-    const map = readObj(KEYS.oddsCache, {});
-    map[date] = { ...(map[date] || {}), ...results };
-    Object.keys(map)
-        .sort()
-        .reverse()
-        .slice(KEEP_DATES)
-        .forEach(d => delete map[d]);
-    write(KEYS.oddsCache, map);
+    const kept = store();
+    for (const [key, r] of Object.entries(results)) {
+        const dates = new Set([...((kept[key] && kept[key].dates) || []), date]);
+        kept[key] = { at: r.at, events: r.events, dates: [...dates] };
+    }
+    write(KEYS.oddsLeagues, kept);
     return { fetched: Object.keys(results).length, skipped: keys.length - todo.length, errors };
 }
 
@@ -170,6 +221,7 @@ function matchFixture(date, leagueKey, homeNames, awayNames) {
     const day = oddsFor(date);
     const lg = day && day[leagueKey];
     if (!lg) return null;
+    // Only that day's games: the same teams may meet again weeks later (two-legged ties).
     let top = null;
     for (const ev of lg.events || []) {
         const straight = Math.min(bestSimilarity(homeNames, ev.home), bestSimilarity(awayNames, ev.away));
@@ -180,7 +232,7 @@ function matchFixture(date, leagueKey, homeNames, awayNames) {
     if (!top) return null;
     const { ev, swapped } = top;
     const h2h = ev.h2h && (swapped ? { home: ev.h2h.away, draw: ev.h2h.draw, away: ev.h2h.home } : ev.h2h);
-    const league = leagueByKey(leagueKey);
+    const lgInfo = leagueByKey(leagueKey);
     // Odds saved before double chance existed: work it out from the average 1X2 prices.
     let dc = ev.dc || null;
     if (!dc && ev.h2h && ev.h2h.home && ev.h2h.draw && ev.h2h.away) {
@@ -188,7 +240,7 @@ function matchFixture(date, leagueKey, homeNames, awayNames) {
         dc = { homeDraw: v(ev.h2h.home, ev.h2h.draw), homeAway: v(ev.h2h.home, ev.h2h.away), drawAway: v(ev.h2h.draw, ev.h2h.away) };
     }
     if (dc && swapped) dc = { homeDraw: dc.drawAway, homeAway: dc.homeAway, drawAway: dc.homeDraw };
-    return { league: league ? league.name : leagueKey, books: ev.books, h2h, dc, at: lg.at };
+    return { league: lgInfo ? lgInfo.name : leagueKey, books: ev.books, h2h, dc, at: lg.at };
 }
 
 export const Odds = {
@@ -205,5 +257,7 @@ export const Odds = {
     credits,
     fetchOdds,
     oddsFor,
+    isHeld,
+    league,
     matchFixture,
 };

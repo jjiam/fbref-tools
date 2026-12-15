@@ -18,6 +18,14 @@ Bump `version` in `package.json` for every release; the build copies it into the
 
 Your API key is entered in the 📋 watchlist → ⚙️ settings. It is stored in Violentmonkey only, never in this repository.
 
+## Odds
+
+Odds are bought per league: one request to The Odds API (1 credit; free when the league has no games) brings
+all of that league's upcoming games. They are kept until each game is played, so the next days' pages reuse
+them: **Fetch odds (n cr)** only counts leagues not held yet for the page's date. Nothing is fetched again by
+itself; **↻** on a competition's heading buys that league again, and **Refresh all** buys every enabled league
+on the page again.
+
 ## Women's competitions
 
 FBref's daily page heads some women's competitions with the plain name (the Women's Champions League is just
@@ -158,6 +166,7 @@ src/
 test/
   unit.test.js          pure functions (no browser)
   daily.test.js         stars, watchlist, odds, picks, settings
+  odds-keep.test.js     odds kept per league until played, reused across days, ↻ per league
   matchup.test.js       DD panel, power dates, ⚡ round trip, page routing
   backup.test.js        Export / Import
   worldfootball.test.js day list, head-to-head capture, the full round trip, the merge
@@ -191,7 +200,8 @@ Locally, `CHROME_PATH` can point at an installed Chrome; otherwise Playwright's 
 | `fbref_watchlist_registry` | saved matches |
 | `fbref_power_dates` | matchup pages with a power date (7 days) |
 | `fbref_odds_settings` | odds options, API key, leagues |
-| `fbref_odds_cache` | fetched odds (last 4 dates) |
+| `fbref_odds_leagues` | fetched odds per league, kept until each game is played |
+| `fbref_odds_cache` | fetched odds per date (before 2.9.0; moved into `fbref_odds_leagues`) |
 | `fbref_odds_credits` | credits left, from the last request |
 | `fbref_odds_picks` | selected odd per match (30 days) |
 | `fbref_wf_days` | worldfootball day lists (last 7 days) |

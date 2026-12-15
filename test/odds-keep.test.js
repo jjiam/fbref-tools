@@ -1,0 +1,119 @@
+// 2.9.0: a league's odds are bought once, kept until its games are played, and reused on other days.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { launch, fbrefContext, open, gmSet, gmGet, event } from './helpers/browser.js';
+import { LEAGUES } from '../src/services/odds-leagues.js';
+
+function gmMemory() {
+    const store = new Map();
+    globalThis.GM_getValue = (k, d) => (store.has(k) ? structuredClone(store.get(k)) : d);
+    globalThis.GM_setValue = (k, v) => store.set(k, structuredClone(v));
+    return store;
+}
+const iso = ms => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+const localDate = ms => {
+    const d = new Date(ms);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+test('kept odds: played games are dropped; a league is held for days it has games or was bought for', async () => {
+    gmMemory();
+    const { KEYS } = await import('../src/core/storage.js');
+    const { Odds } = await import('../src/services/odds.js');
+    const now = Date.now();
+    const ev = (home, start) => ({ id: home, home, away: 'X', start: iso(start), books: 3 });
+    GM_setValue(KEYS.oddsLeagues, {
+        soccer_epl: { at: now - 864e5, events: [ev('Played', now - 10 * 3600e3), ev('Ahead', now + 48 * 3600e3)], dates: [] },
+    });
+    assert.deepEqual(
+        Odds.league('soccer_epl').events.map(e => e.home),
+        ['Ahead'],
+    );
+    assert.equal(Odds.isHeld('soccer_epl', localDate(now + 48 * 3600e3)), true, 'a day with kept games');
+    assert.equal(Odds.isHeld('soccer_epl', localDate(now + 10 * 864e5)), false, 'a day beyond what was bought');
+
+    // Odds kept per date before 2.9.0 are moved into the per-league store.
+    const day = localDate(now + 72 * 3600e3);
+    GM_setValue(KEYS.oddsCache, { [day]: { soccer_spl: { at: 5, events: [ev('Celtic', now + 72 * 3600e3)] } } });
+    assert.deepEqual(Odds.league('soccer_spl').dates, [day]);
+    assert.equal(Odds.league('soccer_spl').events[0].home, 'Celtic');
+    assert.deepEqual(GM_getValue(KEYS.oddsCache), {});
+});
+
+const PAGES = { '/en/matches/2026-12-13': 'daily-2026-12-13.html', '/en/matches/2026-12-16': 'daily-2026-12-16.html' };
+const J1 = 'soccer_japan_j_league';
+const API = {
+    [J1]: [
+        event('Sanfrecce Hiroshima', 'Kashima Antlers', 0, '2026-12-13T04:00:00Z'),
+        event('Gamba Osaka', 'Kashiwa Reysol', 1, '2026-12-16T10:00:00Z'),
+        event('Kashima Antlers', 'Machida Zelvia', 2, '2026-12-16T10:00:00Z'),
+    ],
+};
+// Only J1 League enabled, so the requests are easy to count.
+const onlyJ1 = page =>
+    gmSet(page, 'fbref_odds_settings', { apiKey: 'test-key', allLeagues: false, disabled: LEAGUES.map(l => l.key).filter(k => k !== J1) });
+const j1Odds = (page, i) =>
+    page.$$eval(
+        '#sched_2026-2027_25 tbody tr',
+        (rows, n) => [...rows[n].querySelectorAll('td.fd-odds-col')].map(c => c.getAttribute('data-v')),
+        i,
+    );
+
+let browser;
+before(async () => {
+    browser = await launch();
+});
+after(async () => {
+    await browser.close();
+});
+
+test('one request covers every day: Wednesday reuses Sunday’s J1 purchase; ↻ re-buys only that league', async () => {
+    const ctx = await fbrefContext(browser, PAGES, { now: '2026-12-12T20:00:00' });
+    const sun = await open(ctx, 'https://fbref.com/en/matches/2026-12-13', { api: API, before: onlyJ1 });
+    await sun.page.click('#fd-watchlist-trigger');
+    const fetchBtn = sun.page.locator('.fd-odds-strip button').first();
+    assert.equal(await fetchBtn.textContent(), 'Fetch odds (1 cr)');
+    await fetchBtn.click();
+    await sun.page.waitForFunction(() => /\(0 cr\)/.test(document.querySelector('.fd-odds-strip button')?.textContent || ''));
+    const reqs = await sun.page.evaluate(() => window.__reqs);
+    assert.equal(reqs.length, 1);
+    assert.equal(reqs[0].path, `/v4/sports/${J1}/odds`);
+    assert.equal(reqs[0].params.commenceTimeFrom, undefined, 'no date window: the whole league');
+    assert.equal((await j1Odds(sun.page, 0)).filter(Boolean).length, 6, 'Sanf. Hiroshima v Kashima Antlers');
+    const kept = await gmGet(sun.page, 'fbref_odds_leagues');
+    assert.equal(kept[J1].events.length, 3);
+
+    // Wednesday: nothing to buy; the odds are already there.
+    const wed = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', { api: API, before: () => {} });
+    await wed.page.click('#fd-watchlist-trigger');
+    assert.equal(await wed.page.locator('.fd-odds-strip button').first().textContent(), 'Fetch odds (0 cr)');
+    assert.equal((await j1Odds(wed.page, 0)).filter(Boolean).length, 6, 'Gamba Osaka v Kashiwa Reysol');
+    assert.equal((await wed.page.evaluate(() => window.__reqs)).length, 0);
+
+    // ↻ on the J1 heading buys J1 again, and nothing else.
+    const refresh = wed.page.locator('#all_sched_2026-2027_25 .section_heading h2 .fd-league-refresh');
+    assert.match(await refresh.getAttribute('title'), /J1 League: odds fetched .* ago\. ↻ buys them again \(1 credit\)/);
+    assert.equal(await wed.page.locator('.fd-league-refresh').count(), 1, 'only held leagues get ↻');
+    await refresh.click();
+    await wed.page.waitForFunction(() => window.__reqs.length === 1);
+    assert.equal((await wed.page.evaluate(() => window.__reqs))[0].path, `/v4/sports/${J1}/odds`);
+    assert.deepEqual([...sun.errors, ...wed.errors], []);
+    await ctx.close();
+});
+
+test('played games drop out: after Sunday, a Sunday-only purchase no longer counts for Wednesday', async () => {
+    const ctx = await fbrefContext(browser, PAGES, { now: '2026-12-15T12:00:00' });
+    const sunday = { [J1]: { at: Date.parse('2026-12-12T20:00:00Z'), events: [], dates: ['2026-12-13'] } };
+    const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', {
+        api: API,
+        before: async p => {
+            await onlyJ1(p);
+            await gmSet(p, 'fbref_odds_leagues', sunday);
+        },
+    });
+    await page.click('#fd-watchlist-trigger');
+    assert.equal(await page.locator('.fd-odds-strip button').first().textContent(), 'Fetch odds (1 cr)');
+    assert.equal(await page.locator('.fd-league-refresh').count(), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});

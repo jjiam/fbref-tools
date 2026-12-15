@@ -95,7 +95,7 @@ export function oddsSection({ rerender, applyOdds }) {
         el(
             'p',
             { class: 'fd-hint' },
-            `Cost: ${Odds.costPerLeague()} credit(s) per league request. Odds are kept for the day, so "Fetch odds" only asks for leagues not fetched yet.`,
+            `Cost: ${Odds.costPerLeague()} credit(s) per league request (free when a league has no games). One request brings all of a league's upcoming games, kept until they are played, so other days reuse it. ↻ on a competition heading buys that league again.`,
         ),
 
         el('h4', {}, 'Leagues to fetch'),

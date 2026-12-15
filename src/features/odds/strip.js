@@ -18,8 +18,8 @@ export function oddsStrip({ pageDate, state, runFetch }) {
     const all = pageLeagues();
     const covered = all.filter(p => p.league && p.games);
     const targets = oddsTargets();
-    const have = Odds.oddsFor(pageDate) || {};
-    const missing = targets.filter(t => !have[t.key]);
+    const held = new Set(targets.filter(t => Odds.isHeld(t.key, pageDate)).map(t => t.key));
+    const missing = targets.filter(t => !held.has(t.key));
     const cost = missing.length * Odds.costPerLeague();
     const games = targets.reduce((n, t) => n + t.games, 0);
     const past = isPastDate(pageDate);
@@ -31,7 +31,7 @@ export function oddsStrip({ pageDate, state, runFetch }) {
             (past ? ' · past date, nothing to fetch' : '');
     const tip = [
         'Enabled leagues with games:',
-        ...targets.map(t => `  ${t.name}: ${t.games}${have[t.key] ? ' ✓' : ''}`),
+        ...targets.map(t => `  ${t.name}: ${t.games}${held.has(t.key) ? ' ✓ kept' : ''}`),
         '',
         'No odds coverage:',
         ...all.filter(p => !p.league).map(p => `  ${p.name}`),
@@ -47,7 +47,9 @@ export function oddsStrip({ pageDate, state, runFetch }) {
                 class: 'fd-small-btn fd-solid',
                 type: 'button',
                 disabled: !!busy || past || !missing.length,
-                title: `One request per league not fetched yet · ${Odds.costPerLeague()} credit(s) each`,
+                title:
+                    `One request per league not held yet · ${Odds.costPerLeague()} credit(s) each, free when a league has no games. ` +
+                    'Odds are kept until the games are played, so other days reuse them.',
                 on: { click: () => runFetch(false, false) },
             },
             `Fetch odds (${cost} cr)`,

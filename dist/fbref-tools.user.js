@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.8.0
+// @version      2.9.0
 // @description  FBref daily pages: match watchlist with odds and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -39,7 +39,9 @@
     oddsSettings: "fbref_odds_settings",
     // { enabled, autoFetch, apiKey, region, disabled, allLeagues }
     oddsCache: "fbref_odds_cache",
-    // { "YYYY-MM-DD": { "<league key>": { at, events } } }
+    // before 2.9.0: { "YYYY-MM-DD": { "<league key>": { at, events } } } (moved into oddsLeagues)
+    oddsLeagues: "fbref_odds_leagues",
+    // { "<league key>": { at, events, dates: ["YYYY-MM-DD" asked for] } }
     oddsCredits: "fbref_odds_credits",
     // { remaining, used, at }
     picks: "fbref_odds_picks",
@@ -446,7 +448,7 @@
 
   // src/services/odds.js
   var API = "https://api.the-odds-api.com";
-  var KEEP_DATES = 4;
+  var PLAYED_AFTER = 3 * 36e5;
   var MATCH_MIN = 0.6;
   var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   function settings() {
@@ -544,14 +546,57 @@
       to: iso(new Date(y, m - 1, d + 1).getTime() + 3 * 36e5)
     };
   }
-  var oddsFor = (date) => readObj(KEYS.oddsCache, {})[date] || null;
+  var inWindow = (ev, { from, to }) => ev.start >= from && ev.start <= to;
+  var notPlayed = (now) => (ev) => !ev.start || Date.parse(ev.start) > now - PLAYED_AFTER;
+  function migrateDateCache(kept) {
+    const old = readObj(KEYS.oddsCache, null);
+    if (!old || !Object.keys(old).length) return kept;
+    for (const [date, leaguesOfDay] of Object.entries(old)) {
+      for (const [key, lg] of Object.entries(leaguesOfDay || {})) {
+        const cur = kept[key] || { at: 0, events: [], dates: [] };
+        const byId = new Map(cur.events.map((e) => [e.id || `${e.home}|${e.away}|${e.start}`, e]));
+        (lg.events || []).forEach((e) => byId.set(e.id || `${e.home}|${e.away}|${e.start}`, e));
+        kept[key] = { at: Math.max(cur.at, lg.at || 0), events: [...byId.values()], dates: [.../* @__PURE__ */ new Set([...cur.dates, date])] };
+      }
+    }
+    write(KEYS.oddsLeagues, kept);
+    write(KEYS.oddsCache, {});
+    return kept;
+  }
+  function store(now = Date.now()) {
+    const raw = migrateDateCache({ ...readObj(KEYS.oddsLeagues, {}) });
+    const today = new Date(now - PLAYED_AFTER).toISOString().slice(0, 10);
+    const out = {};
+    for (const [key, lg] of Object.entries(raw)) {
+      if (!lg) continue;
+      const events = (lg.events || []).filter(notPlayed(now));
+      const dates = (lg.dates || []).filter((d) => d >= today);
+      if (events.length || dates.length) out[key] = { at: lg.at || 0, events, dates };
+    }
+    return out;
+  }
+  var league = (key) => store()[key] || null;
+  function isHeld(key, date) {
+    const lg = league(key);
+    if (!lg) return false;
+    const win = dayWindow(date);
+    return lg.dates.includes(date) || lg.events.some((e) => inWindow(e, win));
+  }
+  function oddsFor(date) {
+    const all = store();
+    const win = dayWindow(date);
+    const out = {};
+    for (const [key, lg] of Object.entries(all)) {
+      const events = lg.events.filter((e) => inWindow(e, win));
+      if (events.length || lg.dates.includes(date)) out[key] = { at: lg.at, events };
+    }
+    return Object.keys(out).length ? out : null;
+  }
   async function fetchOdds(date, keys, { force = false, onProgress = void 0 } = {}) {
     const mk = markets();
     if (!mk.length) throw new Error("Select at least one market in ⚙️ settings");
     const s = settings();
-    const have = oddsFor(date) || {};
-    const todo = [...new Set(keys)].filter((k) => force || !have[k]);
-    const { from, to } = dayWindow(date);
+    const todo = [...new Set(keys)].filter((k) => force || !isHeld(k, date));
     const results = {};
     const errors = [];
     for (let i = 0; i < todo.length; i++) {
@@ -563,9 +608,7 @@
           regions: s.region,
           markets: mk.join(","),
           oddsFormat: "decimal",
-          dateFormat: "iso",
-          commenceTimeFrom: from,
-          commenceTimeTo: to
+          dateFormat: "iso"
         });
         results[key] = { at: Date.now(), events: (events || []).map(summarize) };
       } catch (err) {
@@ -574,10 +617,12 @@
       }
       await sleep(250);
     }
-    const map = readObj(KEYS.oddsCache, {});
-    map[date] = { ...map[date] || {}, ...results };
-    Object.keys(map).sort().reverse().slice(KEEP_DATES).forEach((d) => delete map[d]);
-    write(KEYS.oddsCache, map);
+    const kept = store();
+    for (const [key, r] of Object.entries(results)) {
+      const dates = /* @__PURE__ */ new Set([...kept[key] && kept[key].dates || [], date]);
+      kept[key] = { at: r.at, events: r.events, dates: [...dates] };
+    }
+    write(KEYS.oddsLeagues, kept);
     return { fetched: Object.keys(results).length, skipped: keys.length - todo.length, errors };
   }
   function matchFixture(date, leagueKey, homeNames, awayNames) {
@@ -594,14 +639,14 @@
     if (!top) return null;
     const { ev, swapped } = top;
     const h2h = ev.h2h && (swapped ? { home: ev.h2h.away, draw: ev.h2h.draw, away: ev.h2h.home } : ev.h2h);
-    const league = leagueByKey(leagueKey);
+    const lgInfo = leagueByKey(leagueKey);
     let dc = ev.dc || null;
     if (!dc && ev.h2h && ev.h2h.home && ev.h2h.draw && ev.h2h.away) {
       const v = (x, y) => ({ avg: round2(dutch(x.avg, y.avg)), best: null, n: 0 });
       dc = { homeDraw: v(ev.h2h.home, ev.h2h.draw), homeAway: v(ev.h2h.home, ev.h2h.away), drawAway: v(ev.h2h.draw, ev.h2h.away) };
     }
     if (dc && swapped) dc = { homeDraw: dc.drawAway, homeAway: dc.homeAway, drawAway: dc.homeDraw };
-    return { league: league ? league.name : leagueKey, books: ev.books, h2h, dc, at: lg.at };
+    return { league: lgInfo ? lgInfo.name : leagueKey, books: ev.books, h2h, dc, at: lg.at };
   }
   var Odds = {
     settings,
@@ -617,6 +662,8 @@
     credits,
     fetchOdds,
     oddsFor,
+    isHeld,
+    league,
     matchFixture
   };
 
@@ -1240,15 +1287,15 @@
     const all = pageLeagues();
     const covered = all.filter((p) => p.league && p.games);
     const targets = oddsTargets();
-    const have = Odds.oddsFor(pageDate) || {};
-    const missing = targets.filter((t) => !have[t.key]);
+    const held = new Set(targets.filter((t) => Odds.isHeld(t.key, pageDate)).map((t) => t.key));
+    const missing = targets.filter((t) => !held.has(t.key));
     const cost = missing.length * Odds.costPerLeague();
     const games = targets.reduce((n2, t) => n2 + t.games, 0);
     const past = isPastDate(pageDate);
     const text2 = busy || `⚽ ${pageDate}: ${covered.length} of ${all.length} competitions have odds coverage · ${targets.length} enabled (${games} game${games === 1 ? "" : "s"}) · odds for ${targets.length - missing.length}/${targets.length}` + (past ? " · past date, nothing to fetch" : "");
     const tip = [
       "Enabled leagues with games:",
-      ...targets.map((t) => `  ${t.name}: ${t.games}${have[t.key] ? " ✓" : ""}`),
+      ...targets.map((t) => `  ${t.name}: ${t.games}${held.has(t.key) ? " ✓ kept" : ""}`),
       "",
       "No odds coverage:",
       ...all.filter((p) => !p.league).map((p) => `  ${p.name}`)
@@ -1263,7 +1310,7 @@
           class: "fd-small-btn fd-solid",
           type: "button",
           disabled: !!busy || past || !missing.length,
-          title: `One request per league not fetched yet · ${Odds.costPerLeague()} credit(s) each`,
+          title: `One request per league not held yet · ${Odds.costPerLeague()} credit(s) each, free when a league has no games. Odds are kept until the games are played, so other days reuse them.`,
           on: { click: () => runFetch(false, false) }
         },
         `Fetch odds (${cost} cr)`
@@ -1379,7 +1426,7 @@
       el(
         "p",
         { class: "fd-hint" },
-        `Cost: ${Odds.costPerLeague()} credit(s) per league request. Odds are kept for the day, so "Fetch odds" only asks for leagues not fetched yet.`
+        `Cost: ${Odds.costPerLeague()} credit(s) per league request (free when a league has no games). One request brings all of a league's upcoming games, kept until they are played, so other days reuse it. ↻ on a competition heading buys that league again.`
       ),
       el("h4", {}, "Leagues to fetch"),
       el(
@@ -1875,6 +1922,48 @@ This replaces what is saved now.`
     );
   }
 
+  // src/features/odds/heading.js
+  var ago = (ms) => {
+    const m = Math.round((Date.now() - ms) / 6e4);
+    return m < 60 ? `${m} min` : m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`;
+  };
+  function renderHeadingRefresh({ pageDate, refresh, busy, past }) {
+    const s = Odds.settings();
+    scheduleTables().forEach((table2) => {
+      const wrap = document.getElementById(`all_${table2.id}`) || table2.closest(".table_wrapper");
+      const h2 = wrap && wrap.querySelector(".section_heading h2");
+      if (!h2) return;
+      const old = h2.querySelector(".fd-league-refresh");
+      const league2 = Odds.leagueForComp(compIdOf(table2));
+      const kept = league2 && s.enabled && s.apiKey && Odds.isHeld(league2.key, pageDate) ? Odds.league(league2.key) : null;
+      if (!kept || past) {
+        if (old) old.remove();
+        return;
+      }
+      const cost = Odds.costPerLeague();
+      const btn = el(
+        "button",
+        {
+          type: "button",
+          class: "fd-league-refresh",
+          disabled: !!busy,
+          title: `${league2.name}: odds fetched ${ago(kept.at)} ago. ↻ buys them again (${cost} credit${cost === 1 ? "" : "s"}).`,
+          style: "margin-left:8px;padding:0 7px;border:1px solid #9aa;border-radius:4px;background:#fff;cursor:pointer;font:12px/18px system-ui,sans-serif;vertical-align:middle;color:#234",
+          on: {
+            click: (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              refresh(league2.key);
+            }
+          }
+        },
+        "↻"
+      );
+      if (old) old.replaceWith(btn);
+      else h2.append(btn);
+    });
+  }
+
   // src/pages/daily.js
   var LOG2 = "[FBref Watchlist]";
   var DAILY_PAGES = /^\/en\/matches\/?(\d{4}-\d{2}-\d{2}\/?)?$/;
@@ -1962,12 +2051,13 @@ This replaces what is saved now.`
     }
     function applyOdds() {
       columns.render();
+      renderHeadingRefresh({ pageDate, busy: state.busy, past: isPastDate(pageDate), refresh: (key) => runFetch(false, true, [key]) });
       const infos = pageInfos();
       if (infos.length) reconcile(infos);
     }
-    async function runFetch(auto, force) {
+    async function runFetch(auto, force, keys = null) {
       if (state.busy || isPastDate(pageDate)) return;
-      const targets = oddsTargets();
+      const targets = keys ? keys.map((key) => ({ key })) : oddsTargets();
       if (!targets.length) return;
       state.lastErrors = [];
       try {
@@ -1979,6 +2069,8 @@ This replaces what is saved now.`
             onProgress: (i, n2, name) => {
               state.busy = `Fetching odds ${i}/${n2}: ${name}…`;
               panel.renderIfOpen();
+              renderHeadingRefresh({ pageDate, busy: state.busy, past: false, refresh: () => {
+              } });
             }
           }
         );
@@ -2008,14 +2100,14 @@ This replaces what is saved now.`
       scheduleTables().forEach((table2) => {
         const { comp, legacyComp } = compNames(table2);
         const compId = compIdOf(table2);
-        const league = Odds.leagueForComp(compId);
+        const league2 = Odds.leagueForComp(compId);
         const women = isWomenTable(table2, compId);
         if (women) markWomenHeading(table2);
         table2.querySelectorAll("tbody tr").forEach((row) => {
           if (row.querySelector(".fd-save-btn")) return;
           const info = readRow(row, { pageDate, comp, legacyComp, compId, women });
           if (!info) return;
-          info.leagueKey = league ? league.key : null;
+          info.leagueKey = league2 ? league2.key : null;
           const btn = el("button", {
             type: "button",
             class: "fd-save-btn",
@@ -4177,7 +4269,7 @@ This replaces what is saved now.`
   }
 
   // src/main.js
-  var VERSION = "2.8.0";
+  var VERSION = "2.9.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

@@ -13,6 +13,7 @@ import { createOddsColumns } from '../features/odds/columns.js';
 import { oddsStrip } from '../features/odds/strip.js';
 import { settingsView } from '../features/watchlist/settings-view.js';
 import { oddsTargets, oddsForInfo, isPastDate } from '../features/odds/targets.js';
+import { renderHeadingRefresh } from '../features/odds/heading.js';
 
 const LOG = '[FBref Watchlist]';
 
@@ -121,13 +122,15 @@ export function runDaily({ version }) {
     // Fills the odds columns and adds odds to saved watchlist entries.
     function applyOdds() {
         columns.render();
+        renderHeadingRefresh({ pageDate, busy: state.busy, past: isPastDate(pageDate), refresh: key => runFetch(false, true, [key]) });
         const infos = pageInfos();
         if (infos.length) reconcile(infos);
     }
 
-    async function runFetch(auto, force) {
+    // keys: only these leagues (↻ on a heading); otherwise every enabled league with games.
+    async function runFetch(auto, force, keys = null) {
         if (state.busy || isPastDate(pageDate)) return;
-        const targets = oddsTargets();
+        const targets = keys ? keys.map(key => ({ key })) : oddsTargets();
         if (!targets.length) return;
         state.lastErrors = [];
         try {
@@ -139,6 +142,7 @@ export function runDaily({ version }) {
                     onProgress: (i, n, name) => {
                         state.busy = `Fetching odds ${i}/${n}: ${name}…`;
                         panel.renderIfOpen();
+                        renderHeadingRefresh({ pageDate, busy: state.busy, past: false, refresh: () => {} });
                     },
                 },
             );

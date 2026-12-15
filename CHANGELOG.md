@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.9.0 — 2026-12-15
+
+Odds are bought once and kept until needed (roadmap R1–R4).
+
+- One request per league now brings **all** its upcoming games (no one-day window; same 1 credit, free when the
+  league has no games), and they are kept until each game is played. The next days' pages reuse them.
+- Nothing is fetched again by itself. **↻** on a competition's FBref heading buys that league again (its tooltip
+  says how old the odds are); **Refresh all** still re-buys every enabled league on the page.
+- **Fetch odds (n cr)** counts only leagues not held yet for the page's date. A league already bought for that
+  date isn't bought again even if the bookmakers list none of its games.
+- Odds stored per date by earlier versions are moved into the new per-league store (`fbref_odds_leagues`).
+
 ## 2.8.0 — 2026-12-15
 
 - Women's competitions are marked so they can't be mistaken for the men's: "(Women)" after the name and a
