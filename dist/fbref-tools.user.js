@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.10.0
+// @version      2.11.0
 // @description  FBref daily pages: match watchlist with odds and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -655,6 +655,7 @@
     saveSettings,
     leagues,
     leagueForComp,
+    leagueByKey,
     isEnabled,
     isException,
     isTicked,
@@ -1207,7 +1208,7 @@
   }
   var isPastDate = (date) => date < todayISO();
   function oddsForInfo(info) {
-    if (!info || !info.leagueKey || !Odds.settings().enabled) return null;
+    if (!info || !info.leagueKey || !Odds.settings().enabled || Odds.isException(info.leagueKey)) return null;
     try {
       return Odds.matchFixture(info.record.date, info.leagueKey, info.homeNames, info.awayNames);
     } catch (err) {
@@ -2000,6 +2001,76 @@ This replaces what is saved now.`
     );
   }
 
+  // src/features/odds/enable-dialog.js
+  var BTN = "padding:6px 14px;border-radius:6px;font:bold 13px system-ui,sans-serif;cursor:pointer;";
+  function askEnableLeague({ league: league2, keptAgo, cost, canFetch, womenOff }) {
+    return new Promise((resolve) => {
+      const done = (yes2) => {
+        document.removeEventListener("keydown", onKey, true);
+        overlay.remove();
+        resolve(yes2);
+      };
+      const onKey = (e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          done(false);
+        }
+      };
+      const what = keptAgo ? `Its odds are already kept (fetched ${keptAgo} ago) and will fill the table. No credits.` : canFetch ? `Its odds will be fetched: ${cost} credit${cost === 1 ? "" : "s"} (free if it has no games).` : "No odds are kept for it yet. Add your The Odds API key in ⚙️ to fetch them.";
+      const yes = el(
+        "button",
+        {
+          type: "button",
+          class: "fd-enable-yes",
+          style: `${BTN}border:1px solid #1d6b40;background:#1d6b40;color:#fff`,
+          on: { click: () => done(true) }
+        },
+        "Enable"
+      );
+      const box2 = el(
+        "div",
+        {
+          class: "fd-enable-dialog",
+          role: "dialog",
+          "aria-modal": "true",
+          style: "max-width:380px;margin:18vh auto 0;padding:18px 20px;border-radius:10px;background:#fff;color:#1a1a1a;box-shadow:0 10px 40px rgba(0,0,0,.35);font:14px/1.45 system-ui,sans-serif"
+        },
+        el("h3", { style: "margin:0 0 8px;font-size:16px" }, `Enable ${league2.name}?`, league2.women ? womenBadge() : null),
+        el("p", { style: "margin:0 0 6px" }, `${league2.name} is one of your exceptions, so its odds aren't fetched or shown.`),
+        el("p", { style: "margin:0 0 6px" }, what),
+        womenOff ? el("p", { style: "margin:0 0 6px" }, "This also turns on Include women's competitions.") : null,
+        el("p", { style: "margin:0 0 14px;color:#555;font-size:12px" }, "The game stays in your watchlist either way."),
+        el(
+          "div",
+          { style: "display:flex;gap:8px;justify-content:flex-end" },
+          el(
+            "button",
+            {
+              type: "button",
+              class: "fd-enable-no",
+              style: `${BTN}border:1px solid #9aa;background:#fff;color:#234`,
+              on: { click: () => done(false) }
+            },
+            "Not now"
+          ),
+          yes
+        )
+      );
+      const overlay = el(
+        "div",
+        {
+          class: "fd-enable-overlay",
+          style: "position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.35)",
+          on: { click: (e) => e.target === overlay && done(false) }
+        },
+        box2
+      );
+      document.addEventListener("keydown", onKey, true);
+      document.body.append(overlay);
+      yes.focus();
+    });
+  }
+
   // src/pages/daily.js
   var LOG2 = "[FBref Watchlist]";
   var DAILY_PAGES = /^\/en\/matches\/?(\d{4}-\d{2}-\d{2}\/?)?$/;
@@ -2128,8 +2199,10 @@ This replaces what is saved now.`
     function toggle(btn) {
       const info = btnInfo.get(btn);
       if (!info) return;
+      let added = false;
       update((list) => {
         if (list.some((m) => m.id === info.id)) return list.filter((m) => m.id !== info.id);
+        added = true;
         const entry = { id: info.id, ...info.record, savedAt: Date.now() };
         const power = powerFor(info);
         if (power) entry.power = power;
@@ -2137,6 +2210,25 @@ This replaces what is saved now.`
         if (odds) entry.odds = odds;
         return [...list, entry];
       });
+      if (added) oddsOnStar(info);
+    }
+    async function oddsOnStar(info) {
+      const s = Odds.settings();
+      const key = info.leagueKey;
+      if (!key || !s.enabled || !Odds.isException(key)) return;
+      const league2 = Odds.leagueByKey(key);
+      if (!league2) return;
+      const canFetch = !!s.apiKey && !isPastDate(pageDate);
+      const held = Odds.isHeld(key, pageDate);
+      const kept = held ? Odds.league(key) : null;
+      const womenOff = !!league2.women && !s.includeWomen;
+      const yes = await askEnableLeague({ league: league2, keptAgo: kept ? ago(kept.at) : null, cost: Odds.costPerLeague(), canFetch, womenOff });
+      if (!yes) return;
+      Odds.setEnabled(key, true);
+      if (womenOff) Odds.saveSettings({ includeWomen: true });
+      panel.renderIfOpen();
+      if (!held && canFetch) await runFetch(false, false, [key]);
+      else applyOdds();
     }
     function scan() {
       const fresh = [];
@@ -4312,7 +4404,7 @@ This replaces what is saved now.`
   }
 
   // src/main.js
-  var VERSION = "2.10.0";
+  var VERSION = "2.11.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

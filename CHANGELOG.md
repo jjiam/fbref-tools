@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.11.0 — 2026-12-16
+
+The ☆ and exceptions (roadmap R8–R9).
+
+- Starring a game in an **exception** league opens **Enable <league>?**. **Enable** takes the league off the
+  exceptions; odds kept from before it became an exception fill the table at no cost (↻ gets fresh ones),
+  otherwise its odds are bought. **Not now** leaves it an exception. The game is saved either way. For a women's
+  league while women's competitions are off, Enable turns them on.
+- Exception leagues show no odds in the watchlist either, as in the table (kept odds return when enabled).
+
 ## 2.10.0 — 2026-12-15
 
 "All leagues on the page" and exceptions (roadmap R5–R7).

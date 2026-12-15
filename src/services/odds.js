@@ -250,6 +250,7 @@ export const Odds = {
     saveSettings,
     leagues,
     leagueForComp,
+    leagueByKey,
     isEnabled,
     isException,
     isTicked,

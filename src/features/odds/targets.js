@@ -24,8 +24,9 @@ export function oddsTargets(pageDate) {
 export const isPastDate = date => date < todayISO();
 
 // Odds fetched for one row's fixture (its league, matched by team names), if any.
+// Kept odds for a row; none for an exception league (they come back when it is enabled again).
 export function oddsForInfo(info) {
-    if (!info || !info.leagueKey || !Odds.settings().enabled) return null;
+    if (!info || !info.leagueKey || !Odds.settings().enabled || Odds.isException(info.leagueKey)) return null;
     try {
         return Odds.matchFixture(info.record.date, info.leagueKey, info.homeNames, info.awayNames);
     } catch (err) {

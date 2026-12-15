@@ -32,7 +32,11 @@ itself; **↻** on a competition's heading buys that league again, and **Refresh
   Off: nothing is bought in bulk; each competition heading gets **Odds · 1 cr** to buy that league (it turns into ↻).
 - **Exceptions**: unticked leagues are never fetched, whichever way the switch is set, and get no heading button.
   **Clear exceptions** / **Make all exceptions** set them all at once. With **Include women's competitions** off,
-  women's leagues count as exceptions.
+  women's leagues count as exceptions. Odds kept from before a league became an exception stay stored but hidden.
+
+**☆ in an exception league** (other leagues' odds come by the page rule above, not by stars) asks **Enable <league>?**: **Enable** takes it off the
+exceptions, then fills the table from odds already kept (free) or buys them; **Not now** leaves it an exception.
+The game is saved either way.
 
 ## Women's competitions
 
@@ -175,6 +179,7 @@ test/
   unit.test.js          pure functions (no browser)
   daily.test.js         stars, watchlist, odds, picks, settings
   odds-keep.test.js     odds kept per league until played, reused across days, ↻ per league
+  star-odds.test.js     ☆ buys a league's odds; "Enable <league>?" popup for exceptions
   matchup.test.js       DD panel, power dates, ⚡ round trip, page routing
   backup.test.js        Export / Import
   worldfootball.test.js day list, head-to-head capture, the full round trip, the merge

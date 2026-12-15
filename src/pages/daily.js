@@ -13,7 +13,8 @@ import { createOddsColumns } from '../features/odds/columns.js';
 import { oddsStrip } from '../features/odds/strip.js';
 import { settingsView } from '../features/watchlist/settings-view.js';
 import { oddsTargets, oddsForInfo, isPastDate } from '../features/odds/targets.js';
-import { renderHeadingRefresh } from '../features/odds/heading.js';
+import { renderHeadingRefresh, ago } from '../features/odds/heading.js';
+import { askEnableLeague } from '../features/odds/enable-dialog.js';
 
 const LOG = '[FBref Watchlist]';
 
@@ -164,8 +165,10 @@ export function runDaily({ version }) {
     function toggle(btn) {
         const info = btnInfo.get(btn);
         if (!info) return;
+        let added = false;
         update(list => {
             if (list.some(m => m.id === info.id)) return list.filter(m => m.id !== info.id);
+            added = true;
             const entry = { id: info.id, ...info.record, savedAt: Date.now() };
             const power = powerFor(info);
             if (power) entry.power = power;
@@ -173,6 +176,29 @@ export function runDaily({ version }) {
             if (odds) entry.odds = odds;
             return [...list, entry];
         });
+        if (added) oddsOnStar(info);
+    }
+
+    // A star in an exception league asks "Enable <league>?". Yes: taken off the exceptions; odds kept from before
+    // fill the table, otherwise its odds are bought. Other leagues need nothing here: their odds come by the page
+    // rule ("All leagues on the page" / Fetch odds), not by stars.
+    async function oddsOnStar(info) {
+        const s = Odds.settings();
+        const key = info.leagueKey;
+        if (!key || !s.enabled || !Odds.isException(key)) return;
+        const league = Odds.leagueByKey(key);
+        if (!league) return;
+        const canFetch = !!s.apiKey && !isPastDate(pageDate);
+        const held = Odds.isHeld(key, pageDate);
+        const kept = held ? Odds.league(key) : null;
+        const womenOff = !!league.women && !s.includeWomen;
+        const yes = await askEnableLeague({ league, keptAgo: kept ? ago(kept.at) : null, cost: Odds.costPerLeague(), canFetch, womenOff });
+        if (!yes) return;
+        Odds.setEnabled(key, true);
+        if (womenOff) Odds.saveSettings({ includeWomen: true });
+        panel.renderIfOpen();
+        if (!held && canFetch) await runFetch(false, false, [key]);
+        else applyOdds();
     }
 
     // Adds a ☆ to every fixture row that doesn't have one yet.

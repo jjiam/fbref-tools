@@ -6,7 +6,7 @@ import { el } from '../../core/dom.js';
 import { Odds } from '../../services/odds.js';
 import { scheduleTables, compIdOf } from '../../fbref/daily-page.js';
 
-const ago = ms => {
+export const ago = ms => {
     const m = Math.round((Date.now() - ms) / 60000);
     return m < 60 ? `${m} min` : m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`;
 };
