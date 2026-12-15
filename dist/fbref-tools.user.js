@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.7.0
+// @version      2.7.1
 // @description  FBref daily pages: match watchlist with odds and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -3622,11 +3622,10 @@ This replaces what is saved now.`
           (c) => box(
             `Sripati Table of Significators — ${c.label} (${c.desc})`,
             table(
-              ["House", "Designate", "Midpoint", "Planets", "Ruler"],
+              ["House", "Designate", "Planets", "Ruler"],
               c.rows.map((r) => [
                 n(String(r.house)),
                 r.designate,
-                { text: r.midpoint, cls: "fa-nowrap" },
                 r.planets.length ? r.planets.map((p) => p.text).join("; ") : "—",
                 rulerCell(r)
               ])
@@ -3639,7 +3638,7 @@ This replaces what is saved now.`
       el(
         "details",
         { class: "fa-details" },
-        el("summary", {}, "House frames"),
+        el("summary", {}, "Positions"),
         ...sr.map(
           (c) => el(
             "div",
@@ -4081,7 +4080,7 @@ This replaces what is saved now.`
   }
 
   // src/main.js
-  var VERSION = "2.7.0";
+  var VERSION = "2.7.1";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

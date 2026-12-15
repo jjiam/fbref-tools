@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.1 — 2026-12-15
+
+- Sripati tables: Midpoint column removed (the midpoints are in the folded section below), and that section is renamed
+  "Positions", as on the whole-sign board.
+
 ## 2.7.0 — 2026-12-15
 
 - Astro: **Sripati →** button on the whole-sign board opens Sripati Tables of Significators for T and T60. Houses are

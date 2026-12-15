@@ -1,6 +1,6 @@
 // The Astro boards for T (kick-off) and T60 (kick-off + 60 minutes):
 //   page 2: whole-sign Tables of Significators + Significator Aspects, positions folded below;
-//   page 3: Sripati Tables of Significators + Significator Aspects, house frames folded below.
+//   page 3: Sripati Tables of Significators + Significator Aspects, positions (house frames) folded below.
 import { el } from '../../core/dom.js';
 import { utcClock, utcStamp } from '../../core/time.js';
 import { signOf, houseFromCusps } from '../../core/zodiac.js';
@@ -205,11 +205,10 @@ export function showSripatiBoard(page, { game, charts, back }) {
                 box(
                     `Sripati Table of Significators — ${c.label} (${c.desc})`,
                     table(
-                        ['House', 'Designate', 'Midpoint', 'Planets', 'Ruler'],
+                        ['House', 'Designate', 'Planets', 'Ruler'],
                         c.rows.map(r => [
                             n(String(r.house)),
                             r.designate,
-                            { text: r.midpoint, cls: 'fa-nowrap' },
                             r.planets.length ? r.planets.map(p => p.text).join('; ') : '—',
                             rulerCell(r),
                         ]),
@@ -222,7 +221,7 @@ export function showSripatiBoard(page, { game, charts, back }) {
         el(
             'details',
             { class: 'fa-details' },
-            el('summary', {}, 'House frames'),
+            el('summary', {}, 'Positions'),
             ...sr.map(c =>
                 el(
                     'div',

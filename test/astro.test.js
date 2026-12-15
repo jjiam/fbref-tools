@@ -211,7 +211,6 @@ test('Continue: the board — two Tables of Significators (T, T60) and the aspec
     assert.deepEqual(await sr.locator('.fa-board > .fa-box').first().locator('th').allTextContents(), [
         'House',
         'Designate',
-        'Midpoint',
         'Planets',
         'Ruler',
     ]);
@@ -224,10 +223,17 @@ test('Continue: the board — two Tables of Significators (T, T60) and the aspec
         srRows.map(r => r[0]),
         ['1', '7', '2', '8', '10', '4'],
     );
-    assert.equal(srRows[0][2], 'Leo 25°30′', 'midpoint of house 1 = the Ascendant');
-    assert.equal(srRows[4][2], 'Taurus 20°15′', 'midpoint of house 10 = the MC');
-    assert.match(srRows[0][4], /^\w+[ᴿˢ]?, \d+(st|nd|rd|th) \(\d+%\)$/);
-    assert.equal(await sr.locator('details.fa-details table').first().locator('tbody tr').count(), 12);
+    assert.match(srRows[0][3], /^\w+[ᴿˢ]?, \d+(st|nd|rd|th) \(\d+%\)$/);
+    // Positions (folded): the twelve house frames; midpoints of houses 1 and 10 are the Ascendant and the MC.
+    assert.equal(await sr.locator('details.fa-details summary').textContent(), 'Positions');
+    const frame = await sr
+        .locator('details.fa-details table')
+        .first()
+        .locator('tbody tr')
+        .evaluateAll(r => r.map(x => [...x.cells].map(c => c.textContent)));
+    assert.equal(frame.length, 12);
+    assert.equal(frame[0][2], 'Leo 25°30′', 'midpoint of house 1 = the Ascendant');
+    assert.equal(frame[9][2], 'Taurus 20°15′', 'midpoint of house 10 = the MC');
     await sr.locator('button:text("← Back")').click();
     assert.equal(
         await page.locator('#fd-astro .fa-page:not([hidden]) .fa-box-title').first().textContent(),

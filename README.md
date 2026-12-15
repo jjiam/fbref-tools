@@ -56,9 +56,9 @@ used; the houses are rebuilt from the Ascendant and MC:
 - **Strength**: 100% at the midpoint, 0% at the junctions, written "Mars (62%)"; under 5% adds ", sandhi" (at the
   junction, weak).
 - Three boxes as on the whole-sign board: **Sripati Table of Significators — T** and **— T60** (House, Designate,
-  Midpoint, Planets, Ruler; Ruler = lord of the sign the midpoint falls in, with its Sripati house and strength, e.g.
+  Planets, Ruler; Ruler = lord of the sign the midpoint falls in, with its Sripati house and strength, e.g.
   "Sun, 5th (62%)"), and **Significator Aspects — Longitudinal (T, T60)** with the Sripati rulers as significators.
-- Under each table: time, Ascendant and MC. **House frames** (folded): all twelve houses with opening junction,
+- Under each table: time, Ascendant and MC. **Positions** (folded): all twelve houses with opening junction,
   midpoint and closing junction. **← Back** returns to the whole-sign board.
 
 What comes from the package: the Julian day (`dateToJulianDay`, UTC), planet positions and speeds (`calculatePosition`),
