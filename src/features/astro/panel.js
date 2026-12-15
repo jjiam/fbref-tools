@@ -9,9 +9,7 @@ import { historyTable, readUpcoming, nextGame } from '../../fbref/matchup-page.j
 import { resolvePlace, setManualPlace, parseCoordinates } from '../../services/geo.js';
 import { readTheme } from '../dd/theme.js';
 import { injectAstroStyles } from './styles.js';
-import { wholeSignChart, SWE_VERSION } from '../../services/ephemeris.js';
-import { signOf } from '../../core/zodiac.js';
-import { significatorTable, mergeAspects, MAX_ORB } from '../../services/significators.js';
+import { showWholeSignBoard, showSripatiBoard } from './board.js';
 
 const LEVEL = { high: 'sure', medium: 'likely', low: 'uncertain', none: 'not found' };
 // "Tue 15 Dec 2026"
@@ -129,9 +127,11 @@ export function openAstroPanel() {
         );
     }
 
-    // Page 2: positions from the Swiss Ephemeris for the kick-off moment and the coordinates in the boxes.
+    // Page 1: the next game and its place. Page 2: whole-sign board. Page 3: Sripati board.
     const page1 = el('div', { class: 'fa-page' });
     const page2 = el('div', { class: 'fa-page', hidden: true });
+    const page3 = el('div', { class: 'fa-page', hidden: true });
+    const show = page => [page1, page2, page3].forEach(p => (p.hidden = p !== page));
     const goNext = () => {
         const la = Number(String(lat.value).replace(',', '.')),
             lo = Number(String(lon.value).replace(',', '.'));
@@ -145,16 +145,16 @@ export function openAstroPanel() {
             msg.textContent = 'Enter a latitude and longitude first.';
             return;
         }
-        page1.hidden = true;
-        page2.hidden = false;
-        showChart(page2, {
+        show(page2);
+        showWholeSignBoard(page2, {
             game,
             utc: k.utc,
             lat: la,
             lon: lo,
-            back: () => {
-                page2.hidden = true;
-                page1.hidden = false;
+            back: () => show(page1),
+            sripati: charts => {
+                show(page3);
+                showSripatiBoard(page3, { game, charts, back: () => show(page2) });
             },
         });
     };
@@ -197,196 +197,6 @@ export function openAstroPanel() {
             msg,
         ),
     );
-    panel.append(close, page1, page2);
+    panel.append(close, page1, page2, page3);
     lookUp();
-}
-
-const num = (x, d = 4) => (typeof x === 'number' && isFinite(x) ? x.toFixed(d) : '—');
-
-// One "Table of Significators" box.
-function significatorBox(label, desc, utc, chart, rows) {
-    const asc = signOf(chart.asc);
-    return el(
-        'section',
-        { class: 'fa-box' },
-        el('h4', { class: 'fa-box-title' }, `Table of Significators — ${label} (${desc})`),
-        el(
-            'table',
-            { class: 'fa-table' },
-            el(
-                'thead',
-                {},
-                el(
-                    'tr',
-                    {},
-                    ['House', 'Designate', 'Planets', 'Ruler'].map(h => el('th', {}, h)),
-                ),
-            ),
-            el(
-                'tbody',
-                {},
-                rows.map(r =>
-                    el(
-                        'tr',
-                        {},
-                        el('td', { class: 'fa-num' }, String(r.house)),
-                        el('td', {}, r.designate),
-                        el('td', {}, r.planets.length ? r.planets.join('; ') : '—'),
-                        el(
-                            'td',
-                            { class: 'fa-nowrap', title: r.ruler.retro ? 'ᴿ retrograde' : r.ruler.station ? 'ˢ stationary' : '' },
-                            r.ruler.text,
-                        ),
-                    ),
-                ),
-            ),
-        ),
-        el('div', { class: 'fa-box-foot' }, `${utcClock(utc)} · Ascendant ${asc.glyph} ${asc.text}`),
-    );
-}
-
-// The "Significator Aspects — Longitudinal" box.
-function aspectsBox(merged) {
-    const cols = merged.labels.map(l => `Orb ${l}`);
-    return el(
-        'section',
-        { class: 'fa-box' },
-        el(
-            'h4',
-            {
-                class: 'fa-box-title',
-                title: `Conjunction, sextile, square, trine, opposition · orb ≤ ${MAX_ORB}° · (A) applying, (S) separating`,
-            },
-            `Significator Aspects — Longitudinal (${merged.labels.join(', ')})`,
-        ),
-        merged.rows.length
-            ? el(
-                  'table',
-                  { class: 'fa-table' },
-                  el(
-                      'thead',
-                      {},
-                      el(
-                          'tr',
-                          {},
-                          ['Significator', 'Aspect', ...cols].map(h => el('th', {}, h)),
-                      ),
-                  ),
-                  el(
-                      'tbody',
-                      {},
-                      merged.rows.map(r =>
-                          el(
-                              'tr',
-                              {},
-                              el('td', {}, r.sig),
-                              el('td', {}, r.text),
-                              ...merged.labels.map(l => el('td', { class: 'fa-num' }, r.orbs[l] || '—')),
-                          ),
-                      ),
-                  ),
-              )
-            : el('p', { class: 'fa-muted' }, 'No aspects within 5° involving a significator.'),
-    );
-}
-
-// Positions, for checking (folded away).
-function positionsBox(charts) {
-    return el(
-        'details',
-        { class: 'fa-details' },
-        el('summary', {}, 'Positions'),
-        ...charts.map(({ label, chart }) =>
-            el(
-                'div',
-                {},
-                el(
-                    'div',
-                    { class: 'fa-box-sub' },
-                    `${label}: Julian day ${num(chart.jd, 6)} · Asc ${num(chart.asc)}° · MC ${num(chart.mc)}° (${signOf(chart.mc).text})`,
-                ),
-                el(
-                    'table',
-                    { class: 'fa-table' },
-                    el(
-                        'thead',
-                        {},
-                        el(
-                            'tr',
-                            {},
-                            ['Planet', 'Longitude', 'Sign', 'Latitude', 'Speed (°/day)', 'House'].map(h => el('th', {}, h)),
-                        ),
-                    ),
-                    el(
-                        'tbody',
-                        {},
-                        chart.planets.map(p =>
-                            el(
-                                'tr',
-                                {},
-                                el('td', {}, p.name),
-                                el('td', { class: 'fa-num' }, `${num(p.lon)}°`),
-                                el('td', {}, `${p.sign.glyph} ${p.sign.text}${p.retro ? ' ℞' : ''}`),
-                                el('td', { class: 'fa-num' }, `${num(p.lat)}°`),
-                                el('td', { class: 'fa-num' }, num(p.speed)),
-                                el('td', { class: 'fa-num' }, String(p.house)),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    );
-}
-
-// Page 2: the board for T (kick-off) and T60 (kick-off + 60 minutes).
-function showChart(page, { game, utc, lat, lon, back }) {
-    const names = { teamA: (game.homeNames && game.homeNames[1]) || game.home, teamB: (game.awayNames && game.awayNames[1]) || game.away };
-    const backBtn = el('div', { class: 'fa-actions' }, el('button', { class: 'fa-btn', type: 'button', on: { click: back } }, '← Back'));
-    page.replaceChildren(
-        el('h3', { class: 'fa-title' }, `🔭 Astro — ${names.teamA} v ${names.teamB}`),
-        el(
-            'p',
-            { class: 'fa-muted' },
-            `T = ${utcStamp(utc)} (kick-off) · T60 = ${utcClock(utc + 3600e3)} · ${lat.toFixed(4)}, ${lon.toFixed(4)} · ` +
-                `whole-sign houses · @swisseph/browser ${SWE_VERSION}`,
-            el('span', { class: 'fa-eph' }),
-        ),
-        el('div', { class: 'fa-status' }, 'Loading the Swiss Ephemeris…'),
-        backBtn,
-    );
-    const status = page.querySelector('.fa-status');
-
-    const times = [
-        ['T', 'Inception', utc],
-        ['T60', 'Inception + 60 minutes', utc + 3600e3],
-    ];
-    Promise.all(times.map(([, , t]) => wholeSignChart({ utc: t, lat, lon }))).then(
-        results => {
-            const charts = times.map(([label, desc, t], i) => ({
-                label,
-                desc,
-                utc: t,
-                chart: results[i],
-                rows: significatorTable(results[i], names),
-            }));
-            page.querySelector('.fa-eph').textContent = ` · ${results[0].ephemeris}`;
-            status.replaceWith(
-                el(
-                    'div',
-                    { class: 'fa-board' },
-                    ...charts.map(c => significatorBox(c.label, c.desc, c.utc, c.chart, c.rows)),
-                    aspectsBox(mergeAspects(charts)),
-                ),
-                positionsBox(charts),
-            );
-            page.append(backBtn);
-        },
-        e => {
-            status.className = 'fa-status fa-err';
-            status.textContent =
-                `⚠️ Couldn't load or run the Swiss Ephemeris: ${e && e.message ? e.message : e}. ` +
-                'It is loaded from cdn.jsdelivr.net; the page or a blocker may be stopping it.';
-        },
-    );
 }

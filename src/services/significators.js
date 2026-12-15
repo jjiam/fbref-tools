@@ -7,11 +7,11 @@
 //   • aspects merged across charts (T, T60) by pair + type + (A)/(S); sorted Moon, Sun, Mercury …
 import { norm360 } from '../core/zodiac.js';
 
-const TRADITIONAL = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
+export const TRADITIONAL = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
 const SIG_SORT = ['Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
-const HOUSE_ORDER = [1, 7, 2, 8, 10, 4];
+export const HOUSE_ORDER = [1, 7, 2, 8, 10, 4];
 // Aries → Mars, Taurus → Venus, … Pisces → Jupiter
-const RULER = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
+export const RULER = ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'];
 const ASPECTS = [
     { type: 'Conjunction', angle: 0 },
     { type: 'Sextile', angle: 60 },

@@ -184,8 +184,58 @@ test('Continue: the board — two Tables of Significators (T, T60) and the aspec
     ]);
     assert.deepEqual(asp[2].slice(0, 3), ['Venus', 'Moon Square Venus (S)', '0.48']);
 
+    // Positions: the planets plus ASC, MC, DSC and IC.
+    const points = await page.$$eval('#fd-astro .fa-page:not([hidden]) details.fa-details table', t =>
+        t.map(x => [...x.querySelectorAll('tbody tr')].map(r => r.cells[0].textContent)),
+    );
+    assert.deepEqual(points[0], ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'ASC', 'MC', 'DSC', 'IC']);
+    const dsc = await page.$eval('#fd-astro .fa-page:not([hidden]) details.fa-details table', t =>
+        [...t.querySelectorAll('tbody tr')].slice(7).map(x => [...x.cells].map(c => c.textContent.replace(/\uFE0E/g, ''))),
+    );
+    const [asc, mc, dscLon, ic] = dsc.map(r => parseFloat(r[1]));
+    assert.ok(Math.abs(asc - 145.5) < 0.01 && Math.abs(mc - 50.25) < 0.01);
+    assert.ok(Math.abs(dscLon - asc - 180) < 1e-3 && Math.abs(ic - mc - 180) < 1e-3, 'DSC = ASC + 180°, IC = MC + 180°');
+    assert.deepEqual(
+        dsc.map(r => r[5]),
+        ['1', '10', '7', '4'],
+    );
+
+    // Sripati →: the same charts with houses rebuilt from ASC and MC.
+    await page.click('#fd-astro button:text("Sripati →")');
+    const sr = page.locator('#fd-astro .fa-page:not([hidden])');
+    assert.deepEqual(await sr.locator('.fa-board > .fa-box .fa-box-title').allTextContents(), [
+        'Sripati Table of Significators — T (Inception)',
+        'Sripati Table of Significators — T60 (Inception + 60 minutes)',
+        'Significator Aspects — Longitudinal (T, T60)',
+    ]);
+    assert.deepEqual(await sr.locator('.fa-board > .fa-box').first().locator('th').allTextContents(), [
+        'House',
+        'Designate',
+        'Midpoint',
+        'Planets',
+        'Ruler',
+    ]);
+    const srRows = await sr
+        .locator('.fa-board > .fa-box')
+        .first()
+        .locator('tbody tr')
+        .evaluateAll(r => r.map(x => [...x.cells].map(c => c.textContent)));
+    assert.deepEqual(
+        srRows.map(r => r[0]),
+        ['1', '7', '2', '8', '10', '4'],
+    );
+    assert.equal(srRows[0][2], 'Leo 25°30′', 'midpoint of house 1 = the Ascendant');
+    assert.equal(srRows[4][2], 'Taurus 20°15′', 'midpoint of house 10 = the MC');
+    assert.match(srRows[0][4], /^\w+[ᴿˢ]?, \d+(st|nd|rd|th) \(\d+%\)$/);
+    assert.equal(await sr.locator('details.fa-details table').first().locator('tbody tr').count(), 12);
+    await sr.locator('button:text("← Back")').click();
+    assert.equal(
+        await page.locator('#fd-astro .fa-page:not([hidden]) .fa-box-title').first().textContent(),
+        'Table of Significators — T (Inception)',
+    );
+
     // Positions stay available, folded away; Back returns.
-    assert.equal(await page.locator('#fd-astro details.fa-details').getAttribute('open'), null);
+    assert.equal(await page.locator('#fd-astro .fa-page:not([hidden]) details.fa-details').getAttribute('open'), null);
     await page.click('#fd-astro button:text("← Back")');
     assert.equal(await page.locator('#fd-astro .fa-place').isVisible(), true);
     assert.deepEqual(errors, []);

@@ -43,11 +43,28 @@ coordinates in the boxes and whole-sign houses. Three boxes, side by side:
 
 Under each table: the chart's time (UTC) and Ascendant. Only the title sits above each table.
 
-**Positions** (folded) lists each chart's planets for checking. **← Back** returns to the first page.
+**Positions** (folded) lists each chart's planets and the four angles — ASC, MC, DSC (ASC + 180°), IC (MC + 180°) —
+with their whole-sign house. **← Back** returns to the first page.
+
+**Sripati →** (bottom right of the board) opens the same two charts with **Sripati houses**. The package's cusps are not
+used; the houses are rebuilt from the Ascendant and MC:
+
+- **Bhava madhya** (house midpoint): house 1 = ASC, 10 = MC, 7 = ASC + 180°, 4 = MC + 180°; houses 11, 12 and 2, 3
+  split the arcs between them into thirds; 5, 6, 8, 9 are the opposites of 11, 12, 2, 3.
+- **Bhava sandhi** (house junction): halfway between two midpoints. A house runs from its arambha sandhi (opening
+  junction) to its virama sandhi (closing junction); a point exactly on the closing junction belongs to the next house.
+- **Strength**: 100% at the midpoint, 0% at the junctions, written "Mars (62%)"; under 5% adds ", sandhi" (at the
+  junction, weak).
+- Three boxes as on the whole-sign board: **Sripati Table of Significators — T** and **— T60** (House, Designate,
+  Midpoint, Planets, Ruler; Ruler = lord of the sign the midpoint falls in, with its Sripati house and strength, e.g.
+  "Sun, 5th (62%)"), and **Significator Aspects — Longitudinal (T, T60)** with the Sripati rulers as significators.
+- Under each table: time, Ascendant and MC. **House frames** (folded): all twelve houses with opening junction,
+  midpoint and closing junction. **← Back** returns to the whole-sign board.
 
 What comes from the package: the Julian day (`dateToJulianDay`, UTC), planet positions and speeds (`calculatePosition`),
 Ascendant, MC and the twelve cusps (`calculateHouses`, whole signs). The package has no aspects, house placement,
-sign text or significator rules, so those are ours (`src/services/significators.js`, `src/core/zodiac.js`).
+sign text, significator rules or Sripati houses, so those are ours (`src/services/significators.js`,
+`src/services/sripati.js`, `src/core/zodiac.js`).
 
 The Swiss Ephemeris runs in your browser: `@swisseph/browser` 1.6.0 (WebAssembly) is loaded from cdn.jsdelivr.net the first time
 you click Continue; it is not bundled into the userscript. It then loads the Swiss Ephemeris data files (`loadStandardEphemeris`,

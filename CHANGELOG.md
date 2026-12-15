@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.7.0 — 2026-12-15
+
+- Astro: **Sripati →** button on the whole-sign board opens Sripati Tables of Significators for T and T60. Houses are
+  rebuilt from the Ascendant and MC (midpoints, then junctions halfway between them), planets get a strength % and
+  ", sandhi" under 5%, the Ruler is the lord of the midpoint's sign with its Sripati house and strength, and the aspects
+  use the Sripati rulers. House frames (opening junction, midpoint, closing junction) are folded below.
+  Uses the charts already calculated: no extra ephemeris calls. New `src/services/sripati.js`.
+- Astro, whole-sign Positions: ASC, MC, DSC and IC rows with their house.
+- The board code moved from `astro/panel.js` to `astro/board.js`.
+
 ## 2.6.2 — 2026-12-15
 
 - Published at https://github.com/jjiam/fbref-tools. The header now has `@updateURL` / `@downloadURL`, so Violentmonkey

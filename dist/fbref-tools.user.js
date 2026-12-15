@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.6.2
+// @version      2.7.0
 // @description  FBref daily pages: match watchlist with odds and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -376,7 +376,7 @@
     const contained = hit === shorter.length && shorter.some((t) => t.length >= 3);
     return contained ? Math.max(dice, 0.8) : dice;
   }
-  var bestSimilarity = (names, other) => Math.max(0, ...names.filter(Boolean).map((n) => similarity(n, other)));
+  var bestSimilarity = (names, other) => Math.max(0, ...names.filter(Boolean).map((n2) => similarity(n2, other)));
 
   // src/services/odds.js
   var API = "https://api.the-odds-api.com";
@@ -593,15 +593,15 @@
     "november",
     "december"
   ];
-  var pad = (n) => String(n).padStart(2, "0");
+  var pad = (n2) => String(n2).padStart(2, "0");
   var isoFromParts = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
   function todayISO() {
     const d = /* @__PURE__ */ new Date();
     return isoFromParts(d.getFullYear(), d.getMonth() + 1, d.getDate());
   }
-  function addDays(iso, n) {
+  function addDays(iso, n2) {
     const d = /* @__PURE__ */ new Date(iso + "T00:00:00Z");
-    d.setUTCDate(d.getUTCDate() + n);
+    d.setUTCDate(d.getUTCDate() + n2);
     return d.toISOString().slice(0, 10);
   }
   var DAY_ABBR = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -643,20 +643,20 @@
       const mi = MONTHS.indexOf(hm[1].toLowerCase());
       if (mi >= 0) return isoFromParts(hm[3], mi + 1, Number(hm[2]));
     }
-    const prev = dateFromHref(document.querySelector(".prevnext a.prev"));
-    if (prev) return addDays(prev, 1);
+    const prev2 = dateFromHref(document.querySelector(".prevnext a.prev"));
+    if (prev2) return addDays(prev2, 1);
     const next = dateFromHref(document.querySelector(".prevnext a.next"));
     if (next) return addDays(next, -1);
     console.warn(`${LOG} Could not read the page date; using your local date.`);
     return todayISO();
   }
   var scheduleTables = () => [...document.querySelectorAll("table.stats_table")];
-  function compIdOf(table) {
-    const m = (table.id || "").match(/^sched_.+_(\d+)$/);
+  function compIdOf(table2) {
+    const m = (table2.id || "").match(/^sched_.+_(\d+)$/);
     return m ? m[1] : null;
   }
-  function compNames(table) {
-    const caption = table.querySelector("caption");
+  function compNames(table2) {
+    const caption = table2.querySelector("caption");
     const rawCaption = caption ? caption.textContent.trim() : "";
     const capLink = caption && caption.querySelector("a");
     const comp = clean(capLink ? capLink.textContent : rawCaption.replace(/\s*Table$/i, "")) || "Unknown Competition";
@@ -859,7 +859,7 @@
     return lines.join("\n");
   }
   function oddsBoxes(o, picked, onPick) {
-    const box = (k, v, dc) => {
+    const box2 = (k, v, dc) => {
       const has = !!(v && v.avg);
       return el(
         "span",
@@ -877,8 +877,8 @@
       );
     };
     const cells2 = [];
-    if (o.h2h) cells2.push(box("1", o.h2h.home), box("X", o.h2h.draw), box("2", o.h2h.away));
-    if (o.dc) cells2.push(box("1X", o.dc.homeDraw, true), box("12", o.dc.homeAway, true), box("X2", o.dc.drawAway, true));
+    if (o.h2h) cells2.push(box2("1", o.h2h.home), box2("X", o.h2h.draw), box2("2", o.h2h.away));
+    if (o.dc) cells2.push(box2("1X", o.dc.homeDraw, true), box2("12", o.dc.homeAway, true), box2("X2", o.dc.drawAway, true));
     return cells2.length ? el("div", { class: "fd-odds-grid", title: oddsTitle(o) }, cells2) : null;
   }
 
@@ -1039,9 +1039,9 @@
       );
       panel.replaceChildren(header, body);
     }
-    function setCount(n) {
-      badge.textContent = String(n);
-      badge.hidden = n === 0;
+    function setCount(n2) {
+      badge.textContent = String(n2);
+      badge.hidden = n2 === 0;
     }
     return {
       render,
@@ -1159,7 +1159,7 @@
     const have = Odds.oddsFor(pageDate) || {};
     const missing = targets.filter((t) => !have[t.key]);
     const cost = missing.length * Odds.costPerLeague();
-    const games = targets.reduce((n, t) => n + t.games, 0);
+    const games = targets.reduce((n2, t) => n2 + t.games, 0);
     const past = isPastDate(pageDate);
     const text2 = busy || `⚽ ${pageDate}: ${covered.length} of ${all.length} competitions have odds coverage · ${targets.length} enabled (${games} game${games === 1 ? "" : "s"}) · odds for ${targets.length - missing.length}/${targets.length}` + (past ? " · past date, nothing to fetch" : "");
     const tip = [
@@ -1502,7 +1502,7 @@
     };
     return Math.max(similarity(strip(a), strip(b)), similarity(a, b) === 1 ? 1 : 0);
   }
-  var bestName = (names, venue) => Math.max(0, ...names.map((n) => venueSimilarity(n, venue)));
+  var bestName = (names, venue) => Math.max(0, ...names.map((n2) => venueSimilarity(n2, venue)));
   var vkey = (v) => String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
   var geoSettings = () => ({ osm: true, ...readMap(KEYS.geoSettings) });
   var saveGeoSettings = (patch) => write(KEYS.geoSettings, { ...geoSettings(), ...patch });
@@ -1883,8 +1883,8 @@ This replaces what is saved now.`
           targets.map((t) => t.key),
           {
             force,
-            onProgress: (i, n, name) => {
-              state.busy = `Fetching odds ${i}/${n}: ${name}…`;
+            onProgress: (i, n2, name) => {
+              state.busy = `Fetching odds ${i}/${n2}: ${name}…`;
               panel.renderIfOpen();
             }
           }
@@ -1912,11 +1912,11 @@ This replaces what is saved now.`
     }
     function scan() {
       const fresh = [];
-      scheduleTables().forEach((table) => {
-        const { comp, legacyComp } = compNames(table);
-        const compId = compIdOf(table);
+      scheduleTables().forEach((table2) => {
+        const { comp, legacyComp } = compNames(table2);
+        const compId = compIdOf(table2);
         const league = Odds.leagueForComp(compId);
-        table.querySelectorAll("tbody tr").forEach((row) => {
+        table2.querySelectorAll("tbody tr").forEach((row) => {
           if (row.querySelector(".fd-save-btn")) return;
           const info = readRow(row, { pageDate, comp, legacyComp, compId });
           if (!info) return;
@@ -1961,9 +1961,9 @@ This replaces what is saved now.`
     }
     new MutationObserver((mutations) => {
       for (const m of mutations) {
-        for (const n of m.addedNodes) {
-          if (!(n instanceof Element)) continue;
-          if (/^(TABLE|TBODY|TR)$/.test(n.tagName) || n.querySelector("table")) {
+        for (const n2 of m.addedNodes) {
+          if (!(n2 instanceof Element)) continue;
+          if (/^(TABLE|TBODY|TR)$/.test(n2.tagName) || n2.querySelector("table")) {
             scheduleScan();
             return;
           }
@@ -1986,11 +1986,11 @@ This replaces what is saved now.`
   }
 
   // src/features/dd/dd-math.js
-  function reduceToRoot(n) {
-    while (n > 9) {
-      n = String(n).split("").reduce((a, b) => a + parseInt(b, 10), 0);
+  function reduceToRoot(n2) {
+    while (n2 > 9) {
+      n2 = String(n2).split("").reduce((a, b) => a + parseInt(b, 10), 0);
     }
-    return n;
+    return n2;
   }
   function getDDDigitSum(ddStr) {
     const digits = String(ddStr).replace(/\D/g, "");
@@ -2010,10 +2010,10 @@ This replaces what is saved now.`
   // src/fbref/matchup-page.js
   var MATCHUP_PAGES = /^\/en\/stathead\/matchup\/teams\/[A-Za-z0-9]{8}\/[A-Za-z0-9]{8}(\/|$)/;
   var historyTable = () => document.querySelector("table.stats_table") || document.querySelector("table");
-  function tabRow(table) {
+  function tabRow(table2) {
     let filter = null;
-    if (table) {
-      const wrapper = table.closest(".table_wrapper") || table.closest(".section_wrapper");
+    if (table2) {
+      const wrapper = table2.closest(".table_wrapper") || table2.closest(".section_wrapper");
       filter = wrapper ? wrapper.querySelector(".filter") : null;
     }
     return filter || document.querySelector(".filter");
@@ -2072,10 +2072,10 @@ This replaces what is saved now.`
     homeCell: row.querySelector('td[data-stat="home_team"]') || row.querySelector('td[data-stat="home"]'),
     awayCell: row.querySelector('td[data-stat="away_team"]') || row.querySelector('td[data-stat="away"]')
   });
-  function readHistory(table) {
+  function readHistory(table2) {
     const out = [];
     const teams = /* @__PURE__ */ new Set();
-    table.querySelectorAll("tbody tr").forEach((row) => {
+    table2.querySelectorAll("tbody tr").forEach((row) => {
       const { dateCell, scoreCell, homeCell, awayCell } = cells(row);
       if (!dateCell || !scoreCell || !homeCell || !awayCell) return;
       const dateStr = dateCell.textContent.trim();
@@ -2104,13 +2104,13 @@ This replaces what is saved now.`
     const t = [...teams];
     return { matches: out, teams: [t[0] || "Home Team", t[1] || "Away Team"] };
   }
-  function readUpcoming(table) {
+  function readUpcoming(table2) {
     const out = [];
     const txt = (row, stat) => {
       const c = row.querySelector(`[data-stat="${stat}"]`);
       return c ? c.textContent.trim() : "";
     };
-    table.querySelectorAll("tbody tr").forEach((row) => {
+    table2.querySelectorAll("tbody tr").forEach((row) => {
       const { dateCell, scoreCell, homeCell, awayCell } = cells(row);
       if (!dateCell || !homeCell || !awayCell) return;
       const date = (dateCell.textContent.match(/\d{4}-\d{2}-\d{2}/) || [])[0];
@@ -2230,12 +2230,12 @@ This replaces what is saved now.`
     return days[date].games.length;
   }
   var savedDays = () => readMap(KEYS.wfDays);
-  var aliasKey = (n) => String(n || "").trim().toLowerCase();
+  var aliasKey = (n2) => String(n2 || "").trim().toLowerCase();
   var teamAliases = () => readMap(KEYS.teamAliases);
   function withAliases(names) {
     const map = teamAliases();
     const out = names.filter(Boolean);
-    names.forEach((n) => (map[aliasKey(n)] || []).forEach((a) => out.includes(a) || out.push(a)));
+    names.forEach((n2) => (map[aliasKey(n2)] || []).forEach((a) => out.includes(a) || out.push(a)));
     return out;
   }
   function learnAlias(fbrefName, wfNames) {
@@ -2243,13 +2243,13 @@ This replaces what is saved now.`
     const map = teamAliases();
     const k = aliasKey(fbrefName);
     const list = new Set(map[k] || []);
-    wfNames.filter(Boolean).forEach((n) => list.add(n));
+    wfNames.filter(Boolean).forEach((n2) => list.add(n2));
     map[k] = [...list];
     write(KEYS.teamAliases, map);
   }
   function sideScores(fx, g) {
     const homeNames = withAliases(fx.homeNames), awayNames = withAliases(fx.awayNames);
-    const s = (names, wfNames) => Math.max(...wfNames.filter(Boolean).map((n) => bestSimilarity(names, n)));
+    const s = (names, wfNames) => Math.max(...wfNames.filter(Boolean).map((n2) => bestSimilarity(names, n2)));
     const straight = { home: s(homeNames, [g.h, g.hs]), away: s(awayNames, [g.a, g.as]), swapped: false };
     const swapped = { home: s(homeNames, [g.a, g.as]), away: s(awayNames, [g.h, g.hs]), swapped: true };
     const rank = (x) => Math.min(x.home, x.away) + Math.max(x.home, x.away) / 100;
@@ -2344,8 +2344,8 @@ This replaces what is saved now.`
   var WF_DAY_PAGES = /^\/matches-today(\/.*)?$/;
   var WF_H2H_PAGES = /^\/match-report\/[^/]+\/[^/]+\/ma\d+\/[^/]+\/head-to-head\/?$/;
   var text = (root, sel) => {
-    const n = root.querySelector(sel);
-    return n ? clean(n.textContent) : "";
+    const n2 = root.querySelector(sel);
+    return n2 ? clean(n2.textContent) : "";
   };
   var teamId = (a) => {
     const m = a && (a.getAttribute("href") || "").match(/\/teams\/(te\d+)\//);
@@ -2373,27 +2373,27 @@ This replaces what is saved now.`
     const root = doc.querySelector("#hs-content") || doc;
     const games = [];
     let comp = "";
-    root.querySelectorAll(".competition-head, div.match[data-match_id]").forEach((n) => {
-      if (n.classList.contains("competition-head")) {
-        comp = text(n, ":scope > a") || clean(n.textContent);
+    root.querySelectorAll(".competition-head, div.match[data-match_id]").forEach((n2) => {
+      if (n2.classList.contains("competition-head")) {
+        comp = text(n2, ":scope > a") || clean(n2.textContent);
         return;
       }
-      const link = n.querySelector(".match-result a[href]") || n.querySelector(".match-more a[href]");
+      const link = n2.querySelector(".match-result a[href]") || n2.querySelector(".match-more a[href]");
       const u = link && reportPath(link.getAttribute("href"));
-      const h = text(n, ".team-name-home") || text(n, ".team-shortname-home");
-      const a = text(n, ".team-name-away") || text(n, ".team-shortname-away");
-      const t = Date.parse(n.getAttribute("data-datetime") || "");
+      const h = text(n2, ".team-name-home") || text(n2, ".team-shortname-home");
+      const a = text(n2, ".team-name-away") || text(n2, ".team-shortname-away");
+      const t = Date.parse(n2.getAttribute("data-datetime") || "");
       if (!u || !h || !a) return;
       games.push({
-        id: n.getAttribute("data-match_id"),
+        id: n2.getAttribute("data-match_id"),
         t: isNaN(t) ? null : t,
-        tk: !n.querySelector(".match-time-unknown") && !isNaN(t),
+        tk: !n2.querySelector(".match-time-unknown") && !isNaN(t),
         h,
         a,
-        hs: text(n, ".team-shortname-home"),
-        as: text(n, ".team-shortname-away"),
+        hs: text(n2, ".team-shortname-home"),
+        as: text(n2, ".team-shortname-away"),
         c: comp,
-        g: n.getAttribute("data-gender") || "",
+        g: n2.getAttribute("data-gender") || "",
         u
       });
     });
@@ -2485,11 +2485,11 @@ This replaces what is saved now.`
       utc: next ? next.utc : null
     };
     if (wf.found && wf.ok) {
-      const n = wf.added.length;
+      const n2 = wf.added.length;
       const m = wf.merge;
       const checkTip = m.overlap.checked ? `Checked: ${m.overlap.found} of FBref's ${m.overlap.checked} meetings in the same period match worldfootball` + (m.overlap.disagree ? `; ${m.overlap.disagree} differ (FBref's kept)` : "") + "." : "No meetings in common to check; matched by team names.";
-      if (n) {
-        const box = el("input", {
+      if (n2) {
+        const box2 = el("input", {
           type: "checkbox",
           checked: wf.include,
           on: {
@@ -2499,7 +2499,7 @@ This replaces what is saved now.`
             }
           }
         });
-        parts.push(el("label", { title: checkTip }, box, `Include ${n} older match${n === 1 ? "" : "es"} from worldfootball`));
+        parts.push(el("label", { title: checkTip }, box2, `Include ${n2} older match${n2 === 1 ? "" : "es"} from worldfootball`));
       } else {
         parts.push(el("span", { title: checkTip }, "Worldfootball has no meetings FBref is missing."));
       }
@@ -2588,29 +2588,29 @@ This replaces what is saved now.`
     return (x + 0.05) / (y + 0.05);
   }
   function bgOf(el2) {
-    for (let n = el2; n && n.nodeType === 1; n = n.parentElement) {
-      const p = opaque(getComputedStyle(n).backgroundColor);
+    for (let n2 = el2; n2 && n2.nodeType === 1; n2 = n2.parentElement) {
+      const p = opaque(getComputedStyle(n2).backgroundColor);
       if (p) return p;
     }
     return { r: 255, g: 255, b: 255, a: 1 };
   }
-  function readTheme(table) {
+  function readTheme(table2) {
     const fb = (s) => parseRGB(s);
     try {
-      const bg = bgOf(table);
+      const bg = bgOf(table2);
       const dark = lum(bg) < 0.35;
       const legible = (p, fallback) => p && contrast(p, bg) >= 4.5 ? p : fb(fallback);
-      const tcs = getComputedStyle(table);
+      const tcs = getComputedStyle(table2);
       const text2 = legible(parseRGB(tcs.color), dark ? "rgb(235, 235, 235)" : "rgb(34, 34, 34)");
-      const linkEl = table.querySelector("a[href]") || document.querySelector("a[href]");
+      const linkEl = table2.querySelector("a[href]") || document.querySelector("a[href]");
       const accent = legible(linkEl && parseRGB(getComputedStyle(linkEl).color), dark ? "rgb(138, 180, 255)" : "rgb(0, 87, 184)");
-      const th = table.querySelector("thead th");
+      const th = table2.querySelector("thead th");
       let headBg = th && opaque(getComputedStyle(th).backgroundColor);
       if (!headBg || contrast(headBg, bg) < 1.04 || contrast(text2, headBg) < 4.5) {
         headBg = fb(dark ? "rgb(48, 48, 48)" : "rgb(236, 236, 236)");
       }
       let border = null;
-      const td = table.querySelector("tbody td");
+      const td = table2.querySelector("tbody td");
       if (td) {
         const s = getComputedStyle(td);
         if (parseFloat(s.borderBottomWidth) > 0) border = opaque(s.borderBottomColor);
@@ -2805,17 +2805,17 @@ This replaces what is saved now.`
   // src/features/dd/panel.js
   function openDDPanel() {
     if (document.getElementById("fd-dashboard")) return;
-    const table = historyTable();
-    if (!table) {
+    const table2 = historyTable();
+    if (!table2) {
       alert("⚠️ No match history table found on this page.");
       return;
     }
-    const theme = readTheme(table);
+    const theme = readTheme(table2);
     injectStyles(theme);
     const {
       matches: fbData,
       teams: [teamA, teamB]
-    } = readHistory(table);
+    } = readHistory(table2);
     const wf = olderMatches(fbData, [teamA, teamB]);
     let dataset = fbData;
     const setDataset = (include) => {
@@ -2913,11 +2913,11 @@ This replaces what is saved now.`
             <span class="fd-idle">Awaiting input…</span>
         </div>
     `;
-    table.parentNode.insertBefore(dashboard, table);
+    table2.parentNode.insertBefore(dashboard, table2);
     let lastExact = null;
     dashboard.querySelector("#fd-wf").append(
       ...wfLine(wf, {
-        upcoming: readUpcoming(table),
+        upcoming: readUpcoming(table2),
         onToggle: (include) => {
           setDataset(include);
           dashboard.querySelector("#fd-count").textContent = `${dataset.length} matches`;
@@ -3143,7 +3143,7 @@ This replaces what is saved now.`
         ${A} .fa-next { margin-left: auto; padding: 8px 22px; font-size: 13px; }
         ${A} .fa-page[hidden] { display: none; }
         ${A} .fa-status { margin: 10px 0; }
-        ${A} .fa-actions { margin-top: 14px; }
+        ${A} .fa-actions { margin-top: 14px; display: flex; gap: 8px; align-items: center; }
         ${A} .fa-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin: 6px 0 12px; align-items: start; }
         ${A} .fa-box { min-width: 0; overflow-x: auto; }
         ${A} .fa-box-title { margin: 0 0 2px; padding: 0; font-size: 13px; font-weight: bold; color: ${g.title}; border: 0; background: none; }
@@ -3163,7 +3163,20 @@ This replaces what is saved now.`
   }
 
   // src/core/zodiac.js
-  var SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
+  var SIGNS = [
+    "Aries",
+    "Taurus",
+    "Gemini",
+    "Cancer",
+    "Leo",
+    "Virgo",
+    "Libra",
+    "Scorpio",
+    "Sagittarius",
+    "Capricorn",
+    "Aquarius",
+    "Pisces"
+  ];
   var SIGN_GLYPHS = ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"].map((g) => g + String.fromCharCode(65038));
   var norm360 = (x) => (x % 360 + 360) % 360;
   function signOf(lon) {
@@ -3191,7 +3204,7 @@ This replaces what is saved now.`
   }
   function houseFromCusps(lon, cusps) {
     const sign = Math.floor(norm360(lon) / 30);
-    for (let n = 1; n <= 12; n++) if (Math.floor(norm360(cusps[n]) / 30) === sign) return n;
+    for (let n2 = 1; n2 <= 12; n2++) if (Math.floor(norm360(cusps[n2]) / 30) === sign) return n2;
     return null;
   }
 
@@ -3273,7 +3286,7 @@ This replaces what is saved now.`
   var MAX_ORB = 5;
   var MEAN_SPEED = { Mercury: 0.9856, Venus: 0.9856, Mars: 0.524, Jupiter: 0.0831, Saturn: 0.0335 };
   var isStationary = (p) => MEAN_SPEED[p.name] !== void 0 && Math.abs(p.speed) < MEAN_SPEED[p.name] * 0.05;
-  var ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`;
+  var ordinal = (n2) => `${n2}${n2 % 100 >= 11 && n2 % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n2 % 10] || "th"}`;
   function formatOrb(deg) {
     let d = Math.floor(deg);
     let m = Math.round((deg - d) * 60);
@@ -3303,7 +3316,7 @@ This replaces what is saved now.`
   var significatorOrder = (rows) => [...new Set(rows.map((r) => r.ruler.name))];
   var separation = (a, b) => Math.abs(norm360(a - b + 180) - 180);
   function aspectsOf(chart) {
-    const ps = TRADITIONAL.map((n) => chart.planets.find((p) => p.name === n)).filter(Boolean);
+    const ps = TRADITIONAL.map((n2) => chart.planets.find((p) => p.name === n2)).filter(Boolean);
     const out = [];
     const dt = 1e-3;
     for (let i = 0; i < ps.length; i++) {
@@ -3331,19 +3344,316 @@ This replaces what is saved now.`
     }).filter(Boolean);
   }
   function mergeAspects(charts) {
-    const table = [];
+    const table2 = [];
     for (const { label, chart, rows } of charts) {
       for (const x of significatorAspects(chart, rows)) {
-        let row = table.find((r) => r.key === x.key);
+        let row = table2.find((r) => r.key === x.key);
         if (!row) {
           row = { key: x.key, sig: x.sig, text: x.text, orbs: {} };
-          table.push(row);
+          table2.push(row);
         }
         row.orbs[label] = formatOrb(x.orb);
       }
     }
-    table.sort((p, q) => SIG_SORT.indexOf(p.sig) - SIG_SORT.indexOf(q.sig) || (p.text < q.text ? -1 : p.text > q.text ? 1 : 0));
-    return { labels: charts.map((c) => c.label), rows: table };
+    table2.sort((p, q) => SIG_SORT.indexOf(p.sig) - SIG_SORT.indexOf(q.sig) || (p.text < q.text ? -1 : p.text > q.text ? 1 : 0));
+    return { labels: charts.map((c) => c.label), rows: table2 };
+  }
+
+  // src/services/sripati.js
+  var SANDHI = 0.05;
+  var dist = (from, to) => norm360(to - from);
+  function madhyas(asc, mc) {
+    const M = [];
+    M[10] = norm360(mc);
+    M[1] = norm360(asc);
+    M[4] = norm360(mc + 180);
+    M[7] = norm360(asc + 180);
+    const Q = dist(M[10], M[1]);
+    M[11] = norm360(M[10] + Q / 3);
+    M[12] = norm360(M[10] + 2 * Q / 3);
+    const R = dist(M[1], M[4]);
+    M[2] = norm360(M[1] + R / 3);
+    M[3] = norm360(M[1] + 2 * R / 3);
+    M[5] = norm360(M[11] + 180);
+    M[6] = norm360(M[12] + 180);
+    M[8] = norm360(M[2] + 180);
+    M[9] = norm360(M[3] + 180);
+    return M;
+  }
+  function sandhis(M) {
+    const S = [];
+    for (let n2 = 1; n2 <= 12; n2++) S[n2] = norm360(M[n2] + dist(M[n2], M[n2 % 12 + 1]) / 2);
+    return S;
+  }
+  var prev = (n2) => (n2 + 10) % 12 + 1;
+  function sripatiFrame(asc, mc) {
+    const M = madhyas(asc, mc);
+    const S = sandhis(M);
+    return Array.from({ length: 12 }, (_, i) => ({ house: i + 1, start: S[prev(i + 1)], mid: M[i + 1], end: S[i + 1] }));
+  }
+  function placeIn(frame, lon) {
+    for (const h of frame) {
+      const span = dist(h.start, h.end);
+      const along = dist(h.start, lon);
+      if (along >= span) continue;
+      const toMid = dist(h.start, h.mid);
+      const strength = along < toMid ? along / toMid : dist(lon, h.end) / dist(h.mid, h.end);
+      return { house: h.house, strength, sandhi: strength < SANDHI };
+    }
+    return null;
+  }
+  function signDegree(lon) {
+    let i = Math.floor(norm360(lon) / 30);
+    let d = Math.floor(norm360(lon) - i * 30);
+    let m = Math.round((norm360(lon) - i * 30 - d) * 60);
+    if (m === 60) {
+      m = 0;
+      d += 1;
+    }
+    if (d === 30) {
+      d = 0;
+      i = (i + 1) % 12;
+    }
+    return `${SIGNS[i]} ${d}°${String(m).padStart(2, "0")}′`;
+  }
+  var pct = (s) => `${Math.round(s * 100)}%`;
+  function sripatiTable(chart, { teamA = "TeamA", teamB = "TeamB" } = {}) {
+    const DESIGNATE = { 1: teamA, 7: teamB, 2: `${teamA} resources`, 8: `${teamB} resources`, 10: "Referee", 4: "Pitch" };
+    const frame = sripatiFrame(chart.asc, chart.mc);
+    const placed = chart.planets.filter((p) => TRADITIONAL.includes(p.name)).map((p) => ({ p, at: placeIn(frame, p.lon) })).filter((x) => x.at);
+    const byName = Object.fromEntries(placed.map((x) => [x.p.name, x]));
+    const rows = HOUSE_ORDER.map((house) => {
+      const mid = frame[house - 1].mid;
+      const name = RULER[Math.floor(mid / 30)];
+      const r = byName[name];
+      const retro = !!(r && r.p.retro);
+      const station = !!(r && isStationary(r.p));
+      const mark = retro ? "ᴿ" : station ? "ˢ" : "";
+      return {
+        house,
+        designate: DESIGNATE[house],
+        midpoint: signDegree(mid),
+        planets: placed.filter((x) => x.at.house === house).map((x) => ({ name: x.p.name, text: `${x.p.name} (${pct(x.at.strength)}${x.at.sandhi ? ", sandhi" : ""})` })),
+        ruler: {
+          name,
+          retro,
+          station,
+          house: r ? r.at.house : null,
+          strength: r ? r.at.strength : null,
+          text: r ? `${name}${mark}, ${ordinal(r.at.house)} (${pct(r.at.strength)})` : name
+        }
+      };
+    });
+    return { frame, rows };
+  }
+
+  // src/features/astro/board.js
+  var num = (x, d = 4) => typeof x === "number" && isFinite(x) ? x.toFixed(d) : "—";
+  var teamNames = (game) => ({
+    teamA: game.homeNames && game.homeNames[1] || game.home,
+    teamB: game.awayNames && game.awayNames[1] || game.away
+  });
+  function table(headers, rows) {
+    const cell = (c) => c && typeof c === "object" ? el("td", { class: c.cls || "", title: c.title || "" }, c.text) : el("td", {}, c);
+    return el(
+      "table",
+      { class: "fa-table" },
+      el(
+        "thead",
+        {},
+        el(
+          "tr",
+          {},
+          headers.map((h) => el("th", {}, h))
+        )
+      ),
+      el(
+        "tbody",
+        {},
+        rows.map((r) => el("tr", {}, r.map(cell)))
+      )
+    );
+  }
+  var box = (title, content, foot, titleTip = "") => el(
+    "section",
+    { class: "fa-box" },
+    el("h4", { class: "fa-box-title", title: titleTip }, title),
+    content,
+    foot ? el("div", { class: "fa-box-foot" }, foot) : null
+  );
+  var rulerCell = (r) => ({
+    text: r.ruler.text,
+    cls: "fa-nowrap",
+    title: r.ruler.retro ? "ᴿ retrograde" : r.ruler.station ? "ˢ stationary" : ""
+  });
+  var n = (text2) => ({ text: text2, cls: "fa-num" });
+  function aspectsBox(merged) {
+    const content = merged.rows.length ? table(
+      ["Significator", "Aspect", ...merged.labels.map((l) => `Orb ${l}`)],
+      merged.rows.map((r) => [r.sig, r.text, ...merged.labels.map((l) => n(r.orbs[l] || "—"))])
+    ) : el("p", { class: "fa-muted" }, "No aspects within 5° involving a significator.");
+    return box(
+      `Significator Aspects — Longitudinal (${merged.labels.join(", ")})`,
+      content,
+      null,
+      `Conjunction, sextile, square, trine, opposition · orb ≤ ${MAX_ORB}° · (A) applying, (S) separating`
+    );
+  }
+  var actions = (...buttons) => el("div", { class: "fa-actions" }, ...buttons);
+  var button = (label, onClick, cls = "fa-btn") => el("button", { class: cls, type: "button", on: { click: onClick } }, label);
+  function positionsBox(charts) {
+    const angle = (name, lon, chart) => [
+      name,
+      n(`${num(lon)}°`),
+      `${signOf(lon).glyph} ${signOf(lon).text}`,
+      "—",
+      "—",
+      n(String(houseFromCusps(lon, chart.cusps)))
+    ];
+    return el(
+      "details",
+      { class: "fa-details" },
+      el("summary", {}, "Positions"),
+      ...charts.map(
+        ({ label, chart }) => el(
+          "div",
+          {},
+          el("div", { class: "fa-box-sub" }, `${label}: Julian day ${num(chart.jd, 6)}`),
+          table(
+            ["Point", "Longitude", "Sign", "Latitude", "Speed (°/day)", "House"],
+            [
+              ...chart.planets.map((p) => [
+                p.name,
+                n(`${num(p.lon)}°`),
+                `${p.sign.glyph} ${p.sign.text}${p.retro ? " ℞" : ""}`,
+                n(`${num(p.lat)}°`),
+                n(num(p.speed)),
+                n(String(p.house))
+              ]),
+              angle("ASC", chart.asc, chart),
+              angle("MC", chart.mc, chart),
+              angle("DSC", chart.asc + 180, chart),
+              angle("IC", chart.mc + 180, chart)
+            ]
+          )
+        )
+      )
+    );
+  }
+  function showWholeSignBoard(page, { game, utc, lat, lon, back, sripati }) {
+    const names = teamNames(game);
+    page.replaceChildren(
+      el("h3", { class: "fa-title" }, `🔭 Astro — ${names.teamA} v ${names.teamB}`),
+      el(
+        "p",
+        { class: "fa-muted" },
+        `T = ${utcStamp(utc)} (kick-off) · T60 = ${utcClock(utc + 36e5)} · ${lat.toFixed(4)}, ${lon.toFixed(4)} · whole-sign houses · @swisseph/browser ${SWE_VERSION}`,
+        el("span", { class: "fa-eph" })
+      ),
+      el("div", { class: "fa-status" }, "Loading the Swiss Ephemeris…"),
+      actions(button("← Back", back))
+    );
+    const status = page.querySelector(".fa-status");
+    const times = [
+      ["T", "Inception", utc],
+      ["T60", "Inception + 60 minutes", utc + 36e5]
+    ];
+    Promise.all(times.map(([, , t]) => wholeSignChart({ utc: t, lat, lon }))).then(
+      (results) => {
+        const charts = times.map(([label, desc, t], i) => ({
+          label,
+          desc,
+          utc: t,
+          chart: results[i],
+          rows: significatorTable(results[i], names)
+        }));
+        page.querySelector(".fa-eph").textContent = ` · ${results[0].ephemeris}`;
+        status.replaceWith(
+          el(
+            "div",
+            { class: "fa-board" },
+            ...charts.map(
+              (c) => box(
+                `Table of Significators — ${c.label} (${c.desc})`,
+                table(
+                  ["House", "Designate", "Planets", "Ruler"],
+                  c.rows.map((r) => [
+                    n(String(r.house)),
+                    r.designate,
+                    r.planets.length ? r.planets.join("; ") : "—",
+                    rulerCell(r)
+                  ])
+                ),
+                `${utcClock(c.utc)} · Ascendant ${signOf(c.chart.asc).glyph} ${signOf(c.chart.asc).text}`
+              )
+            ),
+            aspectsBox(mergeAspects(charts))
+          ),
+          positionsBox(charts)
+        );
+        page.querySelector(".fa-actions").replaceWith(
+          actions(
+            button("← Back", back),
+            button("Sripati →", () => sripati(charts), "fa-btn fa-solid fa-next")
+          )
+        );
+        page.append(page.querySelector(".fa-actions"));
+      },
+      (e) => {
+        status.className = "fa-status fa-err";
+        status.textContent = `⚠️ Couldn't load or run the Swiss Ephemeris: ${e && e.message ? e.message : e}. It is loaded from cdn.jsdelivr.net; the page or a blocker may be stopping it.`;
+      }
+    );
+  }
+  function showSripatiBoard(page, { game, charts, back }) {
+    const names = teamNames(game);
+    const sr = charts.map((c) => ({ ...c, ...sripatiTable(c.chart, names) }));
+    page.replaceChildren(
+      el("h3", { class: "fa-title" }, `🔭 Astro — Sripati — ${names.teamA} v ${names.teamB}`),
+      el(
+        "p",
+        { class: "fa-muted" },
+        `T = ${utcStamp(charts[0].utc)} (kick-off) · T60 = ${utcClock(charts[1].utc)} · Sripati houses, rebuilt from the Ascendant and MC · a planet under 5% strength is at the sandhi (house junction) and gives no effect`
+      ),
+      el(
+        "div",
+        { class: "fa-board" },
+        ...sr.map(
+          (c) => box(
+            `Sripati Table of Significators — ${c.label} (${c.desc})`,
+            table(
+              ["House", "Designate", "Midpoint", "Planets", "Ruler"],
+              c.rows.map((r) => [
+                n(String(r.house)),
+                r.designate,
+                { text: r.midpoint, cls: "fa-nowrap" },
+                r.planets.length ? r.planets.map((p) => p.text).join("; ") : "—",
+                rulerCell(r)
+              ])
+            ),
+            `${utcClock(c.utc)} · Ascendant ${signDegree(c.chart.asc)} · MC ${signDegree(c.chart.mc)}`
+          )
+        ),
+        aspectsBox(mergeAspects(sr))
+      ),
+      el(
+        "details",
+        { class: "fa-details" },
+        el("summary", {}, "House frames"),
+        ...sr.map(
+          (c) => el(
+            "div",
+            {},
+            el("div", { class: "fa-box-sub" }, `${c.label} (${c.desc})`),
+            table(
+              ["House", "Arambha sandhi (opening junction)", "Bhava madhya (house midpoint)", "Virama sandhi (closing junction)"],
+              c.frame.map((h) => [n(String(h.house)), signDegree(h.start), signDegree(h.mid), signDegree(h.end)])
+            )
+          )
+        )
+      ),
+      actions(button("← Back", back))
+    );
   }
 
   // src/features/astro/panel.js
@@ -3356,16 +3666,16 @@ This replaces what is saved now.`
   }
   function openAstroPanel() {
     if (document.getElementById("fd-astro")) return;
-    const table = historyTable();
-    if (!table) {
+    const table2 = historyTable();
+    if (!table2) {
       alert("⚠️ No match history table found on this page.");
       return;
     }
-    injectAstroStyles(readTheme(table));
-    const game = nextGame(readUpcoming(table), todayISO());
+    injectAstroStyles(readTheme(table2));
+    const game = nextGame(readUpcoming(table2), todayISO());
     const panel = el("div", { id: "fd-astro" });
     const close = el("button", { class: "fa-close", type: "button", title: "Close", on: { click: () => panel.remove() } }, "✕");
-    const anchor = document.getElementById("fd-dashboard") || table;
+    const anchor = document.getElementById("fd-dashboard") || table2;
     anchor.parentNode.insertBefore(panel, anchor);
     if (!game) {
       panel.append(
@@ -3451,6 +3761,8 @@ This replaces what is saved now.`
     }
     const page1 = el("div", { class: "fa-page" });
     const page2 = el("div", { class: "fa-page", hidden: true });
+    const page3 = el("div", { class: "fa-page", hidden: true });
+    const show = (page) => [page1, page2, page3].forEach((p) => p.hidden = p !== page);
     const goNext = () => {
       const la = Number(String(lat.value).replace(",", ".")), lo = Number(String(lon.value).replace(",", "."));
       if (!k.utc) {
@@ -3463,16 +3775,16 @@ This replaces what is saved now.`
         msg.textContent = "Enter a latitude and longitude first.";
         return;
       }
-      page1.hidden = true;
-      page2.hidden = false;
-      showChart(page2, {
+      show(page2);
+      showWholeSignBoard(page2, {
         game,
         utc: k.utc,
         lat: la,
         lon: lo,
-        back: () => {
-          page2.hidden = true;
-          page1.hidden = false;
+        back: () => show(page1),
+        sripati: (charts) => {
+          show(page3);
+          showSripatiBoard(page3, { game, charts, back: () => show(page2) });
         }
       });
     };
@@ -3514,183 +3826,8 @@ This replaces what is saved now.`
         msg
       )
     );
-    panel.append(close, page1, page2);
+    panel.append(close, page1, page2, page3);
     lookUp2();
-  }
-  var num = (x, d = 4) => typeof x === "number" && isFinite(x) ? x.toFixed(d) : "—";
-  function significatorBox(label, desc, utc, chart, rows) {
-    const asc = signOf(chart.asc);
-    return el(
-      "section",
-      { class: "fa-box" },
-      el("h4", { class: "fa-box-title" }, `Table of Significators — ${label} (${desc})`),
-      el(
-        "table",
-        { class: "fa-table" },
-        el(
-          "thead",
-          {},
-          el(
-            "tr",
-            {},
-            ["House", "Designate", "Planets", "Ruler"].map((h) => el("th", {}, h))
-          )
-        ),
-        el(
-          "tbody",
-          {},
-          rows.map(
-            (r) => el(
-              "tr",
-              {},
-              el("td", { class: "fa-num" }, String(r.house)),
-              el("td", {}, r.designate),
-              el("td", {}, r.planets.length ? r.planets.join("; ") : "—"),
-              el(
-                "td",
-                { class: "fa-nowrap", title: r.ruler.retro ? "ᴿ retrograde" : r.ruler.station ? "ˢ stationary" : "" },
-                r.ruler.text
-              )
-            )
-          )
-        )
-      ),
-      el("div", { class: "fa-box-foot" }, `${utcClock(utc)} · Ascendant ${asc.glyph} ${asc.text}`)
-    );
-  }
-  function aspectsBox(merged) {
-    const cols = merged.labels.map((l) => `Orb ${l}`);
-    return el(
-      "section",
-      { class: "fa-box" },
-      el(
-        "h4",
-        {
-          class: "fa-box-title",
-          title: `Conjunction, sextile, square, trine, opposition · orb ≤ ${MAX_ORB}° · (A) applying, (S) separating`
-        },
-        `Significator Aspects — Longitudinal (${merged.labels.join(", ")})`
-      ),
-      merged.rows.length ? el(
-        "table",
-        { class: "fa-table" },
-        el(
-          "thead",
-          {},
-          el(
-            "tr",
-            {},
-            ["Significator", "Aspect", ...cols].map((h) => el("th", {}, h))
-          )
-        ),
-        el(
-          "tbody",
-          {},
-          merged.rows.map(
-            (r) => el(
-              "tr",
-              {},
-              el("td", {}, r.sig),
-              el("td", {}, r.text),
-              ...merged.labels.map((l) => el("td", { class: "fa-num" }, r.orbs[l] || "—"))
-            )
-          )
-        )
-      ) : el("p", { class: "fa-muted" }, "No aspects within 5° involving a significator.")
-    );
-  }
-  function positionsBox(charts) {
-    return el(
-      "details",
-      { class: "fa-details" },
-      el("summary", {}, "Positions"),
-      ...charts.map(
-        ({ label, chart }) => el(
-          "div",
-          {},
-          el(
-            "div",
-            { class: "fa-box-sub" },
-            `${label}: Julian day ${num(chart.jd, 6)} · Asc ${num(chart.asc)}° · MC ${num(chart.mc)}° (${signOf(chart.mc).text})`
-          ),
-          el(
-            "table",
-            { class: "fa-table" },
-            el(
-              "thead",
-              {},
-              el(
-                "tr",
-                {},
-                ["Planet", "Longitude", "Sign", "Latitude", "Speed (°/day)", "House"].map((h) => el("th", {}, h))
-              )
-            ),
-            el(
-              "tbody",
-              {},
-              chart.planets.map(
-                (p) => el(
-                  "tr",
-                  {},
-                  el("td", {}, p.name),
-                  el("td", { class: "fa-num" }, `${num(p.lon)}°`),
-                  el("td", {}, `${p.sign.glyph} ${p.sign.text}${p.retro ? " ℞" : ""}`),
-                  el("td", { class: "fa-num" }, `${num(p.lat)}°`),
-                  el("td", { class: "fa-num" }, num(p.speed)),
-                  el("td", { class: "fa-num" }, String(p.house))
-                )
-              )
-            )
-          )
-        )
-      )
-    );
-  }
-  function showChart(page, { game, utc, lat, lon, back }) {
-    const names = { teamA: game.homeNames && game.homeNames[1] || game.home, teamB: game.awayNames && game.awayNames[1] || game.away };
-    const backBtn = el("div", { class: "fa-actions" }, el("button", { class: "fa-btn", type: "button", on: { click: back } }, "← Back"));
-    page.replaceChildren(
-      el("h3", { class: "fa-title" }, `🔭 Astro — ${names.teamA} v ${names.teamB}`),
-      el(
-        "p",
-        { class: "fa-muted" },
-        `T = ${utcStamp(utc)} (kick-off) · T60 = ${utcClock(utc + 36e5)} · ${lat.toFixed(4)}, ${lon.toFixed(4)} · whole-sign houses · @swisseph/browser ${SWE_VERSION}`,
-        el("span", { class: "fa-eph" })
-      ),
-      el("div", { class: "fa-status" }, "Loading the Swiss Ephemeris…"),
-      backBtn
-    );
-    const status = page.querySelector(".fa-status");
-    const times = [
-      ["T", "Inception", utc],
-      ["T60", "Inception + 60 minutes", utc + 36e5]
-    ];
-    Promise.all(times.map(([, , t]) => wholeSignChart({ utc: t, lat, lon }))).then(
-      (results) => {
-        const charts = times.map(([label, desc, t], i) => ({
-          label,
-          desc,
-          utc: t,
-          chart: results[i],
-          rows: significatorTable(results[i], names)
-        }));
-        page.querySelector(".fa-eph").textContent = ` · ${results[0].ephemeris}`;
-        status.replaceWith(
-          el(
-            "div",
-            { class: "fa-board" },
-            ...charts.map((c) => significatorBox(c.label, c.desc, c.utc, c.chart, c.rows)),
-            aspectsBox(mergeAspects(charts))
-          ),
-          positionsBox(charts)
-        );
-        page.append(backBtn);
-      },
-      (e) => {
-        status.className = "fa-status fa-err";
-        status.textContent = `⚠️ Couldn't load or run the Swiss Ephemeris: ${e && e.message ? e.message : e}. It is loaded from cdn.jsdelivr.net; the page or a blocker may be stopping it.`;
-      }
-    );
   }
 
   // src/pages/matchup.js
@@ -3944,7 +4081,7 @@ This replaces what is saved now.`
   }
 
   // src/main.js
-  var VERSION = "2.6.2";
+  var VERSION = "2.7.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
