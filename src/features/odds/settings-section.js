@@ -2,6 +2,7 @@
 import { el } from '../../core/dom.js';
 import { Odds } from '../../services/odds.js';
 import { pageLeagues } from './targets.js';
+import { womenBadge } from '../../fbref/women.js';
 
 // rerender(): redraw the panel; applyOdds(): refresh columns and watchlist entries.
 export function oddsSection({ rerender, applyOdds }) {
@@ -19,14 +20,15 @@ export function oddsSection({ rerender, applyOdds }) {
 
     const keyInput = el('input', { type: 'password', value: s.apiKey, placeholder: 'The Odds API key', style: 'flex:1; min-width:150px' });
     const all = s.allLeagues;
+    const noWomen = !s.includeWomen;
     const leagueRows = Odds.leagues().map(l =>
         el(
             'label',
             { title: `${l.key} · FBref competition ${l.fb}` },
             el('input', {
                 type: 'checkbox',
-                checked: Odds.isTicked(l.key),
-                disabled: all,
+                checked: Odds.isTicked(l.key) && !(l.women && noWomen),
+                disabled: all || (l.women && noWomen),
                 on: {
                     change: e => {
                         Odds.setEnabled(l.key, e.target.checked);
@@ -35,6 +37,7 @@ export function oddsSection({ rerender, applyOdds }) {
                 },
             }),
             l.name,
+            l.women ? womenBadge() : null,
             onPage.has(l.key) ? el('span', { class: 'fd-games' }, `${onPage.get(l.key)} on this page`) : null,
         ),
     );
@@ -144,6 +147,13 @@ export function oddsSection({ rerender, applyOdds }) {
                 },
                 'Disable all',
             ),
+        ),
+        el(
+            'label',
+            { class: 'fd-women-switch' },
+            el('input', { type: 'checkbox', checked: s.includeWomen, on: { change: e => save({ includeWomen: e.target.checked }) } }),
+            "Include women's competitions",
+            womenBadge(),
         ),
         el('div', { class: 'fd-league-list' + (all ? ' fd-overridden' : '') }, leagueRows),
     ];

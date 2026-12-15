@@ -1,3 +1,5 @@
+import { WOMEN_COMPS } from '../fbref/women.js';
+
 // FBref competition ID (from table ids "sched_<season>_<id>") → The Odds API league key.
 // IDs checked against FBref daily pages of 2026-12-13 and 2027-01-19, except those marked (unverified).
 // To add or remove a league, edit this list only.
@@ -31,6 +33,7 @@ export const LEAGUES = [
     [36, 'soccer_poland_ekstraklasa', 'Ekstraklasa'],
     [28, 'soccer_norway_eliteserien', 'Eliteserien'],
     [8, 'soccer_uefa_champs_league', 'Champions League'],
+    [181, 'soccer_uefa_champs_league_women', 'Champions League (Women)'],
     [19, 'soccer_uefa_europa_league', 'Europa League'], // (unverified)
     [882, 'soccer_uefa_europa_conference_league', 'Conference League'], // (unverified)
     [677, 'soccer_uefa_nations_league', 'UEFA Nations League'],
@@ -40,7 +43,7 @@ export const LEAGUES = [
     [70, 'soccer_saudi_arabia_pro_league', 'Saudi Pro League'],
     // A-League Men (65) left out on purpose.
     [25, 'soccer_japan_j_league', 'J1 League'],
-].map(([fb, key, name]) => ({ fb: String(fb), key: String(key), name: String(name) }));
+].map(([fb, key, name]) => ({ fb: String(fb), key: String(key), name: String(name), women: WOMEN_COMPS.has(String(fb)) }));
 
 const BY_FB = new Map(LEAGUES.map(l => [l.fb, l]));
 

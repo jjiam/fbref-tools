@@ -6,6 +6,7 @@ import { historyTable, readHistory, readUpcoming } from '../../fbref/matchup-pag
 import { olderMatches, wfLine } from './wf-history.js';
 import { getDDDigitSum, reduceToRoot, getMatchingDDs, powerLabel } from './dd-math.js';
 import { readTheme } from './theme.js';
+import { isWomenMatchup, womenBadge } from '../../fbref/women.js';
 import { injectStyles } from './styles.js';
 
 export function openDDPanel() {
@@ -142,6 +143,7 @@ export function openDDPanel() {
             <span class="fd-idle">Awaiting input…</span>
         </div>
     `;
+    if (isWomenMatchup(table)) dashboard.querySelector('.fd-title')?.append(womenBadge());
 
     table.parentNode.insertBefore(dashboard, table);
 

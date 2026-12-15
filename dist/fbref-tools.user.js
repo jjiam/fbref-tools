@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.7.1
+// @version      2.8.0
 // @description  FBref daily pages: match watchlist with odds and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -183,6 +183,63 @@
     }
   };
 
+  // src/fbref/women.js
+  var WOMEN_COMPS = new Set(
+    [
+      // International
+      106,
+      180,
+      161,
+      162,
+      158,
+      157,
+      156,
+      181,
+      // England, Spain, France, Germany, Italy
+      189,
+      230,
+      193,
+      183,
+      520,
+      208,
+      // Other leagues
+      196,
+      286,
+      296,
+      206,
+      893,
+      195,
+      185,
+      894,
+      187,
+      182,
+      884
+    ].map(String)
+  );
+  var WOMEN_SQUAD = /\/en\/squads\/[0-9a-f]{8}\/[^/?#]*-Women-Stats/;
+  var SQUAD = /\/en\/squads\/[0-9a-f]{8}\//;
+  var COMP = /\/en\/comps\/(\d+)\//;
+  function mostlyWomenSquads(root) {
+    const links = [...root.querySelectorAll('a[href*="/en/squads/"]')].map((a) => a.getAttribute("href") || "").filter((h) => SQUAD.test(h));
+    return links.length >= 2 && links.filter((h) => WOMEN_SQUAD.test(h)).length * 2 >= links.length;
+  }
+  var isWomenTable = (table2, compId) => WOMEN_COMPS.has(String(compId)) || mostlyWomenSquads(table2);
+  function isWomenMatchup(root) {
+    const comps = [...root.querySelectorAll('a[href*="/en/comps/"]')].map((a) => ((a.getAttribute("href") || "").match(COMP) || [])[1]);
+    return comps.some((id) => id && WOMEN_COMPS.has(id)) || mostlyWomenSquads(root);
+  }
+  var womenName = (name) => /\b(women|womens|ladies|femenin[ao]|feminin[ao]|frauen|dames)\b|\(w\)/i.test(name) ? name : `${name} (Women)`;
+  var womenBadge = () => el(
+    "span",
+    {
+      class: "fbt-women",
+      title: "Women's competition",
+      style: "display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;background:#ad1457;color:#fff;font:bold 11px/17px system-ui,sans-serif;vertical-align:middle;letter-spacing:0;text-transform:none"
+    },
+    "W"
+  );
+  var womenLabel = (name) => [womenName(name), womenBadge()];
+
   // src/services/odds-leagues.js
   var LEAGUES = [
     [9, "soccer_epl", "Premier League"],
@@ -215,6 +272,7 @@
     [36, "soccer_poland_ekstraklasa", "Ekstraklasa"],
     [28, "soccer_norway_eliteserien", "Eliteserien"],
     [8, "soccer_uefa_champs_league", "Champions League"],
+    [181, "soccer_uefa_champs_league_women", "Champions League (Women)"],
     [19, "soccer_uefa_europa_league", "Europa League"],
     // (unverified)
     [882, "soccer_uefa_europa_conference_league", "Conference League"],
@@ -226,7 +284,7 @@
     [70, "soccer_saudi_arabia_pro_league", "Saudi Pro League"],
     // A-League Men (65) left out on purpose.
     [25, "soccer_japan_j_league", "J1 League"]
-  ].map(([fb, key, name]) => ({ fb: String(fb), key: String(key), name: String(name) }));
+  ].map(([fb, key, name]) => ({ fb: String(fb), key: String(key), name: String(name), women: WOMEN_COMPS.has(String(fb)) }));
   var BY_FB = new Map(LEAGUES.map((l) => [l.fb, l]));
   var leagueForComp = (compId) => BY_FB.get(String(compId)) || null;
   var leagueByKey = (key) => LEAGUES.find((l) => l.key === key) || null;
@@ -282,6 +340,13 @@
 
   // src/services/team-match.js
   var STOP = /* @__PURE__ */ new Set([
+    // Women's-team suffixes: FBref writes "Manchester City", odds feeds "Manchester City Women".
+    "women",
+    "womens",
+    "ladies",
+    "femenino",
+    "feminino",
+    "frauen",
     "fc",
     "afc",
     "cf",
@@ -348,10 +413,11 @@
     "athletic club": "athletic bilbao",
     "mk dons": "milton keynes dons"
   };
+  var FOLD = { ø: "o", æ: "ae", œ: "oe", ß: "ss", đ: "d", ł: "l", ı: "i", þ: "th", ð: "d" };
   var normCache = /* @__PURE__ */ new Map();
   function norm(name) {
     if (normCache.has(name)) return normCache.get(name);
-    let s = String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\b[a-z](?:\.[a-z])+\.?(?![a-z])/g, (m) => m.replace(/\./g, "")).replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+    let s = String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[øæœßđłıþð]/g, (c) => FOLD[c]).replace(/\b[a-z](?:\.[a-z])+\.?(?![a-z])/g, (m) => m.replace(/\./g, "")).replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
     s = s.replace(/\b[a-z](?: [a-z]\b)+/g, (m) => m.replace(/ /g, ""));
     s = NAME_ALIASES[s] || s;
     const toks = s.split(" ").map((t) => TOKEN_ALIASES[t] || t).filter((t) => t && !STOP.has(t));
@@ -391,6 +457,8 @@
       region: "uk",
       disabled: [],
       allLeagues: true,
+      // Women's competitions (e.g. the Women's Champions League) are fetched too, unless switched off.
+      includeWomen: true,
       ...readObj(KEYS.oddsSettings, {})
     };
   }
@@ -401,7 +469,12 @@
   }
   var leagues = () => LEAGUES.slice().sort((a, b) => a.name.localeCompare(b.name));
   var isTicked = (key) => !settings().disabled.includes(key);
-  var isEnabled = (key) => settings().allLeagues || isTicked(key);
+  var isEnabled = (key) => {
+    const s = settings();
+    const l = leagueByKey(key);
+    if (l && l.women && !s.includeWomen) return false;
+    return s.allLeagues || isTicked(key);
+  };
   function setEnabled(key, on) {
     const off = new Set(settings().disabled);
     if (on) off.delete(key);
@@ -677,12 +750,12 @@
         const notes = cellText(r.querySelector('[data-stat="notes"]'));
         if (!score && !UNPLAYABLE.test(notes)) games++;
       });
-      out.push({ compId, name, games });
+      out.push({ compId, name, games, women: isWomenTable(t, compId) });
     });
     return out;
   }
   var teamName = (cell) => cellText(cell.querySelector("a") || cell);
-  function readRow(row, { pageDate, comp, legacyComp, compId }) {
+  function readRow(row, { pageDate, comp, legacyComp, compId, women = false }) {
     const homeCell = row.querySelector('[data-stat="home_team"]');
     const awayCell = row.querySelector('[data-stat="away_team"]');
     if (!homeCell || !awayCell) return null;
@@ -709,9 +782,16 @@
         time: timeCell ? cellText(timeCell.querySelector(".venuetime") || timeCell) : "",
         score: cellText(row.querySelector('[data-stat="score"]')),
         notes: cellText(row.querySelector('[data-stat="notes"]')),
-        url: reportLink ? reportLink.href : ""
+        url: reportLink ? reportLink.href : "",
+        // Shown as "(Women)" + W; not part of the id, so saved entries keep matching.
+        ...women ? { women: true } : {}
       }
     };
+  }
+  function markWomenHeading(table2) {
+    const wrap = document.getElementById(`all_${table2.id}`) || table2.closest(".table_wrapper");
+    const h2 = wrap && wrap.querySelector(".section_heading h2");
+    if (h2 && !h2.querySelector(".fbt-women")) h2.append(womenBadge());
   }
   var starCell = (row) => row.querySelector('[data-stat="notes"]') || row.querySelector('[data-stat="match_report"]') || row.lastElementChild;
 
@@ -947,7 +1027,11 @@
           { class: "fd-match-info" },
           m.url ? el("a", { class: "fd-match-title", href: m.url }, title) : el("span", { class: "fd-match-title" }, title),
           powerIcon,
-          el("div", { class: "fd-match-meta" }, joinWithDots([dateLink, m.time, m.comp])),
+          el(
+            "div",
+            { class: "fd-match-meta" },
+            joinWithDots([dateLink, m.time, m.women ? el("span", {}, ...womenLabel(m.comp)) : m.comp])
+          ),
           status ? el("div", { class: "fd-match-meta" }, status) : null,
           m.odds ? oddsBoxes(m.odds, pk[m.id], (label) => onPick(m.id, label)) : null
         ),
@@ -1225,14 +1309,15 @@
     };
     const keyInput = el("input", { type: "password", value: s.apiKey, placeholder: "The Odds API key", style: "flex:1; min-width:150px" });
     const all = s.allLeagues;
+    const noWomen = !s.includeWomen;
     const leagueRows = Odds.leagues().map(
       (l) => el(
         "label",
         { title: `${l.key} · FBref competition ${l.fb}` },
         el("input", {
           type: "checkbox",
-          checked: Odds.isTicked(l.key),
-          disabled: all,
+          checked: Odds.isTicked(l.key) && !(l.women && noWomen),
+          disabled: all || l.women && noWomen,
           on: {
             change: (e) => {
               Odds.setEnabled(l.key, e.target.checked);
@@ -1241,6 +1326,7 @@
           }
         }),
         l.name,
+        l.women ? womenBadge() : null,
         onPage.has(l.key) ? el("span", { class: "fd-games" }, `${onPage.get(l.key)} on this page`) : null
       )
     );
@@ -1342,6 +1428,13 @@
           },
           "Disable all"
         )
+      ),
+      el(
+        "label",
+        { class: "fd-women-switch" },
+        el("input", { type: "checkbox", checked: s.includeWomen, on: { change: (e) => save({ includeWomen: e.target.checked }) } }),
+        "Include women's competitions",
+        womenBadge()
       ),
       el("div", { class: "fd-league-list" + (all ? " fd-overridden" : "") }, leagueRows)
     ];
@@ -1916,9 +2009,11 @@ This replaces what is saved now.`
         const { comp, legacyComp } = compNames(table2);
         const compId = compIdOf(table2);
         const league = Odds.leagueForComp(compId);
+        const women = isWomenTable(table2, compId);
+        if (women) markWomenHeading(table2);
         table2.querySelectorAll("tbody tr").forEach((row) => {
           if (row.querySelector(".fd-save-btn")) return;
-          const info = readRow(row, { pageDate, comp, legacyComp, compId });
+          const info = readRow(row, { pageDate, comp, legacyComp, compId, women });
           if (!info) return;
           info.leagueKey = league ? league.key : null;
           const btn = el("button", {
@@ -2913,6 +3008,7 @@ This replaces what is saved now.`
             <span class="fd-idle">Awaiting input…</span>
         </div>
     `;
+    if (isWomenMatchup(table2)) dashboard.querySelector(".fd-title")?.append(womenBadge());
     table2.parentNode.insertBefore(dashboard, table2);
     let lastExact = null;
     dashboard.querySelector("#fd-wf").append(
@@ -3543,7 +3639,7 @@ This replaces what is saved now.`
   function showWholeSignBoard(page, { game, utc, lat, lon, back, sripati }) {
     const names = teamNames(game);
     page.replaceChildren(
-      el("h3", { class: "fa-title" }, `🔭 Astro — ${names.teamA} v ${names.teamB}`),
+      el("h3", { class: "fa-title" }, `🔭 Astro — ${names.teamA} v ${names.teamB}`, game.women ? womenBadge() : null),
       el(
         "p",
         { class: "fa-muted" },
@@ -3609,7 +3705,7 @@ This replaces what is saved now.`
     const names = teamNames(game);
     const sr = charts.map((c) => ({ ...c, ...sripatiTable(c.chart, names) }));
     page.replaceChildren(
-      el("h3", { class: "fa-title" }, `🔭 Astro — Sripati — ${names.teamA} v ${names.teamB}`),
+      el("h3", { class: "fa-title" }, `🔭 Astro — Sripati — ${names.teamA} v ${names.teamB}`, game.women ? womenBadge() : null),
       el(
         "p",
         { class: "fa-muted" },
@@ -3672,6 +3768,7 @@ This replaces what is saved now.`
     }
     injectAstroStyles(readTheme(table2));
     const game = nextGame(readUpcoming(table2), todayISO());
+    if (game) game.women = isWomenMatchup(table2);
     const panel = el("div", { id: "fd-astro" });
     const close = el("button", { class: "fa-close", type: "button", title: "Close", on: { click: () => panel.remove() } }, "✕");
     const anchor = document.getElementById("fd-dashboard") || table2;
@@ -3788,7 +3885,7 @@ This replaces what is saved now.`
       });
     };
     page1.append(
-      el("h3", { class: "fa-title" }, "🔭 Astro — next game"),
+      el("h3", { class: "fa-title" }, "🔭 Astro — next game", game.women ? womenBadge() : null),
       el(
         "dl",
         { class: "fa-grid" },
@@ -4080,7 +4177,7 @@ This replaces what is saved now.`
   }
 
   // src/main.js
-  var VERSION = "2.7.1";
+  var VERSION = "2.8.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

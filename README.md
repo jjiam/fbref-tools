@@ -18,6 +18,13 @@ Bump `version` in `package.json` for every release; the build copies it into the
 
 Your API key is entered in the 📋 watchlist → ⚙️ settings. It is stored in Violentmonkey only, never in this repository.
 
+## Women's competitions
+
+FBref's daily page heads some women's competitions with the plain name (the Women's Champions League is just
+"Champions League"). The script marks them with "(Women)" and a **W** badge on FBref's headings, in the watchlist,
+in ⚙️ Odds and on the DD / Astro panels of a women's head-to-head. ⚙️ Odds → **Include women's competitions**
+(on by default) decides whether their odds are fetched.
+
 ## Astro tab (head-to-head pages)
 
 An **Astro** tab sits right after **Analyze**. It shows the next game: the earliest row without a score from today on (FBref lists the latest first, so with two unplayed rows it is the lower one).

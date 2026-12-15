@@ -4,6 +4,7 @@ import { clean, cellText } from '../core/dom.js';
 import { MONTHS, isoFromParts, todayISO, addDays } from '../core/dates.js';
 import { Power } from '../services/power.js';
 import { squadIdOf, fullNameOf } from './team-links.js';
+import { isWomenTable, womenBadge } from './women.js';
 
 const LOG = '[FBref Watchlist]';
 
@@ -74,7 +75,7 @@ export function pageCompetitions() {
             const notes = cellText(r.querySelector('[data-stat="notes"]'));
             if (!score && !UNPLAYABLE.test(notes)) games++;
         });
-        out.push({ compId, name, games });
+        out.push({ compId, name, games, women: isWomenTable(t, compId) });
     });
     return out;
 }
@@ -88,7 +89,7 @@ const teamName = cell => cellText(cell.querySelector('a') || cell);
 //   homeNames / awayNames   short name + full name (for odds name matching)
 //   id / legacyId           watchlist ids (current and the v4 form)
 //   record     what is saved in the watchlist
-export function readRow(row, { pageDate, comp, legacyComp, compId }) {
+export function readRow(row, { pageDate, comp, legacyComp, compId, women = false }) {
     const homeCell = row.querySelector('[data-stat="home_team"]');
     const awayCell = row.querySelector('[data-stat="away_team"]');
     if (!homeCell || !awayCell) return null;
@@ -121,8 +122,17 @@ export function readRow(row, { pageDate, comp, legacyComp, compId }) {
             score: cellText(row.querySelector('[data-stat="score"]')),
             notes: cellText(row.querySelector('[data-stat="notes"]')),
             url: reportLink ? reportLink.href : '',
+            // Shown as "(Women)" + W; not part of the id, so saved entries keep matching.
+            ...(women ? { women: true } : {}),
         },
     };
+}
+
+// Puts the W badge on FBref's own heading of a women's competition (once).
+export function markWomenHeading(table) {
+    const wrap = document.getElementById(`all_${table.id}`) || table.closest('.table_wrapper');
+    const h2 = wrap && wrap.querySelector('.section_heading h2');
+    if (h2 && !h2.querySelector('.fbt-women')) h2.append(womenBadge());
 }
 
 // Where the ☆ goes in a row: the notes cell (else match report, else the last cell).

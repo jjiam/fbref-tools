@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.8.0 — 2026-12-15
+
+- Women's competitions are marked so they can't be mistaken for the men's: "(Women)" after the name and a
+  **W** badge, on FBref's own headings on daily pages, in the watchlist, in ⚙️ Odds and on the DD / Astro panel
+  titles of a women's head-to-head. FBref's daily page heads the Women's Champions League just "Champions
+  League". Detection: FBref's women's competition numbers (`src/fbref/women.js`), else most team links being
+  women's squads. Saved watchlist entries keep their ids (the mark is a separate flag).
+- Odds: UEFA Women's Champions League (FBref 181, The Odds API `soccer_uefa_champs_league_women`), and a
+  ⚙️ Odds switch "Include women's competitions" (on by default).
+- Team names: "Women", "Ladies", "Femenino", "Feminino", "Frauen" are ignored when comparing (FBref writes
+  "Manchester City", odds feeds "Manchester City Women"); ø, æ, œ, ß, đ, ł, ı, þ, ð become plain letters
+  ("HB Køge" = "HB Koge").
+
 ## 2.7.1 — 2026-12-15
 
 - Sripati tables: Midpoint column removed (the midpoints are in the folded section below), and that section is renamed

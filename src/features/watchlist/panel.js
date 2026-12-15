@@ -4,6 +4,7 @@ import { todayISO } from '../../core/dates.js';
 import { loadWatchlist } from '../../services/watchlist-store.js';
 import { picks } from '../../services/picks.js';
 import { oddsBoxes } from '../odds/format.js';
+import { womenLabel } from '../../fbref/women.js';
 
 function sortMatches(list) {
     const s = v => v || '';
@@ -91,7 +92,11 @@ export function createWatchlistPanel(deps) {
                 { class: 'fd-match-info' },
                 m.url ? el('a', { class: 'fd-match-title', href: m.url }, title) : el('span', { class: 'fd-match-title' }, title),
                 powerIcon,
-                el('div', { class: 'fd-match-meta' }, joinWithDots([dateLink, m.time, m.comp])),
+                el(
+                    'div',
+                    { class: 'fd-match-meta' },
+                    joinWithDots([dateLink, m.time, m.women ? el('span', {}, ...womenLabel(m.comp)) : m.comp]),
+                ),
                 status ? el('div', { class: 'fd-match-meta' }, status) : null,
                 m.odds ? oddsBoxes(m.odds, pk[m.id], label => onPick(m.id, label)) : null,
             ),

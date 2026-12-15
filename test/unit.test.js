@@ -282,3 +282,17 @@ test('zodiac helpers: sign and degree, whole-sign house from the cusps', async (
     assert.equal(houseFromCusps(31.5, cusps), 10);
     assert.equal(houseFromCusps(110.9, cusps), 12);
 });
+
+test("women's teams: FBref short names match the odds feed's 'Women' names; ø, ł, ß fold to plain letters", () => {
+    assert.equal(leagueForComp('181')?.key, 'soccer_uefa_champs_league_women');
+    for (const [fbref, feed] of [
+        ['Manchester City', 'Manchester City Women'],
+        ['Arsenal', 'Arsenal Women'],
+        ['HB Køge', 'HB Koge Women'],
+        ['Internazionale', 'Inter Milan Women'],
+        ['BK Häcken', 'BK Hacken Women'],
+    ])
+        assert.equal(similarity(fbref, feed), 1, `${fbref} ~ ${feed}`);
+    assert.deepEqual(norm('ŁKS Łódź'), ['lks', 'lodz']);
+    assert.deepEqual(norm('FC Gießen'), ['giessen']);
+});

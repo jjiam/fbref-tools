@@ -5,7 +5,8 @@ import { Power } from '../services/power.js';
 import { Odds } from '../services/odds.js';
 import { PICKS_KEY, togglePick } from '../services/picks.js';
 import { WATCHLIST_KEY, loadWatchlist, saveWatchlist } from '../services/watchlist-store.js';
-import { getPageDate, scheduleTables, compIdOf, compNames, readRow, starCell } from '../fbref/daily-page.js';
+import { getPageDate, scheduleTables, compIdOf, compNames, readRow, starCell, markWomenHeading } from '../fbref/daily-page.js';
+import { isWomenTable } from '../fbref/women.js';
 import { WATCHLIST_CSS } from '../features/watchlist/styles.js';
 import { createWatchlistPanel } from '../features/watchlist/panel.js';
 import { createOddsColumns } from '../features/odds/columns.js';
@@ -171,10 +172,12 @@ export function runDaily({ version }) {
             const { comp, legacyComp } = compNames(table);
             const compId = compIdOf(table);
             const league = Odds.leagueForComp(compId);
+            const women = isWomenTable(table, compId);
+            if (women) markWomenHeading(table);
 
             table.querySelectorAll('tbody tr').forEach(row => {
                 if (row.querySelector('.fd-save-btn')) return;
-                const info = readRow(row, { pageDate, comp, legacyComp, compId });
+                const info = readRow(row, { pageDate, comp, legacyComp, compId, women });
                 if (!info) return;
                 info.leagueKey = league ? league.key : null;
 

@@ -10,6 +10,7 @@ import { resolvePlace, setManualPlace, parseCoordinates } from '../../services/g
 import { readTheme } from '../dd/theme.js';
 import { injectAstroStyles } from './styles.js';
 import { showWholeSignBoard, showSripatiBoard } from './board.js';
+import { isWomenMatchup, womenBadge } from '../../fbref/women.js';
 
 const LEVEL = { high: 'sure', medium: 'likely', low: 'uncertain', none: 'not found' };
 // "Tue 15 Dec 2026"
@@ -32,6 +33,7 @@ export function openAstroPanel() {
     injectAstroStyles(readTheme(table));
 
     const game = nextGame(readUpcoming(table), todayISO());
+    if (game) game.women = isWomenMatchup(table);
     const panel = el('div', { id: 'fd-astro' });
     const close = el('button', { class: 'fa-close', type: 'button', title: 'Close', on: { click: () => panel.remove() } }, '✕');
     const anchor = document.getElementById('fd-dashboard') || table;
@@ -160,7 +162,7 @@ export function openAstroPanel() {
     };
 
     page1.append(
-        el('h3', { class: 'fa-title' }, '🔭 Astro — next game'),
+        el('h3', { class: 'fa-title' }, '🔭 Astro — next game', game.women ? womenBadge() : null),
         el(
             'dl',
             { class: 'fa-grid' },

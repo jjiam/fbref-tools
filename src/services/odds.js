@@ -22,6 +22,8 @@ function settings() {
         region: 'uk',
         disabled: [],
         allLeagues: true,
+        // Women's competitions (e.g. the Women's Champions League) are fetched too, unless switched off.
+        includeWomen: true,
         ...readObj(KEYS.oddsSettings, {}),
     };
 }
@@ -33,7 +35,12 @@ function saveSettings(patch) {
 const leagues = () => LEAGUES.slice().sort((a, b) => a.name.localeCompare(b.name));
 // "All available leagues" (on by default) overrides the individual ticks.
 const isTicked = key => !settings().disabled.includes(key);
-const isEnabled = key => settings().allLeagues || isTicked(key);
+const isEnabled = key => {
+    const s = settings();
+    const l = leagueByKey(key);
+    if (l && l.women && !s.includeWomen) return false;
+    return s.allLeagues || isTicked(key);
+};
 function setEnabled(key, on) {
     const off = new Set(settings().disabled);
     if (on) off.delete(key);

@@ -2,6 +2,13 @@
 
 // Club-type prefixes and filler words, ignored when comparing ("S.C. Braga" = "Braga").
 const STOP = new Set([
+    // Women's-team suffixes: FBref writes "Manchester City", odds feeds "Manchester City Women".
+    'women',
+    'womens',
+    'ladies',
+    'femenino',
+    'feminino',
+    'frauen',
     'fc',
     'afc',
     'cf',
@@ -69,6 +76,9 @@ const NAME_ALIASES = {
     'mk dons': 'milton keynes dons',
 };
 
+// Letters that Unicode decomposition leaves as they are ("Køge", "Łódź", "Gießen").
+const FOLD = { ø: 'o', æ: 'ae', œ: 'oe', ß: 'ss', đ: 'd', ł: 'l', ı: 'i', þ: 'th', ð: 'd' };
+
 const normCache = new Map();
 
 // Name → list of comparable words (accents, punctuation and filler words removed, aliases applied).
@@ -78,6 +88,7 @@ export function norm(name) {
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
+        .replace(/[øæœßđłıþð]/g, c => FOLD[c])
         // Dotted initials are one word: "S.C." / "S.C" → "sc", "A.F.C." → "afc".
         .replace(/\b[a-z](?:\.[a-z])+\.?(?![a-z])/g, m => m.replace(/\./g, ''))
         .replace(/&/g, ' and ')
