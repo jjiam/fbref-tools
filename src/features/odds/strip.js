@@ -17,7 +17,7 @@ export function oddsStrip({ pageDate, state, runFetch }) {
     const busy = state.busy;
     const all = pageLeagues();
     const covered = all.filter(p => p.league && p.games);
-    const targets = oddsTargets();
+    const targets = oddsTargets(pageDate);
     const held = new Set(targets.filter(t => Odds.isHeld(t.key, pageDate)).map(t => t.key));
     const missing = targets.filter(t => !held.has(t.key));
     const cost = missing.length * Odds.costPerLeague();
@@ -28,7 +28,8 @@ export function oddsStrip({ pageDate, state, runFetch }) {
         busy ||
         `⚽ ${pageDate}: ${covered.length} of ${all.length} competitions have odds coverage · ` +
             `${targets.length} enabled (${games} game${games === 1 ? '' : 's'}) · odds for ${targets.length - missing.length}/${targets.length}` +
-            (past ? ' · past date, nothing to fetch' : '');
+            (past ? ' · past date, nothing to fetch' : '') +
+            (!s.allLeagues && !past ? ' · "All leagues on the page" is off: use Odds on a competition heading' : '');
     const tip = [
         'Enabled leagues with games:',
         ...targets.map(t => `  ${t.name}: ${t.games}${held.has(t.key) ? ' ✓ kept' : ''}`),

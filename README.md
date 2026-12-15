@@ -23,8 +23,16 @@ Your API key is entered in the 📋 watchlist → ⚙️ settings. It is stored 
 Odds are bought per league: one request to The Odds API (1 credit; free when the league has no games) brings
 all of that league's upcoming games. They are kept until each game is played, so the next days' pages reuse
 them: **Fetch odds (n cr)** only counts leagues not held yet for the page's date. Nothing is fetched again by
-itself; **↻** on a competition's heading buys that league again, and **Refresh all** buys every enabled league
-on the page again.
+itself; **↻** on a competition's heading buys that league again, and **Refresh all** buys every league that
+"Fetch odds" covers again.
+
+⚙️ Odds → **Leagues**:
+
+- **All leagues on the page** (on): "Fetch odds" covers every league with odds coverage on the daily page you are on.
+  Off: nothing is bought in bulk; each competition heading gets **Odds · 1 cr** to buy that league (it turns into ↻).
+- **Exceptions**: unticked leagues are never fetched, whichever way the switch is set, and get no heading button.
+  **Clear exceptions** / **Make all exceptions** set them all at once. With **Include women's competitions** off,
+  women's leagues count as exceptions.
 
 ## Women's competitions
 

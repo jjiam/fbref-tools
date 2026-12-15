@@ -1,4 +1,4 @@
-// ⚙️ settings — Odds: show/auto-fetch, The Odds API key and credits, region, leagues to fetch.
+// ⚙️ settings — Odds: show/auto-fetch, The Odds API key and credits, region, "All leagues on the page", exceptions.
 import { el } from '../../core/dom.js';
 import { Odds } from '../../services/odds.js';
 import { pageLeagues } from './targets.js';
@@ -28,15 +28,17 @@ export function oddsSection({ rerender, applyOdds }) {
             el('input', {
                 type: 'checkbox',
                 checked: Odds.isTicked(l.key) && !(l.women && noWomen),
-                disabled: all || (l.women && noWomen),
+                disabled: l.women && noWomen,
                 on: {
                     change: e => {
                         Odds.setEnabled(l.key, e.target.checked);
+                        rerender();
                         applyOdds();
                     },
                 },
             }),
             l.name,
+            Odds.isException(l.key) ? el('span', { class: 'fd-exception' }, 'exception') : null,
             l.women ? womenBadge() : null,
             onPage.has(l.key) ? el('span', { class: 'fd-games' }, `${onPage.get(l.key)} on this page`) : null,
         ),
@@ -98,20 +100,21 @@ export function oddsSection({ rerender, applyOdds }) {
             `Cost: ${Odds.costPerLeague()} credit(s) per league request (free when a league has no games). One request brings all of a league's upcoming games, kept until they are played, so other days reuse it. ↻ on a competition heading buys that league again.`,
         ),
 
-        el('h4', {}, 'Leagues to fetch'),
+        el('h4', {}, 'Leagues'),
         el(
             'label',
             { class: 'fd-master' },
             el('input', { type: 'checkbox', checked: all, on: { change: e => save({ allLeagues: e.target.checked }) } }),
-            'All available leagues (overrides the list below)',
+            'All leagues on the page',
         ),
         el(
             'p',
             { class: 'fd-hint', style: 'margin:0 0 6px' },
             all
-                ? 'Every covered league with games on the page is fetched. Your ticks below are kept and apply when this is off.'
-                : 'Only the ticked leagues are fetched.',
+                ? '"Fetch odds" covers every league with odds coverage on the page you are on, except the exceptions below.'
+                : 'Off: buy leagues one at a time with "Odds · 1 cr" on their headings. Exceptions below never get that button.',
         ),
+        el('p', { class: 'fd-hint', style: 'margin:0 0 6px' }, 'Exceptions (unticked) are never fetched, whichever way the switch is set.'),
         el(
             'div',
             { class: 'fd-row', style: 'margin-bottom:6px' },
@@ -120,7 +123,6 @@ export function oddsSection({ rerender, applyOdds }) {
                 {
                     class: 'fd-small-btn',
                     type: 'button',
-                    disabled: all,
                     on: {
                         click: () => {
                             Odds.setAll(true);
@@ -129,14 +131,13 @@ export function oddsSection({ rerender, applyOdds }) {
                         },
                     },
                 },
-                'Enable all',
+                'Clear exceptions',
             ),
             el(
                 'button',
                 {
                     class: 'fd-small-btn',
                     type: 'button',
-                    disabled: all,
                     on: {
                         click: () => {
                             Odds.setAll(false);
@@ -145,7 +146,7 @@ export function oddsSection({ rerender, applyOdds }) {
                         },
                     },
                 },
-                'Disable all',
+                'Make all exceptions',
             ),
         ),
         el(
@@ -155,6 +156,6 @@ export function oddsSection({ rerender, applyOdds }) {
             "Include women's competitions",
             womenBadge(),
         ),
-        el('div', { class: 'fd-league-list' + (all ? ' fd-overridden' : '') }, leagueRows),
+        el('div', { class: 'fd-league-list' }, leagueRows),
     ];
 }

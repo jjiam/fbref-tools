@@ -6,11 +6,14 @@ import { todayISO } from '../../core/dates.js';
 // Competitions on the page, each with its odds league (or null when not covered).
 export const pageLeagues = () => pageCompetitions().map(p => ({ ...p, league: Odds.leagueForComp(p.compId) }));
 
-// Leagues to request: covered by The Odds API, enabled, with unplayed games.
-export function oddsTargets() {
+// Leagues that Fetch odds / Refresh all cover: covered by The Odds API, with unplayed games, not an exception,
+// and either "All leagues on the page" is on or the league is already held (bought with its heading button).
+export function oddsTargets(pageDate) {
+    const all = Odds.settings().allLeagues;
     const byKey = new Map();
     pageLeagues().forEach(p => {
-        if (!p.league || !p.games || !Odds.isEnabled(p.league.key)) return;
+        if (!p.league || !p.games || Odds.isException(p.league.key)) return;
+        if (!all && !(pageDate && Odds.isHeld(p.league.key, pageDate))) return;
         const t = byKey.get(p.league.key) || { key: p.league.key, name: p.league.name, games: 0 };
         t.games += p.games;
         byKey.set(p.league.key, t);

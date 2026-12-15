@@ -49,9 +49,9 @@ const API = {
         event('Kashima Antlers', 'Machida Zelvia', 2, '2026-12-16T10:00:00Z'),
     ],
 };
-// Only J1 League enabled, so the requests are easy to count.
+// Every league but J1 is an exception, so the requests are easy to count.
 const onlyJ1 = page =>
-    gmSet(page, 'fbref_odds_settings', { apiKey: 'test-key', allLeagues: false, disabled: LEAGUES.map(l => l.key).filter(k => k !== J1) });
+    gmSet(page, 'fbref_odds_settings', { apiKey: 'test-key', allLeagues: true, disabled: LEAGUES.map(l => l.key).filter(k => k !== J1) });
 const j1Odds = (page, i) =>
     page.$$eval(
         '#sched_2026-2027_25 tbody tr',
@@ -114,6 +114,39 @@ test('played games drop out: after Sunday, a Sunday-only purchase no longer coun
     await page.click('#fd-watchlist-trigger');
     assert.equal(await page.locator('.fd-odds-strip button').first().textContent(), 'Fetch odds (1 cr)');
     assert.equal(await page.locator('.fd-league-refresh').count(), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('switch off: headings get "Odds · 1 cr" (not exceptions); after buying, it turns into ↻; switch on counts the rest', async () => {
+    const ctx = await fbrefContext(browser, PAGES, { now: '2026-12-15T12:00:00' });
+    const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', {
+        api: API,
+        before: p => gmSet(p, 'fbref_odds_settings', { apiKey: 'test-key', allLeagues: false, disabled: ['soccer_england_efl_cup'] }),
+    });
+    const heading = id => page.locator(`#all_sched_2026-2027_${id} .section_heading h2`);
+    await page.click('#fd-watchlist-trigger');
+    const fetchBtn = page.locator('.fd-odds-strip button').first();
+    assert.equal(await fetchBtn.textContent(), 'Fetch odds (0 cr)');
+    assert.match(await page.locator('.fd-odds-strip .fd-strip-text').textContent(), /"All leagues on the page" is off/);
+
+    assert.equal(await heading(25).locator('.fd-league-buy').textContent(), 'Odds · 1 cr', 'J1 League');
+    assert.equal(await heading(569).locator('.fd-league-buy').count(), 1, 'Copa del Rey');
+    assert.equal(await heading(690).locator('.fd-league-buy, .fd-league-refresh').count(), 0, 'EFL Cup is an exception');
+    assert.equal(await heading(41).locator('.fd-league-buy').count(), 0, 'Primera A has no odds coverage');
+
+    await heading(25).locator('.fd-league-buy').click();
+    await page.waitForFunction(() => window.__reqs.length === 1);
+    await heading(25).locator('.fd-league-refresh').waitFor();
+    assert.equal((await page.evaluate(() => window.__reqs))[0].path, `/v4/sports/${J1}/odds`);
+    assert.equal(await heading(25).locator('.fd-league-buy').count(), 0);
+
+    // ⚙️: switch on → Fetch odds covers the 6 other covered leagues on the page (EFL Cup still an exception).
+    await page.click('#fd-saved-list-panel .fd-panel-header button[title^="Settings"]');
+    await page.locator('label.fd-master input').check();
+    await page.click('#fd-saved-list-panel .fd-panel-header button[title^="Back"]');
+    assert.equal(await page.locator('.fd-odds-strip button').first().textContent(), 'Fetch odds (6 cr)');
+    assert.equal(await page.locator('.fd-league-buy').count(), 0, 'no Odds buttons while the switch is on');
     assert.deepEqual(errors, []);
     await ctx.close();
 });

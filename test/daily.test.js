@@ -24,7 +24,8 @@ const API = {
         ['Napoli', 'AC Milan'],
     ].map(([h, a], i) => event(h, a, i)),
 };
-const withKey = disabled => page => gmSet(page, 'fbref_odds_settings', { apiKey: 'test-key', disabled, allLeagues: false });
+// disabled = exceptions; "All leagues on the page" on.
+const withKey = disabled => page => gmSet(page, 'fbref_odds_settings', { apiKey: 'test-key', disabled, allLeagues: true });
 
 let browser;
 before(async () => {
@@ -123,16 +124,19 @@ test('selecting an odd: one per match, shared by table and watchlist', async () 
     await ctx.close();
 });
 
-test('"All available leagues" overrides the ticks', async () => {
+test('an exception stays off even with "All leagues on the page" on', async () => {
     const ctx = await fbrefContext(browser, ROUTES);
     const { page } = await open(ctx, URL, { before: withKey(['soccer_epl']) });
-    assert.equal(await page.locator('#sched_2026-2027_9 .fd-odds-col').count(), 0, 'EPL unticked');
+    assert.equal(await page.locator('#sched_2026-2027_9 .fd-odds-col').count(), 0, 'EPL is an exception');
     await page.click('#fd-watchlist-trigger');
     await page.click('#fd-saved-list-panel .fd-panel-header button[title^="Settings"]');
-    await page.locator('label.fd-master input').check();
-    assert.equal((await gmGet(page, 'fbref_odds_settings')).allLeagues, true);
+    assert.equal(await page.locator('label.fd-master input').isChecked(), true);
+    const epl = page.locator('.fd-league-list label', { hasText: 'Premier League' }).first();
+    assert.equal(await epl.locator('.fd-exception').count(), 1);
+    await epl.locator('input').check();
+    assert.deepEqual((await gmGet(page, 'fbref_odds_settings')).disabled, []);
     assert.ok((await page.locator('#sched_2026-2027_9 .fd-odds-col').count()) > 0, 'EPL columns back');
-    assert.equal(await page.locator('.fd-league-list input:disabled').count(), await page.locator('.fd-league-list input').count());
+    assert.equal(await page.locator('.fd-league-list input:disabled').count(), 0, 'the list is never greyed out');
     await ctx.close();
 });
 

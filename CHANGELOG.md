@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.10.0 — 2026-12-15
+
+"All leagues on the page" and exceptions (roadmap R5–R7).
+
+- ⚙️ Odds: **All available leagues** is now **All leagues on the page**, in the same on/off position. On:
+  "Fetch odds" covers every league with odds coverage on the daily page. Off: nothing is bought in bulk, and each
+  covered competition heading gets **Odds · 1 cr**, which buys that league and then turns into ↻.
+- **Exceptions**: unticked leagues are never fetched, whichever way the switch is set (before, the switch overrode
+  the ticks). Your unticked leagues became exceptions. The list is never greyed out; each exception is tagged.
+  Buttons: **Clear exceptions** / **Make all exceptions**. Women's leagues count as exceptions while
+  "Include women's competitions" is off.
+
 ## 2.9.0 — 2026-12-15
 
 Odds are bought once and kept until needed (roadmap R1–R4).

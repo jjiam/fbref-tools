@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.9.0
+// @version      2.10.0
 // @description  FBref daily pages: match watchlist with odds and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -37,7 +37,7 @@
     power: "fbref_power_dates",
     // { "<teamId>/<teamId>": { url, powerDate, count, dates, savedAt } }
     oddsSettings: "fbref_odds_settings",
-    // { enabled, autoFetch, apiKey, region, disabled, allLeagues }
+    // { enabled, autoFetch, apiKey, region, disabled (exceptions), allLeagues (all on the page), includeWomen }
     oddsCache: "fbref_odds_cache",
     // before 2.9.0: { "YYYY-MM-DD": { "<league key>": { at, events } } } (moved into oddsLeagues)
     oddsLeagues: "fbref_odds_leagues",
@@ -457,7 +457,10 @@
       autoFetch: false,
       apiKey: "",
       region: "uk",
+      // Exceptions: leagues never fetched, whatever the switches say.
       disabled: [],
+      // "All leagues on the page": Fetch odds covers every covered league on the page (exceptions aside).
+      // Off: leagues are bought one at a time with the Odds button on their headings.
       allLeagues: true,
       // Women's competitions (e.g. the Women's Champions League) are fetched too, unless switched off.
       includeWomen: true,
@@ -471,12 +474,11 @@
   }
   var leagues = () => LEAGUES.slice().sort((a, b) => a.name.localeCompare(b.name));
   var isTicked = (key) => !settings().disabled.includes(key);
-  var isEnabled = (key) => {
-    const s = settings();
+  var isException = (key) => {
     const l = leagueByKey(key);
-    if (l && l.women && !s.includeWomen) return false;
-    return s.allLeagues || isTicked(key);
+    return !isTicked(key) || !!(l && l.women && !settings().includeWomen);
   };
+  var isEnabled = (key) => !isException(key);
   function setEnabled(key, on) {
     const off = new Set(settings().disabled);
     if (on) off.delete(key);
@@ -654,6 +656,7 @@
     leagues,
     leagueForComp,
     isEnabled,
+    isException,
     isTicked,
     setEnabled,
     setAll,
@@ -953,7 +956,7 @@
     .fd-league-list { border: 1px solid #e0e0e0; border-radius: 4px; max-height: 230px; overflow-y: auto; padding: 4px 8px; }
     .fd-league-list .fd-games { margin-left: auto; color: #1d6b40; font-weight: bold; font-size: 11px; white-space: nowrap; }
     .fd-err { color: #b42318; font-size: 11px; cursor: help; }
-    .fd-league-list.fd-overridden { opacity: .45; }
+    .fd-league-list .fd-exception { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: #fde2e2; color: #8a1c1c; font-size: 10px; font-weight: bold; }
     .fd-settings label.fd-master { font-weight: bold; margin-bottom: 6px; }
     .fd-settings .fd-ok { color: #1d6b40; font-size: 11px; margin: 4px 0 0; }
 `;
@@ -1190,10 +1193,12 @@
 
   // src/features/odds/targets.js
   var pageLeagues = () => pageCompetitions().map((p) => ({ ...p, league: Odds.leagueForComp(p.compId) }));
-  function oddsTargets() {
+  function oddsTargets(pageDate) {
+    const all = Odds.settings().allLeagues;
     const byKey = /* @__PURE__ */ new Map();
     pageLeagues().forEach((p) => {
-      if (!p.league || !p.games || !Odds.isEnabled(p.league.key)) return;
+      if (!p.league || !p.games || Odds.isException(p.league.key)) return;
+      if (!all && !(pageDate && Odds.isHeld(p.league.key, pageDate))) return;
       const t = byKey.get(p.league.key) || { key: p.league.key, name: p.league.name, games: 0 };
       t.games += p.games;
       byKey.set(p.league.key, t);
@@ -1286,13 +1291,13 @@
     const busy = state.busy;
     const all = pageLeagues();
     const covered = all.filter((p) => p.league && p.games);
-    const targets = oddsTargets();
+    const targets = oddsTargets(pageDate);
     const held = new Set(targets.filter((t) => Odds.isHeld(t.key, pageDate)).map((t) => t.key));
     const missing = targets.filter((t) => !held.has(t.key));
     const cost = missing.length * Odds.costPerLeague();
     const games = targets.reduce((n2, t) => n2 + t.games, 0);
     const past = isPastDate(pageDate);
-    const text2 = busy || `⚽ ${pageDate}: ${covered.length} of ${all.length} competitions have odds coverage · ${targets.length} enabled (${games} game${games === 1 ? "" : "s"}) · odds for ${targets.length - missing.length}/${targets.length}` + (past ? " · past date, nothing to fetch" : "");
+    const text2 = busy || `⚽ ${pageDate}: ${covered.length} of ${all.length} competitions have odds coverage · ${targets.length} enabled (${games} game${games === 1 ? "" : "s"}) · odds for ${targets.length - missing.length}/${targets.length}` + (past ? " · past date, nothing to fetch" : "") + (!s.allLeagues && !past ? ' · "All leagues on the page" is off: use Odds on a competition heading' : "");
     const tip = [
       "Enabled leagues with games:",
       ...targets.map((t) => `  ${t.name}: ${t.games}${held.has(t.key) ? " ✓ kept" : ""}`),
@@ -1364,15 +1369,17 @@
         el("input", {
           type: "checkbox",
           checked: Odds.isTicked(l.key) && !(l.women && noWomen),
-          disabled: all || l.women && noWomen,
+          disabled: l.women && noWomen,
           on: {
             change: (e) => {
               Odds.setEnabled(l.key, e.target.checked);
+              rerender();
               applyOdds();
             }
           }
         }),
         l.name,
+        Odds.isException(l.key) ? el("span", { class: "fd-exception" }, "exception") : null,
         l.women ? womenBadge() : null,
         onPage.has(l.key) ? el("span", { class: "fd-games" }, `${onPage.get(l.key)} on this page`) : null
       )
@@ -1428,18 +1435,19 @@
         { class: "fd-hint" },
         `Cost: ${Odds.costPerLeague()} credit(s) per league request (free when a league has no games). One request brings all of a league's upcoming games, kept until they are played, so other days reuse it. ↻ on a competition heading buys that league again.`
       ),
-      el("h4", {}, "Leagues to fetch"),
+      el("h4", {}, "Leagues"),
       el(
         "label",
         { class: "fd-master" },
         el("input", { type: "checkbox", checked: all, on: { change: (e) => save({ allLeagues: e.target.checked }) } }),
-        "All available leagues (overrides the list below)"
+        "All leagues on the page"
       ),
       el(
         "p",
         { class: "fd-hint", style: "margin:0 0 6px" },
-        all ? "Every covered league with games on the page is fetched. Your ticks below are kept and apply when this is off." : "Only the ticked leagues are fetched."
+        all ? '"Fetch odds" covers every league with odds coverage on the page you are on, except the exceptions below.' : 'Off: buy leagues one at a time with "Odds · 1 cr" on their headings. Exceptions below never get that button.'
       ),
+      el("p", { class: "fd-hint", style: "margin:0 0 6px" }, "Exceptions (unticked) are never fetched, whichever way the switch is set."),
       el(
         "div",
         { class: "fd-row", style: "margin-bottom:6px" },
@@ -1448,7 +1456,6 @@
           {
             class: "fd-small-btn",
             type: "button",
-            disabled: all,
             on: {
               click: () => {
                 Odds.setAll(true);
@@ -1457,14 +1464,13 @@
               }
             }
           },
-          "Enable all"
+          "Clear exceptions"
         ),
         el(
           "button",
           {
             class: "fd-small-btn",
             type: "button",
-            disabled: all,
             on: {
               click: () => {
                 Odds.setAll(false);
@@ -1473,7 +1479,7 @@
               }
             }
           },
-          "Disable all"
+          "Make all exceptions"
         )
       ),
       el(
@@ -1483,7 +1489,7 @@
         "Include women's competitions",
         womenBadge()
       ),
-      el("div", { class: "fd-league-list" + (all ? " fd-overridden" : "") }, leagueRows)
+      el("div", { class: "fd-league-list" }, leagueRows)
     ];
   }
 
@@ -1927,41 +1933,71 @@ This replaces what is saved now.`
     const m = Math.round((Date.now() - ms) / 6e4);
     return m < 60 ? `${m} min` : m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`;
   };
-  function renderHeadingRefresh({ pageDate, refresh, busy, past }) {
+  var STYLE = "margin-left:8px;padding:0 7px;border:1px solid #9aa;border-radius:4px;background:#fff;cursor:pointer;font:12px/18px system-ui,sans-serif;vertical-align:middle;color:#234";
+  function renderHeadingRefresh({ pageDate, refresh, buy, busy, past }) {
     const s = Odds.settings();
     scheduleTables().forEach((table2) => {
       const wrap = document.getElementById(`all_${table2.id}`) || table2.closest(".table_wrapper");
       const h2 = wrap && wrap.querySelector(".section_heading h2");
       if (!h2) return;
-      const old = h2.querySelector(".fd-league-refresh");
+      const old = h2.querySelector(".fd-league-refresh, .fd-league-buy");
       const league2 = Odds.leagueForComp(compIdOf(table2));
-      const kept = league2 && s.enabled && s.apiKey && Odds.isHeld(league2.key, pageDate) ? Odds.league(league2.key) : null;
-      if (!kept || past) {
+      const usable = league2 && s.enabled && s.apiKey && !past && !Odds.isException(league2.key);
+      const kept = usable && Odds.isHeld(league2.key, pageDate) ? Odds.league(league2.key) : null;
+      const cost = Odds.costPerLeague();
+      const unplayed = [...table2.querySelectorAll("tbody tr")].some(
+        (r) => r.querySelector('[data-stat="home_team"]') && !r.querySelector('[data-stat="score"]')?.textContent.trim()
+      );
+      let btn = null;
+      if (kept) btn = refreshButton(league2, kept, cost, busy, refresh);
+      else if (usable && !s.allLeagues && unplayed) btn = buyButton(league2, cost, busy, buy);
+      if (!btn) {
         if (old) old.remove();
         return;
       }
-      const cost = Odds.costPerLeague();
-      const btn = el(
-        "button",
-        {
-          type: "button",
-          class: "fd-league-refresh",
-          disabled: !!busy,
-          title: `${league2.name}: odds fetched ${ago(kept.at)} ago. ↻ buys them again (${cost} credit${cost === 1 ? "" : "s"}).`,
-          style: "margin-left:8px;padding:0 7px;border:1px solid #9aa;border-radius:4px;background:#fff;cursor:pointer;font:12px/18px system-ui,sans-serif;vertical-align:middle;color:#234",
-          on: {
-            click: (e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              refresh(league2.key);
-            }
-          }
-        },
-        "↻"
-      );
       if (old) old.replaceWith(btn);
       else h2.append(btn);
     });
+  }
+  function buyButton(league2, cost, busy, buy) {
+    return el(
+      "button",
+      {
+        type: "button",
+        class: "fd-league-buy",
+        disabled: !!busy,
+        title: `Fetch ${league2.name} odds: all its upcoming games, kept until played (${cost} credit${cost === 1 ? "" : "s"}; free if it has no games).`,
+        style: STYLE,
+        on: {
+          click: (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            buy(league2.key);
+          }
+        }
+      },
+      `Odds · ${cost} cr`
+    );
+  }
+  function refreshButton(league2, kept, cost, busy, refresh) {
+    return el(
+      "button",
+      {
+        type: "button",
+        class: "fd-league-refresh",
+        disabled: !!busy,
+        title: `${league2.name}: odds fetched ${ago(kept.at)} ago. ↻ buys them again (${cost} credit${cost === 1 ? "" : "s"}).`,
+        style: STYLE,
+        on: {
+          click: (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            refresh(league2.key);
+          }
+        }
+      },
+      "↻"
+    );
   }
 
   // src/pages/daily.js
@@ -2051,13 +2087,19 @@ This replaces what is saved now.`
     }
     function applyOdds() {
       columns.render();
-      renderHeadingRefresh({ pageDate, busy: state.busy, past: isPastDate(pageDate), refresh: (key) => runFetch(false, true, [key]) });
+      renderHeadingRefresh({
+        pageDate,
+        busy: state.busy,
+        past: isPastDate(pageDate),
+        refresh: (key) => runFetch(false, true, [key]),
+        buy: (key) => runFetch(false, false, [key])
+      });
       const infos = pageInfos();
       if (infos.length) reconcile(infos);
     }
     async function runFetch(auto, force, keys = null) {
       if (state.busy || isPastDate(pageDate)) return;
-      const targets = keys ? keys.map((key) => ({ key })) : oddsTargets();
+      const targets = keys ? keys.map((key) => ({ key })) : oddsTargets(pageDate);
       if (!targets.length) return;
       state.lastErrors = [];
       try {
@@ -2070,6 +2112,7 @@ This replaces what is saved now.`
               state.busy = `Fetching odds ${i}/${n2}: ${name}…`;
               panel.renderIfOpen();
               renderHeadingRefresh({ pageDate, busy: state.busy, past: false, refresh: () => {
+              }, buy: () => {
               } });
             }
           }
@@ -4269,7 +4312,7 @@ This replaces what is saved now.`
   }
 
   // src/main.js
-  var VERSION = "2.9.0";
+  var VERSION = "2.10.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

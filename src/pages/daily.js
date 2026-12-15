@@ -122,7 +122,13 @@ export function runDaily({ version }) {
     // Fills the odds columns and adds odds to saved watchlist entries.
     function applyOdds() {
         columns.render();
-        renderHeadingRefresh({ pageDate, busy: state.busy, past: isPastDate(pageDate), refresh: key => runFetch(false, true, [key]) });
+        renderHeadingRefresh({
+            pageDate,
+            busy: state.busy,
+            past: isPastDate(pageDate),
+            refresh: key => runFetch(false, true, [key]),
+            buy: key => runFetch(false, false, [key]),
+        });
         const infos = pageInfos();
         if (infos.length) reconcile(infos);
     }
@@ -130,7 +136,7 @@ export function runDaily({ version }) {
     // keys: only these leagues (↻ on a heading); otherwise every enabled league with games.
     async function runFetch(auto, force, keys = null) {
         if (state.busy || isPastDate(pageDate)) return;
-        const targets = keys ? keys.map(key => ({ key })) : oddsTargets();
+        const targets = keys ? keys.map(key => ({ key })) : oddsTargets(pageDate);
         if (!targets.length) return;
         state.lastErrors = [];
         try {
@@ -142,7 +148,7 @@ export function runDaily({ version }) {
                     onProgress: (i, n, name) => {
                         state.busy = `Fetching odds ${i}/${n}: ${name}…`;
                         panel.renderIfOpen();
-                        renderHeadingRefresh({ pageDate, busy: state.busy, past: false, refresh: () => {} });
+                        renderHeadingRefresh({ pageDate, busy: state.busy, past: false, refresh: () => {}, buy: () => {} });
                     },
                 },
             );

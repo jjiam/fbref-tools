@@ -21,7 +21,10 @@ function settings() {
         autoFetch: false,
         apiKey: '',
         region: 'uk',
+        // Exceptions: leagues never fetched, whatever the switches say.
         disabled: [],
+        // "All leagues on the page": Fetch odds covers every covered league on the page (exceptions aside).
+        // Off: leagues are bought one at a time with the Odds button on their headings.
         allLeagues: true,
         // Women's competitions (e.g. the Women's Champions League) are fetched too, unless switched off.
         includeWomen: true,
@@ -34,14 +37,13 @@ function saveSettings(patch) {
     return next;
 }
 const leagues = () => LEAGUES.slice().sort((a, b) => a.name.localeCompare(b.name));
-// "All available leagues" (on by default) overrides the individual ticks.
+// Exceptions always apply; women's leagues are exceptions too while "Include women's competitions" is off.
 const isTicked = key => !settings().disabled.includes(key);
-const isEnabled = key => {
-    const s = settings();
+const isException = key => {
     const l = leagueByKey(key);
-    if (l && l.women && !s.includeWomen) return false;
-    return s.allLeagues || isTicked(key);
+    return !isTicked(key) || !!(l && l.women && !settings().includeWomen);
 };
+const isEnabled = key => !isException(key);
 function setEnabled(key, on) {
     const off = new Set(settings().disabled);
     if (on) off.delete(key);
@@ -249,6 +251,7 @@ export const Odds = {
     leagues,
     leagueForComp,
     isEnabled,
+    isException,
     isTicked,
     setEnabled,
     setAll,
