@@ -29,7 +29,8 @@ window.GM_xmlhttpRequest = o => {
   if (u.host === 'api.oddspapi.io') {
     const p = Object.fromEntries(u.searchParams);
     if (u.pathname === '/v4/account') {
-      setTimeout(() => o.onload({ status: 200, responseText: JSON.stringify({ request_limit: 250, request_count: window.__opUsed }), responseHeaders: '' }), 5);
+      const sub = { subscription_id: 's1', request_limit: 250, request_count: window.__opUsed, bookmakers: { pinnacle: {}, bet365: {}, williamhill: {} } };
+      setTimeout(() => o.onload({ status: 200, responseText: JSON.stringify({ current_subscription_id: 's1', subscriptions: [sub] }), responseHeaders: '' }), 5);
       return;
     }
     window.__opUsed += 1;

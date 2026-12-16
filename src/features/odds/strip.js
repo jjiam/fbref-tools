@@ -31,7 +31,7 @@ export function oddsStrip({ pageDate, state, runFetch }) {
             `${targets.length} enabled (${games} game${games === 1 ? '' : 's'}) · odds for ${targets.length - missing.length}/${targets.length}` +
             (past ? ' · past date, nothing to fetch' : '') +
             (!s.allLeagues && !past ? ' · "All leagues on the page" is off: use Odds on a competition heading' : '') +
-            (s.oddspapiKey && op ? ` · OddsPapi ${op.limit - op.used} of ${op.limit} left` : '');
+            (s.oddspapiKey && op ? ` · OddsPapi: ${op.limit - op.used} left` : '');
     const tip = [
         'Enabled leagues with games:',
         ...targets.map(t => `  ${t.name}: ${t.games}${held.has(t.key) ? ' ✓ kept' : ''}`),

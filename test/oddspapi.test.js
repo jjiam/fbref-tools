@@ -80,7 +80,7 @@ test('with a key: 5 OddsPapi leagues cost 1 request; the table fills with the bo
         /Pinnacle/,
     );
     assert.equal((await oddsOf(page, 69, 0)).filter(Boolean).length, 6, 'Beerschot Wilrijk v Club NXT');
-    assert.match(await page.locator('.fd-odds-strip .fd-strip-text').textContent(), /OddsPapi 249 of 250 left/);
+    assert.match(await page.locator('.fd-odds-strip .fd-strip-text').textContent(), /OddsPapi: 249 left/);
     assert.deepEqual(await gmGet(page, 'fbref_oddspapi_credits').then(c => [c.limit, c.used]), [250, 1]);
 
     // ↻ on an OddsPapi heading names its cost in requests.
@@ -95,6 +95,18 @@ test('both providers on one page: "Fetch odds (8 cr + 1 req)"; ⚙️ marks Odds
     await page.click('#fd-watchlist-trigger');
     assert.equal(await page.locator('.fd-odds-strip button').first().textContent(), 'Fetch odds (8 cr + 1 req)');
     await page.click('[title="Settings (odds, leagues, backup)"]');
+
+    // OddsPapi section: Save checks the key (free) and answers like The Odds API's line; the bookmaker list fills.
+    assert.equal(await page.locator('#fd-saved-list-panel button', { hasText: 'Check' }).count(), 0, 'no Check button');
+    const section = page.locator('#fd-saved-list-panel h4', { hasText: 'OddsPapi' });
+    assert.equal(await section.count(), 1);
+    await page.locator('input[placeholder="OddsPapi key"] + button').click();
+    await page.locator('.fd-op-credits', { hasText: 'Credits left: 250 (used 0) · ' }).waitFor();
+    assert.deepEqual(await page.locator('select.fd-op-book option').allTextContents(), ['pinnacle', 'bet365', 'williamhill']);
+    await page.locator('select.fd-op-book').selectOption('bet365');
+    assert.equal((await gmGet(page, 'fbref_odds_settings')).oddspapiBookmaker, 'bet365');
+    assert.equal(await page.locator('#fd-saved-list-panel h4', { hasText: 'Columns & bookmakers' }).count(), 0);
+
     const row = page.locator('.fd-league-list label', { hasText: 'South African Premiership' });
     assert.equal(await row.locator('.fd-provider').textContent(), 'OddsPapi');
     assert.deepEqual(errors, []);

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.12.1 — 2026-12-16
+
+- Fix: the OddsPapi credits check found no numbers (they are inside `subscriptions[]` of the account answer), so
+  "Check" never showed anything. **Check is gone**: **Save** checks the key (free) and shows
+  "Credits left: 248 (used 2) · 16/12/2026, 00:15", like The Odds API line.
+- ⚙️ Odds regrouped into two sections, each with its key, bookmaker and credits: **The Odds API** (key, bookmakers
+  region) and **OddsPapi** (key, bookmaker dropdown filled from the bookmakers your key can use, Pinnacle first).
+  The "Columns & bookmakers" heading and its note are gone.
+
 ## 2.12.0 — 2026-12-16
 
 OddsPapi as a second odds provider (roadmap R11; research in `docs/oddspapi.md`).

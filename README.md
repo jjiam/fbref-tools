@@ -43,8 +43,9 @@ The game is saved either way.
 For competitions The Odds API doesn't cover (45 of them, e.g. Croatia HNL, Colombia Primera A, the Indian Super
 League, WSL, Liga F), add an **OddsPapi key** in ⚙️ Odds. One OddsPapi request (250 a month on the free plan, every
 call counted, even an empty one) buys up to 5 leagues from **one bookmaker** (default `pinnacle`, changeable), so
-cells say "Pinnacle" instead of an average. Costs show as "req": **Fetch odds (8 cr + 1 req)**. ⚙️ shows the
-requests left (**Check** is free). The same rules apply as for The Odds API leagues: the page rule, exceptions,
+cells say "Pinnacle" instead of an average. Costs show as "req": **Fetch odds (8 cr + 1 req)**. In ⚙️ → OddsPapi,
+**Save** checks the key (free), shows the credits left and fills the **Bookmaker** dropdown with the bookmakers your
+key can use. The same rules apply as for The Odds API leagues: the page rule, exceptions,
 kept until played, ↻ and the star popup. Without an OddsPapi key those leagues stay as before. Details and the
 league table: `docs/oddspapi.md`.
 

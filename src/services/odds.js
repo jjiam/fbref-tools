@@ -167,13 +167,17 @@ function opGet(path, params = {}) {
     });
 }
 
-// Requests used / allowed this month. /v4/account doesn't count against the quota.
+// Requests used / allowed this month and the bookmakers the key can use. /v4/account doesn't count against the
+// quota. Its numbers are in subscriptions[] (the current one).
 async function checkOddspapi() {
-    const a = await opGet('/v4/account');
-    const src = (a && (a.subscription || a.data || a)) || {};
-    const limit = Number(src.request_limit ?? a.request_limit);
-    const used = Number(src.request_count ?? a.request_count);
-    if (Number.isFinite(limit) && Number.isFinite(used)) write(KEYS.oddspapiCredits, { limit, used, at: Date.now() });
+    const a = (await opGet('/v4/account')) || {};
+    const subs = Array.isArray(a.subscriptions) ? a.subscriptions : [];
+    const sub = subs.find(x => x && x.subscription_id === a.current_subscription_id) || subs[0] || a;
+    const limit = Number(sub.request_limit);
+    const used = Number(sub.request_count);
+    if (!Number.isFinite(limit) || !Number.isFinite(used)) throw new Error('No request counts in the account answer');
+    const books = sub.bookmakers && typeof sub.bookmakers === 'object' ? Object.keys(sub.bookmakers) : [];
+    write(KEYS.oddspapiCredits, { limit, used, at: Date.now(), books });
     return opCredits();
 }
 

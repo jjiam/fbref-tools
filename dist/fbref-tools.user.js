@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.12.0
+// @version      2.12.1
 // @description  FBref daily pages: match watchlist with odds and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -42,7 +42,7 @@
     oddsCache: "fbref_odds_cache",
     // before 2.9.0: { "YYYY-MM-DD": { "<league key>": { at, events } } } (moved into oddsLeagues)
     oddspapiCredits: "fbref_oddspapi_credits",
-    // { limit, used, at } from OddsPapi's /v4/account
+    // { limit, used, at, books: [bookmaker slugs] } from OddsPapi's /v4/account
     oddsLeagues: "fbref_odds_leagues",
     // { "<league key>": { at, events, dates: ["YYYY-MM-DD" asked for] } }
     oddsCredits: "fbref_odds_credits",
@@ -650,11 +650,14 @@
     });
   }
   async function checkOddspapi() {
-    const a = await opGet("/v4/account");
-    const src = a && (a.subscription || a.data || a) || {};
-    const limit = Number(src.request_limit ?? a.request_limit);
-    const used = Number(src.request_count ?? a.request_count);
-    if (Number.isFinite(limit) && Number.isFinite(used)) write(KEYS.oddspapiCredits, { limit, used, at: Date.now() });
+    const a = await opGet("/v4/account") || {};
+    const subs = Array.isArray(a.subscriptions) ? a.subscriptions : [];
+    const sub = subs.find((x) => x && x.subscription_id === a.current_subscription_id) || subs[0] || a;
+    const limit = Number(sub.request_limit);
+    const used = Number(sub.request_count);
+    if (!Number.isFinite(limit) || !Number.isFinite(used)) throw new Error("No request counts in the account answer");
+    const books = sub.bookmakers && typeof sub.bookmakers === "object" ? Object.keys(sub.bookmakers) : [];
+    write(KEYS.oddspapiCredits, { limit, used, at: Date.now(), books });
     return opCredits();
   }
   function summarizeOp(fx, slug, bookName) {
@@ -1481,7 +1484,7 @@
     const op = Odds.opCredits();
     const games = targets.reduce((n2, t) => n2 + t.games, 0);
     const past = isPastDate(pageDate);
-    const text2 = busy || `⚽ ${pageDate}: ${covered.length} of ${all.length} competitions have odds coverage · ${targets.length} enabled (${games} game${games === 1 ? "" : "s"}) · odds for ${targets.length - missing.length}/${targets.length}` + (past ? " · past date, nothing to fetch" : "") + (!s.allLeagues && !past ? ' · "All leagues on the page" is off: use Odds on a competition heading' : "") + (s.oddspapiKey && op ? ` · OddsPapi ${op.limit - op.used} of ${op.limit} left` : "");
+    const text2 = busy || `⚽ ${pageDate}: ${covered.length} of ${all.length} competitions have odds coverage · ${targets.length} enabled (${games} game${games === 1 ? "" : "s"}) · odds for ${targets.length - missing.length}/${targets.length}` + (past ? " · past date, nothing to fetch" : "") + (!s.allLeagues && !past ? ' · "All leagues on the page" is off: use Odds on a competition heading' : "") + (s.oddspapiKey && op ? ` · OddsPapi: ${op.limit - op.used} left` : "");
     const tip = [
       "Enabled leagues with games:",
       ...targets.map((t) => `  ${t.name}: ${t.games}${held.has(t.key) ? " ✓ kept" : ""}`),
@@ -1531,6 +1534,7 @@
   }
 
   // src/features/odds/settings-section.js
+  var creditsLine = (c, none) => c ? `Credits left: ${c.remaining} (used ${c.used}) · ${new Date(c.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : none;
   function oddsSection({ rerender, applyOdds }) {
     const s = Odds.settings();
     const cr = Odds.credits();
@@ -1550,17 +1554,24 @@
       placeholder: "OddsPapi key",
       style: "flex:1; min-width:150px"
     });
-    const opBookInput = el("input", { type: "text", value: s.oddspapiBookmaker, placeholder: "pinnacle", style: "width:110px" });
     const op = Odds.opCredits();
     const opLine = el(
       "p",
       { class: "fd-hint fd-op-credits" },
-      op ? `Requests left this month: ${op.limit - op.used} of ${op.limit} · ${new Date(op.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : "Requests left: press Check (free). The key is kept in Violentmonkey only, never in the code."
+      creditsLine(op && { remaining: op.limit - op.used, used: op.used, at: op.at }, "Credits left: shown after Save.")
     );
-    const checkOp = () => Odds.checkOddspapi().then(
-      () => rerender(),
-      (err) => opLine.textContent = `Check failed: ${err.message}`
+    const books = [.../* @__PURE__ */ new Set([s.oddspapiBookmaker || "pinnacle", ...op && op.books || []])].sort(
+      (x, y) => x === "pinnacle" ? -1 : y === "pinnacle" ? 1 : x.localeCompare(y)
     );
+    const saveOpKey = () => {
+      Odds.saveSettings({ oddspapiKey: opKeyInput.value.trim() });
+      if (!opKeyInput.value.trim()) return save({});
+      opLine.textContent = "Checking…";
+      Odds.checkOddspapi().then(
+        () => save({}),
+        (err) => opLine.textContent = `Check failed: ${err.message}`
+      );
+    };
     const all = s.allLeagues;
     const noWomen = !s.includeWomen;
     const leagueRows = Odds.leagues().map(
@@ -1600,7 +1611,7 @@
         el("input", { type: "checkbox", checked: s.autoFetch, on: { change: (e) => save({ autoFetch: e.target.checked }) } }),
         "Fetch odds automatically when a daily page opens (uses credits)"
       ),
-      el("h4", {}, "The Odds API key"),
+      el("h4", {}, "The Odds API"),
       el(
         "div",
         { class: "fd-row" },
@@ -1612,73 +1623,35 @@
         )
       ),
       el(
-        "p",
-        { class: "fd-hint" },
-        cr ? `Credits left: ${cr.remaining} (used ${cr.used}) · ${new Date(cr.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : "Credits left: shown after the first request. The key is kept in Violentmonkey only, never in the code."
-      ),
-      el("h4", {}, "OddsPapi key"),
-      el(
-        "p",
-        { class: "fd-hint", style: "margin-bottom:6px" },
-        "For leagues The Odds API doesn't cover (marked OddsPapi below). 1 request buys up to 5 leagues from one bookmaker; every call counts, even an empty one."
-      ),
-      el(
         "div",
         { class: "fd-row" },
-        opKeyInput,
-        el(
-          "button",
-          {
-            class: "fd-small-btn fd-solid",
-            type: "button",
-            on: {
-              click: () => {
-                save({ oddspapiKey: opKeyInput.value.trim() });
-                if (opKeyInput.value.trim()) checkOp();
-              }
-            }
-          },
-          "Save"
-        ),
-        el("button", { class: "fd-small-btn", type: "button", disabled: !s.oddspapiKey, on: { click: checkOp } }, "Check")
-      ),
-      el(
-        "div",
-        { class: "fd-row" },
-        "Bookmaker:",
-        opBookInput,
-        el(
-          "button",
-          {
-            class: "fd-small-btn",
-            type: "button",
-            on: { click: () => save({ oddspapiBookmaker: opBookInput.value.trim() || "pinnacle" }) }
-          },
-          "Save"
-        )
-      ),
-      opLine,
-      el("h4", {}, "Columns & bookmakers"),
-      el(
-        "p",
-        { class: "fd-hint", style: "margin-bottom:6px" },
-        "Tables get six columns: 1 · X · 2 (match result) and 1X · 12 · X2 (double chance, calculated from the 1X2 prices, no extra credits)."
-      ),
-      el(
-        "div",
-        { class: "fd-row" },
-        "The Odds API bookmakers region:",
+        "Bookmakers:",
         el(
           "select",
           { on: { change: (e) => save({ region: e.target.value }) } },
           ["uk", "eu", "us", "au"].map((r) => el("option", { value: r, selected: s.region === r }, r.toUpperCase()))
         )
       ),
+      el("p", { class: "fd-hint" }, creditsLine(cr, "Credits left: shown after the first request.")),
+      el("h4", {}, "OddsPapi"),
       el(
-        "p",
-        { class: "fd-hint" },
-        `Cost: ${Odds.costPerLeague()} credit(s) per league request (free when a league has no games). One request brings all of a league's upcoming games, kept until they are played, so other days reuse it. ↻ on a competition heading buys that league again.`
+        "div",
+        { class: "fd-row" },
+        opKeyInput,
+        el("button", { class: "fd-small-btn fd-solid", type: "button", on: { click: saveOpKey } }, "Save")
       ),
+      el(
+        "div",
+        { class: "fd-row" },
+        "Bookmaker:",
+        el(
+          "select",
+          { class: "fd-op-book", on: { change: (e) => save({ oddspapiBookmaker: e.target.value }) } },
+          books.map((b) => el("option", { value: b, selected: (s.oddspapiBookmaker || "pinnacle") === b }, b))
+        )
+      ),
+      opLine,
+      el("p", { class: "fd-hint" }, "Keys are kept in Violentmonkey only, never in the code."),
       el("h4", {}, "Leagues"),
       el(
         "label",
@@ -4653,7 +4626,7 @@ This replaces what is saved now.`
   }
 
   // src/main.js
-  var VERSION = "2.12.0";
+  var VERSION = "2.12.1";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

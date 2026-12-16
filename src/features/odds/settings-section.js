@@ -1,8 +1,15 @@
-// ⚙️ settings — Odds: show/auto-fetch, The Odds API key and credits, region, "All leagues on the page", exceptions.
+// ⚙️ settings — Odds: show/auto-fetch; The Odds API (key, bookmakers region, credits); OddsPapi (key, bookmaker,
+// credits); "All leagues on the page" and exceptions.
 import { el } from '../../core/dom.js';
 import { Odds } from '../../services/odds.js';
 import { pageLeagues } from './targets.js';
 import { womenBadge } from '../../fbref/women.js';
+
+// "Credits left: 408 (used 92) · 16/12/2026, 00:15"
+const creditsLine = (c, none) =>
+    c
+        ? `Credits left: ${c.remaining} (used ${c.used}) · ${new Date(c.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`
+        : none;
 
 // rerender(): redraw the panel; applyOdds(): refresh columns and watchlist entries.
 export function oddsSection({ rerender, applyOdds }) {
@@ -25,20 +32,26 @@ export function oddsSection({ rerender, applyOdds }) {
         placeholder: 'OddsPapi key',
         style: 'flex:1; min-width:150px',
     });
-    const opBookInput = el('input', { type: 'text', value: s.oddspapiBookmaker, placeholder: 'pinnacle', style: 'width:110px' });
     const op = Odds.opCredits();
     const opLine = el(
         'p',
         { class: 'fd-hint fd-op-credits' },
-        op
-            ? `Requests left this month: ${op.limit - op.used} of ${op.limit} · ${new Date(op.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`
-            : 'Requests left: press Check (free). The key is kept in Violentmonkey only, never in the code.',
+        creditsLine(op && { remaining: op.limit - op.used, used: op.used, at: op.at }, 'Credits left: shown after Save.'),
     );
-    const checkOp = () =>
+    // Bookmakers the key can use come with the (free) account check; the saved one is always listed.
+    const books = [...new Set([s.oddspapiBookmaker || 'pinnacle', ...((op && op.books) || [])])].sort((x, y) =>
+        x === 'pinnacle' ? -1 : y === 'pinnacle' ? 1 : x.localeCompare(y),
+    );
+    const saveOpKey = () => {
+        Odds.saveSettings({ oddspapiKey: opKeyInput.value.trim() });
+        if (!opKeyInput.value.trim()) return save({});
+        opLine.textContent = 'Checking…';
         Odds.checkOddspapi().then(
-            () => rerender(),
+            () => save({}),
             err => (opLine.textContent = `Check failed: ${err.message}`),
         );
+    };
+
     const all = s.allLeagues;
     const noWomen = !s.includeWomen;
     const leagueRows = Odds.leagues().map(l =>
@@ -82,7 +95,7 @@ export function oddsSection({ rerender, applyOdds }) {
             'Fetch odds automatically when a daily page opens (uses credits)',
         ),
 
-        el('h4', {}, 'The Odds API key'),
+        el('h4', {}, 'The Odds API'),
         el(
             'div',
             { class: 'fd-row' },
@@ -94,77 +107,36 @@ export function oddsSection({ rerender, applyOdds }) {
             ),
         ),
         el(
-            'p',
-            { class: 'fd-hint' },
-            cr
-                ? `Credits left: ${cr.remaining} (used ${cr.used}) · ${new Date(cr.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`
-                : 'Credits left: shown after the first request. The key is kept in Violentmonkey only, never in the code.',
-        ),
-
-        el('h4', {}, 'OddsPapi key'),
-        el(
-            'p',
-            { class: 'fd-hint', style: 'margin-bottom:6px' },
-            "For leagues The Odds API doesn't cover (marked OddsPapi below). 1 request buys up to 5 leagues from one bookmaker; every call counts, even an empty one.",
-        ),
-        el(
             'div',
             { class: 'fd-row' },
-            opKeyInput,
-            el(
-                'button',
-                {
-                    class: 'fd-small-btn fd-solid',
-                    type: 'button',
-                    on: {
-                        click: () => {
-                            save({ oddspapiKey: opKeyInput.value.trim() });
-                            if (opKeyInput.value.trim()) checkOp();
-                        },
-                    },
-                },
-                'Save',
-            ),
-            el('button', { class: 'fd-small-btn', type: 'button', disabled: !s.oddspapiKey, on: { click: checkOp } }, 'Check'),
-        ),
-        el(
-            'div',
-            { class: 'fd-row' },
-            'Bookmaker:',
-            opBookInput,
-            el(
-                'button',
-                {
-                    class: 'fd-small-btn',
-                    type: 'button',
-                    on: { click: () => save({ oddspapiBookmaker: opBookInput.value.trim() || 'pinnacle' }) },
-                },
-                'Save',
-            ),
-        ),
-        opLine,
-
-        el('h4', {}, 'Columns & bookmakers'),
-        el(
-            'p',
-            { class: 'fd-hint', style: 'margin-bottom:6px' },
-            'Tables get six columns: 1 · X · 2 (match result) and 1X · 12 · X2 (double chance, calculated from the 1X2 prices, no extra credits).',
-        ),
-        el(
-            'div',
-            { class: 'fd-row' },
-            'The Odds API bookmakers region:',
+            'Bookmakers:',
             el(
                 'select',
                 { on: { change: e => save({ region: e.target.value }) } },
                 ['uk', 'eu', 'us', 'au'].map(r => el('option', { value: r, selected: s.region === r }, r.toUpperCase())),
             ),
         ),
+        el('p', { class: 'fd-hint' }, creditsLine(cr, 'Credits left: shown after the first request.')),
+
+        el('h4', {}, 'OddsPapi'),
         el(
-            'p',
-            { class: 'fd-hint' },
-            `Cost: ${Odds.costPerLeague()} credit(s) per league request (free when a league has no games). One request brings all of a league's upcoming games, kept until they are played, so other days reuse it. ↻ on a competition heading buys that league again.`,
+            'div',
+            { class: 'fd-row' },
+            opKeyInput,
+            el('button', { class: 'fd-small-btn fd-solid', type: 'button', on: { click: saveOpKey } }, 'Save'),
         ),
+        el(
+            'div',
+            { class: 'fd-row' },
+            'Bookmaker:',
+            el(
+                'select',
+                { class: 'fd-op-book', on: { change: e => save({ oddspapiBookmaker: e.target.value }) } },
+                books.map(b => el('option', { value: b, selected: (s.oddspapiBookmaker || 'pinnacle') === b }, b)),
+            ),
+        ),
+        opLine,
+        el('p', { class: 'fd-hint' }, 'Keys are kept in Violentmonkey only, never in the code.'),
 
         el('h4', {}, 'Leagues'),
         el(
