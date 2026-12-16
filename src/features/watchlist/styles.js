@@ -115,7 +115,8 @@ export const WATCHLIST_CSS = `
     #fd-saved-list-panel .fd-small-btn { padding: 0 8px !important; font-size: 11px !important; }
     #fd-saved-list-panel input[type="checkbox"] { width: 14px !important; height: 14px !important; min-width: 0 !important;
         min-height: 0 !important; padding: 0 !important; margin: 0 !important; flex: none; }
-    .fd-settings .fd-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .fd-settings .fd-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 3px 0; }
+    .fd-settings .fd-label { width: 72px; font-size: 12px; color: #222; }
     .fd-settings .fd-hint { color: #666; font-size: 11px; margin: 2px 0 0; }
     .fd-league-list { border: 1px solid #e0e0e0; border-radius: 4px; max-height: 230px; overflow-y: auto; padding: 4px 8px; }
     .fd-league-list .fd-games { margin-left: auto; color: #1d6b40; font-weight: bold; font-size: 11px; white-space: nowrap; }

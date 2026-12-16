@@ -20,7 +20,8 @@ Your API key is entered in the 📋 watchlist → ⚙️ settings. It is stored 
 
 ## Odds
 
-Odds are bought per league: one request to The Odds API (1 credit; free when the league has no games) brings
+Prices come from one bookmaker per game: **1xBet**, or **Marathonbet** where 1xBet has none (⚙️ → Bookmaker /
+Fallback, for each provider). Odds are bought per league: one request to The Odds API (1 credit; free when the league has no games) brings
 all of that league's upcoming games. They are kept until each game is played, so the next days' pages reuse
 them: **Fetch odds (n cr)** only counts leagues not held yet for the page's date. Nothing is fetched again by
 itself; **↻** on a competition's heading buys that league again, and **Refresh all** buys every league that
@@ -42,8 +43,8 @@ The game is saved either way.
 
 For competitions The Odds API doesn't cover (45 of them, e.g. Croatia HNL, Colombia Primera A, the Indian Super
 League, WSL, Liga F), add an **OddsPapi key** in ⚙️ Odds. One OddsPapi request (250 a month on the free plan, every
-call counted, even an empty one) buys up to 5 leagues from **one bookmaker** (default `pinnacle`, changeable), so
-cells say "Pinnacle" instead of an average. Costs show as "req": **Fetch odds (8 cr + 1 req)**. In ⚙️ → OddsPapi,
+call counted, even an empty one) buys up to 5 leagues from **one bookmaker** (default `1xbet`, fallback
+`marathonbet` for leagues with games 1xBet doesn't price: 1 more request). Costs show as "req": **Fetch odds (8 cr + 1 req)**. In ⚙️ → OddsPapi,
 **Save** checks the key (free), shows the credits left and fills the **Bookmaker** dropdown with the bookmakers your
 key can use. The same rules apply as for The Odds API leagues: the page rule, exceptions,
 kept until played, ↻ and the star popup. Without an OddsPapi key those leagues stay as before. Details and the
@@ -190,6 +191,7 @@ test/
   unit.test.js          pure functions (no browser)
   daily.test.js         stars, watchlist, odds, picks, settings
   odds-keep.test.js     odds kept per league until played, reused across days, ↻ per league
+  bookmakers.test.js    1xBet first, Marathonbet fallback, on both providers; old settings switch once
   oddspapi.test.js      OddsPapi: 5 leagues per request, bookmaker in tooltips, requests left, costs
   star-odds.test.js     ☆ buys a league's odds; "Enable <league>?" popup for exceptions
   matchup.test.js       DD panel, power dates, ⚡ round trip, page routing

@@ -1,7 +1,7 @@
-// ⚙️ settings — Odds: show/auto-fetch; The Odds API (key, bookmakers region, credits); OddsPapi (key, bookmaker,
-// credits); "All leagues on the page" and exceptions.
+// ⚙️ settings — Odds: show/auto-fetch; The Odds API (key, bookmaker + fallback, credits); OddsPapi (key, bookmaker +
+// fallback, credits); "All leagues on the page" and exceptions.
 import { el } from '../../core/dom.js';
-import { Odds } from '../../services/odds.js';
+import { Odds, TOA_BOOKS } from '../../services/odds.js';
 import { pageLeagues } from './targets.js';
 import { womenBadge } from '../../fbref/women.js';
 
@@ -38,10 +38,21 @@ export function oddsSection({ rerender, applyOdds }) {
         { class: 'fd-hint fd-op-credits' },
         creditsLine(op && { remaining: op.limit - op.used, used: op.used, at: op.at }, 'Credits left: shown after Save.'),
     );
-    // Bookmakers the key can use come with the (free) account check; the saved one is always listed.
-    const books = [...new Set([s.oddspapiBookmaker || 'pinnacle', ...((op && op.books) || [])])].sort((x, y) =>
-        x === 'pinnacle' ? -1 : y === 'pinnacle' ? 1 : x.localeCompare(y),
-    );
+    // Bookmakers the key can use come with the (free) account check.
+    // 1xBet and Marathonbet first, then the rest A–Z; the saved choices are always listed.
+    const FIRST = ['1xbet', 'marathonbet'];
+    const rank = b => (FIRST.includes(b) ? FIRST.indexOf(b) : FIRST.length);
+    const books = [...new Set([...FIRST, s.oddspapiBookmaker, s.oddspapiFallback, ...((op && op.books) || [])])]
+        .filter(Boolean)
+        .sort((x, y) => rank(x) - rank(y) || x.localeCompare(y));
+    // A bookmaker dropdown; `none` adds "— none —" for the fallback.
+    const pick = (cls, options, value, key, none = false) =>
+        el(
+            'select',
+            { class: cls, on: { change: e => save({ [key]: e.target.value }) } },
+            ...(none ? [el('option', { value: '', selected: !value }, '— none —')] : []),
+            ...options.map(([v, label]) => el('option', { value: v, selected: value === v }, label)),
+        );
     const saveOpKey = () => {
         Odds.saveSettings({ oddspapiKey: opKeyInput.value.trim() });
         if (!opKeyInput.value.trim()) return save({});
@@ -109,12 +120,14 @@ export function oddsSection({ rerender, applyOdds }) {
         el(
             'div',
             { class: 'fd-row' },
-            'Bookmakers:',
-            el(
-                'select',
-                { on: { change: e => save({ region: e.target.value }) } },
-                ['uk', 'eu', 'us', 'au'].map(r => el('option', { value: r, selected: s.region === r }, r.toUpperCase())),
-            ),
+            el('span', { class: 'fd-label' }, 'Bookmaker:'),
+            pick('fd-toa-book', TOA_BOOKS, s.bookmaker, 'bookmaker'),
+        ),
+        el(
+            'div',
+            { class: 'fd-row', title: "Used only for games the bookmaker above doesn't price" },
+            el('span', { class: 'fd-label' }, 'Fallback:'),
+            pick('fd-toa-fallback', TOA_BOOKS, s.bookmakerFallback, 'bookmakerFallback', true),
         ),
         el('p', { class: 'fd-hint' }, creditsLine(cr, 'Credits left: shown after the first request.')),
 
@@ -128,11 +141,24 @@ export function oddsSection({ rerender, applyOdds }) {
         el(
             'div',
             { class: 'fd-row' },
-            'Bookmaker:',
-            el(
-                'select',
-                { class: 'fd-op-book', on: { change: e => save({ oddspapiBookmaker: e.target.value }) } },
-                books.map(b => el('option', { value: b, selected: (s.oddspapiBookmaker || 'pinnacle') === b }, b)),
+            el('span', { class: 'fd-label' }, 'Bookmaker:'),
+            pick(
+                'fd-op-book',
+                books.map(b => [b, b]),
+                s.oddspapiBookmaker,
+                'oddspapiBookmaker',
+            ),
+        ),
+        el(
+            'div',
+            { class: 'fd-row', title: "Asked only for leagues whose games the bookmaker above doesn't price (1 more request)" },
+            el('span', { class: 'fd-label' }, 'Fallback:'),
+            pick(
+                'fd-op-fallback',
+                books.map(b => [b, b]),
+                s.oddspapiFallback,
+                'oddspapiFallback',
+                true,
             ),
         ),
         opLine,

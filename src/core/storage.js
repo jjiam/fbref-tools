@@ -6,7 +6,7 @@ const SCHEMA_VERSION = 1;
 export const KEYS = {
     watchlist: 'fbref_watchlist_registry', // array of saved matches
     power: 'fbref_power_dates', // { "<teamId>/<teamId>": { url, powerDate, count, dates, savedAt } }
-    oddsSettings: 'fbref_odds_settings', // { enabled, autoFetch, apiKey, region, disabled (exceptions), allLeagues (all on the page), includeWomen, oddspapiKey, oddspapiBookmaker }
+    oddsSettings: 'fbref_odds_settings', // { enabled, autoFetch, apiKey, bookmaker, bookmakerFallback, disabled (exceptions), allLeagues (all on the page), includeWomen, oddspapiKey, oddspapiBookmaker, oddspapiFallback, books213 }
     oddsCache: 'fbref_odds_cache', // before 2.9.0: { "YYYY-MM-DD": { "<league key>": { at, events } } } (moved into oddsLeagues)
     oddspapiCredits: 'fbref_oddspapi_credits', // { limit, used, at, books: [bookmaker slugs] } from OddsPapi's /v4/account
     oddsLeagues: 'fbref_odds_leagues', // { "<league key>": { at, events, dates: ["YYYY-MM-DD" asked for] } }

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.13.0 — 2026-12-16
+
+Bookmakers by name instead of a region (roadmap R33).
+
+- **The Odds API**: requests name the bookmakers (`bookmakers=onexbet,marathonbet`) instead of a region. Up to 10
+  bookmakers cost the same as one region, so still 1 credit per league. Cells show **1xBet**'s price, or
+  **Marathonbet**'s for games 1xBet doesn't price, and name the bookmaker used (no more averages).
+- **OddsPapi**: buys from **1xBet**; leagues with games 1xBet doesn't price are asked again from **Marathonbet**
+  (1 more request per batch of up to 5, only when needed).
+- ⚙️ Odds: the region dropdown is gone. Each provider has **Bookmaker** and **Fallback** dropdowns (The Odds API:
+  bookmakers both sites offer; OddsPapi: every bookmaker your key can use, 1xBet and Marathonbet first; Fallback can
+  be "none"). Settings from earlier versions switch once to 1xBet / Marathonbet; later choices stick.
+- Tooltips name the one bookmaker instead of repeating it as "best".
+
 ## 2.12.3 — 2026-12-16
 
 - Fix (R28): odds games whose team names differ a lot from FBref's got no odds. Found live in the Challenger Pro

@@ -1,13 +1,13 @@
 // Odds from The Odds API (the-odds-api.com) and, for competitions it doesn't cover, OddsPapi (oddspapi.io).
 // Leagues with games are read from the FBref daily page itself (free).
-// Odds are bought per league: 1 request (markets × 1 region credits; free when the league has no games)
+// Odds are bought per league: 1 request (markets × 1 credit for up to 10 bookmakers; free when the league has no games)
 // returns all its upcoming games, which are kept until played and reused on every daily page.
 // Nothing is fetched again by itself: ↻ on a competition heading or "Refresh all" re-buys.
 // OddsPapi: 1 request (of 250 a month on the free plan) buys up to 5 leagues from one bookmaker; every call
 // counts, even an empty one. See docs/oddspapi.md.
 import { KEYS, readObj, write } from '../core/storage.js';
 import { LEAGUES, leagueForComp as anyLeagueForComp, leagueByKey } from './odds-leagues.js';
-import { summarize, dutch, round2 } from './odds-summary.js';
+import { summarize, singleBook, dutch, round2 } from './odds-summary.js';
 import { bestSimilarity, norm } from './team-match.js';
 
 const API = 'https://api.the-odds-api.com';
@@ -29,13 +29,51 @@ const sharesWord = (names, other) => {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// Bookmakers The Odds API offers that OddsPapi has too (UK/EU lists), for the ⚙️ dropdowns: [key, name].
+export const TOA_BOOKS = [
+    ['onexbet', '1xBet'],
+    ['marathonbet', 'Marathonbet'],
+    ['pinnacle', 'Pinnacle'],
+    ['betfair_ex_eu', 'Betfair Exchange'],
+    ['williamhill', 'William Hill'],
+    ['betway', 'Betway'],
+    ['sport888', '888sport'],
+    ['paddypower', 'Paddy Power'],
+    ['skybet', 'Sky Bet'],
+    ['unibet_uk', 'Unibet'],
+    ['betsson', 'Betsson'],
+    ['nordicbet', 'NordicBet'],
+    ['coolbet', 'Coolbet'],
+    ['matchbook', 'Matchbook'],
+    ['coral', 'Coral'],
+    ['betfred_uk', 'Betfred'],
+    ['boylesports', 'BoyleSports'],
+    ['livescorebet', 'LiveScore Bet'],
+    ['virginbet', 'Virgin Bet'],
+];
+// OddsPapi slug → name shown in cells.
+const OP_NAMES = {
+    '1xbet': '1xBet',
+    marathonbet: 'Marathonbet',
+    pinnacle: 'Pinnacle',
+    'betfair-ex': 'Betfair Exchange',
+    '888sport': '888sport',
+};
+const opName = slug => OP_NAMES[slug] || slug.charAt(0).toUpperCase() + slug.slice(1);
+
+// The bookmakers chosen for 2.13.0 (1xBet first, Marathonbet where 1xBet has no price), applied once over
+// settings saved by earlier versions (which stored a region and Pinnacle); later choices in ⚙️ stick.
+const BOOKS_2_13 = { bookmaker: 'onexbet', bookmakerFallback: 'marathonbet', oddspapiBookmaker: '1xbet', oddspapiFallback: 'marathonbet' };
+
 // ── Settings ──
 function settings() {
+    const saved = readObj(KEYS.oddsSettings, {});
     return {
         enabled: true,
         autoFetch: false,
         apiKey: '',
-        region: 'uk',
+        // The Odds API: prices from `bookmaker`, or from `bookmakerFallback` where it has none ('' = no fallback).
+        ...BOOKS_2_13,
         // Exceptions: leagues never fetched, whatever the switches say.
         disabled: [],
         // "All leagues on the page": Fetch odds covers every covered league on the page (exceptions aside).
@@ -43,14 +81,15 @@ function settings() {
         allLeagues: true,
         // Women's competitions (e.g. the Women's Champions League) are fetched too, unless switched off.
         includeWomen: true,
-        // OddsPapi: key (kept in Violentmonkey only) and the one bookmaker its prices come from.
+        // OddsPapi: key (kept in Violentmonkey only), bookmaker and fallback (one bookmaker per request).
         oddspapiKey: '',
-        oddspapiBookmaker: 'pinnacle',
-        ...readObj(KEYS.oddsSettings, {}),
+        ...saved,
+        ...(saved.books213 ? {} : BOOKS_2_13),
     };
 }
 function saveSettings(patch) {
-    const next = { ...settings(), ...patch };
+    const { region, ...rest } = settings(); // eslint-disable-line no-unused-vars -- region: before 2.13.0
+    const next = { ...rest, books213: true, ...patch };
     write(KEYS.oddsSettings, next);
     return next;
 }
@@ -191,9 +230,9 @@ async function checkOddspapi() {
     return opCredits();
 }
 
-// One OddsPapi fixture → the stored form (as summarize() gives for The Odds API). Full-time result is
-// market 101: outcomes 101 = 1, 102 = X, 103 = 2.
-function summarizeOp(fx, slug, bookName) {
+// One OddsPapi fixture → the stored form (as summarize() gives for The Odds API), or one without odds (no
+// h2h) when that bookmaker doesn't price all of 1·X·2. Full-time result is market 101: 101 = 1, 102 = X, 103 = 2.
+function summarizeOp(fx, slug) {
     const book = fx.bookmakerOdds && fx.bookmakerOdds[slug];
     const outcomes = book && book.markets && book.markets['101'] && book.markets['101'].outcomes;
     const priceOf = id => {
@@ -201,28 +240,24 @@ function summarizeOp(fx, slug, bookName) {
         const p = o && (o.players && o.players['0'] && o.players['0'].price ? o.players['0'].price : o.price);
         return p > 1 ? Number(p) : null;
     };
-    const one = p => (p ? { avg: round2(p), best: { price: round2(p), book: bookName }, n: 1 } : null);
     const h = priceOf('101'),
         d = priceOf('102'),
         a = priceOf('103');
     const start = fx.startTime ? new Date(fx.startTime).toISOString().replace(/\.\d{3}Z$/, 'Z') : '';
-    const out = {
-        id: fx.fixtureId,
-        home: fx.participant1Name || '',
-        away: fx.participant2Name || '',
-        start,
-        books: h || d || a ? 1 : 0,
-        source: bookName,
-    };
-    if (h || d || a) out.h2h = { home: one(h), draw: one(d), away: one(a) };
-    if (h && d && a) out.dc = { homeDraw: one(dutch(h, d)), homeAway: one(dutch(h, a)), drawAway: one(dutch(d, a)) };
-    return out;
+    const base = { id: fx.fixtureId, home: fx.participant1Name || '', away: fx.participant2Name || '', start, books: 0 };
+    return h && d && a ? singleBook(base, { h, d, a }, opName(slug)) : base;
 }
 
-// Buys OddsPapi leagues, up to OP_BATCH per request. → { "<league key>": { at, events } }
+const opList = fixtures =>
+    (Array.isArray(fixtures) ? fixtures : Object.values(fixtures || {})).filter(f => f.statusId === 0 || f.statusId === undefined);
+
+// Buys OddsPapi leagues, up to OP_BATCH per request, from the chosen bookmaker. Leagues with games it doesn't
+// price are asked again from the fallback bookmaker (1 more request per batch, only when needed).
+// → { "<league key>": { at, events } }
 async function fetchOddspapi(keys, onStep, errors) {
-    const slug = settings().oddspapiBookmaker || 'pinnacle';
-    const bookName = slug.charAt(0).toUpperCase() + slug.slice(1);
+    const s = settings();
+    const slug = s.oddspapiBookmaker || '1xbet';
+    const fallback = s.oddspapiFallback && s.oddspapiFallback !== slug ? s.oddspapiFallback : '';
     const results = {};
     for (let i = 0; i < keys.length; i += OP_BATCH) {
         const batch = keys
@@ -231,19 +266,35 @@ async function fetchOddspapi(keys, onStep, errors) {
             .filter(Boolean);
         onStep(batch.map(l => l.name).join(', '));
         try {
-            const fixtures = await opGet('/v4/odds-by-tournaments', {
-                tournamentIds: batch.map(l => l.tid).join(','),
-                bookmaker: slug,
-                verbosity: 3,
-            });
-            const list = Array.isArray(fixtures) ? fixtures : Object.values(fixtures || {});
-            const at = Date.now();
-            for (const l of batch) {
-                const events = list
-                    .filter(f => Number(f.tournamentId) === l.tid && (f.statusId === 0 || f.statusId === undefined))
-                    .map(f => summarizeOp(f, slug, bookName));
-                results[l.key] = { at, events: events.filter(e => e.h2h) };
+            const list = opList(
+                await opGet('/v4/odds-by-tournaments', { tournamentIds: batch.map(l => l.tid).join(','), bookmaker: slug, verbosity: 3 }),
+            );
+            const byLeague = new Map(
+                batch.map(l => [l.key, list.filter(f => Number(f.tournamentId) === l.tid).map(f => summarizeOp(f, slug))]),
+            );
+            const gaps = batch.filter(l => byLeague.get(l.key).some(e => !e.h2h));
+            if (fallback && gaps.length) {
+                await sleep(OP_GAP);
+                try {
+                    const more = opList(
+                        await opGet('/v4/odds-by-tournaments', {
+                            tournamentIds: gaps.map(l => l.tid).join(','),
+                            bookmaker: fallback,
+                            verbosity: 3,
+                        }),
+                    );
+                    const byId = new Map(more.map(f => [String(f.fixtureId), summarizeOp(f, fallback)]));
+                    for (const l of gaps)
+                        byLeague.set(
+                            l.key,
+                            byLeague.get(l.key).map(e => (e.h2h ? e : byId.get(String(e.id)) || e)),
+                        );
+                } catch (err) {
+                    errors.push(`OddsPapi fallback ${fallback}: ${err.message}`);
+                }
             }
+            const at = Date.now();
+            for (const l of batch) results[l.key] = { at, events: byLeague.get(l.key).filter(e => e.h2h) };
         } catch (err) {
             errors.push(`OddsPapi (${batch.map(l => l.name).join(', ')}): ${err.message}`);
             if (fatal(err)) break;
@@ -341,13 +392,15 @@ async function fetchOdds(date, keys, { force = false, onProgress = undefined } =
         if (onProgress) onProgress(++step, steps, lg ? lg.name : key);
         try {
             // No date window: the whole league's upcoming games for the same price.
+            // Named bookmakers instead of a region: up to 10 cost the same as one region.
+            const order = [s.bookmaker || 'onexbet', s.bookmakerFallback].filter((b, n, list) => b && list.indexOf(b) === n);
             const events = await get(`/v4/sports/${key}/odds`, {
-                regions: s.region,
+                bookmakers: order.join(','),
                 markets: mk.join(','),
                 oddsFormat: 'decimal',
                 dateFormat: 'iso',
             });
-            results[key] = { at: Date.now(), events: (events || []).map(summarize) };
+            results[key] = { at: Date.now(), events: (events || []).map(e => summarize(e, order)).filter(e => e.h2h) };
         } catch (err) {
             errors.push(`${lg ? lg.name : key}: ${err.message}`);
             if (fatal(err)) break;

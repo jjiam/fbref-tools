@@ -82,11 +82,11 @@ test('fetches odds only for enabled leagues with games, then fills six columns',
     const leagues = reqs.map(r => r.path.split('/')[3]);
     assert.ok(leagues.includes('soccer_epl'));
     assert.ok(!leagues.includes('soccer_japan_j_league'), 'a disabled league is not requested');
-    assert.ok(reqs.every(r => r.params.markets === 'h2h' && r.params.regions === 'uk' && r.key === 'test-key'));
+    assert.ok(reqs.every(r => r.params.markets === 'h2h' && r.params.bookmakers === 'onexbet,marathonbet' && r.key === 'test-key'));
 
     // Brighton v Everton (row 0) and the swapped Crystal Palace v Manchester Utd (row 4).
-    assert.deepEqual(await oddsRow(page, 'sched_2026-2027_9', 0), ['2.05', '3.35', '3.55', '1.27', '1.30', '1.72']);
-    assert.deepEqual(await oddsRow(page, 'sched_2026-2027_9', 4), ['3.95', '3.35', '2.45', '1.81', '1.51', '1.42']);
+    assert.deepEqual(await oddsRow(page, 'sched_2026-2027_9', 0), ['2.00', '3.30', '3.50', '1.25', '1.27', '1.70']);
+    assert.deepEqual(await oddsRow(page, 'sched_2026-2027_9', 4), ['3.90', '3.30', '2.40', '1.79', '1.49', '1.39']);
     const labels = await page.$$eval('#sched_2026-2027_9 thead th.fd-odds-col', hs => hs.map(h => h.getAttribute('data-label')));
     assert.deepEqual(labels, ['1', 'X', '2', '1X', '12', 'X2']);
     // No columns on uncovered (women's Serie A, Croatian) or disabled (J1) competitions.

@@ -63,7 +63,7 @@ test('with a key: 5 OddsPapi leagues cost 1 request; the table fills with the bo
             .sort((a, b) => a - b),
         [9, 241, 358, 1127, 1900],
     );
-    assert.equal(odds[0].params.bookmaker, 'pinnacle');
+    assert.equal(odds[0].params.bookmaker, '1xbet');
     assert.equal(odds[0].params.verbosity, '3');
     assert.ok(
         reqs.some(r => r.path === '/v4/account'),
@@ -77,7 +77,7 @@ test('with a key: 5 OddsPapi leagues cost 1 request; the table fills with the bo
     );
     assert.match(
         await page.locator('#sched_2026-2027_52 tbody tr').first().locator('td.fd-odds-col').first().getAttribute('title'),
-        /Pinnacle/,
+        /^1 · 1xBet · click/,
     );
     assert.equal(
         (await oddsOf(page, 69, 0)).filter(Boolean).length,
@@ -106,7 +106,13 @@ test('both providers on one page: "Fetch odds (8 cr + 1 req)"; ⚙️ marks Odds
     assert.equal(await section.count(), 1);
     await page.locator('input[placeholder="OddsPapi key"] + button').click();
     await page.locator('.fd-op-credits', { hasText: 'Credits left: 250 (used 0) · ' }).waitFor();
-    assert.deepEqual(await page.locator('select.fd-op-book option').allTextContents(), ['pinnacle', 'bet365', 'williamhill']);
+    assert.deepEqual(await page.locator('select.fd-op-book option').allTextContents(), [
+        '1xbet',
+        'marathonbet',
+        'bet365',
+        'pinnacle',
+        'williamhill',
+    ]);
     await page.locator('select.fd-op-book').selectOption('bet365');
     assert.equal((await gmGet(page, 'fbref_odds_settings')).oddspapiBookmaker, 'bet365');
     assert.equal(await page.locator('#fd-saved-list-panel h4', { hasText: 'Columns & bookmakers' }).count(), 0);

@@ -17,17 +17,20 @@ const fmt = o => (o && o.avg ? o.avg.toFixed(2) : '–');
 function oddsTitle(o) {
     if (!o) return '';
     const top = (label, x) => (x && x.best ? `${label} ${x.best.price.toFixed(2)} (${x.best.book})` : null);
-    const lines = [
-        o.source ? `${o.source} (OddsPapi) · ${o.league}` : `Average of ${o.books} bookmaker${o.books === 1 ? '' : 's'} · ${o.league}`,
-    ];
-    const b = [
-        o.h2h && top('1', o.h2h.home),
-        o.h2h && top('X', o.h2h.draw),
-        o.h2h && top('2', o.h2h.away),
-        o.dc && top('1X', o.dc.homeDraw),
-        o.dc && top('12', o.dc.homeAway),
-        o.dc && top('X2', o.dc.drawAway),
-    ].filter(Boolean);
+    const lines = [o.source ? `${o.source} · ${o.league}` : `Average of ${o.books} bookmaker${o.books === 1 ? '' : 's'} · ${o.league}`];
+    // One bookmaker: its prices are the ones shown, so no "best" list.
+    const b = (
+        o.source
+            ? []
+            : [
+                  o.h2h && top('1', o.h2h.home),
+                  o.h2h && top('X', o.h2h.draw),
+                  o.h2h && top('2', o.h2h.away),
+                  o.dc && top('1X', o.dc.homeDraw),
+                  o.dc && top('12', o.dc.homeAway),
+                  o.dc && top('X2', o.dc.drawAway),
+              ]
+    ).filter(Boolean);
     if (o.dc) lines.push('Double chance = splitting a stake across both results at these 1X2 prices');
     if (b.length) lines.push('Best: ' + b.join(', '));
     if (o.at) lines.push('Fetched ' + new Date(o.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }));

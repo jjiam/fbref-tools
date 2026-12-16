@@ -31,8 +31,8 @@ calls on a test key (2 of 250 requests used).
 
 - **Per league, batched**: one request buys up to 5 leagues. "Fetch odds" on a page with 7 OddsPapi leagues = 2
   requests. ↻ on one league = 1 request.
-- **One bookmaker**, chosen in ⚙️ (default Pinnacle: widest coverage of small leagues, sharp prices). Cells say
-  "Pinnacle" instead of "average of n bookmakers".
+- **One bookmaker**, chosen in ⚙️. Since 2.13.0: 1xBet, with Marathonbet as fallback for leagues whose games 1xBet
+  doesn't price (1 more request per batch, only when needed). Cells name the bookmaker.
 - Same rules as The Odds API leagues: page rule, exceptions, kept until played, ↻, star popup.
 - Only buy leagues that have unplayed games on the FBref page (empty answers still cost a request).
 - Own counter in ⚙️ from `/v4/account` (free), shown as "OddsPapi: n of 250 left".

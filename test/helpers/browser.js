@@ -35,7 +35,8 @@ window.GM_xmlhttpRequest = o => {
     }
     window.__opUsed += 1;
     const ids = String(p.tournamentIds || '').split(',').map(Number);
-    const list = ids.flatMap(id => (window.__OPAPI[id] || []).map(f => ({ ...f, bookmakerOdds: { [p.bookmaker]: f.bookmakerOdds.pinnacle } })));
+    // A fixture prices every bookmaker asked for, unless it lists only some (f.only).
+    const list = ids.flatMap(id => (window.__OPAPI[id] || []).map(f => ({ ...f, bookmakerOdds: !f.only || f.only.includes(p.bookmaker) ? { [p.bookmaker]: f.bookmakerOdds.pinnacle } : {} })));
     setTimeout(() => o.onload({ status: 200, responseText: JSON.stringify(list), responseHeaders: '' }), 5);
     return;
   }
@@ -150,7 +151,7 @@ export const gmClear = page =>
 
 // The Odds API-style event with three bookmakers.
 // An OddsPapi fixture (verbosity 3) with full-time result prices [1, X, 2] from "pinnacle".
-export function opFixture(home, away, tournamentId, start, [h, d, a], i = 0) {
+export function opFixture(home, away, tournamentId, start, [h, d, a], i = 0, only = null) {
     const outcome = price => ({ price, players: { 0: { price, active: true } } });
     return {
         fixtureId: `id${tournamentId}${i}`,
@@ -160,16 +161,17 @@ export function opFixture(home, away, tournamentId, start, [h, d, a], i = 0) {
         statusId: 0,
         startTime: start.replace('Z', '.000Z'),
         bookmakerOdds: { pinnacle: { markets: { 101: { outcomes: { 101: outcome(h), 102: outcome(d), 103: outcome(a) } } } } },
+        ...(only ? { only } : {}),
     };
 }
 
 export function event(home, away, i, start = '2026-12-13T14:00:00Z') {
     const bookmakers = [
-        ['Bet365', 0],
-        ['William Hill', 0.05],
-        ['Betfair', 0.1],
-    ].map(([title, k]) => ({
-        key: title.toLowerCase().replace(/ /g, ''),
+        ['onexbet', '1xBet', 0],
+        ['marathonbet', 'Marathon Bet', 0.05],
+        ['betfair', 'Betfair', 0.1],
+    ].map(([key, title, k]) => ({
+        key,
         title,
         markets: [
             {

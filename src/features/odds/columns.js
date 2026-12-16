@@ -68,7 +68,7 @@ export function createOddsColumns({ infoOf, onPick }) {
                         ? ''
                         : has
                           ? `${OUTCOMES[i].label} · ${odds.source ? odds.source : `average of ${v.n || odds.books} bookmaker(s)`}` +
-                            (v.best ? ` · best ${v.best.price.toFixed(2)} (${v.best.book})` : '') +
+                            (v.best && !odds.source ? ` · best ${v.best.price.toFixed(2)} (${v.best.book})` : '') +
                             ' · click to select'
                           : odds
                             ? 'No price'
