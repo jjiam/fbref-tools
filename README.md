@@ -38,6 +38,16 @@ itself; **↻** on a competition's heading buys that league again, and **Refresh
 exceptions, then fills the table from odds already kept (free) or buys them; **Not now** leaves it an exception.
 The game is saved either way.
 
+### OddsPapi (second provider)
+
+For competitions The Odds API doesn't cover (45 of them, e.g. Croatia HNL, Colombia Primera A, the Indian Super
+League, WSL, Liga F), add an **OddsPapi key** in ⚙️ Odds. One OddsPapi request (250 a month on the free plan, every
+call counted, even an empty one) buys up to 5 leagues from **one bookmaker** (default `pinnacle`, changeable), so
+cells say "Pinnacle" instead of an average. Costs show as "req": **Fetch odds (8 cr + 1 req)**. ⚙️ shows the
+requests left (**Check** is free). The same rules apply as for The Odds API leagues: the page rule, exceptions,
+kept until played, ↻ and the star popup. Without an OddsPapi key those leagues stay as before. Details and the
+league table: `docs/oddspapi.md`.
+
 ## Women's competitions
 
 FBref's daily page heads some women's competitions with the plain name (the Women's Champions League is just
@@ -152,8 +162,8 @@ src/
     wikidata.js           team by FBref squad ID with home grounds; venue search
     nominatim.js          OpenStreetMap search (fallback)
   services/             data, no page drawing
-    odds.js               The Odds API: settings, requests, cache, fixture matching
-    odds-leagues.js       FBref competition ID → odds league (edit this to add/remove leagues)
+    odds.js               The Odds API and OddsPapi: settings, requests, kept odds, fixture matching
+    odds-leagues.js       FBref competition ID → The Odds API league or OddsPapi tournament (edit to add/remove)
     odds-summary.js       average/best prices, double chance
     team-match.js         team-name matching
     power.js              power dates (shared by both pages)
@@ -179,6 +189,7 @@ test/
   unit.test.js          pure functions (no browser)
   daily.test.js         stars, watchlist, odds, picks, settings
   odds-keep.test.js     odds kept per league until played, reused across days, ↻ per league
+  oddspapi.test.js      OddsPapi: 5 leagues per request, bookmaker in tooltips, requests left, costs
   star-odds.test.js     ☆ buys a league's odds; "Enable <league>?" popup for exceptions
   matchup.test.js       DD panel, power dates, ⚡ round trip, page routing
   backup.test.js        Export / Import
@@ -216,6 +227,7 @@ Locally, `CHROME_PATH` can point at an installed Chrome; otherwise Playwright's 
 | `fbref_odds_leagues` | fetched odds per league, kept until each game is played |
 | `fbref_odds_cache` | fetched odds per date (before 2.9.0; moved into `fbref_odds_leagues`) |
 | `fbref_odds_credits` | credits left, from the last request |
+| `fbref_oddspapi_credits` | OddsPapi requests used / allowed this month (from its free account check) |
 | `fbref_odds_picks` | selected odd per match (30 days) |
 | `fbref_wf_days` | worldfootball day lists (last 7 days) |
 | `fbref_wf_history` | worldfootball head-to-head lists, linked to FBref pages |

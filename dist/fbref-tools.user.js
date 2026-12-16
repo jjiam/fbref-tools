@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.11.0
+// @version      2.12.0
 // @description  FBref daily pages: match watchlist with odds and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -19,6 +19,7 @@
 // @grant        GM_addValueChangeListener
 // @grant        GM_xmlhttpRequest
 // @connect      api.the-odds-api.com
+// @connect      api.oddspapi.io
 // @connect      query.wikidata.org
 // @connect      www.wikidata.org
 // @connect      nominatim.openstreetmap.org
@@ -37,9 +38,11 @@
     power: "fbref_power_dates",
     // { "<teamId>/<teamId>": { url, powerDate, count, dates, savedAt } }
     oddsSettings: "fbref_odds_settings",
-    // { enabled, autoFetch, apiKey, region, disabled (exceptions), allLeagues (all on the page), includeWomen }
+    // { enabled, autoFetch, apiKey, region, disabled (exceptions), allLeagues (all on the page), includeWomen, oddspapiKey, oddspapiBookmaker }
     oddsCache: "fbref_odds_cache",
     // before 2.9.0: { "YYYY-MM-DD": { "<league key>": { at, events } } } (moved into oddsLeagues)
+    oddspapiCredits: "fbref_oddspapi_credits",
+    // { limit, used, at } from OddsPapi's /v4/account
     oddsLeagues: "fbref_odds_leagues",
     // { "<league key>": { at, events, dates: ["YYYY-MM-DD" asked for] } }
     oddsCredits: "fbref_odds_credits",
@@ -286,7 +289,68 @@
     [70, "soccer_saudi_arabia_pro_league", "Saudi Pro League"],
     // A-League Men (65) left out on purpose.
     [25, "soccer_japan_j_league", "J1 League"]
-  ].map(([fb, key, name]) => ({ fb: String(fb), key: String(key), name: String(name), women: WOMEN_COMPS.has(String(fb)) }));
+  ].map(([fb, key, name]) => ({
+    fb: String(fb),
+    key: String(key),
+    name: String(name),
+    women: WOMEN_COMPS.has(String(fb)),
+    provider: "theoddsapi"
+  }));
+  var ODDSPAPI = [
+    [63, 170, "Croatia HNL"],
+    [66, 172, "Czech First League"],
+    [46, 187, "Hungary NB I"],
+    [47, 152, "Romania Liga I"],
+    [54, 210, "Serbia SuperLiga"],
+    [39, 218, "Ukrainian Premier League"],
+    [67, 247, "Bulgarian First League"],
+    [69, 9, "Challenger Pro League"],
+    [51, 131, "Eerste Divisie"],
+    [41, 241, "Colombia Primera A"],
+    [58, 240, "Ecuador Liga Pro"],
+    [44, 406, "Peru Liga 1"],
+    [61, 693, "Paraguay División de Honor"],
+    [74, 866, "Bolivia División Profesional"],
+    [45, 278, "Uruguay Liga AUF"],
+    [105, 231, "Venezuela Primera División"],
+    [905, 28538, "Argentina Copa de la Liga"],
+    [211, 28432, "Canadian Premier League"],
+    [577, 495, "US Open Cup"],
+    [82, 1900, "Indian Super League"],
+    [64, 915, "Persian Gulf Pro League"],
+    [52, 358, "South African Premiership"],
+    [664, 246, "AFC Asian Cup"],
+    [189, 1044, "Women's Super League"],
+    [230, 1127, "Liga F (Women)"],
+    [193, 1139, "Première Ligue (Women)"],
+    [208, 20808, "Serie A (Women)"],
+    [520, 686, "DFB-Pokal Frauen"],
+    [196, 1894, "A-League Women"],
+    [286, 14197, "ÖFB Frauen-Bundesliga"],
+    [296, 2268, "Belgian Women's Super League"],
+    [195, 2270, "Vrouwen Eredivisie (Women)"],
+    [893, 34590, "WE League (Women)"],
+    [206, 15091, "Brazil Série A1 (Women)"],
+    [185, 201, "Toppserien (Women)"],
+    [187, 214, "Damallsvenskan (Women)"],
+    [894, 29918, "Swiss Women's Super League"],
+    [182, 1690, "NWSL (Women)"],
+    [884, 33115, "NWSL Fall Series (Women)"],
+    [162, 477, "Women's Euro"],
+    [180, 437, "Olympics (Women)"],
+    [158, 36571, "Copa América Femenina"],
+    [156, 14604, "Women's AFCON"],
+    [157, 1954, "CONCACAF W Championship (Women)"],
+    [161, 1692, "AFC Women's Asian Cup"]
+  ].map(([fb, tid, name]) => ({
+    fb: String(fb),
+    key: `op_${tid}`,
+    tid: Number(tid),
+    name: String(name),
+    women: WOMEN_COMPS.has(String(fb)),
+    provider: "oddspapi"
+  }));
+  LEAGUES.push(...ODDSPAPI);
   var BY_FB = new Map(LEAGUES.map((l) => [l.fb, l]));
   var leagueForComp = (compId) => BY_FB.get(String(compId)) || null;
   var leagueByKey = (key) => LEAGUES.find((l) => l.key === key) || null;
@@ -448,6 +512,9 @@
 
   // src/services/odds.js
   var API = "https://api.the-odds-api.com";
+  var OP_API = "https://api.oddspapi.io";
+  var OP_BATCH = 5;
+  var OP_GAP = 1100;
   var PLAYED_AFTER = 3 * 36e5;
   var MATCH_MIN = 0.6;
   var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -464,6 +531,9 @@
       allLeagues: true,
       // Women's competitions (e.g. the Women's Champions League) are fetched too, unless switched off.
       includeWomen: true,
+      // OddsPapi: key (kept in Violentmonkey only) and the one bookmaker its prices come from.
+      oddspapiKey: "",
+      oddspapiBookmaker: "pinnacle",
       ...readObj(KEYS.oddsSettings, {})
     };
   }
@@ -473,6 +543,11 @@
     return next;
   }
   var leagues = () => LEAGUES.slice().sort((a, b) => a.name.localeCompare(b.name));
+  var hasKey = (l) => !!l && !!(l.provider === "oddspapi" ? settings().oddspapiKey : settings().apiKey);
+  var leagueForComp2 = (compId) => {
+    const l = leagueForComp(compId);
+    return hasKey(l) ? l : null;
+  };
   var isTicked = (key) => !settings().disabled.includes(key);
   var isException = (key) => {
     const l = leagueByKey(key);
@@ -491,6 +566,15 @@
   }
   var costPerLeague = () => markets().length;
   var credits = () => readObj(KEYS.oddsCredits, null);
+  var opCredits = () => readObj(KEYS.oddspapiCredits, null);
+  var isOp = (key) => (leagueByKey(key) || {}).provider === "oddspapi";
+  function costOf(keys) {
+    const op = keys.filter(isOp).length;
+    return { credits: (keys.length - op) * costPerLeague(), requests: Math.ceil(op / OP_BATCH) };
+  }
+  function costText({ credits: cr, requests: rq }) {
+    return rq ? cr ? `${cr} cr + ${rq} req` : `${rq} req` : `${cr} cr`;
+  }
   function parseHeaders(raw) {
     const h = {};
     String(raw || "").split(/\r?\n/).forEach((line) => {
@@ -539,7 +623,92 @@
       });
     });
   }
-  var fatal = (err) => /HTTP 401|HTTP 429|INVALID_KEY|OUT_OF_USAGE|No API key/i.test(err.message);
+  var fatal = (err) => /HTTP 401|HTTP 429|INVALID_KEY|OUT_OF_USAGE|No API key|REQUEST_LIMIT_EXCEEDED|No OddsPapi key/i.test(err.message);
+  function opGet(path, params = {}) {
+    const key = settings().oddspapiKey;
+    if (!key) return Promise.reject(new Error("No OddsPapi key set"));
+    const qs = new URLSearchParams({ ...params, apiKey: key }).toString();
+    return new Promise((resolve, reject) => {
+      GM_xmlhttpRequest({
+        method: "GET",
+        url: `${OP_API}${path}?${qs}`,
+        headers: { Accept: "application/json" },
+        timeout: 3e4,
+        onload: (r) => {
+          let j = null;
+          try {
+            j = JSON.parse(r.responseText);
+          } catch (e2) {
+          }
+          if (r.status >= 200 && r.status < 300 && j) return resolve(j);
+          const e = j && j.error;
+          reject(new Error(`HTTP ${r.status}${e ? ` — ${e.code || ""}${e.message ? ` ${e.message}` : ""}` : ""}`));
+        },
+        onerror: () => reject(new Error("Network error")),
+        ontimeout: () => reject(new Error("Request timed out"))
+      });
+    });
+  }
+  async function checkOddspapi() {
+    const a = await opGet("/v4/account");
+    const src = a && (a.subscription || a.data || a) || {};
+    const limit = Number(src.request_limit ?? a.request_limit);
+    const used = Number(src.request_count ?? a.request_count);
+    if (Number.isFinite(limit) && Number.isFinite(used)) write(KEYS.oddspapiCredits, { limit, used, at: Date.now() });
+    return opCredits();
+  }
+  function summarizeOp(fx, slug, bookName) {
+    const book = fx.bookmakerOdds && fx.bookmakerOdds[slug];
+    const outcomes = book && book.markets && book.markets["101"] && book.markets["101"].outcomes;
+    const priceOf = (id) => {
+      const o = outcomes && outcomes[id];
+      const p = o && (o.players && o.players["0"] && o.players["0"].price ? o.players["0"].price : o.price);
+      return p > 1 ? Number(p) : null;
+    };
+    const one = (p) => p ? { avg: round2(p), best: { price: round2(p), book: bookName }, n: 1 } : null;
+    const h = priceOf("101"), d = priceOf("102"), a = priceOf("103");
+    const start = fx.startTime ? new Date(fx.startTime).toISOString().replace(/\.\d{3}Z$/, "Z") : "";
+    const out = {
+      id: fx.fixtureId,
+      home: fx.participant1Name || "",
+      away: fx.participant2Name || "",
+      start,
+      books: h || d || a ? 1 : 0,
+      source: bookName
+    };
+    if (h || d || a) out.h2h = { home: one(h), draw: one(d), away: one(a) };
+    if (h && d && a) out.dc = { homeDraw: one(dutch(h, d)), homeAway: one(dutch(h, a)), drawAway: one(dutch(d, a)) };
+    return out;
+  }
+  async function fetchOddspapi(keys, onStep, errors) {
+    const slug = settings().oddspapiBookmaker || "pinnacle";
+    const bookName = slug.charAt(0).toUpperCase() + slug.slice(1);
+    const results = {};
+    for (let i = 0; i < keys.length; i += OP_BATCH) {
+      const batch = keys.slice(i, i + OP_BATCH).map(leagueByKey).filter(Boolean);
+      onStep(batch.map((l) => l.name).join(", "));
+      try {
+        const fixtures = await opGet("/v4/odds-by-tournaments", {
+          tournamentIds: batch.map((l) => l.tid).join(","),
+          bookmaker: slug,
+          verbosity: 3
+        });
+        const list = Array.isArray(fixtures) ? fixtures : Object.values(fixtures || {});
+        const at = Date.now();
+        for (const l of batch) {
+          const events = list.filter((f) => Number(f.tournamentId) === l.tid && (f.statusId === 0 || f.statusId === void 0)).map((f) => summarizeOp(f, slug, bookName));
+          results[l.key] = { at, events: events.filter((e) => e.h2h) };
+        }
+      } catch (err) {
+        errors.push(`OddsPapi (${batch.map((l) => l.name).join(", ")}): ${err.message}`);
+        if (fatal(err)) break;
+      }
+      if (i + OP_BATCH < keys.length) await sleep(OP_GAP);
+    }
+    if (keys.length) await checkOddspapi().catch(() => {
+    });
+    return results;
+  }
   function dayWindow(date) {
     const [y, m, d] = date.split("-").map(Number);
     const iso = (t) => new Date(t).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -598,13 +767,17 @@
     const mk = markets();
     if (!mk.length) throw new Error("Select at least one market in ⚙️ settings");
     const s = settings();
-    const todo = [...new Set(keys)].filter((k) => force || !isHeld(k, date));
-    const results = {};
+    const all = [...new Set(keys)].filter((k) => force || !isHeld(k, date));
+    const opKeys = all.filter(isOp);
+    const todo = all.filter((k) => !isOp(k));
+    const steps = todo.length + Math.ceil(opKeys.length / OP_BATCH);
+    let step = 0;
     const errors = [];
+    const results = await fetchOddspapi(opKeys, (name) => onProgress && onProgress(++step, steps, name), errors);
     for (let i = 0; i < todo.length; i++) {
       const key = todo[i];
       const lg = leagueByKey(key);
-      if (onProgress) onProgress(i + 1, todo.length, lg ? lg.name : key);
+      if (onProgress) onProgress(++step, steps, lg ? lg.name : key);
       try {
         const events = await get(`/v4/sports/${key}/odds`, {
           regions: s.region,
@@ -625,7 +798,7 @@
       kept[key] = { at: r.at, events: r.events, dates: [...dates] };
     }
     write(KEYS.oddsLeagues, kept);
-    return { fetched: Object.keys(results).length, skipped: keys.length - todo.length, errors };
+    return { fetched: Object.keys(results).length, skipped: keys.length - all.length, errors };
   }
   function matchFixture(date, leagueKey, homeNames, awayNames) {
     const day2 = oddsFor(date);
@@ -648,14 +821,20 @@
       dc = { homeDraw: v(ev.h2h.home, ev.h2h.draw), homeAway: v(ev.h2h.home, ev.h2h.away), drawAway: v(ev.h2h.draw, ev.h2h.away) };
     }
     if (dc && swapped) dc = { homeDraw: dc.drawAway, homeAway: dc.homeAway, drawAway: dc.homeDraw };
-    return { league: lgInfo ? lgInfo.name : leagueKey, books: ev.books, h2h, dc, at: lg.at };
+    return { league: lgInfo ? lgInfo.name : leagueKey, books: ev.books, source: ev.source || null, h2h, dc, at: lg.at };
   }
   var Odds = {
     settings,
     saveSettings,
     leagues,
-    leagueForComp,
+    leagueForComp: leagueForComp2,
     leagueByKey,
+    hasKey,
+    isOp,
+    costOf,
+    costText,
+    opCredits,
+    checkOddspapi,
     isEnabled,
     isException,
     isTicked,
@@ -957,6 +1136,7 @@
     .fd-league-list { border: 1px solid #e0e0e0; border-radius: 4px; max-height: 230px; overflow-y: auto; padding: 4px 8px; }
     .fd-league-list .fd-games { margin-left: auto; color: #1d6b40; font-weight: bold; font-size: 11px; white-space: nowrap; }
     .fd-err { color: #b42318; font-size: 11px; cursor: help; }
+    .fd-league-list .fd-provider { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: #e3ecf7; color: #1f4a7a; font-size: 10px; font-weight: bold; }
     .fd-league-list .fd-exception { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: #fde2e2; color: #8a1c1c; font-size: 10px; font-weight: bold; }
     .fd-settings label.fd-master { font-weight: bold; margin-bottom: 6px; }
     .fd-settings .fd-ok { color: #1d6b40; font-size: 11px; margin: 4px 0 0; }
@@ -975,7 +1155,9 @@
   function oddsTitle(o) {
     if (!o) return "";
     const top = (label, x) => x && x.best ? `${label} ${x.best.price.toFixed(2)} (${x.best.book})` : null;
-    const lines = [`Average of ${o.books} bookmaker${o.books === 1 ? "" : "s"} · ${o.league}`];
+    const lines = [
+      o.source ? `${o.source} (OddsPapi) · ${o.league}` : `Average of ${o.books} bookmaker${o.books === 1 ? "" : "s"} · ${o.league}`
+    ];
     const b = [
       o.h2h && top("1", o.h2h.home),
       o.h2h && top("X", o.h2h.draw),
@@ -1270,7 +1452,7 @@
             c.setAttribute("data-v", has ? v.avg.toFixed(2) : "");
             c.classList.toggle("fd-pickable", !!info && has);
             c.classList.toggle("fd-picked", !!info && has && pk[info.id] === OUTCOMES[i].label);
-            c.title = !info ? "" : has ? `${OUTCOMES[i].label} · average of ${v.n || odds.books} bookmaker(s)` + (v.best ? ` · best ${v.best.price.toFixed(2)} (${v.best.book})` : "") + " · click to select" : odds ? "No price" : 'No odds yet — use "Fetch odds" in the 📋 watchlist';
+            c.title = !info ? "" : has ? `${OUTCOMES[i].label} · ${odds.source ? odds.source : `average of ${v.n || odds.books} bookmaker(s)`}` + (v.best ? ` · best ${v.best.price.toFixed(2)} (${v.best.book})` : "") + " · click to select" : odds ? "No price" : 'No odds yet — use "Fetch odds" in the 📋 watchlist';
           });
         });
       });
@@ -1282,11 +1464,11 @@
   function oddsStrip({ pageDate, state, runFetch }) {
     const s = Odds.settings();
     if (!s.enabled) return null;
-    if (!s.apiKey) {
+    if (!s.apiKey && !s.oddspapiKey) {
       return el(
         "div",
         { class: "fd-odds-strip" },
-        el("span", { class: "fd-strip-text" }, "⚽ Odds: add your The Odds API key in ⚙️ settings.")
+        el("span", { class: "fd-strip-text" }, "⚽ Odds: add your The Odds API key (and/or OddsPapi key) in ⚙️ settings.")
       );
     }
     const busy = state.busy;
@@ -1295,10 +1477,11 @@
     const targets = oddsTargets(pageDate);
     const held = new Set(targets.filter((t) => Odds.isHeld(t.key, pageDate)).map((t) => t.key));
     const missing = targets.filter((t) => !held.has(t.key));
-    const cost = missing.length * Odds.costPerLeague();
+    const cost = Odds.costText(Odds.costOf(missing.map((t) => t.key)));
+    const op = Odds.opCredits();
     const games = targets.reduce((n2, t) => n2 + t.games, 0);
     const past = isPastDate(pageDate);
-    const text2 = busy || `⚽ ${pageDate}: ${covered.length} of ${all.length} competitions have odds coverage · ${targets.length} enabled (${games} game${games === 1 ? "" : "s"}) · odds for ${targets.length - missing.length}/${targets.length}` + (past ? " · past date, nothing to fetch" : "") + (!s.allLeagues && !past ? ' · "All leagues on the page" is off: use Odds on a competition heading' : "");
+    const text2 = busy || `⚽ ${pageDate}: ${covered.length} of ${all.length} competitions have odds coverage · ${targets.length} enabled (${games} game${games === 1 ? "" : "s"}) · odds for ${targets.length - missing.length}/${targets.length}` + (past ? " · past date, nothing to fetch" : "") + (!s.allLeagues && !past ? ' · "All leagues on the page" is off: use Odds on a competition heading' : "") + (s.oddspapiKey && op ? ` · OddsPapi ${op.limit - op.used} of ${op.limit} left` : "");
     const tip = [
       "Enabled leagues with games:",
       ...targets.map((t) => `  ${t.name}: ${t.games}${held.has(t.key) ? " ✓ kept" : ""}`),
@@ -1316,10 +1499,10 @@
           class: "fd-small-btn fd-solid",
           type: "button",
           disabled: !!busy || past || !missing.length,
-          title: `One request per league not held yet · ${Odds.costPerLeague()} credit(s) each, free when a league has no games. Odds are kept until the games are played, so other days reuse them.`,
+          title: `The Odds API: one request per league not held yet, ${Odds.costPerLeague()} credit(s) each, free when a league has no games. OddsPapi: one request per 5 leagues ("req"), counted even when empty. Odds are kept until the games are played, so other days reuse them.`,
           on: { click: () => runFetch(false, false) }
         },
-        `Fetch odds (${cost} cr)`
+        `Fetch odds (${cost})`
       ),
       el(
         "button",
@@ -1331,7 +1514,7 @@
           on: {
             click: () => {
               if (confirm(
-                `Refresh odds for ${targets.length} league(s)? Uses about ${targets.length * Odds.costPerLeague()} credit(s).`
+                `Refresh odds for ${targets.length} league(s)? Uses ${Odds.costText(Odds.costOf(targets.map((t) => t.key)))}.`
               ))
                 runFetch(false, true);
             }
@@ -1361,6 +1544,23 @@
       applyOdds();
     };
     const keyInput = el("input", { type: "password", value: s.apiKey, placeholder: "The Odds API key", style: "flex:1; min-width:150px" });
+    const opKeyInput = el("input", {
+      type: "password",
+      value: s.oddspapiKey,
+      placeholder: "OddsPapi key",
+      style: "flex:1; min-width:150px"
+    });
+    const opBookInput = el("input", { type: "text", value: s.oddspapiBookmaker, placeholder: "pinnacle", style: "width:110px" });
+    const op = Odds.opCredits();
+    const opLine = el(
+      "p",
+      { class: "fd-hint fd-op-credits" },
+      op ? `Requests left this month: ${op.limit - op.used} of ${op.limit} · ${new Date(op.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : "Requests left: press Check (free). The key is kept in Violentmonkey only, never in the code."
+    );
+    const checkOp = () => Odds.checkOddspapi().then(
+      () => rerender(),
+      (err) => opLine.textContent = `Check failed: ${err.message}`
+    );
     const all = s.allLeagues;
     const noWomen = !s.includeWomen;
     const leagueRows = Odds.leagues().map(
@@ -1380,6 +1580,7 @@
           }
         }),
         l.name,
+        l.provider === "oddspapi" ? el("span", { class: "fd-provider", title: s.oddspapiKey ? "Odds from OddsPapi" : "Needs an OddsPapi key" }, "OddsPapi") : null,
         Odds.isException(l.key) ? el("span", { class: "fd-exception" }, "exception") : null,
         l.women ? womenBadge() : null,
         onPage.has(l.key) ? el("span", { class: "fd-games" }, `${onPage.get(l.key)} on this page`) : null
@@ -1415,6 +1616,48 @@
         { class: "fd-hint" },
         cr ? `Credits left: ${cr.remaining} (used ${cr.used}) · ${new Date(cr.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : "Credits left: shown after the first request. The key is kept in Violentmonkey only, never in the code."
       ),
+      el("h4", {}, "OddsPapi key"),
+      el(
+        "p",
+        { class: "fd-hint", style: "margin-bottom:6px" },
+        "For leagues The Odds API doesn't cover (marked OddsPapi below). 1 request buys up to 5 leagues from one bookmaker; every call counts, even an empty one."
+      ),
+      el(
+        "div",
+        { class: "fd-row" },
+        opKeyInput,
+        el(
+          "button",
+          {
+            class: "fd-small-btn fd-solid",
+            type: "button",
+            on: {
+              click: () => {
+                save({ oddspapiKey: opKeyInput.value.trim() });
+                if (opKeyInput.value.trim()) checkOp();
+              }
+            }
+          },
+          "Save"
+        ),
+        el("button", { class: "fd-small-btn", type: "button", disabled: !s.oddspapiKey, on: { click: checkOp } }, "Check")
+      ),
+      el(
+        "div",
+        { class: "fd-row" },
+        "Bookmaker:",
+        opBookInput,
+        el(
+          "button",
+          {
+            class: "fd-small-btn",
+            type: "button",
+            on: { click: () => save({ oddspapiBookmaker: opBookInput.value.trim() || "pinnacle" }) }
+          },
+          "Save"
+        )
+      ),
+      opLine,
       el("h4", {}, "Columns & bookmakers"),
       el(
         "p",
@@ -1424,7 +1667,7 @@
       el(
         "div",
         { class: "fd-row" },
-        "Bookmakers region:",
+        "The Odds API bookmakers region:",
         el(
           "select",
           { on: { change: (e) => save({ region: e.target.value }) } },
@@ -1943,9 +2186,9 @@ This replaces what is saved now.`
       if (!h2) return;
       const old = h2.querySelector(".fd-league-refresh, .fd-league-buy");
       const league2 = Odds.leagueForComp(compIdOf(table2));
-      const usable = league2 && s.enabled && s.apiKey && !past && !Odds.isException(league2.key);
+      const usable = league2 && s.enabled && Odds.hasKey(league2) && !past && !Odds.isException(league2.key);
       const kept = usable && Odds.isHeld(league2.key, pageDate) ? Odds.league(league2.key) : null;
-      const cost = Odds.costPerLeague();
+      const cost = Odds.costText(Odds.costOf([league2 ? league2.key : ""]));
       const unplayed = [...table2.querySelectorAll("tbody tr")].some(
         (r) => r.querySelector('[data-stat="home_team"]') && !r.querySelector('[data-stat="score"]')?.textContent.trim()
       );
@@ -1967,7 +2210,7 @@ This replaces what is saved now.`
         type: "button",
         class: "fd-league-buy",
         disabled: !!busy,
-        title: `Fetch ${league2.name} odds: all its upcoming games, kept until played (${cost} credit${cost === 1 ? "" : "s"}; free if it has no games).`,
+        title: `Fetch ${league2.name} odds: all its upcoming games, kept until played (${cost}${league2.provider === "oddspapi" ? ", OddsPapi" : "; free if it has no games"}).`,
         style: STYLE,
         on: {
           click: (e) => {
@@ -1977,7 +2220,7 @@ This replaces what is saved now.`
           }
         }
       },
-      `Odds · ${cost} cr`
+      `Odds · ${cost}`
     );
   }
   function refreshButton(league2, kept, cost, busy, refresh) {
@@ -1987,7 +2230,7 @@ This replaces what is saved now.`
         type: "button",
         class: "fd-league-refresh",
         disabled: !!busy,
-        title: `${league2.name}: odds fetched ${ago(kept.at)} ago. ↻ buys them again (${cost} credit${cost === 1 ? "" : "s"}).`,
+        title: `${league2.name}: odds fetched ${ago(kept.at)} ago. ↻ buys them again (${cost === "1 cr" ? "1 credit" : cost === "1 req" ? "1 OddsPapi request" : cost}).`,
         style: STYLE,
         on: {
           click: (e) => {
@@ -2016,7 +2259,7 @@ This replaces what is saved now.`
           done(false);
         }
       };
-      const what = keptAgo ? `Its odds are already kept (fetched ${keptAgo} ago) and will fill the table. No credits.` : canFetch ? `Its odds will be fetched: ${cost} credit${cost === 1 ? "" : "s"} (free if it has no games).` : "No odds are kept for it yet. Add your The Odds API key in ⚙️ to fetch them.";
+      const what = keptAgo ? `Its odds are already kept (fetched ${keptAgo} ago) and will fill the table. No credits.` : canFetch ? cost === "1 req" ? "Its odds will be fetched: 1 OddsPapi request." : `Its odds will be fetched: ${cost === "1 cr" ? "1 credit" : cost} (free if it has no games).` : "No odds are kept for it yet. Add its provider key in ⚙️ to fetch them.";
       const yes = el(
         "button",
         {
@@ -2218,11 +2461,17 @@ This replaces what is saved now.`
       if (!key || !s.enabled || !Odds.isException(key)) return;
       const league2 = Odds.leagueByKey(key);
       if (!league2) return;
-      const canFetch = !!s.apiKey && !isPastDate(pageDate);
+      const canFetch = Odds.hasKey(league2) && !isPastDate(pageDate);
       const held = Odds.isHeld(key, pageDate);
       const kept = held ? Odds.league(key) : null;
       const womenOff = !!league2.women && !s.includeWomen;
-      const yes = await askEnableLeague({ league: league2, keptAgo: kept ? ago(kept.at) : null, cost: Odds.costPerLeague(), canFetch, womenOff });
+      const yes = await askEnableLeague({
+        league: league2,
+        keptAgo: kept ? ago(kept.at) : null,
+        cost: Odds.costText(Odds.costOf([key])),
+        canFetch,
+        womenOff
+      });
       if (!yes) return;
       Odds.setEnabled(key, true);
       if (womenOff) Odds.saveSettings({ includeWomen: true });
@@ -2270,7 +2519,7 @@ This replaces what is saved now.`
     {
       const s = Odds.settings();
       applyOdds();
-      if (s.enabled && s.apiKey && s.autoFetch && !isPastDate(pageDate)) runFetch(true, false);
+      if (s.enabled && (s.apiKey || s.oddspapiKey) && s.autoFetch && !isPastDate(pageDate)) runFetch(true, false);
     }
     let scheduled = false;
     function scheduleScan() {
@@ -4404,7 +4653,7 @@ This replaces what is saved now.`
   }
 
   // src/main.js
-  var VERSION = "2.11.0";
+  var VERSION = "2.12.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

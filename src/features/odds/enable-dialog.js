@@ -4,7 +4,7 @@ import { womenBadge } from '../../fbref/women.js';
 
 const BTN = 'padding:6px 14px;border-radius:6px;font:bold 13px system-ui,sans-serif;cursor:pointer;';
 
-/** @param {{ league: { name: string, women?: boolean }, keptAgo: string | null, cost: number, canFetch: boolean, womenOff: boolean }} o
+/** @param {{ league: { name: string, women?: boolean }, keptAgo: string | null, cost: string, canFetch: boolean, womenOff: boolean }} o
  *  @returns {Promise<boolean>} */
 export function askEnableLeague({ league, keptAgo, cost, canFetch, womenOff }) {
     return new Promise(resolve => {
@@ -22,8 +22,10 @@ export function askEnableLeague({ league, keptAgo, cost, canFetch, womenOff }) {
         const what = keptAgo
             ? `Its odds are already kept (fetched ${keptAgo} ago) and will fill the table. No credits.`
             : canFetch
-              ? `Its odds will be fetched: ${cost} credit${cost === 1 ? '' : 's'} (free if it has no games).`
-              : 'No odds are kept for it yet. Add your The Odds API key in ⚙️ to fetch them.';
+              ? cost === '1 req'
+                  ? 'Its odds will be fetched: 1 OddsPapi request.'
+                  : `Its odds will be fetched: ${cost === '1 cr' ? '1 credit' : cost} (free if it has no games).`
+              : 'No odds are kept for it yet. Add its provider key in ⚙️ to fetch them.';
         const yes = el(
             'button',
             {

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.12.0 — 2026-12-16
+
+OddsPapi as a second odds provider (roadmap R11; research in `docs/oddspapi.md`).
+
+- 45 FBref competitions The Odds API doesn't cover get odds from OddsPapi once you add an **OddsPapi key** in
+  ⚙️ Odds (e.g. Croatia HNL, Czech First League, Colombia Primera A, Indian Super League, South African
+  Premiership, Challenger Pro League, WSL, Liga F, NWSL). They are tagged "OddsPapi" in the league list.
+- One request buys up to 5 of these leagues from one bookmaker (⚙️, default `pinnacle`). Costs show as "req"
+  next to The Odds API credits: **Fetch odds (8 cr + 1 req)**, "Odds · 1 req" on headings, ↻ "1 OddsPapi request".
+- Cells and watchlist odds name the bookmaker ("Pinnacle") instead of "average of n bookmakers". Double chance is
+  worked out from its 1X2, as before.
+- Requests left this month are checked after each purchase and with ⚙️ → **Check**, using OddsPapi's free account
+  call; shown in ⚙️ and on the odds line.
+- Same rules as before: page rule, exceptions, kept until played, ↻, star popup. Without an OddsPapi key those
+  leagues behave as before (no columns, no buttons).
+- `@connect api.oddspapi.io` added.
+
 ## 2.11.0 — 2026-12-16
 
 The ☆ and exceptions (roadmap R8–R9).

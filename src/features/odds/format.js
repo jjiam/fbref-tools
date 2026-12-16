@@ -17,7 +17,9 @@ const fmt = o => (o && o.avg ? o.avg.toFixed(2) : '–');
 function oddsTitle(o) {
     if (!o) return '';
     const top = (label, x) => (x && x.best ? `${label} ${x.best.price.toFixed(2)} (${x.best.book})` : null);
-    const lines = [`Average of ${o.books} bookmaker${o.books === 1 ? '' : 's'} · ${o.league}`];
+    const lines = [
+        o.source ? `${o.source} (OddsPapi) · ${o.league}` : `Average of ${o.books} bookmaker${o.books === 1 ? '' : 's'} · ${o.league}`,
+    ];
     const b = [
         o.h2h && top('1', o.h2h.home),
         o.h2h && top('X', o.h2h.draw),

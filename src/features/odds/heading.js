@@ -24,9 +24,9 @@ export function renderHeadingRefresh({ pageDate, refresh, buy, busy, past }) {
         if (!h2) return;
         const old = h2.querySelector('.fd-league-refresh, .fd-league-buy');
         const league = Odds.leagueForComp(compIdOf(table));
-        const usable = league && s.enabled && s.apiKey && !past && !Odds.isException(league.key);
+        const usable = league && s.enabled && Odds.hasKey(league) && !past && !Odds.isException(league.key);
         const kept = usable && Odds.isHeld(league.key, pageDate) ? Odds.league(league.key) : null;
-        const cost = Odds.costPerLeague();
+        const cost = Odds.costText(Odds.costOf([league ? league.key : '']));
         const unplayed = [...table.querySelectorAll('tbody tr')].some(
             r => r.querySelector('[data-stat="home_team"]') && !r.querySelector('[data-stat="score"]')?.textContent.trim(),
         );
@@ -49,7 +49,7 @@ function buyButton(league, cost, busy, buy) {
             type: 'button',
             class: 'fd-league-buy',
             disabled: !!busy,
-            title: `Fetch ${league.name} odds: all its upcoming games, kept until played (${cost} credit${cost === 1 ? '' : 's'}; free if it has no games).`,
+            title: `Fetch ${league.name} odds: all its upcoming games, kept until played (${cost}${league.provider === 'oddspapi' ? ', OddsPapi' : '; free if it has no games'}).`,
             style: STYLE,
             on: {
                 click: e => {
@@ -59,7 +59,7 @@ function buyButton(league, cost, busy, buy) {
                 },
             },
         },
-        `Odds · ${cost} cr`,
+        `Odds · ${cost}`,
     );
 }
 
@@ -70,7 +70,7 @@ function refreshButton(league, kept, cost, busy, refresh) {
             type: 'button',
             class: 'fd-league-refresh',
             disabled: !!busy,
-            title: `${league.name}: odds fetched ${ago(kept.at)} ago. ↻ buys them again (${cost} credit${cost === 1 ? '' : 's'}).`,
+            title: `${league.name}: odds fetched ${ago(kept.at)} ago. ↻ buys them again (${cost === '1 cr' ? '1 credit' : cost === '1 req' ? '1 OddsPapi request' : cost}).`,
             style: STYLE,
             on: {
                 click: e => {

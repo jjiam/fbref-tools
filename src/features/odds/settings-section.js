@@ -19,6 +19,26 @@ export function oddsSection({ rerender, applyOdds }) {
     };
 
     const keyInput = el('input', { type: 'password', value: s.apiKey, placeholder: 'The Odds API key', style: 'flex:1; min-width:150px' });
+    const opKeyInput = el('input', {
+        type: 'password',
+        value: s.oddspapiKey,
+        placeholder: 'OddsPapi key',
+        style: 'flex:1; min-width:150px',
+    });
+    const opBookInput = el('input', { type: 'text', value: s.oddspapiBookmaker, placeholder: 'pinnacle', style: 'width:110px' });
+    const op = Odds.opCredits();
+    const opLine = el(
+        'p',
+        { class: 'fd-hint fd-op-credits' },
+        op
+            ? `Requests left this month: ${op.limit - op.used} of ${op.limit} · ${new Date(op.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`
+            : 'Requests left: press Check (free). The key is kept in Violentmonkey only, never in the code.',
+    );
+    const checkOp = () =>
+        Odds.checkOddspapi().then(
+            () => rerender(),
+            err => (opLine.textContent = `Check failed: ${err.message}`),
+        );
     const all = s.allLeagues;
     const noWomen = !s.includeWomen;
     const leagueRows = Odds.leagues().map(l =>
@@ -38,6 +58,9 @@ export function oddsSection({ rerender, applyOdds }) {
                 },
             }),
             l.name,
+            l.provider === 'oddspapi'
+                ? el('span', { class: 'fd-provider', title: s.oddspapiKey ? 'Odds from OddsPapi' : 'Needs an OddsPapi key' }, 'OddsPapi')
+                : null,
             Odds.isException(l.key) ? el('span', { class: 'fd-exception' }, 'exception') : null,
             l.women ? womenBadge() : null,
             onPage.has(l.key) ? el('span', { class: 'fd-games' }, `${onPage.get(l.key)} on this page`) : null,
@@ -78,6 +101,49 @@ export function oddsSection({ rerender, applyOdds }) {
                 : 'Credits left: shown after the first request. The key is kept in Violentmonkey only, never in the code.',
         ),
 
+        el('h4', {}, 'OddsPapi key'),
+        el(
+            'p',
+            { class: 'fd-hint', style: 'margin-bottom:6px' },
+            "For leagues The Odds API doesn't cover (marked OddsPapi below). 1 request buys up to 5 leagues from one bookmaker; every call counts, even an empty one.",
+        ),
+        el(
+            'div',
+            { class: 'fd-row' },
+            opKeyInput,
+            el(
+                'button',
+                {
+                    class: 'fd-small-btn fd-solid',
+                    type: 'button',
+                    on: {
+                        click: () => {
+                            save({ oddspapiKey: opKeyInput.value.trim() });
+                            if (opKeyInput.value.trim()) checkOp();
+                        },
+                    },
+                },
+                'Save',
+            ),
+            el('button', { class: 'fd-small-btn', type: 'button', disabled: !s.oddspapiKey, on: { click: checkOp } }, 'Check'),
+        ),
+        el(
+            'div',
+            { class: 'fd-row' },
+            'Bookmaker:',
+            opBookInput,
+            el(
+                'button',
+                {
+                    class: 'fd-small-btn',
+                    type: 'button',
+                    on: { click: () => save({ oddspapiBookmaker: opBookInput.value.trim() || 'pinnacle' }) },
+                },
+                'Save',
+            ),
+        ),
+        opLine,
+
         el('h4', {}, 'Columns & bookmakers'),
         el(
             'p',
@@ -87,7 +153,7 @@ export function oddsSection({ rerender, applyOdds }) {
         el(
             'div',
             { class: 'fd-row' },
-            'Bookmakers region:',
+            'The Odds API bookmakers region:',
             el(
                 'select',
                 { on: { change: e => save({ region: e.target.value }) } },

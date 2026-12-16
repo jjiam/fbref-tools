@@ -1,14 +1,19 @@
-// Odds from The Odds API (the-odds-api.com).
+// Odds from The Odds API (the-odds-api.com) and, for competitions it doesn't cover, OddsPapi (oddspapi.io).
 // Leagues with games are read from the FBref daily page itself (free).
 // Odds are bought per league: 1 request (markets × 1 region credits; free when the league has no games)
 // returns all its upcoming games, which are kept until played and reused on every daily page.
 // Nothing is fetched again by itself: ↻ on a competition heading or "Refresh all" re-buys.
+// OddsPapi: 1 request (of 250 a month on the free plan) buys up to 5 leagues from one bookmaker; every call
+// counts, even an empty one. See docs/oddspapi.md.
 import { KEYS, readObj, write } from '../core/storage.js';
-import { LEAGUES, leagueForComp, leagueByKey } from './odds-leagues.js';
+import { LEAGUES, leagueForComp as anyLeagueForComp, leagueByKey } from './odds-leagues.js';
 import { summarize, dutch, round2 } from './odds-summary.js';
 import { bestSimilarity } from './team-match.js';
 
 const API = 'https://api.the-odds-api.com';
+const OP_API = 'https://api.oddspapi.io';
+const OP_BATCH = 5; // tournaments per OddsPapi request
+const OP_GAP = 1100; // ms between OddsPapi odds requests (its limit: 1 s)
 const PLAYED_AFTER = 3 * 3600e3; // a game's odds are dropped 3 h after kick-off
 const MATCH_MIN = 0.6; // minimum team-name similarity (0–1)
 
@@ -28,6 +33,9 @@ function settings() {
         allLeagues: true,
         // Women's competitions (e.g. the Women's Champions League) are fetched too, unless switched off.
         includeWomen: true,
+        // OddsPapi: key (kept in Violentmonkey only) and the one bookmaker its prices come from.
+        oddspapiKey: '',
+        oddspapiBookmaker: 'pinnacle',
         ...readObj(KEYS.oddsSettings, {}),
     };
 }
@@ -37,6 +45,13 @@ function saveSettings(patch) {
     return next;
 }
 const leagues = () => LEAGUES.slice().sort((a, b) => a.name.localeCompare(b.name));
+// A league can be bought when its provider's key is set.
+const hasKey = l => !!l && !!(l.provider === 'oddspapi' ? settings().oddspapiKey : settings().apiKey);
+// The league for an FBref competition, if its provider's key is set (no key: as if not covered).
+const leagueForComp = compId => {
+    const l = anyLeagueForComp(compId);
+    return hasKey(l) ? l : null;
+};
 // Exceptions always apply; women's leagues are exceptions too while "Include women's competitions" is off.
 const isTicked = key => !settings().disabled.includes(key);
 const isException = key => {
@@ -57,6 +72,17 @@ function markets() {
 }
 const costPerLeague = () => markets().length;
 const credits = () => readObj(KEYS.oddsCredits, null);
+const opCredits = () => readObj(KEYS.oddspapiCredits, null);
+const isOp = key => (leagueByKey(key) || {}).provider === 'oddspapi';
+// What buying these leagues costs: The Odds API credits and OddsPapi requests.
+function costOf(keys) {
+    const op = keys.filter(isOp).length;
+    return { credits: (keys.length - op) * costPerLeague(), requests: Math.ceil(op / OP_BATCH) };
+}
+// "1 cr", "1 req", "2 cr + 1 req"
+function costText({ credits: cr, requests: rq }) {
+    return rq ? (cr ? `${cr} cr + ${rq} req` : `${rq} req`) : `${cr} cr`;
+}
 
 // ── API ──
 function parseHeaders(raw) {
@@ -111,7 +137,108 @@ function get(path, params = {}) {
         });
     });
 }
-const fatal = err => /HTTP 401|HTTP 429|INVALID_KEY|OUT_OF_USAGE|No API key/i.test(err.message);
+const fatal = err => /HTTP 401|HTTP 429|INVALID_KEY|OUT_OF_USAGE|No API key|REQUEST_LIMIT_EXCEEDED|No OddsPapi key/i.test(err.message);
+
+// ── OddsPapi ──
+function opGet(path, params = {}) {
+    const key = settings().oddspapiKey;
+    if (!key) return Promise.reject(new Error('No OddsPapi key set'));
+    const qs = new URLSearchParams({ ...params, apiKey: key }).toString();
+    return new Promise((resolve, reject) => {
+        GM_xmlhttpRequest({
+            method: 'GET',
+            url: `${OP_API}${path}?${qs}`,
+            headers: { Accept: 'application/json' },
+            timeout: 30000,
+            onload: r => {
+                let j = null;
+                try {
+                    j = JSON.parse(r.responseText);
+                } catch (e) {
+                    /* checked below */
+                }
+                if (r.status >= 200 && r.status < 300 && j) return resolve(j);
+                const e = j && j.error;
+                reject(new Error(`HTTP ${r.status}${e ? ` — ${e.code || ''}${e.message ? ` ${e.message}` : ''}` : ''}`));
+            },
+            onerror: () => reject(new Error('Network error')),
+            ontimeout: () => reject(new Error('Request timed out')),
+        });
+    });
+}
+
+// Requests used / allowed this month. /v4/account doesn't count against the quota.
+async function checkOddspapi() {
+    const a = await opGet('/v4/account');
+    const src = (a && (a.subscription || a.data || a)) || {};
+    const limit = Number(src.request_limit ?? a.request_limit);
+    const used = Number(src.request_count ?? a.request_count);
+    if (Number.isFinite(limit) && Number.isFinite(used)) write(KEYS.oddspapiCredits, { limit, used, at: Date.now() });
+    return opCredits();
+}
+
+// One OddsPapi fixture → the stored form (as summarize() gives for The Odds API). Full-time result is
+// market 101: outcomes 101 = 1, 102 = X, 103 = 2.
+function summarizeOp(fx, slug, bookName) {
+    const book = fx.bookmakerOdds && fx.bookmakerOdds[slug];
+    const outcomes = book && book.markets && book.markets['101'] && book.markets['101'].outcomes;
+    const priceOf = id => {
+        const o = outcomes && outcomes[id];
+        const p = o && (o.players && o.players['0'] && o.players['0'].price ? o.players['0'].price : o.price);
+        return p > 1 ? Number(p) : null;
+    };
+    const one = p => (p ? { avg: round2(p), best: { price: round2(p), book: bookName }, n: 1 } : null);
+    const h = priceOf('101'),
+        d = priceOf('102'),
+        a = priceOf('103');
+    const start = fx.startTime ? new Date(fx.startTime).toISOString().replace(/\.\d{3}Z$/, 'Z') : '';
+    const out = {
+        id: fx.fixtureId,
+        home: fx.participant1Name || '',
+        away: fx.participant2Name || '',
+        start,
+        books: h || d || a ? 1 : 0,
+        source: bookName,
+    };
+    if (h || d || a) out.h2h = { home: one(h), draw: one(d), away: one(a) };
+    if (h && d && a) out.dc = { homeDraw: one(dutch(h, d)), homeAway: one(dutch(h, a)), drawAway: one(dutch(d, a)) };
+    return out;
+}
+
+// Buys OddsPapi leagues, up to OP_BATCH per request. → { "<league key>": { at, events } }
+async function fetchOddspapi(keys, onStep, errors) {
+    const slug = settings().oddspapiBookmaker || 'pinnacle';
+    const bookName = slug.charAt(0).toUpperCase() + slug.slice(1);
+    const results = {};
+    for (let i = 0; i < keys.length; i += OP_BATCH) {
+        const batch = keys
+            .slice(i, i + OP_BATCH)
+            .map(leagueByKey)
+            .filter(Boolean);
+        onStep(batch.map(l => l.name).join(', '));
+        try {
+            const fixtures = await opGet('/v4/odds-by-tournaments', {
+                tournamentIds: batch.map(l => l.tid).join(','),
+                bookmaker: slug,
+                verbosity: 3,
+            });
+            const list = Array.isArray(fixtures) ? fixtures : Object.values(fixtures || {});
+            const at = Date.now();
+            for (const l of batch) {
+                const events = list
+                    .filter(f => Number(f.tournamentId) === l.tid && (f.statusId === 0 || f.statusId === undefined))
+                    .map(f => summarizeOp(f, slug, bookName));
+                results[l.key] = { at, events: events.filter(e => e.h2h) };
+            }
+        } catch (err) {
+            errors.push(`OddsPapi (${batch.map(l => l.name).join(', ')}): ${err.message}`);
+            if (fatal(err)) break;
+        }
+        if (i + OP_BATCH < keys.length) await sleep(OP_GAP);
+    }
+    if (keys.length) await checkOddspapi().catch(() => {});
+    return results;
+}
 
 // The page date as a local day, widened by 3 h each side for kick-offs near midnight.
 function dayWindow(date) {
@@ -187,13 +314,17 @@ async function fetchOdds(date, keys, { force = false, onProgress = undefined } =
     const mk = markets();
     if (!mk.length) throw new Error('Select at least one market in ⚙️ settings');
     const s = settings();
-    const todo = [...new Set(keys)].filter(k => force || !isHeld(k, date));
-    const results = {};
+    const all = [...new Set(keys)].filter(k => force || !isHeld(k, date));
+    const opKeys = all.filter(isOp);
+    const todo = all.filter(k => !isOp(k));
+    const steps = todo.length + Math.ceil(opKeys.length / OP_BATCH);
+    let step = 0;
     const errors = [];
+    const results = await fetchOddspapi(opKeys, name => onProgress && onProgress(++step, steps, name), errors);
     for (let i = 0; i < todo.length; i++) {
         const key = todo[i];
         const lg = leagueByKey(key);
-        if (onProgress) onProgress(i + 1, todo.length, lg ? lg.name : key);
+        if (onProgress) onProgress(++step, steps, lg ? lg.name : key);
         try {
             // No date window: the whole league's upcoming games for the same price.
             const events = await get(`/v4/sports/${key}/odds`, {
@@ -215,7 +346,7 @@ async function fetchOdds(date, keys, { force = false, onProgress = undefined } =
         kept[key] = { at: r.at, events: r.events, dates: [...dates] };
     }
     write(KEYS.oddsLeagues, kept);
-    return { fetched: Object.keys(results).length, skipped: keys.length - todo.length, errors };
+    return { fetched: Object.keys(results).length, skipped: keys.length - all.length, errors };
 }
 
 // Odds for one FBref fixture, from FBref's home/away point of view.
@@ -242,7 +373,7 @@ function matchFixture(date, leagueKey, homeNames, awayNames) {
         dc = { homeDraw: v(ev.h2h.home, ev.h2h.draw), homeAway: v(ev.h2h.home, ev.h2h.away), drawAway: v(ev.h2h.draw, ev.h2h.away) };
     }
     if (dc && swapped) dc = { homeDraw: dc.drawAway, homeAway: dc.homeAway, drawAway: dc.homeDraw };
-    return { league: lgInfo ? lgInfo.name : leagueKey, books: ev.books, h2h, dc, at: lg.at };
+    return { league: lgInfo ? lgInfo.name : leagueKey, books: ev.books, source: ev.source || null, h2h, dc, at: lg.at };
 }
 
 export const Odds = {
@@ -251,6 +382,12 @@ export const Odds = {
     leagues,
     leagueForComp,
     leagueByKey,
+    hasKey,
+    isOp,
+    costOf,
+    costText,
+    opCredits,
+    checkOddspapi,
     isEnabled,
     isException,
     isTicked,

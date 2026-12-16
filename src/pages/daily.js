@@ -188,11 +188,17 @@ export function runDaily({ version }) {
         if (!key || !s.enabled || !Odds.isException(key)) return;
         const league = Odds.leagueByKey(key);
         if (!league) return;
-        const canFetch = !!s.apiKey && !isPastDate(pageDate);
+        const canFetch = Odds.hasKey(league) && !isPastDate(pageDate);
         const held = Odds.isHeld(key, pageDate);
         const kept = held ? Odds.league(key) : null;
         const womenOff = !!league.women && !s.includeWomen;
-        const yes = await askEnableLeague({ league, keptAgo: kept ? ago(kept.at) : null, cost: Odds.costPerLeague(), canFetch, womenOff });
+        const yes = await askEnableLeague({
+            league,
+            keptAgo: kept ? ago(kept.at) : null,
+            cost: Odds.costText(Odds.costOf([key])),
+            canFetch,
+            womenOff,
+        });
         if (!yes) return;
         Odds.setEnabled(key, true);
         if (womenOff) Odds.saveSettings({ includeWomen: true });
@@ -249,7 +255,7 @@ export function runDaily({ version }) {
     {
         const s = Odds.settings();
         applyOdds();
-        if (s.enabled && s.apiKey && s.autoFetch && !isPastDate(pageDate)) runFetch(true, false);
+        if (s.enabled && (s.apiKey || s.oddspapiKey) && s.autoFetch && !isPastDate(pageDate)) runFetch(true, false);
     }
 
     // FBref can add tables later, so keep watching for new tables/rows instead of polling.

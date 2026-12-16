@@ -22,9 +22,22 @@ window.GM_setValue = (k, v) => { const s = JSON.stringify(v); window.__gm[k] = s
 window.GM_addValueChangeListener = () => 1;
 window.__reqs = []; window.__credits = 500; window.__API = window.__API || {};
 window.__MOCK = window.__MOCK || [];
+window.__OPAPI = window.__OPAPI || {}; window.__opUsed = 0;
 window.GM_xmlhttpRequest = o => {
   const u = new URL(o.url);
   window.__reqs.push({ host: u.host, path: u.pathname, params: Object.fromEntries(u.searchParams), key: o.headers['x-api-key'] || null, url: decodeURIComponent(o.url) });
+  if (u.host === 'api.oddspapi.io') {
+    const p = Object.fromEntries(u.searchParams);
+    if (u.pathname === '/v4/account') {
+      setTimeout(() => o.onload({ status: 200, responseText: JSON.stringify({ request_limit: 250, request_count: window.__opUsed }), responseHeaders: '' }), 5);
+      return;
+    }
+    window.__opUsed += 1;
+    const ids = String(p.tournamentIds || '').split(',').map(Number);
+    const list = ids.flatMap(id => (window.__OPAPI[id] || []).map(f => ({ ...f, bookmakerOdds: { [p.bookmaker]: f.bookmakerOdds.pinnacle } })));
+    setTimeout(() => o.onload({ status: 200, responseText: JSON.stringify(list), responseHeaders: '' }), 5);
+    return;
+  }
   if (u.host !== 'api.the-odds-api.com') {
     const hit = window.__MOCK.find(([re]) => new RegExp(re).test(decodeURIComponent(o.url)));
     setTimeout(() => o.onload({ status: hit ? 200 : 404, responseText: JSON.stringify(hit ? hit[1] : {}), responseHeaders: '' }), 5);
@@ -79,7 +92,7 @@ export async function fbrefContext(browser, routes, { now = '2026-12-13T09:00:00
 
 // Runs the userscript on the page that is loaded now (after a navigation).
 // mock: [[regex source, JSON body], ...] answers for other sites (Wikidata, OpenStreetMap).
-export async function runScript(page, { before, api, mock } = {}) {
+export async function runScript(page, { before, api, mock, oddspapi } = {}) {
     const ctx = page.context();
     await page.waitForLoadState('domcontentloaded');
     await page.evaluate(
@@ -93,6 +106,10 @@ export async function runScript(page, { before, api, mock } = {}) {
         await page.evaluate(a => {
             window.__API = a;
         }, api);
+    if (oddspapi)
+        await page.evaluate(a => {
+            window.__OPAPI = a;
+        }, oddspapi);
     if (mock)
         await page.evaluate(m => {
             window.__MOCK = m;
@@ -131,6 +148,20 @@ export const gmClear = page =>
     });
 
 // The Odds API-style event with three bookmakers.
+// An OddsPapi fixture (verbosity 3) with full-time result prices [1, X, 2] from "pinnacle".
+export function opFixture(home, away, tournamentId, start, [h, d, a], i = 0) {
+    const outcome = price => ({ price, players: { 0: { price, active: true } } });
+    return {
+        fixtureId: `id${tournamentId}${i}`,
+        participant1Name: home,
+        participant2Name: away,
+        tournamentId,
+        statusId: 0,
+        startTime: start.replace('Z', '.000Z'),
+        bookmakerOdds: { pinnacle: { markets: { 101: { outcomes: { 101: outcome(h), 102: outcome(d), 103: outcome(a) } } } } },
+    };
+}
+
 export function event(home, away, i, start = '2026-12-13T14:00:00Z') {
     const bookmakers = [
         ['Bet365', 0],

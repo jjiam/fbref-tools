@@ -131,7 +131,7 @@ test('an exception stays off even with "All leagues on the page" on', async () =
     await page.click('#fd-watchlist-trigger');
     await page.click('#fd-saved-list-panel .fd-panel-header button[title^="Settings"]');
     assert.equal(await page.locator('label.fd-master input').isChecked(), true);
-    const epl = page.locator('.fd-league-list label', { hasText: 'Premier League' }).first();
+    const epl = page.locator('.fd-league-list label').filter({ hasText: /^Premier League/ });
     assert.equal(await epl.locator('.fd-exception').count(), 1);
     await epl.locator('input').check();
     assert.deepEqual((await gmGet(page, 'fbref_odds_settings')).disabled, []);

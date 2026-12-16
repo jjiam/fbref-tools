@@ -19,6 +19,7 @@
 // @grant        GM_addValueChangeListener
 // @grant        GM_xmlhttpRequest
 // @connect      api.the-odds-api.com
+// @connect      api.oddspapi.io
 // @connect      query.wikidata.org
 // @connect      www.wikidata.org
 // @connect      nominatim.openstreetmap.org
