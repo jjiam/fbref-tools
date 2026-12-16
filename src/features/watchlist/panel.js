@@ -194,7 +194,17 @@ export function createWatchlistPanel(deps) {
                       : el('div', { class: 'fd-empty' }, 'No matches saved.', el('br'), 'Click the ☆ on any row to add one.'),
               );
 
+        // Keep the scroll position (panel and league list) when the same view is redrawn, e.g. after ticking a league.
+        const same = panel.dataset.view === state.view;
+        const oldBody = panel.querySelector('.fd-panel-body');
+        const oldList = panel.querySelector('.fd-league-list');
+        const top = same && oldBody ? oldBody.scrollTop : 0;
+        const listTop = same && oldList ? oldList.scrollTop : 0;
         panel.replaceChildren(header, body);
+        panel.dataset.view = state.view;
+        if (top) body.scrollTop = top;
+        const newList = body.querySelector('.fd-league-list');
+        if (listTop && newList) newList.scrollTop = listTop;
     }
 
     // Count badge on the 📋 button.

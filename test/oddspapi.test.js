@@ -124,3 +124,33 @@ test('cost: 6 OddsPapi leagues = 2 requests; mixed providers read "1 cr + 1 req"
     assert.equal(Odds.costText(Odds.costOf(['soccer_epl', 'op_170'])), '1 cr + 1 req');
     assert.equal(Odds.costText(Odds.costOf(['soccer_epl'])), '1 cr');
 });
+
+test('⚙️: ticking a league keeps the scroll position; keys, dropdowns and buttons share one compact height', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, { now: '2026-12-15T12:00:00' });
+    const { page, errors } = await open(ctx, PAGE, { api: API, oddspapi: OP, before: keys({}) });
+    // Page styles as large as FBref's must not reach the panel's controls.
+    await page.addStyleTag({ content: 'select, input { padding: 14px !important; font-size: 20px; height: 56px; min-width: 220px; }' });
+    await page.click('#fd-watchlist-trigger');
+    await page.click('[title="Settings (odds, leagues, backup)"]');
+    const heights = await page.$$eval(
+        '#fd-saved-list-panel .fd-settings select, #fd-saved-list-panel .fd-settings input[type=password], #fd-saved-list-panel .fd-settings .fd-small-btn',
+        els => [...new Set(els.map(e => Math.round(e.getBoundingClientRect().height)))],
+    );
+    assert.deepEqual(heights, [24]);
+
+    const body = page.locator('#fd-saved-list-panel .fd-panel-body');
+    await page.locator('.fd-league-list').scrollIntoViewIfNeeded();
+    await page.locator('.fd-league-list').evaluate(l => (l.scrollTop = 120));
+    const was = await body.evaluate(b => b.scrollTop);
+    assert.ok(was > 0);
+    // A plain click (Playwright's own click would scroll the row into view first).
+    await page
+        .locator('.fd-league-list label')
+        .nth(6)
+        .locator('input')
+        .evaluate(i => i.click());
+    assert.equal(await body.evaluate(b => b.scrollTop), was, 'panel stays where it was');
+    assert.equal(await page.locator('.fd-league-list').evaluate(l => l.scrollTop), 120, 'league list too');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});

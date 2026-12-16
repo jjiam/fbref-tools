@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.12.2 — 2026-12-16
+
+- Fix: ticking or unticking a league in ⚙️ scrolled the panel back to the top (the panel is redrawn on each
+  change). The panel and the league list now keep their scroll position.
+- Fix: the bookmaker dropdowns were oversized. FBref's own select/input styles reached the panel; keys, dropdowns
+  and buttons now share one compact height (24 px) and checkboxes keep their size, whatever the page's styles.
+
 ## 2.12.1 — 2026-12-16
 
 - Fix: the OddsPapi credits check found no numbers (they are inside `subscriptions[]` of the account answer), so

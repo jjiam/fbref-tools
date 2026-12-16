@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.12.1
+// @version      2.12.2
 // @description  FBref daily pages: match watchlist with odds and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -1124,16 +1124,27 @@
     .fd-odds-strip { padding: 8px 15px; background: #eef6f1; border-bottom: 1px solid #cfe3d6; font-size: 12px;
         display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: #223; }
     .fd-odds-strip .fd-strip-text { flex: 1 1 100%; cursor: default; }
-    .fd-small-btn { font: inherit; font-size: 11px; font-weight: bold; padding: 3px 8px; border-radius: 4px; cursor: pointer;
-        border: 1px solid #1d6b40; background: #fff; color: #1d6b40; }
+    .fd-small-btn { font: inherit; font-size: 11px; font-weight: bold; padding: 0 8px; border-radius: 4px; cursor: pointer;
+        border: 1px solid #1d6b40; background: #fff; color: #1d6b40; height: 24px; line-height: 22px; box-sizing: border-box; margin: 0; }
     .fd-small-btn.fd-solid { background: #1d6b40; color: #fff; }
     .fd-small-btn:disabled { opacity: .45; cursor: default; }
     .fd-settings { padding: 10px 15px; background: #fff; }
     .fd-settings h4 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: #555; }
     .fd-settings h4:first-child { margin-top: 0; }
     .fd-settings label { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 3px 0; color: #222; cursor: pointer; }
-    .fd-settings input[type="password"], .fd-settings select {
-        font: inherit; font-size: 12px; padding: 4px 6px; border: 1px solid #bbb; border-radius: 4px; }
+    /* One compact height for keys, dropdowns and buttons; !important so a host page's select/input styles can't win. */
+    #fd-saved-list-panel .fd-settings input[type="password"], #fd-saved-list-panel .fd-settings input[type="text"],
+    #fd-saved-list-panel .fd-settings select, #fd-saved-list-panel .fd-small-btn {
+        height: 24px !important; min-height: 0 !important; line-height: 22px !important; margin: 0 !important;
+        box-sizing: border-box !important; font-size: 12px !important; vertical-align: middle; }
+    #fd-saved-list-panel .fd-settings input[type="password"], #fd-saved-list-panel .fd-settings input[type="text"],
+    #fd-saved-list-panel .fd-settings select {
+        font-family: inherit; padding: 0 6px !important; border: 1px solid #bbb; border-radius: 4px; background: #fff; color: #222; }
+    #fd-saved-list-panel .fd-settings input[type="password"] { min-width: 0 !important; }
+    #fd-saved-list-panel .fd-settings select { width: auto !important; min-width: 0 !important; max-width: 170px !important; padding-right: 2px !important; }
+    #fd-saved-list-panel .fd-small-btn { padding: 0 8px !important; font-size: 11px !important; }
+    #fd-saved-list-panel input[type="checkbox"] { width: 14px !important; height: 14px !important; min-width: 0 !important;
+        min-height: 0 !important; padding: 0 !important; margin: 0 !important; flex: none; }
     .fd-settings .fd-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .fd-settings .fd-hint { color: #666; font-size: 11px; margin: 2px 0 0; }
     .fd-league-list { border: 1px solid #e0e0e0; border-radius: 4px; max-height: 230px; overflow-y: auto; padding: 4px 8px; }
@@ -1357,7 +1368,16 @@
         deps.strip(),
         list.length ? sortMatches(list).map((m) => renderItem(m, today, pk)) : el("div", { class: "fd-empty" }, "No matches saved.", el("br"), "Click the ☆ on any row to add one.")
       );
+      const same = panel.dataset.view === state.view;
+      const oldBody = panel.querySelector(".fd-panel-body");
+      const oldList = panel.querySelector(".fd-league-list");
+      const top = same && oldBody ? oldBody.scrollTop : 0;
+      const listTop = same && oldList ? oldList.scrollTop : 0;
       panel.replaceChildren(header, body);
+      panel.dataset.view = state.view;
+      if (top) body.scrollTop = top;
+      const newList = body.querySelector(".fd-league-list");
+      if (listTop && newList) newList.scrollTop = listTop;
     }
     function setCount(n2) {
       badge.textContent = String(n2);
@@ -4626,7 +4646,7 @@ This replaces what is saved now.`
   }
 
   // src/main.js
-  var VERSION = "2.12.1";
+  var VERSION = "2.12.2";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
