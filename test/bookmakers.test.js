@@ -64,7 +64,7 @@ test('The Odds API: asks for 1xBet + Marathonbet by name (no region); Marathonbe
     assert.equal(req.params.regions, undefined);
     assert.match(await tipOf(page, 25, 0), /1xBet/, 'Gamba Osaka v Kashiwa Reysol');
     assert.deepEqual((await oddsOf(page, 25, 0)).slice(0, 3), ['2.00', '3.30', '3.50']);
-    assert.match(await tipOf(page, 25, 1), /Marathon Bet/, 'Kashima Antlers v Machida Zelvia: no 1xBet price');
+    assert.match(await tipOf(page, 25, 1), /Marathonbet/, 'Kashima Antlers v Machida Zelvia: no 1xBet price');
     assert.deepEqual(errors, []);
     await ctx.close();
 });
@@ -99,24 +99,56 @@ test('OddsPapi: 1xBet first; one more request, Marathonbet, only for leagues wit
     await ctx.close();
 });
 
-test('settings from before 2.13.0 (region, Pinnacle) switch once to 1xBet / Marathonbet; a later choice sticks', async () => {
+test('one bookmaker for both: "1xBet (default)" shown; choosing Marathonbet makes it the default and 1xBet the fallback', async () => {
     const ctx = await fbrefContext(browser, ROUTES, { now: '2026-12-15T12:00:00' });
-    const old = { apiKey: 'k', region: 'uk', oddspapiKey: 'x', oddspapiBookmaker: 'pinnacle' };
+    // Settings saved by earlier versions: a region, then per-provider bookmakers (2.13.0).
+    const old = { apiKey: 'k', region: 'uk', oddspapiKey: 'x', bookmaker: 'onexbet', oddspapiBookmaker: 'pinnacle', books213: true };
     const { page, errors } = await open(ctx, PAGE, { before: p => gmSet(p, 'fbref_odds_settings', old) });
     await page.click('#fd-watchlist-trigger');
     await page.click('[title="Settings (odds, leagues, backup)"]');
-    assert.equal(await page.locator('select.fd-toa-book').inputValue(), 'onexbet');
-    assert.equal(await page.locator('select.fd-toa-fallback').inputValue(), 'marathonbet');
-    assert.equal(await page.locator('select.fd-op-book').inputValue(), '1xbet');
-    assert.equal(await page.locator('select.fd-op-fallback').inputValue(), 'marathonbet');
-    await page.locator('select.fd-toa-book').selectOption('pinnacle');
+    const select = page.locator('#fd-saved-list-panel select.fd-book');
+    assert.equal(await page.locator('#fd-saved-list-panel select').count(), 1, 'one bookmaker dropdown');
+    assert.deepEqual(await select.locator('option').allTextContents(), ['1xBet (default)', 'Marathonbet']);
+    assert.equal(await page.locator('#fd-saved-list-panel h4', { hasText: /The Odds API|OddsPapi/ }).count(), 0, 'no provider headings');
+
+    await select.selectOption('marathonbet');
+    assert.deepEqual(await page.locator('#fd-saved-list-panel select.fd-book option').allTextContents(), [
+        'Marathonbet (default)',
+        '1xBet',
+    ]);
     const saved = await gmGet(page, 'fbref_odds_settings');
-    assert.equal(saved.bookmaker, 'pinnacle');
-    assert.equal(saved.region, undefined, 'region dropped');
-    const again = await open(ctx, PAGE, {});
-    await again.page.click('#fd-watchlist-trigger');
-    await again.page.click('[title="Settings (odds, leagues, backup)"]');
-    assert.equal(await again.page.locator('select.fd-toa-book').inputValue(), 'pinnacle', 'your choice stays');
-    assert.deepEqual([...errors, ...again.errors], []);
+    assert.equal(saved.book, 'marathonbet');
+    for (const k of ['region', 'bookmaker', 'oddspapiBookmaker', 'books213']) assert.equal(saved[k], undefined, `${k} dropped`);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('Marathonbet as default: both providers ask Marathonbet first, 1xBet as the fallback', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, { now: '2026-12-15T12:00:00' });
+    const op = { 358: [opFixture('Richards Bay FC', 'Orlando Pirates', 358, '2026-12-16T13:30:00Z', [4.1, 3.2, 1.9], 0, ['1xbet'])] };
+    const others = [
+        'soccer_greece_super_league',
+        'soccer_poland_ekstraklasa',
+        'soccer_saudi_arabia_pro_league',
+        'soccer_uefa_champs_league_women',
+    ];
+    const cups = ['soccer_italy_coppa_italia', 'soccer_spain_copa_del_rey', 'soccer_england_efl_cup'];
+    const api = { [J1]: [event('Gamba Osaka', 'Kashiwa Reysol', 0, '2026-12-16T10:00:00Z')] };
+    const { page, errors } = await open(ctx, PAGE, {
+        api,
+        oddspapi: op,
+        before: p =>
+            gmSet(p, 'fbref_odds_settings', { apiKey: 'k', oddspapiKey: 'x', book: 'marathonbet', disabled: [...others, ...cups] }),
+    });
+    await page.click('#fd-watchlist-trigger');
+    await page.locator('.fd-odds-strip button').first().click();
+    await page.waitForFunction(() => /\(0 cr\)/.test(document.querySelector('.fd-odds-strip button')?.textContent || ''));
+    const reqs = await page.evaluate(() => window.__reqs);
+    assert.equal(reqs.find(r => r.path.includes(J1)).params.bookmakers, 'marathonbet,onexbet');
+    const opOdds = reqs.filter(r => r.path === '/v4/odds-by-tournaments').map(r => r.params.bookmaker);
+    assert.deepEqual(opOdds, ['marathonbet', '1xbet']);
+    assert.match(await tipOf(page, 25, 0), /Marathonbet/);
+    assert.match(await tipOf(page, 52, 0), /1xBet/, 'Richards Bay v Orlando Pirates: only 1xBet prices it');
+    assert.deepEqual(errors, []);
     await ctx.close();
 });

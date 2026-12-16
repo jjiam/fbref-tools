@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.13.1 — 2026-12-16
+
+- One bookmaker for **both** providers, so prices are uniform: **Bookmaker: 1xBet (default)** or **Marathonbet
+  (default)**; the other is the fallback for games the default doesn't price. Choosing one moves the other down
+  the list. Replaces 2.13.0's four per-provider dropdowns (a Marathonbet choice there carries over).
+- ⚙️ Odds, simpler (your sketch): The Odds API key + Save, its credits line; OddsPapi key + Save, its credits line;
+  Bookmaker. Provider headings and the "keys are kept…" note are gone (the note is the key boxes' tooltip). Each
+  credits line names its provider, so filled key boxes can still be told apart.
+- Tooltips use the same bookmaker names on both providers ("Marathonbet", not "Marathon Bet").
+
 ## 2.13.0 — 2026-12-16
 
 Bookmakers by name instead of a region (roadmap R33).

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.13.0
+// @version      2.13.1
 // @description  FBref daily pages: match watchlist with odds and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -38,7 +38,7 @@
     power: "fbref_power_dates",
     // { "<teamId>/<teamId>": { url, powerDate, count, dates, savedAt } }
     oddsSettings: "fbref_odds_settings",
-    // { enabled, autoFetch, apiKey, bookmaker, bookmakerFallback, disabled (exceptions), allLeagues (all on the page), includeWomen, oddspapiKey, oddspapiBookmaker, oddspapiFallback, books213 }
+    // { enabled, autoFetch, apiKey, book ('1xbet' | 'marathonbet', both providers), disabled (exceptions), allLeagues (all on the page), includeWomen, oddspapiKey }
     oddsCache: "fbref_odds_cache",
     // before 2.9.0: { "YYYY-MM-DD": { "<league key>": { at, events } } } (moved into oddsLeagues)
     oddspapiCredits: "fbref_oddspapi_credits",
@@ -378,14 +378,14 @@
       dc: { homeDraw: one(dutch(h, d)), homeAway: one(dutch(h, a)), drawAway: one(dutch(d, a)) }
     };
   }
-  function summarize(e, order = null) {
+  function summarize(e, order = null, names = {}) {
     const books = e.bookmakers || [];
     if (order) {
       const base = { id: e.id, home: e.home_team, away: e.away_team, start: e.commence_time, books: 0 };
       for (const key of order) {
         const b = books.find((x) => x.key === key);
         const p = b && bookPrices(e, b);
-        if (p) return singleBook(base, p, b.title);
+        if (p) return singleBook(base, p, names[key] || b.title);
       }
       return base;
     }
@@ -554,44 +554,21 @@
     return names.some((n2) => words(n2).some((w) => o.has(w)));
   };
   var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  var TOA_BOOKS = [
-    ["onexbet", "1xBet"],
-    ["marathonbet", "Marathonbet"],
-    ["pinnacle", "Pinnacle"],
-    ["betfair_ex_eu", "Betfair Exchange"],
-    ["williamhill", "William Hill"],
-    ["betway", "Betway"],
-    ["sport888", "888sport"],
-    ["paddypower", "Paddy Power"],
-    ["skybet", "Sky Bet"],
-    ["unibet_uk", "Unibet"],
-    ["betsson", "Betsson"],
-    ["nordicbet", "NordicBet"],
-    ["coolbet", "Coolbet"],
-    ["matchbook", "Matchbook"],
-    ["coral", "Coral"],
-    ["betfred_uk", "Betfred"],
-    ["boylesports", "BoyleSports"],
-    ["livescorebet", "LiveScore Bet"],
-    ["virginbet", "Virgin Bet"]
-  ];
-  var OP_NAMES = {
-    "1xbet": "1xBet",
-    marathonbet: "Marathonbet",
-    pinnacle: "Pinnacle",
-    "betfair-ex": "Betfair Exchange",
-    "888sport": "888sport"
+  var BOOKS = ["1xbet", "marathonbet"];
+  var BOOK_NAMES = { "1xbet": "1xBet", marathonbet: "Marathonbet" };
+  var TOA_KEY = { "1xbet": "onexbet", marathonbet: "marathonbet" };
+  var bookOrder = () => {
+    const def = BOOKS.includes(settings().book) ? settings().book : "1xbet";
+    return [def, ...BOOKS.filter((b) => b !== def)];
   };
-  var opName = (slug) => OP_NAMES[slug] || slug.charAt(0).toUpperCase() + slug.slice(1);
-  var BOOKS_2_13 = { bookmaker: "onexbet", bookmakerFallback: "marathonbet", oddspapiBookmaker: "1xbet", oddspapiFallback: "marathonbet" };
   function settings() {
     const saved = readObj(KEYS.oddsSettings, {});
     return {
       enabled: true,
       autoFetch: false,
       apiKey: "",
-      // The Odds API: prices from `bookmaker`, or from `bookmakerFallback` where it has none ('' = no fallback).
-      ...BOOKS_2_13,
+      // Bookmaker for both providers: '1xbet' or 'marathonbet' (the other is the fallback).
+      book: "1xbet",
       // Exceptions: leagues never fetched, whatever the switches say.
       disabled: [],
       // "All leagues on the page": Fetch odds covers every covered league on the page (exceptions aside).
@@ -599,15 +576,17 @@
       allLeagues: true,
       // Women's competitions (e.g. the Women's Champions League) are fetched too, unless switched off.
       includeWomen: true,
-      // OddsPapi: key (kept in Violentmonkey only), bookmaker and fallback (one bookmaker per request).
+      // OddsPapi key (kept in Violentmonkey only).
       oddspapiKey: "",
       ...saved,
-      ...saved.books213 ? {} : BOOKS_2_13
+      // 2.13.0 kept one choice per provider; 2.13.1 has one for both (Marathonbet only if it was chosen first).
+      ...saved.book ? {} : { book: saved.bookmaker === "marathonbet" ? "marathonbet" : "1xbet" }
     };
   }
+  var OLD_KEYS = ["region", "bookmaker", "bookmakerFallback", "oddspapiBookmaker", "oddspapiFallback", "books213"];
   function saveSettings(patch) {
-    const { region, ...rest } = settings();
-    const next = { ...rest, books213: true, ...patch };
+    const next = { ...settings(), ...patch };
+    OLD_KEYS.forEach((k) => delete next[k]);
     write(KEYS.oddsSettings, next);
     return next;
   }
@@ -740,13 +719,11 @@
     const h = priceOf("101"), d = priceOf("102"), a = priceOf("103");
     const start = fx.startTime ? new Date(fx.startTime).toISOString().replace(/\.\d{3}Z$/, "Z") : "";
     const base = { id: fx.fixtureId, home: fx.participant1Name || "", away: fx.participant2Name || "", start, books: 0 };
-    return h && d && a ? singleBook(base, { h, d, a }, opName(slug)) : base;
+    return h && d && a ? singleBook(base, { h, d, a }, BOOK_NAMES[slug] || slug) : base;
   }
   var opList = (fixtures) => (Array.isArray(fixtures) ? fixtures : Object.values(fixtures || {})).filter((f) => f.statusId === 0 || f.statusId === void 0);
   async function fetchOddspapi(keys, onStep, errors) {
-    const s = settings();
-    const slug = s.oddspapiBookmaker || "1xbet";
-    const fallback = s.oddspapiFallback && s.oddspapiFallback !== slug ? s.oddspapiFallback : "";
+    const [slug, fallback] = bookOrder();
     const results = {};
     for (let i = 0; i < keys.length; i += OP_BATCH) {
       const batch = keys.slice(i, i + OP_BATCH).map(leagueByKey).filter(Boolean);
@@ -848,7 +825,6 @@
   async function fetchOdds(date, keys, { force = false, onProgress = void 0 } = {}) {
     const mk = markets();
     if (!mk.length) throw new Error("Select at least one market in ⚙️ settings");
-    const s = settings();
     const all = [...new Set(keys)].filter((k) => force || !isHeld(k, date));
     const opKeys = all.filter(isOp);
     const todo = all.filter((k) => !isOp(k));
@@ -861,14 +837,15 @@
       const lg = leagueByKey(key);
       if (onProgress) onProgress(++step, steps, lg ? lg.name : key);
       try {
-        const order = [s.bookmaker || "onexbet", s.bookmakerFallback].filter((b, n2, list) => b && list.indexOf(b) === n2);
+        const order = bookOrder().map((b) => TOA_KEY[b]);
+        const names = Object.fromEntries(BOOKS.map((b) => [TOA_KEY[b], BOOK_NAMES[b]]));
         const events = await get(`/v4/sports/${key}/odds`, {
           bookmakers: order.join(","),
           markets: mk.join(","),
           oddsFormat: "decimal",
           dateFormat: "iso"
         });
-        results[key] = { at: Date.now(), events: (events || []).map((e) => summarize(e, order)).filter((e) => e.h2h) };
+        results[key] = { at: Date.now(), events: (events || []).map((e) => summarize(e, order, names)).filter((e) => e.h2h) };
       } catch (err) {
         errors.push(`${lg ? lg.name : key}: ${err.message}`);
         if (fatal(err)) break;
@@ -922,6 +899,8 @@
     leagues,
     leagueForComp: leagueForComp2,
     leagueByKey,
+    bookOrder,
+    BOOK_NAMES,
     hasKey,
     isOp,
     costOf,
@@ -1645,7 +1624,7 @@
   }
 
   // src/features/odds/settings-section.js
-  var creditsLine = (c, none) => c ? `Credits left: ${c.remaining} (used ${c.used}) · ${new Date(c.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : none;
+  var creditsLine = (who, c, none) => `${who} · ` + (c ? `Credits left: ${c.remaining} (used ${c.used}) · ${new Date(c.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : none);
   function oddsSection({ rerender, applyOdds }) {
     const s = Odds.settings();
     const cr = Odds.credits();
@@ -1658,27 +1637,37 @@
       rerender();
       applyOdds();
     };
-    const keyInput = el("input", { type: "password", value: s.apiKey, placeholder: "The Odds API key", style: "flex:1; min-width:150px" });
+    const keyInput = el("input", {
+      type: "password",
+      value: s.apiKey,
+      placeholder: "The Odds API key",
+      title: "Kept in Violentmonkey only, never in the code",
+      style: "flex:1; min-width:150px"
+    });
     const opKeyInput = el("input", {
       type: "password",
       value: s.oddspapiKey,
       placeholder: "OddsPapi key",
+      title: "Kept in Violentmonkey only, never in the code",
       style: "flex:1; min-width:150px"
     });
     const op = Odds.opCredits();
     const opLine = el(
       "p",
       { class: "fd-hint fd-op-credits" },
-      creditsLine(op && { remaining: op.limit - op.used, used: op.used, at: op.at }, "Credits left: shown after Save.")
+      creditsLine("OddsPapi", op && { remaining: op.limit - op.used, used: op.used, at: op.at }, "Credits left: shown after Save.")
     );
-    const FIRST = ["1xbet", "marathonbet"];
-    const rank = (b) => FIRST.includes(b) ? FIRST.indexOf(b) : FIRST.length;
-    const books = [.../* @__PURE__ */ new Set([...FIRST, s.oddspapiBookmaker, s.oddspapiFallback, ...op && op.books || []])].filter(Boolean).sort((x, y) => rank(x) - rank(y) || x.localeCompare(y));
-    const pick = (cls, options, value, key, none = false) => el(
+    const def = Odds.bookOrder()[0];
+    const other = Odds.bookOrder()[1];
+    const bookSelect = el(
       "select",
-      { class: cls, on: { change: (e) => save({ [key]: e.target.value }) } },
-      ...none ? [el("option", { value: "", selected: !value }, "— none —")] : [],
-      ...options.map(([v, label]) => el("option", { value: v, selected: value === v }, label))
+      {
+        class: "fd-book",
+        title: `${Odds.BOOK_NAMES[other]} is used where ${Odds.BOOK_NAMES[def]} has no price`,
+        on: { change: (e) => save({ book: e.target.value }) }
+      },
+      el("option", { value: def, selected: true }, `${Odds.BOOK_NAMES[def]} (default)`),
+      el("option", { value: other }, Odds.BOOK_NAMES[other])
     );
     const saveOpKey = () => {
       Odds.saveSettings({ oddspapiKey: opKeyInput.value.trim() });
@@ -1728,7 +1717,6 @@
         el("input", { type: "checkbox", checked: s.autoFetch, on: { change: (e) => save({ autoFetch: e.target.checked }) } }),
         "Fetch odds automatically when a daily page opens (uses credits)"
       ),
-      el("h4", {}, "The Odds API"),
       el(
         "div",
         { class: "fd-row" },
@@ -1739,51 +1727,15 @@
           "Save"
         )
       ),
-      el(
-        "div",
-        { class: "fd-row" },
-        el("span", { class: "fd-label" }, "Bookmaker:"),
-        pick("fd-toa-book", TOA_BOOKS, s.bookmaker, "bookmaker")
-      ),
-      el(
-        "div",
-        { class: "fd-row", title: "Used only for games the bookmaker above doesn't price" },
-        el("span", { class: "fd-label" }, "Fallback:"),
-        pick("fd-toa-fallback", TOA_BOOKS, s.bookmakerFallback, "bookmakerFallback", true)
-      ),
-      el("p", { class: "fd-hint" }, creditsLine(cr, "Credits left: shown after the first request.")),
-      el("h4", {}, "OddsPapi"),
+      el("p", { class: "fd-hint" }, creditsLine("The Odds API", cr, "Credits left: shown after the first request.")),
       el(
         "div",
         { class: "fd-row" },
         opKeyInput,
         el("button", { class: "fd-small-btn fd-solid", type: "button", on: { click: saveOpKey } }, "Save")
       ),
-      el(
-        "div",
-        { class: "fd-row" },
-        el("span", { class: "fd-label" }, "Bookmaker:"),
-        pick(
-          "fd-op-book",
-          books.map((b) => [b, b]),
-          s.oddspapiBookmaker,
-          "oddspapiBookmaker"
-        )
-      ),
-      el(
-        "div",
-        { class: "fd-row", title: "Asked only for leagues whose games the bookmaker above doesn't price (1 more request)" },
-        el("span", { class: "fd-label" }, "Fallback:"),
-        pick(
-          "fd-op-fallback",
-          books.map((b) => [b, b]),
-          s.oddspapiFallback,
-          "oddspapiFallback",
-          true
-        )
-      ),
       opLine,
-      el("p", { class: "fd-hint" }, "Keys are kept in Violentmonkey only, never in the code."),
+      el("div", { class: "fd-row", style: "margin-top:8px" }, el("span", { class: "fd-label" }, "Bookmaker:"), bookSelect),
       el("h4", {}, "Leagues"),
       el(
         "label",
@@ -4758,7 +4710,7 @@ This replaces what is saved now.`
   }
 
   // src/main.js
-  var VERSION = "2.13.0";
+  var VERSION = "2.13.1";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

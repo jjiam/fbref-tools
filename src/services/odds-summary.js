@@ -35,14 +35,15 @@ export function singleBook(base, { h, d, a }, book) {
     };
 }
 
-export function summarize(e, order = null) {
+// names: optional key → name shown (so both providers name a bookmaker the same way).
+export function summarize(e, order = null, names = {}) {
     const books = e.bookmakers || [];
     if (order) {
         const base = { id: e.id, home: e.home_team, away: e.away_team, start: e.commence_time, books: 0 };
         for (const key of order) {
             const b = books.find(x => x.key === key);
             const p = b && bookPrices(e, b);
-            if (p) return singleBook(base, p, b.title);
+            if (p) return singleBook(base, p, names[key] || b.title);
         }
         return base;
     }

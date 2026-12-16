@@ -1,15 +1,16 @@
-// ⚙️ settings — Odds: show/auto-fetch; The Odds API (key, bookmaker + fallback, credits); OddsPapi (key, bookmaker +
-// fallback, credits); "All leagues on the page" and exceptions.
+// ⚙️ settings — Odds: show/auto-fetch; The Odds API key + credits; OddsPapi key + credits; one bookmaker for both
+// (1xBet or Marathonbet, the other as fallback); "All leagues on the page" and exceptions.
 import { el } from '../../core/dom.js';
-import { Odds, TOA_BOOKS } from '../../services/odds.js';
+import { Odds } from '../../services/odds.js';
 import { pageLeagues } from './targets.js';
 import { womenBadge } from '../../fbref/women.js';
 
-// "Credits left: 408 (used 92) · 16/12/2026, 00:15"
-const creditsLine = (c, none) =>
-    c
+// "The Odds API · Credits left: 408 (used 92) · 16/12/2026, 00:15"
+const creditsLine = (who, c, none) =>
+    `${who} · ` +
+    (c
         ? `Credits left: ${c.remaining} (used ${c.used}) · ${new Date(c.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`
-        : none;
+        : none);
 
 // rerender(): redraw the panel; applyOdds(): refresh columns and watchlist entries.
 export function oddsSection({ rerender, applyOdds }) {
@@ -25,34 +26,40 @@ export function oddsSection({ rerender, applyOdds }) {
         applyOdds();
     };
 
-    const keyInput = el('input', { type: 'password', value: s.apiKey, placeholder: 'The Odds API key', style: 'flex:1; min-width:150px' });
+    const keyInput = el('input', {
+        type: 'password',
+        value: s.apiKey,
+        placeholder: 'The Odds API key',
+        title: 'Kept in Violentmonkey only, never in the code',
+        style: 'flex:1; min-width:150px',
+    });
     const opKeyInput = el('input', {
         type: 'password',
         value: s.oddspapiKey,
         placeholder: 'OddsPapi key',
+        title: 'Kept in Violentmonkey only, never in the code',
         style: 'flex:1; min-width:150px',
     });
     const op = Odds.opCredits();
     const opLine = el(
         'p',
         { class: 'fd-hint fd-op-credits' },
-        creditsLine(op && { remaining: op.limit - op.used, used: op.used, at: op.at }, 'Credits left: shown after Save.'),
+        creditsLine('OddsPapi', op && { remaining: op.limit - op.used, used: op.used, at: op.at }, 'Credits left: shown after Save.'),
     );
-    // Bookmakers the key can use come with the (free) account check.
-    // 1xBet and Marathonbet first, then the rest A–Z; the saved choices are always listed.
-    const FIRST = ['1xbet', 'marathonbet'];
-    const rank = b => (FIRST.includes(b) ? FIRST.indexOf(b) : FIRST.length);
-    const books = [...new Set([...FIRST, s.oddspapiBookmaker, s.oddspapiFallback, ...((op && op.books) || [])])]
-        .filter(Boolean)
-        .sort((x, y) => rank(x) - rank(y) || x.localeCompare(y));
-    // A bookmaker dropdown; `none` adds "— none —" for the fallback.
-    const pick = (cls, options, value, key, none = false) =>
-        el(
-            'select',
-            { class: cls, on: { change: e => save({ [key]: e.target.value }) } },
-            ...(none ? [el('option', { value: '', selected: !value }, '— none —')] : []),
-            ...options.map(([v, label]) => el('option', { value: v, selected: value === v }, label)),
-        );
+    // One bookmaker for both providers (same prices everywhere): the one shown is the default, the other the
+    // fallback for games the default doesn't price. Picking one moves the other down the list.
+    const def = Odds.bookOrder()[0];
+    const other = Odds.bookOrder()[1];
+    const bookSelect = el(
+        'select',
+        {
+            class: 'fd-book',
+            title: `${Odds.BOOK_NAMES[other]} is used where ${Odds.BOOK_NAMES[def]} has no price`,
+            on: { change: e => save({ book: e.target.value }) },
+        },
+        el('option', { value: def, selected: true }, `${Odds.BOOK_NAMES[def]} (default)`),
+        el('option', { value: other }, Odds.BOOK_NAMES[other]),
+    );
     const saveOpKey = () => {
         Odds.saveSettings({ oddspapiKey: opKeyInput.value.trim() });
         if (!opKeyInput.value.trim()) return save({});
@@ -106,7 +113,6 @@ export function oddsSection({ rerender, applyOdds }) {
             'Fetch odds automatically when a daily page opens (uses credits)',
         ),
 
-        el('h4', {}, 'The Odds API'),
         el(
             'div',
             { class: 'fd-row' },
@@ -117,52 +123,15 @@ export function oddsSection({ rerender, applyOdds }) {
                 'Save',
             ),
         ),
-        el(
-            'div',
-            { class: 'fd-row' },
-            el('span', { class: 'fd-label' }, 'Bookmaker:'),
-            pick('fd-toa-book', TOA_BOOKS, s.bookmaker, 'bookmaker'),
-        ),
-        el(
-            'div',
-            { class: 'fd-row', title: "Used only for games the bookmaker above doesn't price" },
-            el('span', { class: 'fd-label' }, 'Fallback:'),
-            pick('fd-toa-fallback', TOA_BOOKS, s.bookmakerFallback, 'bookmakerFallback', true),
-        ),
-        el('p', { class: 'fd-hint' }, creditsLine(cr, 'Credits left: shown after the first request.')),
-
-        el('h4', {}, 'OddsPapi'),
+        el('p', { class: 'fd-hint' }, creditsLine('The Odds API', cr, 'Credits left: shown after the first request.')),
         el(
             'div',
             { class: 'fd-row' },
             opKeyInput,
             el('button', { class: 'fd-small-btn fd-solid', type: 'button', on: { click: saveOpKey } }, 'Save'),
         ),
-        el(
-            'div',
-            { class: 'fd-row' },
-            el('span', { class: 'fd-label' }, 'Bookmaker:'),
-            pick(
-                'fd-op-book',
-                books.map(b => [b, b]),
-                s.oddspapiBookmaker,
-                'oddspapiBookmaker',
-            ),
-        ),
-        el(
-            'div',
-            { class: 'fd-row', title: "Asked only for leagues whose games the bookmaker above doesn't price (1 more request)" },
-            el('span', { class: 'fd-label' }, 'Fallback:'),
-            pick(
-                'fd-op-fallback',
-                books.map(b => [b, b]),
-                s.oddspapiFallback,
-                'oddspapiFallback',
-                true,
-            ),
-        ),
         opLine,
-        el('p', { class: 'fd-hint' }, 'Keys are kept in Violentmonkey only, never in the code.'),
+        el('div', { class: 'fd-row', style: 'margin-top:8px' }, el('span', { class: 'fd-label' }, 'Bookmaker:'), bookSelect),
 
         el('h4', {}, 'Leagues'),
         el(

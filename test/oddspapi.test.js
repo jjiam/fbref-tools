@@ -102,19 +102,8 @@ test('both providers on one page: "Fetch odds (8 cr + 1 req)"; ⚙️ marks Odds
 
     // OddsPapi section: Save checks the key (free) and answers like The Odds API's line; the bookmaker list fills.
     assert.equal(await page.locator('#fd-saved-list-panel button', { hasText: 'Check' }).count(), 0, 'no Check button');
-    const section = page.locator('#fd-saved-list-panel h4', { hasText: 'OddsPapi' });
-    assert.equal(await section.count(), 1);
     await page.locator('input[placeholder="OddsPapi key"] + button').click();
-    await page.locator('.fd-op-credits', { hasText: 'Credits left: 250 (used 0) · ' }).waitFor();
-    assert.deepEqual(await page.locator('select.fd-op-book option').allTextContents(), [
-        '1xbet',
-        'marathonbet',
-        'bet365',
-        'pinnacle',
-        'williamhill',
-    ]);
-    await page.locator('select.fd-op-book').selectOption('bet365');
-    assert.equal((await gmGet(page, 'fbref_odds_settings')).oddspapiBookmaker, 'bet365');
+    await page.locator('.fd-op-credits', { hasText: 'OddsPapi · Credits left: 250 (used 0) · ' }).waitFor();
     assert.equal(await page.locator('#fd-saved-list-panel h4', { hasText: 'Columns & bookmakers' }).count(), 0);
 
     const row = page.locator('.fd-league-list label', { hasText: 'South African Premiership' });
