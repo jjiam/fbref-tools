@@ -105,9 +105,12 @@ export function readRow(row, { pageDate, comp, legacyComp, compId, women = false
     const h2hLink = row.querySelector('a[href*="/en/stathead/matchup/teams/"]');
     const h2hKey = (h2hLink && Power.keyFromHref(h2hLink.getAttribute('href'))) || Power.pairKey(squadIdOf(homeCell), squadIdOf(awayCell));
 
+    // Kick-off as a UTC moment (FBref's data-venue-epoch, seconds), for matching odds games by time.
+    const epoch = timeCell && Number((timeCell.querySelector('[data-venue-epoch]') || {}).getAttribute?.('data-venue-epoch'));
     return {
         h2hKey,
         compId,
+        utc: epoch ? epoch * 1000 : null,
         homeNames: [home, fullNameOf(homeCell)],
         awayNames: [away, fullNameOf(awayCell)],
         id: `${pageDate}|${comp}|${home}|${away}`,

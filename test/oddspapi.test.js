@@ -11,7 +11,7 @@ const OP = {
         opFixture('Richards Bay FC', 'Orlando Pirates', 358, '2026-12-16T13:30:00Z', [4.1, 3.2, 1.9], 0),
         opFixture('Polokwane City FC', 'Golden Arrows', 358, '2026-12-16T16:00:00Z', [2.3, 3.0, 3.3], 1),
     ],
-    9: [opFixture('Beerschot', 'Club NXT', 9, '2026-12-16T19:00:00Z', [1.8, 3.8, 4.0])],
+    9: [opFixture('K Beerschot VA', 'Club NXT', 9, '2026-12-16T19:00:00Z', [1.8, 3.8, 4.0])],
 };
 const API = { soccer_japan_j_league: [event('Gamba Osaka', 'Kashiwa Reysol', 0, '2026-12-16T10:00:00Z')] };
 const keys = extra => p => gmSet(p, 'fbref_odds_settings', { apiKey: 'test-key', oddspapiKey: 'op-test-key', ...extra });
@@ -79,7 +79,11 @@ test('with a key: 5 OddsPapi leagues cost 1 request; the table fills with the bo
         await page.locator('#sched_2026-2027_52 tbody tr').first().locator('td.fd-odds-col').first().getAttribute('title'),
         /Pinnacle/,
     );
-    assert.equal((await oddsOf(page, 69, 0)).filter(Boolean).length, 6, 'Beerschot Wilrijk v Club NXT');
+    assert.equal(
+        (await oddsOf(page, 69, 0)).filter(Boolean).length,
+        6,
+        'Beerschot Wilrijk v Club NXT (OddsPapi: "K Beerschot VA", same kick-off)',
+    );
     assert.match(await page.locator('.fd-odds-strip .fd-strip-text').textContent(), /OddsPapi: 249 left/);
     assert.deepEqual(await gmGet(page, 'fbref_oddspapi_credits').then(c => [c.limit, c.used]), [250, 1]);
 
@@ -153,4 +157,43 @@ test('⚙️: ticking a league keeps the scroll position; keys, dropdowns and bu
     assert.equal(await page.locator('.fd-league-list').evaluate(l => l.scrollTop), 120, 'league list too');
     assert.deepEqual(errors, []);
     await ctx.close();
+});
+
+test('same kick-off rule: a loose team name is accepted only at the same time, with the other team clear', async () => {
+    const store = new Map();
+    globalThis.GM_getValue = (k, d) => (store.has(k) ? structuredClone(store.get(k)) : d);
+    globalThis.GM_setValue = (k, v) => store.set(k, structuredClone(v));
+    const { Odds } = await import('../src/services/odds.js');
+    const { KEYS } = await import('../src/core/storage.js');
+    // Tomorrow 19:00 UTC, so the game is never "played" whenever the test runs.
+    const ko = new Date(Date.now() + 864e5);
+    ko.setUTCHours(19, 0, 0, 0);
+    const iso = t => new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const d = new Date(ko.getTime());
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const ev = (id, home, away, start) => ({
+        id,
+        home,
+        away,
+        start: iso(start),
+        books: 1,
+        h2h: { home: { avg: 1.3 }, draw: { avg: 6 }, away: { avg: 8 } },
+    });
+    GM_setValue(KEYS.oddsLeagues, {
+        op_9: {
+            at: Date.now(),
+            dates: [],
+            events: [ev('a', 'K Beerschot VA', 'Club NXT', ko.getTime()), ev('b', 'Lommel SK', 'RSCA Futures', ko.getTime() + 2 * 3600e3)],
+        },
+    });
+    const home = ['Beerschot Wilrijk', 'Beerschot Wilrijk'];
+    const away = ['Club NXT', 'Club NXT'];
+    assert.ok(Odds.matchFixture(date, 'op_9', home, away, ko.getTime()), 'same kick-off: accepted');
+    assert.equal(Odds.matchFixture(date, 'op_9', home, away, null), null, 'no kick-off time: names alone are not enough');
+    assert.equal(Odds.matchFixture(date, 'op_9', home, away, ko.getTime() + 3600e3), null, 'other kick-off: not accepted');
+    assert.equal(Odds.matchFixture(date, 'op_9', ['Patro Eisden'], away, ko.getTime()), null, 'a different team at that time: not taken');
+    assert.ok(
+        Odds.matchFixture(date, 'op_9', ['Lommel'], ['RSCA Futures'], ko.getTime() + 2 * 3600e3),
+        'clear names still match as before',
+    );
 });

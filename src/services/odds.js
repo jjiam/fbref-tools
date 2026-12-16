@@ -8,7 +8,7 @@
 import { KEYS, readObj, write } from '../core/storage.js';
 import { LEAGUES, leagueForComp as anyLeagueForComp, leagueByKey } from './odds-leagues.js';
 import { summarize, dutch, round2 } from './odds-summary.js';
-import { bestSimilarity } from './team-match.js';
+import { bestSimilarity, norm } from './team-match.js';
 
 const API = 'https://api.the-odds-api.com';
 const OP_API = 'https://api.oddspapi.io';
@@ -16,6 +16,16 @@ const OP_BATCH = 5; // tournaments per OddsPapi request
 const OP_GAP = 1100; // ms between OddsPapi odds requests (its limit: 1 s)
 const PLAYED_AFTER = 3 * 3600e3; // a game's odds are dropped 3 h after kick-off
 const MATCH_MIN = 0.6; // minimum team-name similarity (0–1)
+// Same kick-off (±5 min): one team clear (≥ 0.9) is enough if the other scores ≥ 0.4 or shares a word with
+// FBref's name ("K Beerschot VA" ~ "Beerschot Wilrijk", "Jeugd KAA Gent B" ~ "Gent II"). As for worldfootball.
+const NAME_CLEAR = 0.9;
+const NAME_WEAK = 0.4;
+const SAME_KICKOFF = 5 * 60e3;
+const words = n => norm(n).filter(w => w.length >= 3);
+const sharesWord = (names, other) => {
+    const o = new Set(words(other));
+    return names.some(n => words(n).some(w => o.has(w)));
+};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -353,18 +363,28 @@ async function fetchOdds(date, keys, { force = false, onProgress = undefined } =
     return { fetched: Object.keys(results).length, skipped: keys.length - all.length, errors };
 }
 
-// Odds for one FBref fixture, from FBref's home/away point of view.
-function matchFixture(date, leagueKey, homeNames, awayNames) {
+// Odds for one FBref fixture, from FBref's home/away point of view. utc: FBref's kick-off (ms), if known.
+function matchFixture(date, leagueKey, homeNames, awayNames, utc = null) {
     const day = oddsFor(date);
     const lg = day && day[leagueKey];
     if (!lg) return null;
     // Only that day's games: the same teams may meet again weeks later (two-legged ties).
     let top = null;
     for (const ev of lg.events || []) {
-        const straight = Math.min(bestSimilarity(homeNames, ev.home), bestSimilarity(awayNames, ev.away));
-        const swapped = Math.min(bestSimilarity(homeNames, ev.away), bestSimilarity(awayNames, ev.home)) - 0.01;
-        const score = Math.max(straight, swapped);
-        if (score >= MATCH_MIN && (!top || score > top.score)) top = { score, ev, swapped: swapped > straight };
+        const sameKickoff = !!utc && !!ev.start && Math.abs(Date.parse(ev.start) - utc) <= SAME_KICKOFF;
+        for (const swapped of [false, true]) {
+            const h = swapped ? ev.away : ev.home;
+            const a = swapped ? ev.home : ev.away;
+            const sh = bestSimilarity(homeNames, h);
+            const sa = bestSimilarity(awayNames, a);
+            const lo = Math.min(sh, sa);
+            const hi = Math.max(sh, sa);
+            const weak = sh <= sa ? sharesWord(homeNames, h) : sharesWord(awayNames, a);
+            const ok = lo >= MATCH_MIN || (sameKickoff && hi >= NAME_CLEAR && (lo >= NAME_WEAK || weak));
+            if (!ok) continue;
+            const score = lo + hi / 100 - (swapped ? 0.01 : 0) + (sameKickoff ? 0.001 : 0);
+            if (!top || score > top.score) top = { score, ev, swapped };
+        }
     }
     if (!top) return null;
     const { ev, swapped } = top;

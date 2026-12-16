@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.12.3 — 2026-12-16
+
+- Fix (R28): odds games whose team names differ a lot from FBref's got no odds. Found live in the Challenger Pro
+  League: OddsPapi's "K Beerschot VA" scored 0.40 against FBref's "Beerschot Wilrijk", so Beerschot v Club NXT
+  had none. Now, as for worldfootball.net: when the kick-off is the same (±5 min, from FBref's
+  `data-venue-epoch`) and one team matches clearly (≥ 0.9), the other is accepted if it scores ≥ 0.4 or shares a
+  word with FBref's name. Without a kick-off time, or at another time, the old rule (both ≥ 0.6) still applies.
+  Applies to both providers.
+
 ## 2.12.2 — 2026-12-16
 
 - Fix: ticking or unticking a league in ⚙️ scrolled the panel back to the top (the panel is redrawn on each

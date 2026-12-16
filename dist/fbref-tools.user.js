@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.12.2
+// @version      2.12.3
 // @description  FBref daily pages: match watchlist with odds and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -517,6 +517,14 @@
   var OP_GAP = 1100;
   var PLAYED_AFTER = 3 * 36e5;
   var MATCH_MIN = 0.6;
+  var NAME_CLEAR = 0.9;
+  var NAME_WEAK = 0.4;
+  var SAME_KICKOFF = 5 * 6e4;
+  var words = (n2) => norm(n2).filter((w) => w.length >= 3);
+  var sharesWord = (names, other) => {
+    const o = new Set(words(other));
+    return names.some((n2) => words(n2).some((w) => o.has(w)));
+  };
   var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   function settings() {
     return {
@@ -803,16 +811,26 @@
     write(KEYS.oddsLeagues, kept);
     return { fetched: Object.keys(results).length, skipped: keys.length - all.length, errors };
   }
-  function matchFixture(date, leagueKey, homeNames, awayNames) {
+  function matchFixture(date, leagueKey, homeNames, awayNames, utc = null) {
     const day2 = oddsFor(date);
     const lg = day2 && day2[leagueKey];
     if (!lg) return null;
     let top = null;
     for (const ev2 of lg.events || []) {
-      const straight = Math.min(bestSimilarity(homeNames, ev2.home), bestSimilarity(awayNames, ev2.away));
-      const swapped2 = Math.min(bestSimilarity(homeNames, ev2.away), bestSimilarity(awayNames, ev2.home)) - 0.01;
-      const score = Math.max(straight, swapped2);
-      if (score >= MATCH_MIN && (!top || score > top.score)) top = { score, ev: ev2, swapped: swapped2 > straight };
+      const sameKickoff = !!utc && !!ev2.start && Math.abs(Date.parse(ev2.start) - utc) <= SAME_KICKOFF;
+      for (const swapped2 of [false, true]) {
+        const h = swapped2 ? ev2.away : ev2.home;
+        const a = swapped2 ? ev2.home : ev2.away;
+        const sh = bestSimilarity(homeNames, h);
+        const sa = bestSimilarity(awayNames, a);
+        const lo = Math.min(sh, sa);
+        const hi = Math.max(sh, sa);
+        const weak = sh <= sa ? sharesWord(homeNames, h) : sharesWord(awayNames, a);
+        const ok = lo >= MATCH_MIN || sameKickoff && hi >= NAME_CLEAR && (lo >= NAME_WEAK || weak);
+        if (!ok) continue;
+        const score = lo + hi / 100 - (swapped2 ? 0.01 : 0) + (sameKickoff ? 1e-3 : 0);
+        if (!top || score > top.score) top = { score, ev: ev2, swapped: swapped2 };
+      }
     }
     if (!top) return null;
     const { ev, swapped } = top;
@@ -999,9 +1017,11 @@
     const reportLink = row.querySelector('[data-stat="match_report"] a[href]');
     const h2hLink = row.querySelector('a[href*="/en/stathead/matchup/teams/"]');
     const h2hKey = h2hLink && Power.keyFromHref(h2hLink.getAttribute("href")) || Power.pairKey(squadIdOf(homeCell), squadIdOf(awayCell));
+    const epoch = timeCell && Number((timeCell.querySelector("[data-venue-epoch]") || {}).getAttribute?.("data-venue-epoch"));
     return {
       h2hKey,
       compId,
+      utc: epoch ? epoch * 1e3 : null,
       homeNames: [home, fullNameOf(homeCell)],
       awayNames: [away, fullNameOf(awayCell)],
       id: `${pageDate}|${comp}|${home}|${away}`,
@@ -1415,7 +1435,7 @@
   function oddsForInfo(info) {
     if (!info || !info.leagueKey || !Odds.settings().enabled || Odds.isException(info.leagueKey)) return null;
     try {
-      return Odds.matchFixture(info.record.date, info.leagueKey, info.homeNames, info.awayNames);
+      return Odds.matchFixture(info.record.date, info.leagueKey, info.homeNames, info.awayNames, info.utc);
     } catch (err) {
       return null;
     }
@@ -2778,9 +2798,9 @@ This replaces what is saved now.`
   var KEEP_HISTORIES = 300;
   var PENDING_TTL = 3 * 36e5;
   var NAME_MIN = 0.6;
-  var NAME_WEAK = 0.4;
-  var NAME_CLEAR = 0.9;
-  var SAME_KICKOFF = 5 * 6e4;
+  var NAME_WEAK2 = 0.4;
+  var NAME_CLEAR2 = 0.9;
+  var SAME_KICKOFF2 = 5 * 6e4;
   var TIME_WINDOW = 3 * 36e5;
   var wfPairKey = (a, b) => [a, b].sort().join("/");
   function saveDay(date, games) {
@@ -2833,8 +2853,8 @@ This replaces what is saved now.`
       } else continue;
       const sc = sideScores(fx, g);
       const lo = Math.min(sc.home, sc.away), hi = Math.max(sc.home, sc.away);
-      const sameKickoff = fx.utc && g.tk && gap <= SAME_KICKOFF;
-      if (!(lo >= NAME_MIN || sameKickoff && hi >= NAME_CLEAR && lo >= NAME_WEAK)) continue;
+      const sameKickoff = fx.utc && g.tk && gap <= SAME_KICKOFF2;
+      if (!(lo >= NAME_MIN || sameKickoff && hi >= NAME_CLEAR2 && lo >= NAME_WEAK2)) continue;
       const score = lo + hi / 100;
       if (!top || score > top.score || score === top.score && gap < top.gap) top = { score, gap, g };
     }
@@ -4646,7 +4666,7 @@ This replaces what is saved now.`
   }
 
   // src/main.js
-  var VERSION = "2.12.2";
+  var VERSION = "2.12.3";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
