@@ -29,21 +29,39 @@ export function titleDate(title) {
 }
 
 /**
- * @typedef {{ id: string, path: string, h: string, a: string, xh: number, xa: number, t: number|null }} XgGame
+ * @typedef {{ label: string, prob: number|null, odds: number|null, ev: string, verdict: string }} XgPick
+ * @typedef {{ id: string, path: string, h: string, a: string, xh: number, xa: number, t: number|null,
+ *   p: number[], o25: number|null, btts: number|null, pick: XgPick|null, league: string, country: string,
+ *   status: string, score: number[]|null, note: string }} XgGame
  */
 
+const num = s => {
+    const n = parseFloat(String(s || '').replace(/[^\d.+-]/g, ''));
+    return isNaN(n) ? null : n;
+};
+
 // A day's list → { date (from the page title, or null), games: XgGame[] }. Rows without both xG values are skipped.
-// t = kick-off (ms) for upcoming games; finished and live rows show no time.
+//   t        kick-off (ms) for upcoming games; finished and live rows show no time
+//   p        model probabilities 1 · X · 2 (%); o25, btts (%)
+//   pick     { label "Under 3.5", prob 68, odds 1.62, ev "+10%", verdict "Model pick" | "Correct ✓" | "Wrong ✗" }
+//   status   "" (to come), "FT", "63'", "Postponed"…; score [home, away] once there is one; note e.g. "Pens 3–4"
 export function readDay(doc) {
     /** @type {Map<string, XgGame>} */
     const games = new Map();
     doc.querySelectorAll('a.fm-fx[data-id]').forEach(a => {
-        const names = [...a.querySelectorAll('.fm-fx-m .fm-fx-r b')].map(b => clean(b.textContent));
-        const xg = [...a.querySelectorAll('.xgr-xg b')].map(b => parseFloat(b.textContent));
+        const q = sel => a.querySelector(sel);
+        const all = sel => [...a.querySelectorAll(sel)].map(b => clean(b.textContent));
+        const names = all('.fm-fx-m .fm-fx-r b');
+        const xg = all('.xgr-xg b').map(parseFloat);
         if (names.length < 2 || xg.length < 2 || xg.some(isNaN)) return;
-        const ts = a.querySelector('time[data-ts]');
+        const ts = q('time[data-ts]');
         const sec = ts ? Number(ts.getAttribute('data-ts')) : NaN;
         const id = a.getAttribute('data-id');
+        const sc = all('.fm-fx-m .fm-fx-r em.sc').map(num);
+        const gl = all('.xgr-gl b').map(num);
+        const pk = q('.xgr-pk');
+        const section = a.closest('section');
+        const lg = section && section.querySelector('h3 span');
         games.set(id, {
             id,
             path: a.getAttribute('href') || '',
@@ -52,6 +70,23 @@ export function readDay(doc) {
             xh: xg[0],
             xa: xg[1],
             t: sec > 0 ? sec * 1000 : null,
+            p: all('.xgr-1x2 b').map(num),
+            o25: gl[0] ?? null,
+            btts: gl[1] ?? null,
+            pick: pk
+                ? {
+                      label: clean((pk.querySelector('b') || {}).textContent),
+                      prob: num((pk.querySelector('em') || {}).textContent),
+                      odds: num((pk.querySelector('u') || {}).textContent),
+                      ev: clean((pk.querySelector('i') || {}).textContent).replace(/^EV\s*/, ''),
+                      verdict: clean((pk.querySelector('small') || {}).textContent),
+                  }
+                : null,
+            league: lg ? clean((lg.querySelector('a, b') || {}).textContent) : '',
+            country: lg ? clean((lg.querySelector('small') || {}).textContent) : '',
+            status: ts ? '' : clean((q('.fm-fx-t') || {}).textContent),
+            score: sc.length === 2 && sc.every(n => n !== null) ? sc : null,
+            note: clean((q('.fm-fx-m .xt') || {}).textContent),
         });
     });
     return { date: titleDate(doc.title), games: [...games.values()] };

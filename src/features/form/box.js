@@ -1,11 +1,14 @@
-// Head-to-head page: "Recent form" box above the history table — each team's last results
-// (all competitions) from its FBref team page, using the links saved on the day's matches page.
+// Head-to-head page: a box above the history table with "Recent form" — each team's last results
+// (all competitions) from its FBref team page, using the links saved on the day's matches page — and,
+// beside it, xGaura's card for the game (features/xg/h2h-card.js).
 import { el } from '../../core/dom.js';
 import { FORM_GAMES, FormError, formOf, linksFor, pairKeyOfPage } from '../../services/form.js';
-import { historyTable } from '../../fbref/matchup-page.js';
+import { historyTable, readUpcoming, nextGame } from '../../fbref/matchup-page.js';
+import { showXgCard, XG_CARD_CSS } from '../xg/h2h-card.js';
 
 const CSS = `
-#fd-form{border:1px solid #ccc;border-radius:6px;background:#fafafa;color:#222;padding:8px 12px;margin:10px 0;font-size:13px;max-width:760px}
+#fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid #ccc;border-radius:6px;background:#fafafa;color:#222;padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
+#fd-form{flex:1 1 380px;min-width:300px}
 #fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
 #fd-form .fd-form-h small{font-weight:normal;color:#666}
 #fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid #e6e6e6}
@@ -23,6 +26,20 @@ const CSS = `
 `;
 
 const VENUE = { H: 'Home', A: 'Away', N: 'Neutral' };
+
+// "/en/squads/69d84c29/Braga-Stats" → "Braga".
+const nameOfPath = path => decodeURIComponent((String(path).match(/\/([^/]+)-Stats$/) || [])[1] || '').replace(/-/g, ' ');
+
+// The game this page is about: the one opened from the day's matches (saved links), else the page's next fixture.
+function gameOfPage(links, table) {
+    if (links && links.utc) {
+        const side = t => [t.name, nameOfPath(t.path)].filter(Boolean);
+        return { utc: links.utc, home: links.home.name, away: links.away.name, homeNames: side(links.home), awayNames: side(links.away) };
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const up = nextGame(readUpcoming(table), today);
+    return up && up.utc ? { utc: up.utc, home: up.home, away: up.away, homeNames: up.homeNames, awayNames: up.awayNames } : null;
+}
 
 const fmtDate = d => {
     const t = new Date(d + 'T12:00:00Z');
@@ -75,15 +92,22 @@ export function showForm() {
     if (!table) return;
     const anchor = table.closest('.table_wrapper') || table;
 
-    if (!document.getElementById('fd-form-css')) document.head.append(el('style', { id: 'fd-form-css' }, CSS));
+    if (!document.getElementById('fd-form-css')) document.head.append(el('style', { id: 'fd-form-css' }, CSS + XG_CARD_CSS));
     const box = el(
         'div',
         { id: 'fd-form' },
         el('div', { class: 'fd-form-h' }, 'Recent form', el('small', {}, `last ${FORM_GAMES}, newest on the right · all competitions`)),
     );
-    anchor.parentNode.insertBefore(box, anchor);
+    const wrap = el('div', { id: 'fd-h2h-boxes' }, box);
+    anchor.parentNode.insertBefore(wrap, anchor);
 
     const links = linksFor(pairKeyOfPage());
+    try {
+        const xg = showXgCard(wrap, gameOfPage(links, table));
+        if (xg) xg.catch(err => console.warn('[FBref Tools] xGaura card:', err));
+    } catch (err) {
+        console.warn('[FBref Tools] xGaura card:', err);
+    }
     if (!links) {
         box.append(
             el(

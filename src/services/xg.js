@@ -8,6 +8,7 @@ import { findGame, withAliases } from './wf-store.js';
 import { bestSimilarity } from './team-match.js';
 
 const KEEP_DAYS = 7;
+const DAY_V = 2; // kept lists from before 2.17.0 lack the probabilities, pick and score: read again
 
 // Which xG columns the day's matches page shows: 'full' = HxG, AxG, xGdiff; 'basic' = HxG, AxG; 'off' = none
 // (and nothing is asked from xGaura).
@@ -36,13 +37,13 @@ export function datesFor(infos, pageDate) {
 }
 
 function isFresh(rec, date, now = Date.now()) {
-    if (!rec || !rec.at || !Array.isArray(rec.games)) return false;
+    if (!rec || !rec.at || rec.v !== DAY_V || !Array.isArray(rec.games)) return false;
     return now - rec.at < (date < xgDateOf(now) ? FRESH_DONE : FRESH_OPEN);
 }
 
 function keepDay(date, games) {
     const all = readMap(KEYS.xgDays);
-    all[date] = { at: Date.now(), games };
+    all[date] = { v: DAY_V, at: Date.now(), games };
     Object.keys(all)
         .sort()
         .reverse()

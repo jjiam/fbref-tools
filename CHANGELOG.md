@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.17.0 — 2026-12-17
+
+xGaura on head-to-head pages (roadmap R36), laid out as in your sketch.
+
+- The Recent form box gets a second half: **xG <home> vs <away>** with xGaura's view of the game. It shows the
+  league and kick-off (or FT / the minute), each team's xG (and the score once played), the 1 · X · 2
+  probabilities with the favourite marked, over 2.5 and both-teams-to-score probabilities, the model pick with
+  its probability, odds and EV, xGdiff with the team it favours, and a link to the game on xGaura.
+- The game is the one opened from the day's matches, else the page's next fixture. Its numbers come from
+  xGaura's day list, the one the xG columns read, so a page opened from the day's matches usually asks nothing
+  new. Teams are shown in FBref's home/away order, even when xGaura lists them the other way round.
+- ⚙️ xG Off hides the card too (nothing is asked from xGaura).
+- xGaura lists kept before 2.17.0 are read again once (they lacked the probabilities, the pick and the score).
+
 ## 2.16.0 — 2026-12-17
 
 xGdiff, and a setting for the xG columns.
