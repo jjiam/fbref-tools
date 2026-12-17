@@ -72,7 +72,8 @@ test('league list: unique ids, left-out competitions stay out', () => {
     const ids = LEAGUES.map(l => l.fb);
     assert.equal(new Set(ids).size, ids.length);
     assert.equal(new Set(LEAGUES.map(l => l.key)).size, LEAGUES.length);
-    for (const removed of ['33', '183', '18', '17', '65'])
+    // Second tiers left out on purpose (Frauen-Bundesliga 183 and A-League Men 65 came back in 2.13.2).
+    for (const removed of ['33', '18', '17'])
         assert.equal(leagueForComp(removed), null, `FBref ${removed} must not be fetched`);
     assert.equal(leagueForComp(9).key, 'soccer_epl');
     assert.equal(leagueForComp('56').key, 'soccer_austria_bundesliga');
@@ -295,4 +296,32 @@ test("women's teams: FBref short names match the odds feed's 'Women' names; ø, 
         assert.equal(similarity(fbref, feed), 1, `${fbref} ~ ${feed}`);
     assert.deepEqual(norm('ŁKS Łódź'), ['lks', 'lodz']);
     assert.deepEqual(norm('FC Gießen'), ['giessen']);
+});
+
+test('R15 leagues: FBref competitions mapped to their odds league (A-Liga via OddsPapi, marked women)', () => {
+    const want = {
+        514: 'soccer_fa_cup',
+        521: 'soccer_germany_dfb_pokal',
+        183: 'soccer_germany_bundesliga_women',
+        24: 'soccer_brazil_campeonato',
+        21: 'soccer_argentina_primera_division',
+        29: 'soccer_sweden_allsvenskan',
+        55: 'soccer_korea_kleague1',
+        14: 'soccer_conmebol_copa_libertadores',
+        62: 'soccer_china_superleague',
+        50: 'soccer_denmark_superliga',
+        43: 'soccer_finland_veikkausliiga',
+        30: 'soccer_russia_premier_league',
+        65: 'soccer_australia_aleague',
+        1: 'soccer_fifa_world_cup',
+        106: 'soccer_fifa_world_cup_womens',
+        676: 'soccer_uefa_european_championship',
+        685: 'soccer_conmebol_copa_america',
+        681: 'soccer_concacaf_gold_cup',
+        656: 'soccer_africa_cup_of_nations',
+        340: 'op_14193',
+    };
+    for (const [fb, key] of Object.entries(want)) assert.equal(leagueForComp(fb)?.key, key, `FBref ${fb}`);
+    assert.equal(leagueForComp('340').women, true);
+    assert.equal(leagueForComp('693'), null, 'Coupe de la Ligue: abolished in 2020');
 });

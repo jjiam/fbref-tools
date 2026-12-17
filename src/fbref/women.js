@@ -9,7 +9,7 @@ export const WOMEN_COMPS = new Set(
         // England, Spain, France, Germany, Italy
         189, 230, 193, 183, 520, 208,
         // Other leagues
-        196, 286, 296, 206, 893, 195, 185, 894, 187, 182, 884,
+        196, 286, 296, 206, 893, 195, 185, 894, 187, 182, 884, 340,
     ].map(String),
 );
 

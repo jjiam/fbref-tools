@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.13.2 — 2026-12-17
+
+More leagues (roadmap R15). Every competition in FBref's list now has an odds source, except the Coupe de la Ligue
+(abolished in 2020).
+
+- The Odds API: FA Cup, DFB-Pokal, Frauen-Bundesliga, Brazil Série A, Argentina Liga Profesional, Allsvenskan,
+  K League 1, Copa Libertadores, Chinese Super League, Danish Superliga, Veikkausliiga, Russian Premier League,
+  A-League Men, and the World Cup, Women's World Cup, Euro, Copa América, Gold Cup and Africa Cup of Nations.
+  Frauen-Bundesliga and A-League Men, left out before, are back in.
+- OddsPapi: A-Liga (Denmark's women's top flight, renamed from the Kvindeliga in 2025), marked as a women's
+  competition.
+- They cost nothing until their games are on a page you fetch; any of them can go on the exception list.
+
 ## 2.13.1 — 2026-12-16
 
 - One bookmaker for **both** providers, so prices are uniform: **Bookmaker: 1xBet (default)** or **Marathonbet

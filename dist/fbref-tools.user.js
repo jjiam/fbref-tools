@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.13.1
+// @version      2.13.2
 // @description  FBref daily pages: match watchlist with odds and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -218,7 +218,8 @@
       894,
       187,
       182,
-      884
+      884,
+      340
     ].map(String)
   );
   var WOMEN_SQUAD = /\/en\/squads\/[0-9a-f]{8}\/[^/?#]*-Women-Stats/;
@@ -252,12 +253,14 @@
     [15, "soccer_england_league1", "League One"],
     [16, "soccer_england_league2", "League Two"],
     [690, "soccer_england_efl_cup", "EFL Cup"],
+    [514, "soccer_fa_cup", "FA Cup"],
     // Spain: La Liga (12) only among the leagues; Segunda División (17) left out on purpose.
     [12, "soccer_spain_la_liga", "La Liga"],
     [569, "soccer_spain_copa_del_rey", "Copa del Rey"],
-    // Of the "Bundesliga" competitions only Germany's (20) and Austria's (56) are fetched;
-    // 2. Bundesliga (33) and Frauen-Bundesliga (183) are left out on purpose.
+    // 2. Bundesliga (33) left out on purpose.
     [20, "soccer_germany_bundesliga", "Bundesliga"],
+    [521, "soccer_germany_dfb_pokal", "DFB-Pokal"],
+    [183, "soccer_germany_bundesliga_women", "Frauen-Bundesliga"],
     [59, "soccer_germany_liga3", "3. Liga"],
     // Italy: Serie A (11) only; Serie B (18) left out on purpose.
     [11, "soccer_italy_serie_a", "Serie A"],
@@ -276,6 +279,10 @@
     [57, "soccer_switzerland_superleague", "Swiss Super League"],
     [36, "soccer_poland_ekstraklasa", "Ekstraklasa"],
     [28, "soccer_norway_eliteserien", "Eliteserien"],
+    [29, "soccer_sweden_allsvenskan", "Allsvenskan"],
+    [50, "soccer_denmark_superliga", "Danish Superliga"],
+    [43, "soccer_finland_veikkausliiga", "Veikkausliiga"],
+    [30, "soccer_russia_premier_league", "Russian Premier League"],
     [8, "soccer_uefa_champs_league", "Champions League"],
     [181, "soccer_uefa_champs_league_women", "Champions League (Women)"],
     [19, "soccer_uefa_europa_league", "Europa League"],
@@ -286,9 +293,21 @@
     [22, "soccer_usa_mls", "MLS"],
     [31, "soccer_mexico_ligamx", "Liga MX"],
     [35, "soccer_chile_campeonato", "Chilean Liga de Primera"],
+    [24, "soccer_brazil_campeonato", "Brazil Série A"],
+    [21, "soccer_argentina_primera_division", "Argentina Liga Profesional"],
+    [14, "soccer_conmebol_copa_libertadores", "Copa Libertadores"],
     [70, "soccer_saudi_arabia_pro_league", "Saudi Pro League"],
-    // A-League Men (65) left out on purpose.
-    [25, "soccer_japan_j_league", "J1 League"]
+    [65, "soccer_australia_aleague", "A-League Men"],
+    [25, "soccer_japan_j_league", "J1 League"],
+    [55, "soccer_korea_kleague1", "K League 1"],
+    [62, "soccer_china_superleague", "Chinese Super League"],
+    // National-team tournaments (no games until each one is played).
+    [1, "soccer_fifa_world_cup", "FIFA World Cup"],
+    [106, "soccer_fifa_world_cup_womens", "Women's World Cup"],
+    [676, "soccer_uefa_european_championship", "UEFA Euro"],
+    [685, "soccer_conmebol_copa_america", "Copa América"],
+    [681, "soccer_concacaf_gold_cup", "CONCACAF Gold Cup"],
+    [656, "soccer_africa_cup_of_nations", "Africa Cup of Nations"]
   ].map(([fb, key, name]) => ({
     fb: String(fb),
     key: String(key),
@@ -341,7 +360,8 @@
     [158, 36571, "Copa América Femenina"],
     [156, 14604, "Women's AFCON"],
     [157, 1954, "CONCACAF W Championship (Women)"],
-    [161, 1692, "AFC Women's Asian Cup"]
+    [161, 1692, "AFC Women's Asian Cup"],
+    [340, 14193, "A-Liga (Women)"]
   ].map(([fb, tid, name]) => ({
     fb: String(fb),
     key: `op_${tid}`,
@@ -4710,7 +4730,7 @@ This replaces what is saved now.`
   }
 
   // src/main.js
-  var VERSION = "2.13.1";
+  var VERSION = "2.13.2";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
