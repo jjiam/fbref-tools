@@ -61,7 +61,8 @@ in ⚙️ Odds and on the DD / Astro panels of a women's head-to-head. ⚙️ Od
 
 **HxG · AxG** columns after the odds show each team's expected goals from [xGaura](https://www.xgaura.com)'s
 model. The page reads xGaura's list for its date when it opens (one request per xGaura day; xGaura's days run on
-UTC+1, so late kick-offs come from the next day's list) and pairs games by kick-off and team names. Lists are kept
+UTC+1, so late kick-offs come from the next day's list) and pairs games by kick-off and team names (at the same kick-off, one clearly matching team is enough when it
+points to a single game). Lists are kept
 for 30 minutes, or a day once the day is over. Hover a value for xGaura's game.
 
 ## Recent form (head-to-head pages)
@@ -218,7 +219,8 @@ test/
   oddspapi.test.js      OddsPapi: 5 leagues per request, bookmaker in tooltips, requests left, costs
   star-odds.test.js     ☆ buys a league's odds; "Enable <league>?" popup for exceptions
   matchup.test.js       DD panel, power dates, ⚡ round trip, page routing
-  xg.test.js            HxG · AxG: xGaura days, pairing, today/tomorrow pages, a list for another date
+  xg.test.js            HxG · AxG: xGaura days, pairing, today/tomorrow pages, a list for another date; the real
+                        17 Dec FBref and xGaura pages (every listed game paired)
   form.test.js          recent form: links saved from the day's matches, team pages read once and kept, refusals
   backup.test.js        Export / Import
   worldfootball.test.js day list, head-to-head capture, the full round trip, the merge

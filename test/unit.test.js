@@ -324,3 +324,9 @@ test('R15 leagues: FBref competitions mapped to their odds league (A-Liga via Od
     assert.equal(leagueForComp('340').women, true);
     assert.equal(leagueForComp('693'), null, 'Coupe de la Ligue: abolished in 2020');
 });
+
+test('names equal once spaces and hyphens are dropped are the same team', () => {
+    assert.equal(similarity('HamKam', 'Ham-Kam'), 1);
+    assert.equal(similarity('Bodø/Glimt', 'Bodo Glimt'), 1);
+    assert.ok(similarity('Red Star', 'FK Crvena Zvezda') < 0.4, 'still unrelated by name');
+});

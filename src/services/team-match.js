@@ -115,6 +115,7 @@ export function similarity(a, b) {
     const A = norm(a),
         B = norm(b);
     if (!A.length || !B.length) return 0;
+    if (A.join('') === B.join('')) return 1; // "HamKam" = "Ham-Kam", "Bodoglimt" = "Bodo/Glimt"
     const used = new Set();
     let hit = 0;
     for (const x of A) {

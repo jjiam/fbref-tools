@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.15.0
+// @version      2.15.1
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -551,6 +551,7 @@
   function similarity(a, b) {
     const A = norm(a), B = norm(b);
     if (!A.length || !B.length) return 0;
+    if (A.join("") === B.join("")) return 1;
     const used = /* @__PURE__ */ new Set();
     let hit = 0;
     for (const x of A) {
@@ -2780,11 +2781,20 @@ This replaces what is saved now.`
     }
     return { games, errors };
   }
+  var SAME_KICKOFF3 = 5 * 6e4;
+  var CLEAR = 0.9;
+  function byOneTeam(info, H, A, list) {
+    if (!info.utc) return null;
+    const hits = list.filter(
+      (g) => g.tk && Math.abs(g.t - info.utc) <= SAME_KICKOFF3 && Math.max(bestSimilarity(H, g.h), bestSimilarity(A, g.a), bestSimilarity(H, g.a), bestSimilarity(A, g.h)) >= CLEAR
+    );
+    return hits.length === 1 ? hits[0] : null;
+  }
   function xgFor(info, pageDate, games) {
     const list = games.map((g2) => ({ ...g2, t: g2.t || Date.parse(g2.day + "T12:00:00Z"), tk: !!g2.t }));
-    const g = findGame({ date: pageDate, utc: info.utc, homeNames: info.homeNames, awayNames: info.awayNames }, list);
-    if (!g) return null;
     const H = withAliases(info.homeNames), A = withAliases(info.awayNames);
+    const g = findGame({ date: pageDate, utc: info.utc, homeNames: info.homeNames, awayNames: info.awayNames }, list) || byOneTeam(info, H, A, list);
+    if (!g) return null;
     const swapped = bestSimilarity(H, g.a) + bestSimilarity(A, g.h) > bestSimilarity(H, g.h) + bestSimilarity(A, g.a);
     return swapped ? { home: g.xa, away: g.xh, game: g, swapped } : { home: g.xh, away: g.xa, game: g, swapped };
   }
@@ -5172,7 +5182,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
   }
 
   // src/main.js
-  var VERSION = "2.15.0";
+  var VERSION = "2.15.1";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

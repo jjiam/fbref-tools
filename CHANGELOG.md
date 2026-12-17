@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.15.1 — 2026-12-17
+
+xG pairing, checked on your saved 17 Dec pages: 29 of 33 games had xG; now 32 (FC Andorra v Tenerife is not on
+xGaura's list).
+
+- Names that are the same once spaces and hyphens are dropped are the same team ("HamKam" = "Ham-Kam"). This
+  also helps the odds and worldfootball.net pairing.
+- xG only: when no game pairs by the usual rules, the one game at the same kick-off (±5 minutes) where one team
+  clearly matches is taken. A team plays once a day, so "Red Star v Trabzonspor" is xGaura's "FK Crvena Zvezda v
+  Trabzonspor", and "Inter d'Escaldes v AGF" its "Inter Club d'Escaldes v Aarhus". The tooltip shows xGaura's names.
+- Tests: your 17 Dec FBref and xGaura pages are now test pages.
+
 ## 2.15.0 — 2026-12-17
 
 xG from xGaura on the day's matches page (first step of the xGaura feature).

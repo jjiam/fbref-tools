@@ -115,3 +115,28 @@ test('xGaura days, page names and title dates', () => {
     assert.equal(titleDate('Football Predictions & Results – Tuesday 15 December 2026 | xGaura'), '2026-12-15');
     assert.equal(titleDate('xGaura'), null);
 });
+
+test('real pages, 17 Dec: every game xGaura lists is paired, the odd names included', async () => {
+    const ctx = await fbrefContext(browser, { '/en/matches/2026-12-17': 'daily-2026-12-17.html' }, { now: '2026-12-17T14:30:00' });
+    const mock = [
+        ['xgaura\\.com/today-predictions', fixture('xgaura-today-2026-12-17.html')],
+        ['xgaura\\.com/', '<html><head><title>xGaura</title></head><body></body></html>'],
+    ];
+    const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/2026-12-17', { mock });
+    await page.waitForFunction(() => document.querySelectorAll('td.fd-xg-col[data-v]:not([data-v=""])').length > 0, null, {
+        timeout: 8000,
+    });
+    await page.waitForTimeout(300);
+    const xg = await xgCells(page);
+    const missing = Object.entries(xg)
+        .filter(([, v]) => v === '/')
+        .map(([k]) => k);
+    assert.deepEqual(missing, ['FC Andorra v Tenerife'], 'the only game xGaura does not list');
+    assert.equal(xg['Crewe Alexandra v Salford City FC'], '1.43/1.53', 'as on xGaura');
+    assert.equal(xg['Kongsvinger v HamKam'], '2.18/1.53', '"HamKam" = "Ham-Kam"');
+    assert.equal(xg['Red Star v Trabzonspor'], '1.51/1.41', '"Crvena Zvezda": one clear team at the same kick-off');
+    assert.equal(xg["Inter d'Escaldes v AGF"], '1.08/1.60', '"Aarhus"');
+    assert.equal(xg['Braga v FK Egnatia'], '1.75/0.67');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});

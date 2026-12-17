@@ -66,15 +66,35 @@ export async function loadDays(dates) {
     return { games, errors };
 }
 
+const SAME_KICKOFF = 5 * 60e3;
+const CLEAR = 0.9;
+
+// Last resort: the only game at the same kick-off (±5 min) where one of the two teams clearly matches.
+// A team plays once a day, so that is the game even when the other name has nothing in common
+// ("Red Star" = "Crvena Zvezda", "AGF" = "Aarhus").
+function byOneTeam(info, H, A, list) {
+    if (!info.utc) return null;
+    const hits = list.filter(
+        g =>
+            g.tk &&
+            Math.abs(g.t - info.utc) <= SAME_KICKOFF &&
+            Math.max(bestSimilarity(H, g.h), bestSimilarity(A, g.a), bestSimilarity(H, g.a), bestSimilarity(A, g.h)) >= CLEAR,
+    );
+    return hits.length === 1 ? hits[0] : null;
+}
+
 // An FBref row ({ utc, homeNames, awayNames }) → { home, away, game, swapped } or null.
 // Same rules as the worldfootball pairing: both teams match within 3 hours of the kick-off, or at the same
 // kick-off one clearly and one loosely; finished and live games (no time on xGaura) by names within the day.
+// Failing those, the one game at the same kick-off where one team clearly matches.
 export function xgFor(info, pageDate, games) {
     const list = games.map(g => ({ ...g, t: g.t || Date.parse(g.day + 'T12:00:00Z'), tk: !!g.t }));
-    const g = findGame({ date: pageDate, utc: info.utc, homeNames: info.homeNames, awayNames: info.awayNames }, list);
-    if (!g) return null;
     const H = withAliases(info.homeNames),
         A = withAliases(info.awayNames);
+    const g =
+        findGame({ date: pageDate, utc: info.utc, homeNames: info.homeNames, awayNames: info.awayNames }, list) ||
+        byOneTeam(info, H, A, list);
+    if (!g) return null;
     const swapped = bestSimilarity(H, g.a) + bestSimilarity(A, g.h) > bestSimilarity(H, g.h) + bestSimilarity(A, g.a);
     return swapped ? { home: g.xa, away: g.xh, game: g, swapped } : { home: g.xh, away: g.xa, game: g, swapped };
 }
