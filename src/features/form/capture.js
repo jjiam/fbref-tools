@@ -5,6 +5,7 @@ import { cellText } from '../../core/dom.js';
 import { Power } from '../../services/power.js';
 import { saveLinks } from '../../services/form.js';
 import { squadIdOf } from '../../fbref/team-links.js';
+import { compIdOf, getPageDate } from '../../fbref/daily-page.js';
 
 const H2H = 'a[href*="/en/stathead/matchup/teams/"]';
 
@@ -26,7 +27,9 @@ function onActivate(e) {
     const vt = row.querySelector('[data-venue-epoch]');
     const epoch = vt ? Number(vt.getAttribute('data-venue-epoch')) : NaN;
     try {
-        saveLinks(key, { home, away, utc: epoch > 0 ? epoch * 1000 : null });
+        const table = row.closest('table');
+        // compId and date: to find the odds kept for this game (xGaura card on the head-to-head page).
+        saveLinks(key, { home, away, utc: epoch > 0 ? epoch * 1000 : null, compId: table ? compIdOf(table) : null, date: getPageDate() });
     } catch (err) {
         console.warn('[FBref Tools] Could not save team links:', err);
     }

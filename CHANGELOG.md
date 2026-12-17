@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.18.0 — 2026-12-17
+
+Two additions to the head-to-head box, from your markup.
+
+- **Head-to-head average** under Recent form: each team's goals per game over the meetings in FBref's
+  head-to-head table (goals scored against each other, spread over the games they played), with the totals and
+  both teams' goals per game. Home team first when the page was opened from the day's matches.
+- **Odds on the xGaura card**, top right: 1 · X · 2 · 1X · 12 · X2 as already fetched for the day's matches page
+  (1xBet; Marathonbet where 1xBet has none) — the same prices as the table, nothing bought here. Without kept
+  odds, or without an API key, a short note says so. The day's matches page now also saves the game's
+  competition and date with its Head-to-Head link, to find them.
+
 ## 2.17.0 — 2026-12-17
 
 xGaura on head-to-head pages (roadmap R36), laid out as in your sketch.

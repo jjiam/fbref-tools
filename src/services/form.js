@@ -18,7 +18,7 @@ const KEEP_TEAMS = 200;
 
 // ── Links saved from the day's matches ──
 
-/** @param {string} key  @param {{ home: TeamLink, away: TeamLink, utc: number|null }} rec */
+/** @param {string} key  @param {{ home: TeamLink, away: TeamLink, utc: number|null, compId?: string|null, date?: string|null }} rec */
 export function saveLinks(key, rec) {
     if (!key || !rec.home || !rec.away) return;
     const all = readMap(KEYS.formLinks);

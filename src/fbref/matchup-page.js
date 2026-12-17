@@ -123,7 +123,7 @@ export function readHistory(table) {
 
 // Fixtures still to be played (no score yet), soonest first.
 // Each: { date, utc (ms or null), localTime ("19:45" at the venue), home, away, homeNames, awayNames,
-//         homeSquad, awaySquad, comp, round, day, venue }
+//         homeSquad, awaySquad, comp, compId (FBref competition ID, for kept odds), round, day, venue }
 export function readUpcoming(table) {
     const out = [];
     const txt = (row, stat) => {
@@ -150,6 +150,10 @@ export function readUpcoming(table) {
             homeSquad: squadIdOf(homeCell),
             awaySquad: squadIdOf(awayCell),
             comp: txt(row, 'comp'),
+            compId:
+                ((row.querySelector('[data-stat="comp"] a[href*="/en/comps/"]') || {}).getAttribute?.('href') || '').match(
+                    /\/en\/comps\/(\d+)\//,
+                )?.[1] || null,
             round: txt(row, 'round'),
             day: txt(row, 'dayofweek'),
             venue: txt(row, 'venue'),

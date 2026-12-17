@@ -5,6 +5,7 @@ import { el } from '../../core/dom.js';
 import { FORM_GAMES, FormError, formOf, linksFor, pairKeyOfPage } from '../../services/form.js';
 import { historyTable, readUpcoming, nextGame } from '../../fbref/matchup-page.js';
 import { showXgCard, XG_CARD_CSS } from '../xg/h2h-card.js';
+import { h2hBlock } from './h2h-avg.js';
 
 const CSS = `
 #fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid #ccc;border-radius:6px;background:#fafafa;color:#222;padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
@@ -23,6 +24,8 @@ const CSS = `
 #fd-form .fd-form-sum{color:#444;font-size:12px}
 #fd-form .fd-form-note{color:#666;font-size:12px;margin:2px 0}
 #fd-form .fd-form-err{color:#b3261e;font-size:12px}
+#fd-form .fd-h2h-avg{margin-top:10px}
+#fd-form .fd-h2h-v{min-width:42px;font-variant-numeric:tabular-nums}
 `;
 
 const VENUE = { H: 'Home', A: 'Away', N: 'Neutral' };
@@ -34,11 +37,21 @@ const nameOfPath = path => decodeURIComponent((String(path).match(/\/([^/]+)-Sta
 function gameOfPage(links, table) {
     if (links && links.utc) {
         const side = t => [t.name, nameOfPath(t.path)].filter(Boolean);
-        return { utc: links.utc, home: links.home.name, away: links.away.name, homeNames: side(links.home), awayNames: side(links.away) };
+        return {
+            utc: links.utc,
+            home: links.home.name,
+            away: links.away.name,
+            homeNames: side(links.home),
+            awayNames: side(links.away),
+            compId: links.compId || null,
+            date: links.date || null,
+        };
     }
     const today = new Date().toISOString().slice(0, 10);
     const up = nextGame(readUpcoming(table), today);
-    return up && up.utc ? { utc: up.utc, home: up.home, away: up.away, homeNames: up.homeNames, awayNames: up.awayNames } : null;
+    return up && up.utc
+        ? { utc: up.utc, home: up.home, away: up.away, homeNames: up.homeNames, awayNames: up.awayNames, compId: up.compId, date: up.date }
+        : null;
 }
 
 const fmtDate = d => {
@@ -102,8 +115,17 @@ export function showForm() {
     anchor.parentNode.insertBefore(wrap, anchor);
 
     const links = linksFor(pairKeyOfPage());
+    const game = gameOfPage(links, table);
+    // Goals per game in past meetings (FBref's table), under the form rows.
+    const addAverages = () => {
+        try {
+            box.append(h2hBlock(table, game));
+        } catch (err) {
+            console.warn('[FBref Tools] Head-to-head average:', err);
+        }
+    };
     try {
-        const xg = showXgCard(wrap, gameOfPage(links, table));
+        const xg = showXgCard(wrap, game);
         if (xg) xg.catch(err => console.warn('[FBref Tools] xGaura card:', err));
     } catch (err) {
         console.warn('[FBref Tools] xGaura card:', err);
@@ -116,6 +138,7 @@ export function showForm() {
                 'Open this page from the day’s matches (its Head-to-Head link) to see each team’s recent form.',
             ),
         );
+        addAverages();
         return;
     }
 
@@ -131,4 +154,5 @@ export function showForm() {
             err => failed(row, team, side, err),
         );
     }
+    addAverages();
 }

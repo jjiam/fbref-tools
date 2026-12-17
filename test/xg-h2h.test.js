@@ -1,7 +1,7 @@
 // R36: xGaura's card for the game on head-to-head pages, beside Recent form.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, fbrefContext, open, fixture, gmSet } from './helpers/browser.js';
+import { launch, fbrefContext, open, fixture, gmSet, event } from './helpers/browser.js';
 
 const MATCHUP = '/en/stathead/matchup/teams/69d84c29/3ae11b52/Braga-vs-FK-Egnatia-History';
 const ROUTES = { '/en/matches/2026-12-17': 'daily-2026-12-17.html', [MATCHUP]: 'matchup-braga-egnatia.html' };
@@ -102,5 +102,48 @@ test('not on xGaura’s list: a note; ⚙️ xG Off: no card and no request', as
     assert.equal(await b.page.locator('#fd-form').count(), 1, 'Recent form stays');
     assert.deepEqual(await xgRequests(b.page), []);
     assert.deepEqual(b.errors, []);
+    await ctx.close();
+});
+
+test('the card shows the odds already fetched on the day’s matches page (1xBet), without buying any', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, NOW);
+    const api = { soccer_uefa_europa_conference_league: [event('Braga', 'FK Egnatia', 0, '2026-12-17T20:00:00Z')] };
+    const settings = p => gmSet(p, 'fbref_odds_settings', { apiKey: 'k', allLeagues: true, autoFetch: true });
+    const daily = await open(ctx, 'https://fbref.com/en/matches/2026-12-17', { mock: MOCK, api, before: settings });
+    await daily.page.waitForFunction(() => document.querySelector('td.fd-odds-col[data-v]:not([data-v=""])'), null, { timeout: 8000 });
+    await daily.page.evaluate(() => document.addEventListener('click', e => e.preventDefault()));
+    await daily.page.click(`a[href="${MATCHUP}"]`);
+    await daily.page.waitForTimeout(150);
+
+    const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP, { mock: MOCK, api });
+    await readCard(page);
+    const odds = await page.evaluate(() => ({
+        labels: [...document.querySelectorAll('#fd-xg .fd-xg-odds small')].map(x => x.textContent),
+        values: [...document.querySelectorAll('#fd-xg .fd-xg-odds b')].map(x => x.textContent),
+    }));
+    assert.deepEqual(odds.labels, ['1', 'X', '2', '1X', '12', 'X2', '1xBet']);
+    assert.deepEqual(odds.values.slice(0, 3), ['2.00', '3.30', '3.50'], '1xBet prices, FBref home/away order');
+    assert.equal(odds.values.length, 6);
+    assert.equal(await page.evaluate(() => window.__reqs.filter(r => r.host === 'api.the-odds-api.com').length), 0, 'nothing bought here');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('no kept odds, or no key: a short note instead', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, NOW);
+    const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP, { mock: MOCK });
+    await readCard(page);
+    assert.equal(await page.locator('#fd-xg .fd-xg-nodds').innerText(), 'Odds: add an API key in ⚙️ Odds.');
+    const keyed = await open(ctx, 'https://fbref.com' + MATCHUP, {
+        mock: MOCK,
+        before: p => gmSet(p, 'fbref_odds_settings', { apiKey: 'k' }),
+    });
+    await readCard(keyed.page);
+    assert.equal(
+        await keyed.page.locator('#fd-xg .fd-xg-nodds').innerText(),
+        'No odds kept for this game: fetch them on the day’s matches page.',
+    );
+    assert.deepEqual(keyed.errors, []);
+    assert.deepEqual(errors, []);
     await ctx.close();
 });

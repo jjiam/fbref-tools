@@ -129,3 +129,31 @@ test('kept form stays fresh until the next game has been played', () => {
     assert.equal(isFresh({ at, next: null }, at + 7 * 3600e3), false);
     assert.equal(isFresh(null), false);
 });
+
+test('head-to-head average: goals per game for each team over the meetings in FBref’s table', async () => {
+    const H2H = '/en/stathead/matchup/teams/e4a775cb/8ef52968/Nottingham-Forest-vs-Sunderland-History';
+    const ctx = await fbrefContext(browser, { ...ROUTES, [H2H]: 'matchup-sunderland-forest.html' }, NOW);
+    const rows = p => p.$$eval('#fd-form .fd-h2h-row', r => r.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
+
+    // Opened directly: table order. 6 meetings: Nottingham 11 goals, Sunderland 9.
+    const direct = await open(ctx, 'https://fbref.com' + H2H);
+    assert.deepEqual(await rows(direct.page), ['Nottingham 1.83 goals per game (11 in 6)', 'Sunderland 1.50 goals per game (9 in 6)']);
+    assert.match(
+        await direct.page.locator('#fd-form .fd-h2h-avg').innerText(),
+        /FBref table · 6 meetings[\s\S]*Both teams: 3\.33 goals per game/,
+    );
+    assert.deepEqual(direct.errors, []);
+
+    // Opened from the day's matches (Sunderland at home): home team first.
+    const { page } = await open(ctx, 'https://fbref.com/en/matches/2026-12-13');
+    await page.evaluate(() => document.addEventListener('click', e => e.preventDefault()));
+    await page.click(`a[href="${H2H}"]`);
+    await page.waitForTimeout(150);
+    const from = await open(ctx, 'https://fbref.com' + H2H);
+    assert.deepEqual(
+        (await rows(from.page)).map(r => r.split(' ')[0]),
+        ['Sunderland', 'Nottingham'],
+    );
+    assert.deepEqual(from.errors, []);
+    await ctx.close();
+});

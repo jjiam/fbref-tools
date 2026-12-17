@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.17.0
+// @version      2.18.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -71,7 +71,7 @@
     geoSettings: "fbref_geo_settings",
     // { osm }
     formLinks: "fbref_form_links",
-    // { "<squad id>/<squad id>": { at, utc, home: {id, name, path}, away: {id, name, path} } } from the day's matches
+    // { "<squad id>/<squad id>": { at, utc, compId, date, home: {id, name, path}, away: {id, name, path} } } from the day's matches
     formTeams: "fbref_form_teams",
     // { "<squad id>": { at, path, games: [...], next } } read from FBref team pages
     formState: "fbref_form_state",
@@ -907,7 +907,7 @@
     const day2 = oddsFor(date);
     const lg = day2 && day2[leagueKey];
     if (!lg) return null;
-    let top = null;
+    let top2 = null;
     for (const ev2 of lg.events || []) {
       const sameKickoff = !!utc && !!ev2.start && Math.abs(Date.parse(ev2.start) - utc) <= SAME_KICKOFF;
       for (const swapped2 of [false, true]) {
@@ -921,11 +921,11 @@
         const ok = lo >= MATCH_MIN || sameKickoff && hi >= NAME_CLEAR && (lo >= NAME_WEAK || weak);
         if (!ok) continue;
         const score = lo + hi / 100 - (swapped2 ? 0.01 : 0) + (sameKickoff ? 1e-3 : 0);
-        if (!top || score > top.score) top = { score, ev: ev2, swapped: swapped2 };
+        if (!top2 || score > top2.score) top2 = { score, ev: ev2, swapped: swapped2 };
       }
     }
-    if (!top) return null;
-    const { ev, swapped } = top;
+    if (!top2) return null;
+    const { ev, swapped } = top2;
     const h2h = ev.h2h && (swapped ? { home: ev.h2h.away, draw: ev.h2h.draw, away: ev.h2h.home } : ev.h2h);
     const lgInfo = leagueByKey(leagueKey);
     let dc = ev.dc || null;
@@ -1290,15 +1290,15 @@
   var fmt = (o) => o && o.avg ? o.avg.toFixed(2) : "–";
   function oddsTitle(o) {
     if (!o) return "";
-    const top = (label, x) => x && x.best ? `${label} ${x.best.price.toFixed(2)} (${x.best.book})` : null;
+    const top2 = (label, x) => x && x.best ? `${label} ${x.best.price.toFixed(2)} (${x.best.book})` : null;
     const lines = [o.source ? `${o.source} · ${o.league}` : `Average of ${o.books} bookmaker${o.books === 1 ? "" : "s"} · ${o.league}`];
     const b = (o.source ? [] : [
-      o.h2h && top("1", o.h2h.home),
-      o.h2h && top("X", o.h2h.draw),
-      o.h2h && top("2", o.h2h.away),
-      o.dc && top("1X", o.dc.homeDraw),
-      o.dc && top("12", o.dc.homeAway),
-      o.dc && top("X2", o.dc.drawAway)
+      o.h2h && top2("1", o.h2h.home),
+      o.h2h && top2("X", o.h2h.draw),
+      o.h2h && top2("2", o.h2h.away),
+      o.dc && top2("1X", o.dc.homeDraw),
+      o.dc && top2("12", o.dc.homeAway),
+      o.dc && top2("X2", o.dc.drawAway)
     ]).filter(Boolean);
     if (o.dc) lines.push("Double chance = splitting a stake across both results at these 1X2 prices");
     if (b.length) lines.push("Best: " + b.join(", "));
@@ -1491,11 +1491,11 @@
       const same = panel.dataset.view === state2.view;
       const oldBody = panel.querySelector(".fd-panel-body");
       const oldList = panel.querySelector(".fd-league-list");
-      const top = same && oldBody ? oldBody.scrollTop : 0;
+      const top2 = same && oldBody ? oldBody.scrollTop : 0;
       const listTop = same && oldList ? oldList.scrollTop : 0;
       panel.replaceChildren(header, body);
       panel.dataset.view = state2.view;
-      if (top) body.scrollTop = top;
+      if (top2) body.scrollTop = top2;
       const newList = body.querySelector(".fd-league-list");
       if (listTop && newList) newList.scrollTop = listTop;
     }
@@ -2322,7 +2322,7 @@
   }
   function findGame(fx, games = null) {
     const list = games || Object.values(savedDays()).flatMap((d) => d.games || []);
-    let top = null;
+    let top2 = null;
     for (const g of list) {
       let gap;
       if (fx.utc && g.t && g.tk) {
@@ -2337,9 +2337,9 @@
       const sameKickoff = fx.utc && g.tk && gap <= SAME_KICKOFF2;
       if (!(lo >= NAME_MIN || sameKickoff && hi >= NAME_CLEAR2 && lo >= NAME_WEAK2)) continue;
       const score = lo + hi / 100;
-      if (!top || score > top.score || score === top.score && gap < top.gap) top = { score, gap, g };
+      if (!top2 || score > top2.score || score === top2.score && gap < top2.gap) top2 = { score, gap, g };
     }
-    return top ? top.g : null;
+    return top2 ? top2.g : null;
   }
   function candidateGames(fx, games) {
     const scored = games.map((g) => ({ g, sc: sideScores(fx, g) }));
@@ -2384,7 +2384,7 @@
     for (const [key, rec] of Object.entries(all)) {
       if ((rec.fbrefPairs || []).includes(fbrefPair)) return { key, rec, linked: true };
     }
-    let top = null;
+    let top2 = null;
     const A = withAliases([teamA]), B = withAliases([teamB]);
     for (const [key, rec] of Object.entries(all)) {
       if (!rec.teams) continue;
@@ -2393,9 +2393,9 @@
         Math.min(bestSimilarity(A, x.name), bestSimilarity(B, y.name)),
         Math.min(bestSimilarity(A, y.name), bestSimilarity(B, x.name))
       );
-      if (score >= NAME_MIN && (!top || score > top.score)) top = { key, rec, linked: false, score };
+      if (score >= NAME_MIN && (!top2 || score > top2.score)) top2 = { key, rec, linked: false, score };
     }
-    return top;
+    return top2;
   }
   function wfSettings() {
     return { include: true, ...readMap(KEYS.wfSettings) };
@@ -2876,7 +2876,8 @@ This replaces what is saved now.`
     const vt = row.querySelector("[data-venue-epoch]");
     const epoch = vt ? Number(vt.getAttribute("data-venue-epoch")) : NaN;
     try {
-      saveLinks(key, { home, away, utc: epoch > 0 ? epoch * 1e3 : null });
+      const table2 = row.closest("table");
+      saveLinks(key, { home, away, utc: epoch > 0 ? epoch * 1e3 : null, compId: table2 ? compIdOf(table2) : null, date: getPageDate() });
     } catch (err) {
       console.warn("[FBref Tools] Could not save team links:", err);
     }
@@ -3392,6 +3393,9 @@ ${XG_ORIGIN}${g.path}`;
         homeSquad: squadIdOf(homeCell),
         awaySquad: squadIdOf(awayCell),
         comp: txt(row, "comp"),
+        compId: ((row.querySelector('[data-stat="comp"] a[href*="/en/comps/"]') || {}).getAttribute?.("href") || "").match(
+          /\/en\/comps\/(\d+)\//
+        )?.[1] || null,
         round: txt(row, "round"),
         day: txt(row, "dayofweek"),
         venue: txt(row, "venue")
@@ -4967,7 +4971,12 @@ ${XG_ORIGIN}${g.path}`;
   // src/features/xg/h2h-card.js
   var XG_CARD_CSS = `
 #fd-xg{flex:1 1 360px;min-width:300px;padding:2px 0 2px 14px;border-left:1px solid #ddd}
-#fd-xg .fd-xg-h{font-weight:bold;margin-bottom:4px}
+#fd-xg .fd-xg-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+#fd-xg .fd-xg-h{font-weight:bold}
+#fd-xg .fd-xg-odds{display:flex;align-items:flex-end;gap:6px}
+#fd-xg .fd-xg-odds .fd-xg-c b{background:#fff;border:1px solid #d5d5d5;min-width:34px}
+#fd-xg .fd-xg-odds > small{font-size:10px;color:#777;padding-bottom:5px}
+#fd-xg .fd-xg-nodds{font-size:11px;color:#888;max-width:220px;text-align:right}
 #fd-xg .fd-xg-lg{color:#666;font-size:12px;margin-bottom:6px}
 #fd-xg .fd-xg-grid{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #fd-xg .fd-xg-teams{display:grid;grid-template-columns:auto auto;column-gap:8px;row-gap:2px;font-size:13px}
@@ -4990,12 +4999,12 @@ ${XG_ORIGIN}${g.path}`;
 `;
   var pct2 = (n2) => n2 === null || n2 === void 0 ? "–" : `${n2}`;
   var kickoff = (utc) => utc ? new Date(utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
-  function cells2(labels, values, cls, top = -1) {
+  function cells2(labels, values, cls, top2 = -1) {
     return el(
       "span",
       { class: `fd-xg-cells ${cls}` },
       labels.map(
-        (l, i) => el("span", { class: `fd-xg-c${i === top ? " fd-top" : ""}` }, el("small", {}, l), el("b", {}, pct2(values[i])))
+        (l, i) => el("span", { class: `fd-xg-c${i === top2 ? " fd-top" : ""}` }, el("small", {}, l), el("b", {}, pct2(values[i])))
       )
     );
   }
@@ -5005,14 +5014,47 @@ ${XG_ORIGIN}${g.path}`;
     const score = g.score ? x.swapped ? [g.score[1], g.score[0]] : g.score : null;
     return { g, p: flip(g.p), score };
   }
+  function oddsRow(match) {
+    const st = Odds.settings();
+    if (!st.enabled) return "";
+    if (!st.apiKey && !st.oddspapiKey) return el("span", { class: "fd-xg-nodds" }, "Odds: add an API key in ⚙️ Odds.");
+    const lg = match.compId ? Odds.leagueForComp(match.compId) : null;
+    const o = lg && match.date ? oddsForInfo({
+      leagueKey: lg.key,
+      record: { date: match.date },
+      homeNames: match.homeNames,
+      awayNames: match.awayNames,
+      utc: match.utc
+    }) : null;
+    if (!o) {
+      const why = !lg ? "No odds source for this competition." : "No odds kept for this game: fetch them on the day’s matches page.";
+      return el("span", { class: "fd-xg-nodds" }, why);
+    }
+    const vals = OUTCOMES.map((c) => {
+      const v = c.get(o);
+      return v && v.avg ? v.avg.toFixed(2) : null;
+    });
+    const at = o.at ? ` · fetched ${new Date(o.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : "";
+    return el(
+      "span",
+      { class: "fd-xg-odds", title: `${o.source || `Average of ${o.books} bookmakers`} · ${o.league}${at}` },
+      cells2(
+        OUTCOMES.map((c) => c.label),
+        vals,
+        ""
+      ),
+      el("small", {}, o.source || "avg")
+    );
+  }
+  var top = (title, match) => el("div", { class: "fd-xg-top" }, el("div", { class: "fd-xg-h" }, title), match ? oddsRow(match) : "");
   function card(box2, match, x) {
     const { g, p, score } = view(x);
     const d = xgDiff(x);
-    const top = p.length === 3 ? p.indexOf(Math.max(...p)) : -1;
+    const fav = p.length === 3 ? p.indexOf(Math.max(...p)) : -1;
     const when = g.status || kickoff(g.t || match.utc);
     const pk = g.pick;
     box2.replaceChildren(
-      el("div", { class: "fd-xg-h" }, `xG ${match.home} vs ${match.away}`),
+      top(`xG ${match.home} vs ${match.away}`, match),
       el(
         "div",
         { class: "fd-xg-lg" },
@@ -5030,7 +5072,7 @@ ${XG_ORIGIN}${g.path}`;
           el("span", { class: "fd-xg-n", title: `xGaura: ${x.swapped ? g.h : g.a}` }, match.away),
           el("span", { class: "fd-xg-v" }, x.away.toFixed(2), score ? el("span", { class: "fd-xg-sc" }, `  ${score[1]}`) : "")
         ),
-        cells2(["1", "X", "2"], p, "fd-xg-1x2", top),
+        cells2(["1", "X", "2"], p, "fd-xg-1x2", fav),
         cells2(["O2.5", "BTTS"], [g.o25, g.btts], "fd-xg-goals"),
         pk && pk.label ? el(
           "span",
@@ -5058,7 +5100,10 @@ ${XG_ORIGIN}${g.path}`;
     if (xgSettings().show === "off") return null;
     const box2 = el("div", { id: "fd-xg" });
     wrap.append(box2);
-    const note = (text2) => box2.replaceChildren(el("div", { class: "fd-xg-h" }, "xG (xGaura)"), el("p", { class: "fd-xg-note" }, text2));
+    const note = (text2) => box2.replaceChildren(
+      top(match ? `xG ${match.home} vs ${match.away}` : "xG (xGaura)", match && match.utc ? match : null),
+      el("p", { class: "fd-xg-note" }, text2)
+    );
     if (!match || !match.utc) {
       note("No upcoming game found for this pair. Open the page from the day’s matches to see xGaura’s numbers.");
       return null;
@@ -5076,6 +5121,58 @@ ${XG_ORIGIN}${g.path}`;
         else note("This game is not on xGaura’s list.");
       },
       (err) => note(`Could not read xGaura’s list: ${err.message}`)
+    );
+  }
+
+  // src/features/form/h2h-avg.js
+  function h2hAverages(table2) {
+    const goals = /* @__PURE__ */ new Map();
+    let games = 0;
+    for (const m of readHistory(table2).matches) {
+      const [h, a] = String(m.score).replace(/[–—]/g, "-").split("-").map((x) => parseInt(x, 10));
+      if (isNaN(h) || isNaN(a)) continue;
+      games++;
+      goals.set(m.home, (goals.get(m.home) || 0) + h);
+      goals.set(m.away, (goals.get(m.away) || 0) + a);
+    }
+    const teams = [...goals].map(([name, g]) => ({ name, goals: g, avg: games ? g / games : 0 }));
+    return { games, teams };
+  }
+  function inGameOrder(teams, game) {
+    if (!game || teams.length !== 2) return teams;
+    const homeFirst = bestSimilarity([game.home, ...game.homeNames || []], teams[0].name) >= bestSimilarity([game.home, ...game.homeNames || []], teams[1].name);
+    return homeFirst ? teams : [teams[1], teams[0]];
+  }
+  function h2hBlock(table2, game) {
+    const { games, teams } = h2hAverages(table2);
+    const head = el(
+      "div",
+      { class: "fd-form-h fd-h2h-h" },
+      "Head-to-head average",
+      el("small", {}, games ? `FBref table · ${games} meeting${games === 1 ? "" : "s"}` : "FBref table")
+    );
+    if (!games)
+      return el(
+        "div",
+        { class: "fd-h2h-avg" },
+        head,
+        el("p", { class: "fd-form-note" }, "No past meetings in FBref’s head-to-head table.")
+      );
+    const both = teams.reduce((s, t) => s + t.goals, 0);
+    return el(
+      "div",
+      { class: "fd-h2h-avg" },
+      head,
+      inGameOrder(teams, game).map(
+        (t) => el(
+          "div",
+          { class: "fd-form-row fd-h2h-row" },
+          el("span", { class: "fd-form-team" }, t.name),
+          el("b", { class: "fd-h2h-v", title: `${t.goals} goals in ${games} meetings` }, t.avg.toFixed(2)),
+          el("span", { class: "fd-form-sum" }, `goals per game (${t.goals} in ${games})`)
+        )
+      ),
+      el("div", { class: "fd-form-note" }, `Both teams: ${(both / games).toFixed(2)} goals per game.`)
     );
   }
 
@@ -5097,17 +5194,27 @@ ${XG_ORIGIN}${g.path}`;
 #fd-form .fd-form-sum{color:#444;font-size:12px}
 #fd-form .fd-form-note{color:#666;font-size:12px;margin:2px 0}
 #fd-form .fd-form-err{color:#b3261e;font-size:12px}
+#fd-form .fd-h2h-avg{margin-top:10px}
+#fd-form .fd-h2h-v{min-width:42px;font-variant-numeric:tabular-nums}
 `;
   var VENUE = { H: "Home", A: "Away", N: "Neutral" };
   var nameOfPath = (path) => decodeURIComponent((String(path).match(/\/([^/]+)-Stats$/) || [])[1] || "").replace(/-/g, " ");
   function gameOfPage(links, table2) {
     if (links && links.utc) {
       const side = (t) => [t.name, nameOfPath(t.path)].filter(Boolean);
-      return { utc: links.utc, home: links.home.name, away: links.away.name, homeNames: side(links.home), awayNames: side(links.away) };
+      return {
+        utc: links.utc,
+        home: links.home.name,
+        away: links.away.name,
+        homeNames: side(links.home),
+        awayNames: side(links.away),
+        compId: links.compId || null,
+        date: links.date || null
+      };
     }
     const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     const up = nextGame(readUpcoming(table2), today);
-    return up && up.utc ? { utc: up.utc, home: up.home, away: up.away, homeNames: up.homeNames, awayNames: up.awayNames } : null;
+    return up && up.utc ? { utc: up.utc, home: up.home, away: up.away, homeNames: up.homeNames, awayNames: up.awayNames, compId: up.compId, date: up.date } : null;
   }
   var fmtDate = (d) => {
     const t = /* @__PURE__ */ new Date(d + "T12:00:00Z");
@@ -5160,8 +5267,16 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
     const wrap = el("div", { id: "fd-h2h-boxes" }, box2);
     anchor.parentNode.insertBefore(wrap, anchor);
     const links = linksFor(pairKeyOfPage());
+    const game = gameOfPage(links, table2);
+    const addAverages = () => {
+      try {
+        box2.append(h2hBlock(table2, game));
+      } catch (err) {
+        console.warn("[FBref Tools] Head-to-head average:", err);
+      }
+    };
     try {
-      const xg = showXgCard(wrap, gameOfPage(links, table2));
+      const xg = showXgCard(wrap, game);
       if (xg) xg.catch((err) => console.warn("[FBref Tools] xGaura card:", err));
     } catch (err) {
       console.warn("[FBref Tools] xGaura card:", err);
@@ -5174,6 +5289,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
           "Open this page from the day’s matches (its Head-to-Head link) to see each team’s recent form."
         )
       );
+      addAverages();
       return;
     }
     const sides = [
@@ -5188,6 +5304,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
         (err) => failed(row, team, side, err)
       );
     }
+    addAverages();
   }
 
   // src/pages/matchup.js
@@ -5446,7 +5563,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
   }
 
   // src/main.js
-  var VERSION = "2.17.0";
+  var VERSION = "2.18.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

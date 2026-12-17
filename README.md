@@ -72,6 +72,8 @@ A **Recent form** box above the head-to-head table shows each team's last 5 resu
 on the right, with home/away and W/D/L totals; hover a result for the date, competition, opponent and score.
 Beside it, **xG <home> vs <away>** shows xGaura's view of the game: xG, 1 · X · 2, over 2.5, both teams to score,
 the model pick with odds and EV, and xGdiff (from the same xGaura list as the xG columns; hidden when ⚙️ xG is Off).
+Its top right shows the game's odds (1 · X · 2 · 1X · 12 · X2) as already fetched for the day's matches page; under
+Recent form, **Head-to-head average** gives each team's goals per game over the meetings in FBref's table.
 
 Open the head-to-head page from the day's matches (the game's **Head-to-Head** link): that saves both teams' FBref
 links, and the head-to-head page reads the two team pages, at least 3 seconds apart. Each team's results are kept
@@ -206,7 +208,8 @@ src/
     odds/                 columns, odds line, Odds settings section
     dd/                   DD panel, theme, styles, digit-sum maths, worldfootball line (wf-history.js)
     xg/                   HxG · AxG · xGdiff columns and the ⚙️ xG section (daily pages); xGaura card (head-to-head)
-    form/                 Head-to-Head link capture (daily pages), Recent form box (head-to-head pages)
+    form/                 Head-to-Head link capture (daily pages), Recent form box and head-to-head average
+                          (head-to-head pages)
     astro/                Astro tab panel: next game, kick-off, UTC offset, location and its fix; the board;
                           Places settings section
     backup.js             Export / Import
@@ -222,10 +225,12 @@ test/
   oddspapi.test.js      OddsPapi: 5 leagues per request, bookmaker in tooltips, requests left, costs
   star-odds.test.js     ☆ buys a league's odds; "Enable <league>?" popup for exceptions
   matchup.test.js       DD panel, power dates, ⚡ round trip, page routing
-  xg-h2h.test.js        xGaura card on head-to-head pages: saved game or next fixture, not listed, xG Off
+  xg-h2h.test.js        xGaura card on head-to-head pages: saved game or next fixture, not listed, xG Off,
+                        kept odds (none bought), no key
   xg.test.js            HxG · AxG: xGaura days, pairing, today/tomorrow pages, a list for another date; the real
                         17 Dec FBref and xGaura pages (every listed game paired)
-  form.test.js          recent form: links saved from the day's matches, team pages read once and kept, refusals
+  form.test.js          recent form: links saved from the day's matches, team pages read once and kept, refusals;
+                        head-to-head average
   backup.test.js        Export / Import
   worldfootball.test.js day list, head-to-head capture, the full round trip, the merge
   geo.test.js           kick-off offsets, Wikidata/OpenStreetMap answers, the place look-up order

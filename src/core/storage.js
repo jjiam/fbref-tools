@@ -22,7 +22,7 @@ export const KEYS = {
     geoVenues: 'fbref_geo_venues', // { "<venue>|<squad id>": { level, lat, lon, label, source, note, at } }
     geoManual: 'fbref_geo_manual', // { "<venue>": { lat, lon, label, at } } your fixes
     geoSettings: 'fbref_geo_settings', // { osm }
-    formLinks: 'fbref_form_links', // { "<squad id>/<squad id>": { at, utc, home: {id, name, path}, away: {id, name, path} } } from the day's matches
+    formLinks: 'fbref_form_links', // { "<squad id>/<squad id>": { at, utc, compId, date, home: {id, name, path}, away: {id, name, path} } } from the day's matches
     formTeams: 'fbref_form_teams', // { "<squad id>": { at, path, games: [...], next } } read from FBref team pages
     formState: 'fbref_form_state', // { lastAt, pausedUntil } spacing and pause for FBref team pages
     xgSettings: 'fbref_xg_settings', // { show: 'full' (HxG, AxG, xGdiff) | 'basic' (HxG, AxG) | 'off' }

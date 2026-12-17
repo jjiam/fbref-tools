@@ -1,13 +1,22 @@
 // Head-to-head page: xGaura's view of the game, beside Recent form — xG, xGdiff, 1 · X · 2, over 2.5, both teams
-// to score and the model pick, as xGaura lists them. Read from xGaura's day list (the one the day's matches page
+// to score and the model pick, as xGaura lists them — and, at the top, the game's odds as already fetched for the
+// day's matches page (1xBet, Marathonbet where 1xBet has none; nothing is bought here). Read from xGaura's day list (the one the day's matches page
 // reads for its xG columns), so usually nothing new is asked. Hidden while ⚙️ xG is Off.
 import { el } from '../../core/dom.js';
 import { loadDay, xgFor, xgSettings, xgDiff, fmtDiff } from '../../services/xg.js';
 import { XG_ORIGIN, xgDateOf } from '../../sources/xgaura.js';
+import { Odds } from '../../services/odds.js';
+import { OUTCOMES } from '../odds/format.js';
+import { oddsForInfo } from '../odds/targets.js';
 
 export const XG_CARD_CSS = `
 #fd-xg{flex:1 1 360px;min-width:300px;padding:2px 0 2px 14px;border-left:1px solid #ddd}
-#fd-xg .fd-xg-h{font-weight:bold;margin-bottom:4px}
+#fd-xg .fd-xg-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+#fd-xg .fd-xg-h{font-weight:bold}
+#fd-xg .fd-xg-odds{display:flex;align-items:flex-end;gap:6px}
+#fd-xg .fd-xg-odds .fd-xg-c b{background:#fff;border:1px solid #d5d5d5;min-width:34px}
+#fd-xg .fd-xg-odds > small{font-size:10px;color:#777;padding-bottom:5px}
+#fd-xg .fd-xg-nodds{font-size:11px;color:#888;max-width:220px;text-align:right}
 #fd-xg .fd-xg-lg{color:#666;font-size:12px;margin-bottom:6px}
 #fd-xg .fd-xg-grid{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #fd-xg .fd-xg-teams{display:grid;grid-template-columns:auto auto;column-gap:8px;row-gap:2px;font-size:13px}
@@ -50,14 +59,53 @@ function view(x) {
     return { g, p: flip(g.p), score };
 }
 
+// The game's kept odds (same as the day's matches page shows), or a short note why there are none.
+function oddsRow(match) {
+    const st = Odds.settings();
+    if (!st.enabled) return '';
+    if (!st.apiKey && !st.oddspapiKey) return el('span', { class: 'fd-xg-nodds' }, 'Odds: add an API key in ⚙️ Odds.');
+    const lg = match.compId ? Odds.leagueForComp(match.compId) : null;
+    const o =
+        lg && match.date
+            ? oddsForInfo({
+                  leagueKey: lg.key,
+                  record: { date: match.date },
+                  homeNames: match.homeNames,
+                  awayNames: match.awayNames,
+                  utc: match.utc,
+              })
+            : null;
+    if (!o) {
+        const why = !lg ? 'No odds source for this competition.' : 'No odds kept for this game: fetch them on the day’s matches page.';
+        return el('span', { class: 'fd-xg-nodds' }, why);
+    }
+    const vals = OUTCOMES.map(c => {
+        const v = c.get(o);
+        return v && v.avg ? v.avg.toFixed(2) : null;
+    });
+    const at = o.at ? ` · fetched ${new Date(o.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}` : '';
+    return el(
+        'span',
+        { class: 'fd-xg-odds', title: `${o.source || `Average of ${o.books} bookmakers`} · ${o.league}${at}` },
+        cells(
+            OUTCOMES.map(c => c.label),
+            vals,
+            '',
+        ),
+        el('small', {}, o.source || 'avg'),
+    );
+}
+
+const top = (title, match) => el('div', { class: 'fd-xg-top' }, el('div', { class: 'fd-xg-h' }, title), match ? oddsRow(match) : '');
+
 function card(box, match, x) {
     const { g, p, score } = view(x);
     const d = xgDiff(x);
-    const top = p.length === 3 ? p.indexOf(Math.max(...p)) : -1;
+    const fav = p.length === 3 ? p.indexOf(Math.max(...p)) : -1;
     const when = g.status || kickoff(g.t || match.utc);
     const pk = g.pick;
     box.replaceChildren(
-        el('div', { class: 'fd-xg-h' }, `xG ${match.home} vs ${match.away}`),
+        top(`xG ${match.home} vs ${match.away}`, match),
         el(
             'div',
             { class: 'fd-xg-lg' },
@@ -75,7 +123,7 @@ function card(box, match, x) {
                 el('span', { class: 'fd-xg-n', title: `xGaura: ${x.swapped ? g.h : g.a}` }, match.away),
                 el('span', { class: 'fd-xg-v' }, x.away.toFixed(2), score ? el('span', { class: 'fd-xg-sc' }, `  ${score[1]}`) : ''),
             ),
-            cells(['1', 'X', '2'], p, 'fd-xg-1x2', top),
+            cells(['1', 'X', '2'], p, 'fd-xg-1x2', fav),
             cells(['O2.5', 'BTTS'], [g.o25, g.btts], 'fd-xg-goals'),
             pk && pk.label
                 ? el(
@@ -109,7 +157,11 @@ export function showXgCard(wrap, match) {
     if (xgSettings().show === 'off') return null;
     const box = el('div', { id: 'fd-xg' });
     wrap.append(box);
-    const note = text => box.replaceChildren(el('div', { class: 'fd-xg-h' }, 'xG (xGaura)'), el('p', { class: 'fd-xg-note' }, text));
+    const note = text =>
+        box.replaceChildren(
+            top(match ? `xG ${match.home} vs ${match.away}` : 'xG (xGaura)', match && match.utc ? match : null),
+            el('p', { class: 'fd-xg-note' }, text),
+        );
     if (!match || !match.utc) {
         note('No upcoming game found for this pair. Open the page from the day’s matches to see xGaura’s numbers.');
         return null;
