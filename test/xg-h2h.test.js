@@ -126,24 +126,39 @@ test('the card shows the odds already fetched on the day’s matches page (1xBet
     assert.equal(odds.values.length, 6);
     assert.equal(await page.evaluate(() => window.__reqs.filter(r => r.host === 'api.the-odds-api.com').length), 0, 'nothing bought here');
     assert.deepEqual(errors, []);
+
+    // A link saved before 2.18.0 (no competition or date), and the page opened directly: still found.
+    await page.evaluate(() => {
+        const links = JSON.parse(window.__gm.fbref_form_links);
+        for (const k of Object.keys(links)) {
+            delete links[k].compId;
+            delete links[k].date;
+        }
+        window.GM_setValue('fbref_form_links', links);
+    });
+    const old = await open(ctx, 'https://fbref.com' + MATCHUP, { mock: MOCK });
+    await readCard(old.page);
+    assert.deepEqual(await old.page.$$eval('#fd-xg .fd-xg-odds b', b => b.slice(0, 3).map(x => x.textContent)), ['2.00', '3.30', '3.50']);
+    await old.page.evaluate(() => window.GM_setValue('fbref_form_links', {}));
+    const direct = await open(ctx, 'https://fbref.com' + MATCHUP, { mock: MOCK });
+    await readCard(direct.page);
+    assert.deepEqual(await direct.page.$$eval('#fd-xg .fd-xg-odds b', b => b.slice(0, 3).map(x => x.textContent)), [
+        '2.00',
+        '3.30',
+        '3.50',
+    ]);
+    assert.deepEqual([...old.errors, ...direct.errors], []);
     await ctx.close();
 });
 
-test('no kept odds, or no key: a short note instead', async () => {
+test('no kept odds: a short note instead', async () => {
     const ctx = await fbrefContext(browser, ROUTES, NOW);
     const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP, { mock: MOCK });
     await readCard(page);
-    assert.equal(await page.locator('#fd-xg .fd-xg-nodds').innerText(), 'Odds: add an API key in ⚙️ Odds.');
-    const keyed = await open(ctx, 'https://fbref.com' + MATCHUP, {
-        mock: MOCK,
-        before: p => gmSet(p, 'fbref_odds_settings', { apiKey: 'k' }),
-    });
-    await readCard(keyed.page);
     assert.equal(
-        await keyed.page.locator('#fd-xg .fd-xg-nodds').innerText(),
+        await page.locator('#fd-xg .fd-xg-nodds').innerText(),
         'No odds kept for this game: fetch them on the day’s matches page.',
     );
-    assert.deepEqual(keyed.errors, []);
     assert.deepEqual(errors, []);
     await ctx.close();
 });

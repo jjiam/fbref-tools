@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.18.1 — 2026-12-17
+
+- The xGaura card's odds are now taken straight from the odds kept by the day's matches page: every kept league
+  is searched for the game kicking off within 5 minutes with matching team names (the table's own rules). It no
+  longer needs the competition and date saved with the Head-to-Head link, so links saved before 2.18.0 and pages
+  opened another way show the odds too, and no API key is needed to show what is kept. Nothing is bought.
+
 ## 2.18.0 — 2026-12-17
 
 Two additions to the head-to-head box, from your markup.

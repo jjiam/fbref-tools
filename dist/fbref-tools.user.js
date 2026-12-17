@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.18.0
+// @version      2.18.1
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -903,16 +903,13 @@
     write(KEYS.oddsLeagues, kept);
     return { fetched: Object.keys(results).length, skipped: keys.length - all.length, errors };
   }
-  function matchFixture(date, leagueKey, homeNames, awayNames, utc = null) {
-    const day2 = oddsFor(date);
-    const lg = day2 && day2[leagueKey];
-    if (!lg) return null;
+  function bestEvent(events, homeNames, awayNames, utc) {
     let top2 = null;
-    for (const ev2 of lg.events || []) {
-      const sameKickoff = !!utc && !!ev2.start && Math.abs(Date.parse(ev2.start) - utc) <= SAME_KICKOFF;
-      for (const swapped2 of [false, true]) {
-        const h = swapped2 ? ev2.away : ev2.home;
-        const a = swapped2 ? ev2.home : ev2.away;
+    for (const ev of events || []) {
+      const sameKickoff = !!utc && !!ev.start && Math.abs(Date.parse(ev.start) - utc) <= SAME_KICKOFF;
+      for (const swapped of [false, true]) {
+        const h = swapped ? ev.away : ev.home;
+        const a = swapped ? ev.home : ev.away;
         const sh = bestSimilarity(homeNames, h);
         const sa = bestSimilarity(awayNames, a);
         const lo = Math.min(sh, sa);
@@ -920,12 +917,13 @@
         const weak = sh <= sa ? sharesWord(homeNames, h) : sharesWord(awayNames, a);
         const ok = lo >= MATCH_MIN || sameKickoff && hi >= NAME_CLEAR && (lo >= NAME_WEAK || weak);
         if (!ok) continue;
-        const score = lo + hi / 100 - (swapped2 ? 0.01 : 0) + (sameKickoff ? 1e-3 : 0);
-        if (!top2 || score > top2.score) top2 = { score, ev: ev2, swapped: swapped2 };
+        const score = lo + hi / 100 - (swapped ? 0.01 : 0) + (sameKickoff ? 1e-3 : 0);
+        if (!top2 || score > top2.score) top2 = { score, ev, swapped };
       }
     }
-    if (!top2) return null;
-    const { ev, swapped } = top2;
+    return top2;
+  }
+  function oddsOf(ev, swapped, leagueKey, at) {
     const h2h = ev.h2h && (swapped ? { home: ev.h2h.away, draw: ev.h2h.draw, away: ev.h2h.home } : ev.h2h);
     const lgInfo = leagueByKey(leagueKey);
     let dc = ev.dc || null;
@@ -934,10 +932,28 @@
       dc = { homeDraw: v(ev.h2h.home, ev.h2h.draw), homeAway: v(ev.h2h.home, ev.h2h.away), drawAway: v(ev.h2h.draw, ev.h2h.away) };
     }
     if (dc && swapped) dc = { homeDraw: dc.drawAway, homeAway: dc.homeAway, drawAway: dc.homeDraw };
-    return { league: lgInfo ? lgInfo.name : leagueKey, books: ev.books, source: ev.source || null, h2h, dc, at: lg.at };
+    return { league: lgInfo ? lgInfo.name : leagueKey, leagueKey, books: ev.books, source: ev.source || null, h2h, dc, at };
+  }
+  function matchFixture(date, leagueKey, homeNames, awayNames, utc = null) {
+    const day2 = oddsFor(date);
+    const lg = day2 && day2[leagueKey];
+    if (!lg) return null;
+    const top2 = bestEvent(lg.events, homeNames, awayNames, utc);
+    return top2 ? oddsOf(top2.ev, top2.swapped, leagueKey, lg.at) : null;
+  }
+  function findKept(homeNames, awayNames, utc) {
+    if (!utc) return null;
+    let best = null;
+    for (const [key, lg] of Object.entries(store())) {
+      const near2 = lg.events.filter((e) => e.start && Math.abs(Date.parse(e.start) - utc) <= SAME_KICKOFF);
+      const top2 = near2.length ? bestEvent(near2, homeNames, awayNames, utc) : null;
+      if (top2 && (!best || top2.score > best.top.score)) best = { top: top2, key, at: lg.at };
+    }
+    return best ? oddsOf(best.top.ev, best.top.swapped, best.key, best.at) : null;
   }
   var Odds = {
     settings,
+    findKept,
     saveSettings,
     leagues,
     leagueForComp: leagueForComp2,
@@ -5015,21 +5031,14 @@ ${XG_ORIGIN}${g.path}`;
     return { g, p: flip(g.p), score };
   }
   function oddsRow(match) {
-    const st = Odds.settings();
-    if (!st.enabled) return "";
-    if (!st.apiKey && !st.oddspapiKey) return el("span", { class: "fd-xg-nodds" }, "Odds: add an API key in ⚙️ Odds.");
-    const lg = match.compId ? Odds.leagueForComp(match.compId) : null;
-    const o = lg && match.date ? oddsForInfo({
-      leagueKey: lg.key,
-      record: { date: match.date },
-      homeNames: match.homeNames,
-      awayNames: match.awayNames,
-      utc: match.utc
-    }) : null;
-    if (!o) {
-      const why = !lg ? "No odds source for this competition." : "No odds kept for this game: fetch them on the day’s matches page.";
-      return el("span", { class: "fd-xg-nodds" }, why);
+    if (!Odds.settings().enabled) return "";
+    let o = null;
+    try {
+      o = Odds.findKept(match.homeNames, match.awayNames, match.utc);
+    } catch (err) {
+      console.warn("[FBref Tools] Kept odds:", err);
     }
+    if (!o) return el("span", { class: "fd-xg-nodds" }, "No odds kept for this game: fetch them on the day’s matches page.");
     const vals = OUTCOMES.map((c) => {
       const v = c.get(o);
       return v && v.avg ? v.avg.toFixed(2) : null;
@@ -5563,7 +5572,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
   }
 
   // src/main.js
-  var VERSION = "2.18.0";
+  var VERSION = "2.18.1";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

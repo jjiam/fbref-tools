@@ -392,13 +392,11 @@ async function fetchOdds(date, keys, { force = false, onProgress = undefined } =
 }
 
 // Odds for one FBref fixture, from FBref's home/away point of view. utc: FBref's kick-off (ms), if known.
-function matchFixture(date, leagueKey, homeNames, awayNames, utc = null) {
-    const day = oddsFor(date);
-    const lg = day && day[leagueKey];
-    if (!lg) return null;
-    // Only that day's games: the same teams may meet again weeks later (two-legged ties).
+// The best-matching game among events: { score, ev, swapped } or null. Both teams match (≥ 0.6), or at the same
+// kick-off (±5 min) one team matches clearly (≥ 0.9) and the other loosely (≥ 0.4) or shares a word.
+function bestEvent(events, homeNames, awayNames, utc) {
     let top = null;
-    for (const ev of lg.events || []) {
+    for (const ev of events || []) {
         const sameKickoff = !!utc && !!ev.start && Math.abs(Date.parse(ev.start) - utc) <= SAME_KICKOFF;
         for (const swapped of [false, true]) {
             const h = swapped ? ev.away : ev.home;
@@ -414,8 +412,11 @@ function matchFixture(date, leagueKey, homeNames, awayNames, utc = null) {
             if (!top || score > top.score) top = { score, ev, swapped };
         }
     }
-    if (!top) return null;
-    const { ev, swapped } = top;
+    return top;
+}
+
+// A kept game as shown: 1X2 and double chance turned to FBref's home/away order.
+function oddsOf(ev, swapped, leagueKey, at) {
     const h2h = ev.h2h && (swapped ? { home: ev.h2h.away, draw: ev.h2h.draw, away: ev.h2h.home } : ev.h2h);
     const lgInfo = leagueByKey(leagueKey);
     // Odds saved before double chance existed: work it out from the average 1X2 prices.
@@ -425,11 +426,34 @@ function matchFixture(date, leagueKey, homeNames, awayNames, utc = null) {
         dc = { homeDraw: v(ev.h2h.home, ev.h2h.draw), homeAway: v(ev.h2h.home, ev.h2h.away), drawAway: v(ev.h2h.draw, ev.h2h.away) };
     }
     if (dc && swapped) dc = { homeDraw: dc.drawAway, homeAway: dc.homeAway, drawAway: dc.homeDraw };
-    return { league: lgInfo ? lgInfo.name : leagueKey, books: ev.books, source: ev.source || null, h2h, dc, at: lg.at };
+    return { league: lgInfo ? lgInfo.name : leagueKey, leagueKey, books: ev.books, source: ev.source || null, h2h, dc, at };
+}
+
+function matchFixture(date, leagueKey, homeNames, awayNames, utc = null) {
+    const day = oddsFor(date);
+    const lg = day && day[leagueKey];
+    if (!lg) return null;
+    // Only that day's games: the same teams may meet again weeks later (two-legged ties).
+    const top = bestEvent(lg.events, homeNames, awayNames, utc);
+    return top ? oddsOf(top.ev, top.swapped, leagueKey, lg.at) : null;
+}
+
+// Kept odds for a game wherever they are: every kept league, games kicking off within 5 minutes of utc.
+// For pages without a league or date at hand (the head-to-head page). Nothing is bought.
+function findKept(homeNames, awayNames, utc) {
+    if (!utc) return null;
+    let best = null;
+    for (const [key, lg] of Object.entries(store())) {
+        const near = lg.events.filter(e => e.start && Math.abs(Date.parse(e.start) - utc) <= SAME_KICKOFF);
+        const top = near.length ? bestEvent(near, homeNames, awayNames, utc) : null;
+        if (top && (!best || top.score > best.top.score)) best = { top, key, at: lg.at };
+    }
+    return best ? oddsOf(best.top.ev, best.top.swapped, best.key, best.at) : null;
 }
 
 export const Odds = {
     settings,
+    findKept,
     saveSettings,
     leagues,
     leagueForComp,

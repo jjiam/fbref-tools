@@ -7,7 +7,6 @@ import { loadDay, xgFor, xgSettings, xgDiff, fmtDiff } from '../../services/xg.j
 import { XG_ORIGIN, xgDateOf } from '../../sources/xgaura.js';
 import { Odds } from '../../services/odds.js';
 import { OUTCOMES } from '../odds/format.js';
-import { oddsForInfo } from '../odds/targets.js';
 
 export const XG_CARD_CSS = `
 #fd-xg{flex:1 1 360px;min-width:300px;padding:2px 0 2px 14px;border-left:1px solid #ddd}
@@ -59,26 +58,17 @@ function view(x) {
     return { g, p: flip(g.p), score };
 }
 
-// The game's kept odds (same as the day's matches page shows), or a short note why there are none.
+// The game's odds as kept from the day's matches page (same prices as its odds columns), found by kick-off and
+// team names in every kept league. Nothing is bought; no key is needed to show what is kept.
 function oddsRow(match) {
-    const st = Odds.settings();
-    if (!st.enabled) return '';
-    if (!st.apiKey && !st.oddspapiKey) return el('span', { class: 'fd-xg-nodds' }, 'Odds: add an API key in ⚙️ Odds.');
-    const lg = match.compId ? Odds.leagueForComp(match.compId) : null;
-    const o =
-        lg && match.date
-            ? oddsForInfo({
-                  leagueKey: lg.key,
-                  record: { date: match.date },
-                  homeNames: match.homeNames,
-                  awayNames: match.awayNames,
-                  utc: match.utc,
-              })
-            : null;
-    if (!o) {
-        const why = !lg ? 'No odds source for this competition.' : 'No odds kept for this game: fetch them on the day’s matches page.';
-        return el('span', { class: 'fd-xg-nodds' }, why);
+    if (!Odds.settings().enabled) return '';
+    let o = null;
+    try {
+        o = Odds.findKept(match.homeNames, match.awayNames, match.utc);
+    } catch (err) {
+        console.warn('[FBref Tools] Kept odds:', err);
     }
+    if (!o) return el('span', { class: 'fd-xg-nodds' }, 'No odds kept for this game: fetch them on the day’s matches page.');
     const vals = OUTCOMES.map(c => {
         const v = c.get(o);
         return v && v.avg ? v.avg.toFixed(2) : null;
