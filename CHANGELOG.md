@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.16.0 — 2026-12-17
+
+xGdiff, and a setting for the xG columns.
+
+- **xGdiff** column after HxG · AxG: xGdiff = HxG − AxG, always signed. **Positive = home team better, negative
+  = away team better** (Inter d'Escaldes v AGF: 1.08 − 1.60 = −0.52, advantage AGF). Green for a home advantage,
+  red for an away one; the tooltip shows the sum and names the team.
+- ⚙️ **xG (xGaura) → Columns:** HxG · AxG · xGdiff (default), HxG · AxG, or Off. Off removes the columns and
+  asks nothing from xGaura; switching back on reads the lists then. The choice is in Backup.
+
 ## 2.15.1 — 2026-12-17
 
 xG pairing, checked on your saved 17 Dec pages: 29 of 33 games had xG; now 32 (FC Andorra v Tenerife is not on

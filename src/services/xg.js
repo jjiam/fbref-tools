@@ -8,6 +8,21 @@ import { findGame, withAliases } from './wf-store.js';
 import { bestSimilarity } from './team-match.js';
 
 const KEEP_DAYS = 7;
+
+// Which xG columns the day's matches page shows: 'full' = HxG, AxG, xGdiff; 'basic' = HxG, AxG; 'off' = none
+// (and nothing is asked from xGaura).
+export const XG_SHOW = ['full', 'basic', 'off'];
+export function xgSettings() {
+    const s = readMap(KEYS.xgSettings);
+    return { show: XG_SHOW.includes(s.show) ? s.show : 'full' };
+}
+export function saveXgSettings(patch) {
+    write(KEYS.xgSettings, { ...xgSettings(), ...patch });
+}
+
+// xGdiff = HxG − AxG: positive = home team better, negative = away team better.
+export const xgDiff = x => Math.round((x.home - x.away) * 100) / 100;
+export const fmtDiff = d => (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d).toFixed(2);
 const FRESH_OPEN = 30 * 60e3; // today or later: read the list again after 30 minutes
 const FRESH_DONE = 24 * 3600e3; // a day that is over: once a day is plenty
 const GAP = 1500; // between requests to xGaura

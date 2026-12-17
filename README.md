@@ -60,7 +60,8 @@ in ⚙️ Odds and on the DD / Astro panels of a women's head-to-head. ⚙️ Od
 ## xG (day's matches page)
 
 **HxG · AxG** columns after the odds show each team's expected goals from [xGaura](https://www.xgaura.com)'s
-model. The page reads xGaura's list for its date when it opens (one request per xGaura day; xGaura's days run on
+model, and **xGdiff** = HxG − AxG (positive = home team better, negative = away team better). ⚙️ **xG → Columns**
+chooses all three, HxG · AxG only, or Off (nothing is asked from xGaura then). The page reads xGaura's list for its date when it opens (one request per xGaura day; xGaura's days run on
 UTC+1, so late kick-offs come from the next day's list) and pairs games by kick-off and team names (at the same kick-off, one clearly matching team is enough when it
 points to a single game). Lists are kept
 for 30 minutes, or a day once the day is over. Hover a value for xGaura's game.
@@ -199,10 +200,10 @@ src/
     picks.js              selected odds
     watchlist-store.js    saved matches
   features/             what you see
-    watchlist/            📋 button, panel, styles, ⚙️ settings view (Odds, Places, Backup sections)
+    watchlist/            📋 button, panel, styles, ⚙️ settings view (Odds, xG, Places, Backup sections)
     odds/                 columns, odds line, Odds settings section
     dd/                   DD panel, theme, styles, digit-sum maths, worldfootball line (wf-history.js)
-    xg/                   HxG · AxG columns (daily pages)
+    xg/                   HxG · AxG · xGdiff columns and the ⚙️ xG section (daily pages)
     form/                 Head-to-Head link capture (daily pages), Recent form box (head-to-head pages)
     astro/                Astro tab panel: next game, kick-off, UTC offset, location and its fix; the board;
                           Places settings section
@@ -271,6 +272,7 @@ Locally, `CHROME_PATH` can point at an installed Chrome; otherwise Playwright's 
 | `fbref_form_links` | both teams' links saved from a Head-to-Head link (7 days) |
 | `fbref_form_teams` | each team's last results from its FBref page, kept until it plays again |
 | `fbref_form_state` | time of the last team-page request; pause after a refusal |
+| `fbref_xg_settings` | which xG columns are shown (all three, HxG · AxG, or off) |
 | `fbref_xg_days` | xGaura predictions lists per day (7 days) |
 | `fbref_tools_meta` | storage schema version |
 

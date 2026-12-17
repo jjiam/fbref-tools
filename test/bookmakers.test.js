@@ -107,7 +107,7 @@ test('one bookmaker for both: "1xBet (default)" shown; choosing Marathonbet make
     await page.click('#fd-watchlist-trigger');
     await page.click('[title="Settings (odds, leagues, backup)"]');
     const select = page.locator('#fd-saved-list-panel select.fd-book');
-    assert.equal(await page.locator('#fd-saved-list-panel select').count(), 1, 'one bookmaker dropdown');
+    assert.equal(await page.locator('#fd-saved-list-panel select:not(.fd-xg-show)').count(), 1, 'one bookmaker dropdown');
     assert.deepEqual(await select.locator('option').allTextContents(), ['1xBet (default)', 'Marathonbet']);
     assert.equal(await page.locator('#fd-saved-list-panel h4', { hasText: /The Odds API|OddsPapi/ }).count(), 0, 'no provider headings');
 

@@ -57,7 +57,7 @@ export function runDaily({ version }) {
     }
 
     const oddsColumns = createOddsColumns({ infoOf: infoOfRow, onPick: (info, label) => pick(info.id, label) });
-    // HxG · AxG from xGaura, always after the odds columns.
+    // HxG · AxG · xGdiff from xGaura (⚙️ xG), always after the odds columns.
     const xgColumns = createXgColumns({ infoOf: infoOfRow, pageDate });
     const columns = {
         render() {
@@ -76,6 +76,7 @@ export function runDaily({ version }) {
                 version,
                 rerender: () => panel.render(),
                 applyOdds,
+                applyXg: () => xgColumns.apply(),
                 back: () => panel.showList(),
                 onImported: () => {
                     applyOdds();

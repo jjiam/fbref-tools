@@ -91,6 +91,8 @@ export const WATCHLIST_CSS = `
     th.fd-xg-col::after { content: attr(data-label); }
     td.fd-xg-col { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; color: #4a3fb5; }
     td.fd-xg-col::after { content: attr(data-v); }
+    td.fd-xg-col[data-sign="home"] { color: #1e6b3a; font-weight: 600; }
+    td.fd-xg-col[data-sign="away"] { color: #a8431a; font-weight: 600; }
     td.fd-odds-col.fd-pickable:hover { box-shadow: inset 0 0 0 1px #1d6b40; }
     td.fd-odds-col.fd-picked { background: #1d6b40 !important; color: #fff !important; font-weight: bold; }
     td.fd-odds-col::after { content: attr(data-v); }
