@@ -15,6 +15,7 @@ import { settingsView } from '../features/watchlist/settings-view.js';
 import { oddsTargets, oddsForInfo, isPastDate } from '../features/odds/targets.js';
 import { renderHeadingRefresh, ago } from '../features/odds/heading.js';
 import { askEnableLeague } from '../features/odds/enable-dialog.js';
+import { captureFormLinks } from '../features/form/capture.js';
 
 const LOG = '[FBref Watchlist]';
 
@@ -27,6 +28,9 @@ export function runDaily({ version }) {
     const style = document.createElement('style');
     style.textContent = WATCHLIST_CSS;
     document.head.appendChild(style);
+
+    // Head-to-Head links save both teams' links for the recent-form box (R17).
+    captureFormLinks();
 
     // Each star button → what we read from its row.
     const btnInfo = new WeakMap();

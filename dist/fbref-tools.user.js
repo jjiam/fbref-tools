@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.13.2
+// @version      2.14.0
 // @description  FBref daily pages: match watchlist with odds and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -67,8 +67,14 @@
     // { "<venue>|<squad id>": { level, lat, lon, label, source, note, at } }
     geoManual: "fbref_geo_manual",
     // { "<venue>": { lat, lon, label, at } } your fixes
-    geoSettings: "fbref_geo_settings"
+    geoSettings: "fbref_geo_settings",
     // { osm }
+    formLinks: "fbref_form_links",
+    // { "<squad id>/<squad id>": { at, utc, home: {id, name, path}, away: {id, name, path} } } from the day's matches
+    formTeams: "fbref_form_teams",
+    // { "<squad id>": { at, path, games: [...], next } } read from FBref team pages
+    formState: "fbref_form_state"
+    // { pausedUntil } after FBref refused a request
   };
   var BACKUP_KEYS = ["watchlist", "power", "oddsSettings", "picks", "wfHistory", "wfSettings", "teamAliases", "geoManual", "geoSettings"];
   function readObj(key, fallback) {
@@ -1315,7 +1321,7 @@
     return out;
   }
   function createWatchlistPanel(deps) {
-    const { state, update, onPick } = deps;
+    const { state: state2, update, onPick } = deps;
     const badge = el("span", { class: "fd-badge", hidden: true });
     const panel = el("div", { id: "fd-saved-list-panel" });
     const isOpen = () => panel.classList.contains("open");
@@ -1387,7 +1393,7 @@
     function render(list = loadWatchlist()) {
       const today = todayISO();
       const hasPast = list.some((m) => m.date && m.date < today);
-      const settingsOpen = state.view === "settings";
+      const settingsOpen = state2.view === "settings";
       const header = el(
         "div",
         { class: "fd-panel-header" },
@@ -1402,7 +1408,7 @@
               title: settingsOpen ? "Back to watchlist" : "Settings (odds, leagues, backup)",
               on: {
                 click: () => {
-                  state.view = settingsOpen ? "list" : "settings";
+                  state2.view = settingsOpen ? "list" : "settings";
                   render();
                 }
               }
@@ -1458,13 +1464,13 @@
         deps.strip(),
         list.length ? sortMatches(list).map((m) => renderItem(m, today, pk)) : el("div", { class: "fd-empty" }, "No matches saved.", el("br"), "Click the ☆ on any row to add one.")
       );
-      const same = panel.dataset.view === state.view;
+      const same = panel.dataset.view === state2.view;
       const oldBody = panel.querySelector(".fd-panel-body");
       const oldList = panel.querySelector(".fd-league-list");
       const top = same && oldBody ? oldBody.scrollTop : 0;
       const listTop = same && oldList ? oldList.scrollTop : 0;
       panel.replaceChildren(header, body);
-      panel.dataset.view = state.view;
+      panel.dataset.view = state2.view;
       if (top) body.scrollTop = top;
       const newList = body.querySelector(".fd-league-list");
       if (listTop && newList) newList.scrollTop = listTop;
@@ -1481,7 +1487,7 @@
       setCount,
       isOpen,
       showList: () => {
-        state.view = "list";
+        state2.view = "list";
         render();
       }
     };
@@ -1574,7 +1580,7 @@
   }
 
   // src/features/odds/strip.js
-  function oddsStrip({ pageDate, state, runFetch }) {
+  function oddsStrip({ pageDate, state: state2, runFetch }) {
     const s = Odds.settings();
     if (!s.enabled) return null;
     if (!s.apiKey && !s.oddspapiKey) {
@@ -1584,7 +1590,7 @@
         el("span", { class: "fd-strip-text" }, "⚽ Odds: add your The Odds API key (and/or OddsPapi key) in ⚙️ settings.")
       );
     }
-    const busy = state.busy;
+    const busy = state2.busy;
     const all = pageLeagues();
     const covered = all.filter((p) => p.league && p.games);
     const targets = oddsTargets(pageDate);
@@ -1635,10 +1641,10 @@
         },
         "Refresh all"
       ),
-      state.lastErrors.length ? el(
+      state2.lastErrors.length ? el(
         "div",
-        { class: "fd-err", title: state.lastErrors.join("\n") },
-        `⚠️ ${state.lastErrors.length} error(s) — hover for details`
+        { class: "fd-err", title: state2.lastErrors.join("\n") },
+        `⚠️ ${state2.lastErrors.length} error(s) — hover for details`
       ) : null
     );
   }
@@ -2391,6 +2397,159 @@ This replaces what is saved now.`
     });
   }
 
+  // src/fbref/team-page.js
+  var KEEP = 10;
+  function readTeamGames(doc) {
+    const table2 = doc.querySelector("table#matchlogs_for");
+    if (!table2) return null;
+    const games = [];
+    let next = null;
+    table2.querySelectorAll("tbody tr").forEach((row) => {
+      const txt = (stat) => cellText(row.querySelector(`[data-stat="${stat}"]`));
+      const date = (txt("date").match(/\d{4}-\d{2}-\d{2}/) || [])[0];
+      if (!date) return;
+      const vt = row.querySelector("[data-venue-epoch]");
+      const epoch = vt ? Number(vt.getAttribute("data-venue-epoch")) : NaN;
+      const utc = epoch > 0 ? epoch * 1e3 : null;
+      const result = txt("result").charAt(0);
+      if (!result || !"WDL".includes(result)) {
+        if (next === null) next = utc || Date.parse(date + "T12:00:00Z");
+        return;
+      }
+      const oppCell = row.querySelector('[data-stat="opponent"]');
+      const oppLink = oppCell && oppCell.querySelector("a");
+      games.push({
+        date,
+        utc,
+        comp: txt("comp"),
+        venue: { Home: "H", Away: "A", Neutral: "N" }[txt("venue")] || "",
+        result,
+        gf: txt("goals_for"),
+        ga: txt("goals_against"),
+        opp: cellText(oppLink || oppCell)
+      });
+    });
+    return { games: games.slice(-KEEP), next };
+  }
+
+  // src/services/form.js
+  var FORM_GAMES = 5;
+  var LINKS_TTL = 7 * 24 * 36e5;
+  var AFTER_KICKOFF = 3 * 36e5;
+  var RECHECK = 6 * 36e5;
+  var GAP2 = 3e3;
+  var PAUSE = 36e5;
+  var KEEP_TEAMS = 200;
+  function saveLinks(key, rec) {
+    if (!key || !rec.home || !rec.away) return;
+    const all = readMap(KEYS.formLinks);
+    const now = Date.now();
+    for (const [k, r] of Object.entries(all)) if (!r || now - (r.at || 0) > LINKS_TTL) delete all[k];
+    all[key] = { ...rec, at: now };
+    write(KEYS.formLinks, all);
+  }
+  function linksFor(key) {
+    const r = key ? readMap(KEYS.formLinks)[key] : null;
+    return r && r.home && r.away && Date.now() - (r.at || 0) <= LINKS_TTL ? r : null;
+  }
+  function isFresh(rec, now = Date.now()) {
+    if (!rec || !rec.at) return false;
+    const done = rec.next ? rec.next + AFTER_KICKOFF : 0;
+    if (done > rec.at) return now < done;
+    return now - rec.at < RECHECK;
+  }
+  var keptTeam = (id) => readMap(KEYS.formTeams)[id] || null;
+  function keepTeam(id, rec) {
+    const all = readMap(KEYS.formTeams);
+    all[id] = rec;
+    Object.entries(all).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(KEEP_TEAMS).forEach(([k]) => delete all[k]);
+    write(KEYS.formTeams, all);
+  }
+  var FormError = class extends Error {
+    /** @param {'paused'|'refused'|'failed'} kind */
+    constructor(kind, message) {
+      super(message);
+      this.kind = kind;
+    }
+  };
+  var state = () => readMap(KEYS.formState);
+  var pausedUntil = () => Math.max(0, Number(state().pausedUntil) || 0);
+  var sleep3 = (ms) => new Promise((r) => setTimeout(r, ms));
+  var chain = Promise.resolve();
+  function queued(fn) {
+    const run = chain.then(async () => {
+      const wait = (Number(state().lastAt) || 0) + GAP2 - Date.now();
+      if (wait > 0) await sleep3(Math.min(wait, GAP2));
+      if (pausedUntil() > Date.now()) throw new FormError("paused", "FBref asked us to slow down; trying again later.");
+      write(KEYS.formState, { ...state(), lastAt: Date.now() });
+      return fn();
+    });
+    chain = run.catch(() => {
+    });
+    return run;
+  }
+  var looksLikeChallenge = (html) => !html.includes("matchlogs_for") && /challenge-platform|cf-chl|Just a moment|rate limit/i.test(html);
+  async function readTeamPage(path) {
+    let res;
+    try {
+      res = await fetch(path, { credentials: "same-origin" });
+    } catch (err) {
+      throw new FormError("failed", "Could not reach FBref.");
+    }
+    const html = await res.text();
+    if (res.status === 403 || res.status === 429 || res.status === 503 || looksLikeChallenge(html)) {
+      write(KEYS.formState, { ...state(), pausedUntil: Date.now() + PAUSE });
+      throw new FormError("refused", "FBref refused the request (too many requests or a browser check). Paused for an hour.");
+    }
+    if (!res.ok) throw new FormError("failed", `FBref answered ${res.status}.`);
+    const read = readTeamGames(new DOMParser().parseFromString(html, "text/html"));
+    if (!read) throw new FormError("failed", "No Scores & Fixtures table on the team page.");
+    return read;
+  }
+  async function formOf(team) {
+    const kept = keptTeam(team.id);
+    if (isFresh(kept)) return { rec: kept, kept: true };
+    try {
+      const read = await queued(() => readTeamPage(team.path));
+      const rec = { at: Date.now(), path: team.path, ...read };
+      keepTeam(team.id, rec);
+      return { rec, kept: false };
+    } catch (err) {
+      if (kept && kept.games) return { rec: kept, kept: true, stale: err };
+      throw err;
+    }
+  }
+  var pairKeyOfPage = () => Power.keyFromHref(location.pathname);
+
+  // src/features/form/capture.js
+  var H2H = 'a[href*="/en/stathead/matchup/teams/"]';
+  function teamOf(cell) {
+    const link = cell && cell.querySelector('a[href*="/en/squads/"]');
+    const id = squadIdOf(cell);
+    if (!link || !id) return null;
+    return { id, name: cellText(link), path: new URL(link.getAttribute("href"), location.origin).pathname };
+  }
+  function onActivate(e) {
+    const a = e.target instanceof Element ? e.target.closest(H2H) : null;
+    const row = a && a.closest("tr");
+    if (!row) return;
+    const home = teamOf(row.querySelector('[data-stat="home_team"]'));
+    const away = teamOf(row.querySelector('[data-stat="away_team"]'));
+    const key = Power.keyFromHref(a.getAttribute("href"));
+    if (!home || !away || !key) return;
+    const vt = row.querySelector("[data-venue-epoch]");
+    const epoch = vt ? Number(vt.getAttribute("data-venue-epoch")) : NaN;
+    try {
+      saveLinks(key, { home, away, utc: epoch > 0 ? epoch * 1e3 : null });
+    } catch (err) {
+      console.warn("[FBref Tools] Could not save team links:", err);
+    }
+  }
+  function captureFormLinks() {
+    document.addEventListener("mousedown", onActivate, true);
+    document.addEventListener("click", onActivate, true);
+  }
+
   // src/pages/daily.js
   var LOG2 = "[FBref Watchlist]";
   var DAILY_PAGES = /^\/en\/matches\/?(\d{4}-\d{2}-\d{2}\/?)?$/;
@@ -2400,13 +2559,14 @@ This replaces what is saved now.`
     const style = document.createElement("style");
     style.textContent = WATCHLIST_CSS;
     document.head.appendChild(style);
+    captureFormLinks();
     const btnInfo = /* @__PURE__ */ new WeakMap();
     const infoOfRow = (tr) => {
       const btn = tr.querySelector(".fd-save-btn");
       return btn && btnInfo.get(btn) || null;
     };
     const pageInfos = () => [...document.querySelectorAll(".fd-save-btn")].map((b) => btnInfo.get(b)).filter(Boolean);
-    const state = { view: "list", busy: "", lastErrors: [] };
+    const state2 = { view: "list", busy: "", lastErrors: [] };
     function update(fn) {
       const next = fn(loadWatchlist());
       saveWatchlist(next);
@@ -2419,10 +2579,10 @@ This replaces what is saved now.`
     }
     const columns = createOddsColumns({ infoOf: infoOfRow, onPick: (info, label) => pick(info.id, label) });
     const panel = createWatchlistPanel({
-      state,
+      state: state2,
       update,
       onPick: pick,
-      strip: () => oddsStrip({ pageDate, state, runFetch }),
+      strip: () => oddsStrip({ pageDate, state: state2, runFetch }),
       settings: () => settingsView({
         version,
         rerender: () => panel.render(),
@@ -2480,7 +2640,7 @@ This replaces what is saved now.`
       columns.render();
       renderHeadingRefresh({
         pageDate,
-        busy: state.busy,
+        busy: state2.busy,
         past: isPastDate(pageDate),
         refresh: (key) => runFetch(false, true, [key]),
         buy: (key) => runFetch(false, false, [key])
@@ -2489,10 +2649,10 @@ This replaces what is saved now.`
       if (infos.length) reconcile(infos);
     }
     async function runFetch(auto, force, keys = null) {
-      if (state.busy || isPastDate(pageDate)) return;
+      if (state2.busy || isPastDate(pageDate)) return;
       const targets = keys ? keys.map((key) => ({ key })) : oddsTargets(pageDate);
       if (!targets.length) return;
-      state.lastErrors = [];
+      state2.lastErrors = [];
       try {
         const res = await Odds.fetchOdds(
           pageDate,
@@ -2500,19 +2660,19 @@ This replaces what is saved now.`
           {
             force,
             onProgress: (i, n2, name) => {
-              state.busy = `Fetching odds ${i}/${n2}: ${name}…`;
+              state2.busy = `Fetching odds ${i}/${n2}: ${name}…`;
               panel.renderIfOpen();
-              renderHeadingRefresh({ pageDate, busy: state.busy, past: false, refresh: () => {
+              renderHeadingRefresh({ pageDate, busy: state2.busy, past: false, refresh: () => {
               }, buy: () => {
               } });
             }
           }
         );
-        state.lastErrors = res.errors || [];
+        state2.lastErrors = res.errors || [];
       } catch (err) {
-        state.lastErrors = [err.message];
+        state2.lastErrors = [err.message];
       }
-      state.busy = "";
+      state2.busy = "";
       applyOdds();
       panel.renderIfOpen();
     }
@@ -3640,7 +3800,7 @@ This replaces what is saved now.`
       const inputRawSum = getDDDigitSum(inputVal);
       const inputRoot = reduceToRoot(inputRawSum);
       const sumExpr = String(dd).split("").join("+");
-      const chain = inputRawSum > 9 ? `${sumExpr} = ${inputRawSum} → ${inputRoot}` : `${sumExpr} = ${inputRawSum}`;
+      const chain2 = inputRawSum > 9 ? `${sumExpr} = ${inputRawSum} → ${inputRoot}` : `${sumExpr} = ${inputRawSum}`;
       let filtered, matchList, modeLabel, recordsLabel, historyLabel;
       if (exact) {
         filtered = dataset.filter((m) => m.ddNum === dd);
@@ -3651,7 +3811,7 @@ This replaces what is saved now.`
       } else {
         filtered = dataset.filter((m) => m.ddRoot === inputRoot);
         matchList = getMatchingDDs(inputRoot);
-        modeLabel = `→ ${chain} → Checking records where reduced DD sum = <strong>${inputRoot}</strong> <span class="fd-muted fd-tiny">(Matches DD: ${matchList.join(", ")})</span>`;
+        modeLabel = `→ ${chain2} → Checking records where reduced DD sum = <strong>${inputRoot}</strong> <span class="fd-muted fd-tiny">(Matches DD: ${matchList.join(", ")})</span>`;
         recordsLabel = `Records with reduced DD sum ${inputRoot} — `;
         historyLabel = `📜 Chronological Match History (reduced DD sum ${inputRoot})`;
       }
@@ -4479,6 +4639,99 @@ This replaces what is saved now.`
     lookUp2();
   }
 
+  // src/features/form/box.js
+  var CSS = `
+#fd-form{border:1px solid #ccc;border-radius:6px;background:#fafafa;color:#222;padding:8px 12px;margin:10px 0;font-size:13px;max-width:760px}
+#fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
+#fd-form .fd-form-h small{font-weight:normal;color:#666}
+#fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid #e6e6e6}
+#fd-form .fd-form-team{min-width:190px;max-width:260px}
+#fd-form .fd-form-team a{font-weight:bold;text-decoration:none}
+#fd-form .fd-form-side{color:#666;font-size:11px;margin-left:4px}
+#fd-form .fd-form-chips{display:flex;gap:4px}
+#fd-form .fd-form-g{display:flex;flex-direction:column;align-items:center;gap:1px}
+#fd-form .fd-fm{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:4px;color:#fff;font-weight:bold;cursor:default}
+#fd-form .fd-fm-w{background:#1e8a3c}#fd-form .fd-fm-d{background:#8a8f98}#fd-form .fd-fm-l{background:#c62828}
+#fd-form .fd-form-v{font-size:10px;color:#777;line-height:1}
+#fd-form .fd-form-sum{color:#444;font-size:12px}
+#fd-form .fd-form-note{color:#666;font-size:12px;margin:2px 0}
+#fd-form .fd-form-err{color:#b3261e;font-size:12px}
+`;
+  var VENUE = { H: "Home", A: "Away", N: "Neutral" };
+  var fmtDate = (d) => {
+    const t = /* @__PURE__ */ new Date(d + "T12:00:00Z");
+    return isNaN(t.getTime()) ? d : t.toLocaleDateString(void 0, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  };
+  function chip(g) {
+    const where = VENUE[g.venue] ? `${VENUE[g.venue]} v ` : "v ";
+    const title = `${fmtDate(g.date)} · ${g.comp}
+${where}${g.opp} · ${g.gf}–${g.ga}`;
+    return el(
+      "span",
+      { class: "fd-form-g" },
+      el("span", { class: `fd-fm fd-fm-${g.result.toLowerCase()}`, title }, g.result),
+      el("span", { class: "fd-form-v" }, g.venue || "·")
+    );
+  }
+  function teamCell(team, side) {
+    return el(
+      "span",
+      { class: "fd-form-team" },
+      el("a", { href: team.path, title: "FBref team page" }, team.name),
+      el("span", { class: "fd-form-side" }, side)
+    );
+  }
+  function fill(row, team, side, result) {
+    const games = result.rec.games.slice(-FORM_GAMES);
+    const count = (r) => games.filter((g) => g.result === r).length;
+    row.replaceChildren(
+      teamCell(team, side),
+      games.length ? el("span", { class: "fd-form-chips" }, games.map(chip)) : el("span", { class: "fd-form-note" }, "No results this season yet."),
+      games.length ? el("span", { class: "fd-form-sum" }, `W${count("W")} D${count("D")} L${count("L")}`) : "",
+      result.stale ? el("span", { class: "fd-form-err", title: result.stale.message }, "(older copy)") : ""
+    );
+  }
+  function failed(row, team, side, err) {
+    const msg = err instanceof FormError ? err.message : "Could not read the team page.";
+    row.replaceChildren(teamCell(team, side), el("span", { class: "fd-form-err" }, msg));
+  }
+  function showForm() {
+    if (document.getElementById("fd-form")) return;
+    const table2 = historyTable();
+    if (!table2) return;
+    const anchor = table2.closest(".table_wrapper") || table2;
+    if (!document.getElementById("fd-form-css")) document.head.append(el("style", { id: "fd-form-css" }, CSS));
+    const box2 = el(
+      "div",
+      { id: "fd-form" },
+      el("div", { class: "fd-form-h" }, "Recent form", el("small", {}, `last ${FORM_GAMES}, newest on the right · all competitions`))
+    );
+    anchor.parentNode.insertBefore(box2, anchor);
+    const links = linksFor(pairKeyOfPage());
+    if (!links) {
+      box2.append(
+        el(
+          "p",
+          { class: "fd-form-note" },
+          "Open this page from the day’s matches (its Head-to-Head link) to see each team’s recent form."
+        )
+      );
+      return;
+    }
+    const sides = [
+      [links.home, "home"],
+      [links.away, "away"]
+    ];
+    for (const [team, side] of sides) {
+      const row = el("div", { class: "fd-form-row" }, teamCell(team, side), el("span", { class: "fd-form-note" }, "Loading…"));
+      box2.append(row);
+      formOf(team).then(
+        (result) => fill(row, team, side, result),
+        (err) => failed(row, team, side, err)
+      );
+    }
+  }
+
   // src/pages/matchup.js
   function createButton() {
     if (document.getElementById("fd-btn")) return;
@@ -4558,6 +4811,11 @@ This replaces what is saved now.`
     const start = () => {
       createButton();
       createAstroTab();
+      try {
+        showForm();
+      } catch (err) {
+        console.error("[FBref Tools] Recent form failed:", err);
+      }
       openIfReturning();
     };
     if (document.readyState === "complete" || document.readyState === "interactive") {
@@ -4569,7 +4827,7 @@ This replaces what is saved now.`
 
   // src/pages/worldfootball.js
   var LOG3 = "[FBref Tools · worldfootball]";
-  var CSS = `
+  var CSS2 = `
     #fd-wf-bar { position: fixed; left: 16px; bottom: 16px; z-index: 2147483646; max-width: min(560px, calc(100vw - 32px));
         background: #fff; color: #1f2a24; border: 1px solid #c9dccf; border-left: 4px solid #1d6b40; border-radius: 6px;
         box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: 10px 34px 10px 12px; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -4590,7 +4848,7 @@ This replaces what is saved now.`
 `;
   function bar(...children) {
     if (!document.getElementById("fd-wf-style")) {
-      document.head.append(el("style", { id: "fd-wf-style" }, CSS));
+      document.head.append(el("style", { id: "fd-wf-style" }, CSS2));
     }
     const old = document.getElementById("fd-wf-bar");
     if (old) old.remove();
@@ -4730,7 +4988,7 @@ This replaces what is saved now.`
   }
 
   // src/main.js
-  var VERSION = "2.13.2";
+  var VERSION = "2.14.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

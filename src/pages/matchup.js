@@ -1,8 +1,10 @@
-// Head-to-head page (/en/stathead/matchup/teams/<id>/<id>/...): adds the "Analyze" and "Astro" tabs.
+// Head-to-head page (/en/stathead/matchup/teams/<id>/<id>/...): adds the "Analyze" and "Astro" tabs
+// and the recent-form box.
 import { historyTable, tabRow } from '../fbref/matchup-page.js';
 import { openDDPanel } from '../features/dd/panel.js';
 import { RETURN_HASH } from '../features/dd/wf-history.js';
 import { openAstroPanel } from '../features/astro/panel.js';
+import { showForm } from '../features/form/box.js';
 
 export { MATCHUP_PAGES } from '../fbref/matchup-page.js';
 
@@ -96,6 +98,11 @@ export function runMatchup() {
     const start = () => {
         createButton();
         createAstroTab();
+        try {
+            showForm();
+        } catch (err) {
+            console.error('[FBref Tools] Recent form failed:', err);
+        }
         openIfReturning();
     };
     if (document.readyState === 'complete' || document.readyState === 'interactive') {

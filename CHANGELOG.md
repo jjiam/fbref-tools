@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.14.0 — 2026-12-17
+
+Recent form on head-to-head pages (roadmap R17).
+
+- **Recent form** box above the head-to-head table: each team's last 5 results in all competitions (league, cups,
+  Europe), newest on the right, with home/away under each result and W/D/L totals. Hovering a result shows the
+  date, competition, opponent and score.
+- The results come from each team's FBref page (its Scores & Fixtures table). The links are the ones on the day's
+  matches page: opening a game's **Head-to-Head** link there (click, middle-click, Ctrl-click or right-click → new
+  tab) saves both teams' links for 7 days. Nothing is requested at that moment.
+- The head-to-head page then reads the two team pages, at least 3 seconds apart (FBref allows 10 requests a minute,
+  your own pages included). Each team's results are kept until its next game has been played, so reopening the
+  page, or another head-to-head with the same team, costs nothing.
+- A head-to-head page opened another way (bookmark, search) shows a note instead: its own team links give mixed
+  results, so they are not used.
+- If FBref refuses a request (too many requests or a browser check), nothing more is asked for an hour, and older
+  results are shown if any are kept.
+
 ## 2.13.2 — 2026-12-17
 
 More leagues (roadmap R15). Every competition in FBref's list now has an odds source, except the Coupe de la Ligue

@@ -1,0 +1,38 @@
+// Day's matches page: when a Head-to-Head link is opened (any button, Ctrl/middle-click, keyboard),
+// both teams' links from that row are saved for the recent-form box on the head-to-head page.
+// Nothing is requested from FBref here.
+import { cellText } from '../../core/dom.js';
+import { Power } from '../../services/power.js';
+import { saveLinks } from '../../services/form.js';
+import { squadIdOf } from '../../fbref/team-links.js';
+
+const H2H = 'a[href*="/en/stathead/matchup/teams/"]';
+
+function teamOf(cell) {
+    const link = cell && cell.querySelector('a[href*="/en/squads/"]');
+    const id = squadIdOf(cell);
+    if (!link || !id) return null;
+    return { id, name: cellText(link), path: new URL(link.getAttribute('href'), location.origin).pathname };
+}
+
+function onActivate(e) {
+    const a = e.target instanceof Element ? e.target.closest(H2H) : null;
+    const row = a && a.closest('tr');
+    if (!row) return;
+    const home = teamOf(row.querySelector('[data-stat="home_team"]'));
+    const away = teamOf(row.querySelector('[data-stat="away_team"]'));
+    const key = Power.keyFromHref(a.getAttribute('href'));
+    if (!home || !away || !key) return;
+    const vt = row.querySelector('[data-venue-epoch]');
+    const epoch = vt ? Number(vt.getAttribute('data-venue-epoch')) : NaN;
+    try {
+        saveLinks(key, { home, away, utc: epoch > 0 ? epoch * 1000 : null });
+    } catch (err) {
+        console.warn('[FBref Tools] Could not save team links:', err);
+    }
+}
+
+export function captureFormLinks() {
+    document.addEventListener('mousedown', onActivate, true); // also right-click → "Open in new tab"
+    document.addEventListener('click', onActivate, true); // keyboard and plain clicks
+}

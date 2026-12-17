@@ -57,6 +57,16 @@ FBref's daily page heads some women's competitions with the plain name (the Wome
 in ⚙️ Odds and on the DD / Astro panels of a women's head-to-head. ⚙️ Odds → **Include women's competitions**
 (on by default) decides whether their odds are fetched.
 
+## Recent form (head-to-head pages)
+
+A **Recent form** box above the head-to-head table shows each team's last 5 results in all competitions, newest
+on the right, with home/away and W/D/L totals; hover a result for the date, competition, opponent and score.
+
+Open the head-to-head page from the day's matches (the game's **Head-to-Head** link): that saves both teams' FBref
+links, and the head-to-head page reads the two team pages, at least 3 seconds apart. Each team's results are kept
+until it plays again. Pages opened another way show a note instead. If FBref refuses a request, the script waits
+an hour before asking again.
+
 ## Astro tab (head-to-head pages)
 
 An **Astro** tab sits right after **Analyze**. It shows the next game: the earliest row without a score from today on (FBref lists the latest first, so with two unplayed rows it is the lower one).
@@ -159,6 +169,7 @@ src/
     daily-page.js         daily fixtures pages: date, tables, rows, competition IDs
     matchup-page.js       head-to-head pages: history table, upcoming fixtures, next game, tab row
     team-links.js         squad ID and full team name from a team link (both pages)
+    team-page.js          team pages: Scores & Fixtures (played results, next game)
   sources/
     worldfootball.js      everything that reads worldfootball.net (day lists, head-to-head)
     wikidata.js           team by FBref squad ID with home grounds; venue search
@@ -169,6 +180,7 @@ src/
     odds-summary.js       average/best prices, double chance
     team-match.js         team-name matching
     power.js              power dates (shared by both pages)
+    form.js               recent form: saved team links, team pages read and kept, request spacing
     history-merge.js      merging worldfootball meetings into FBref's (with the safety checks)
     wf-store.js           saved worldfootball day lists, head-to-head lists, the trip in progress
     geo.js                where a match was played: look-up order, caches, your fixes
@@ -180,12 +192,13 @@ src/
     watchlist/            📋 button, panel, styles, ⚙️ settings view (Odds, Places, Backup sections)
     odds/                 columns, odds line, Odds settings section
     dd/                   DD panel, theme, styles, digit-sum maths, worldfootball line (wf-history.js)
+    form/                 Head-to-Head link capture (daily pages), Recent form box (head-to-head pages)
     astro/                Astro tab panel: next game, kick-off, UTC offset, location and its fix; the board;
                           Places settings section
     backup.js             Export / Import
   pages/
     daily.js              wires the watchlist features together on daily pages
-    matchup.js            adds the Analyze and Astro tabs on head-to-head pages
+    matchup.js            adds the Analyze and Astro tabs and the Recent form box on head-to-head pages
     worldfootball.js      saves lists on worldfootball.net and shows the small bar there
 test/
   unit.test.js          pure functions (no browser)
@@ -195,6 +208,7 @@ test/
   oddspapi.test.js      OddsPapi: 5 leagues per request, bookmaker in tooltips, requests left, costs
   star-odds.test.js     ☆ buys a league's odds; "Enable <league>?" popup for exceptions
   matchup.test.js       DD panel, power dates, ⚡ round trip, page routing
+  form.test.js          recent form: links saved from the day's matches, team pages read once and kept, refusals
   backup.test.js        Export / Import
   worldfootball.test.js day list, head-to-head capture, the full round trip, the merge
   geo.test.js           kick-off offsets, Wikidata/OpenStreetMap answers, the place look-up order
@@ -241,6 +255,9 @@ Locally, `CHROME_PATH` can point at an installed Chrome; otherwise Playwright's 
 | `fbref_geo_venues` | looked-up venues |
 | `fbref_geo_manual` | your venue fixes |
 | `fbref_geo_settings` | OpenStreetMap on/off |
+| `fbref_form_links` | both teams' links saved from a Head-to-Head link (7 days) |
+| `fbref_form_teams` | each team's last results from its FBref page, kept until it plays again |
+| `fbref_form_state` | time of the last team-page request; pause after a refusal |
 | `fbref_tools_meta` | storage schema version |
 
 `src/core/storage.js` is the only file that lists them. Future changes to stored data get a migration step there.

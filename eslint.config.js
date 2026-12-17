@@ -17,6 +17,8 @@ const browser = Object.fromEntries(
         'MutationObserver',
         'URL',
         'URLSearchParams',
+        'fetch',
+        'DOMParser',
         'Blob',
         'Element',
         'WeakMap',
