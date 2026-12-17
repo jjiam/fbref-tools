@@ -25,7 +25,8 @@ window.__MOCK = window.__MOCK || [];
 window.__OPAPI = window.__OPAPI || {}; window.__opUsed = 0;
 window.GM_xmlhttpRequest = o => {
   const u = new URL(o.url);
-  window.__reqs.push({ host: u.host, path: u.pathname, params: Object.fromEntries(u.searchParams), key: o.headers['x-api-key'] || null, url: decodeURIComponent(o.url) });
+  // xGaura lists (asked by every daily page) are kept apart, so request counts in odds tests stay as they were.
+  (u.host === 'www.xgaura.com' ? (window.__xgReqs = window.__xgReqs || []) : window.__reqs).push({ host: u.host, path: u.pathname, params: Object.fromEntries(u.searchParams), key: o.headers['x-api-key'] || null, url: decodeURIComponent(o.url) });
   if (u.host === 'api.oddspapi.io') {
     const p = Object.fromEntries(u.searchParams);
     if (u.pathname === '/v4/account') {
@@ -42,7 +43,7 @@ window.GM_xmlhttpRequest = o => {
   }
   if (u.host !== 'api.the-odds-api.com') {
     const hit = window.__MOCK.find(([re]) => new RegExp(re).test(decodeURIComponent(o.url)));
-    setTimeout(() => o.onload({ status: hit ? 200 : 404, responseText: JSON.stringify(hit ? hit[1] : {}), responseHeaders: '' }), 5);
+    setTimeout(() => o.onload({ status: hit ? 200 : 404, responseText: hit && typeof hit[1] === 'string' ? hit[1] : JSON.stringify(hit ? hit[1] : {}), responseHeaders: '' }), 5);
     return;
   }
   const league = u.pathname.split('/')[3];
@@ -93,7 +94,7 @@ export async function fbrefContext(browser, routes, { now = '2026-12-13T09:00:00
 }
 
 // Runs the userscript on the page that is loaded now (after a navigation).
-// mock: [[regex source, JSON body], ...] answers for other sites (Wikidata, OpenStreetMap).
+// mock: [[regex source, JSON body or page text], ...] answers for other sites (Wikidata, OpenStreetMap, xGaura).
 export async function runScript(page, { before, api, mock, oddspapi } = {}) {
     const ctx = page.context();
     await page.waitForLoadState('domcontentloaded');

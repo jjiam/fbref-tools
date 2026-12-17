@@ -86,6 +86,11 @@ export const WATCHLIST_CSS = `
     th.fd-odds-col::after { content: attr(data-label); }
     td.fd-odds-col { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; }
     td.fd-odds-col.fd-pickable { cursor: pointer; }
+    th.fd-xg-col, td.fd-xg-col { min-width: 2.6em; padding-left: .45em !important; padding-right: .45em !important; }
+    th.fd-xg-col { text-align: center !important; white-space: nowrap; cursor: default; }
+    th.fd-xg-col::after { content: attr(data-label); }
+    td.fd-xg-col { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; color: #4a3fb5; }
+    td.fd-xg-col::after { content: attr(data-v); }
     td.fd-odds-col.fd-pickable:hover { box-shadow: inset 0 0 0 1px #1d6b40; }
     td.fd-odds-col.fd-picked { background: #1d6b40 !important; color: #fff !important; font-weight: bold; }
     td.fd-odds-col::after { content: attr(data-v); }

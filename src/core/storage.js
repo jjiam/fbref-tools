@@ -24,7 +24,8 @@ export const KEYS = {
     geoSettings: 'fbref_geo_settings', // { osm }
     formLinks: 'fbref_form_links', // { "<squad id>/<squad id>": { at, utc, home: {id, name, path}, away: {id, name, path} } } from the day's matches
     formTeams: 'fbref_form_teams', // { "<squad id>": { at, path, games: [...], next } } read from FBref team pages
-    formState: 'fbref_form_state', // { pausedUntil } after FBref refused a request
+    formState: 'fbref_form_state', // { lastAt, pausedUntil } spacing and pause for FBref team pages
+    xgDays: 'fbref_xg_days', // { "YYYY-MM-DD": { at, games: [{ id, path, h, a, xh, xa, t }] } } xGaura lists (7 days)
 };
 
 // Keys included in a backup. The odds cache and credits are left out: they are refetched.

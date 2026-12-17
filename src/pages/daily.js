@@ -1,4 +1,4 @@
-// Daily fixtures page (/en/matches/YYYY-MM-DD): ☆ stars, the 📋 watchlist, odds columns, ⚡ marks.
+// Daily fixtures page (/en/matches/YYYY-MM-DD): ☆ stars, the 📋 watchlist, odds and xG columns, ⚡ marks.
 import { el } from '../core/dom.js';
 import { onChange } from '../core/storage.js';
 import { Power } from '../services/power.js';
@@ -16,6 +16,7 @@ import { oddsTargets, oddsForInfo, isPastDate } from '../features/odds/targets.j
 import { renderHeadingRefresh, ago } from '../features/odds/heading.js';
 import { askEnableLeague } from '../features/odds/enable-dialog.js';
 import { captureFormLinks } from '../features/form/capture.js';
+import { createXgColumns } from '../features/xg/columns.js';
 
 const LOG = '[FBref Watchlist]';
 
@@ -55,7 +56,15 @@ export function runDaily({ version }) {
         panel.renderIfOpen();
     }
 
-    const columns = createOddsColumns({ infoOf: infoOfRow, onPick: (info, label) => pick(info.id, label) });
+    const oddsColumns = createOddsColumns({ infoOf: infoOfRow, onPick: (info, label) => pick(info.id, label) });
+    // HxG · AxG from xGaura, always after the odds columns.
+    const xgColumns = createXgColumns({ infoOf: infoOfRow, pageDate });
+    const columns = {
+        render() {
+            oddsColumns.render();
+            xgColumns.render();
+        },
+    };
 
     const panel = createWatchlistPanel({
         state,
@@ -254,6 +263,9 @@ export function runDaily({ version }) {
     // ── Start ──
     refreshUI();
     scan();
+
+    // xG: the xGaura lists for this page's games (one request per xGaura day, kept for a while).
+    xgColumns.load(pageInfos()).catch(err => console.warn(`${LOG} xGaura:`, err));
 
     // Odds: optional automatic fetch when the page opens (off by default; see ⚙️).
     {

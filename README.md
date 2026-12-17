@@ -57,6 +57,13 @@ FBref's daily page heads some women's competitions with the plain name (the Wome
 in ⚙️ Odds and on the DD / Astro panels of a women's head-to-head. ⚙️ Odds → **Include women's competitions**
 (on by default) decides whether their odds are fetched.
 
+## xG (day's matches page)
+
+**HxG · AxG** columns after the odds show each team's expected goals from [xGaura](https://www.xgaura.com)'s
+model. The page reads xGaura's list for its date when it opens (one request per xGaura day; xGaura's days run on
+UTC+1, so late kick-offs come from the next day's list) and pairs games by kick-off and team names. Lists are kept
+for 30 minutes, or a day once the day is over. Hover a value for xGaura's game.
+
 ## Recent form (head-to-head pages)
 
 A **Recent form** box above the head-to-head table shows each team's last 5 results in all competitions, newest
@@ -174,12 +181,14 @@ src/
     worldfootball.js      everything that reads worldfootball.net (day lists, head-to-head)
     wikidata.js           team by FBref squad ID with home grounds; venue search
     nominatim.js          OpenStreetMap search (fallback)
+    xgaura.js             xGaura day lists: each game's model xG; xGaura's day of a kick-off; list addresses
   services/             data, no page drawing
     odds.js               The Odds API and OddsPapi: settings, requests, kept odds, fixture matching
     odds-leagues.js       FBref competition ID → The Odds API league or OddsPapi tournament (edit to add/remove)
     odds-summary.js       average/best prices, double chance
     team-match.js         team-name matching
     power.js              power dates (shared by both pages)
+    xg.js                 xGaura lists read and kept, paired with FBref rows
     form.js               recent form: saved team links, team pages read and kept, request spacing
     history-merge.js      merging worldfootball meetings into FBref's (with the safety checks)
     wf-store.js           saved worldfootball day lists, head-to-head lists, the trip in progress
@@ -192,6 +201,7 @@ src/
     watchlist/            📋 button, panel, styles, ⚙️ settings view (Odds, Places, Backup sections)
     odds/                 columns, odds line, Odds settings section
     dd/                   DD panel, theme, styles, digit-sum maths, worldfootball line (wf-history.js)
+    xg/                   HxG · AxG columns (daily pages)
     form/                 Head-to-Head link capture (daily pages), Recent form box (head-to-head pages)
     astro/                Astro tab panel: next game, kick-off, UTC offset, location and its fix; the board;
                           Places settings section
@@ -208,6 +218,7 @@ test/
   oddspapi.test.js      OddsPapi: 5 leagues per request, bookmaker in tooltips, requests left, costs
   star-odds.test.js     ☆ buys a league's odds; "Enable <league>?" popup for exceptions
   matchup.test.js       DD panel, power dates, ⚡ round trip, page routing
+  xg.test.js            HxG · AxG: xGaura days, pairing, today/tomorrow pages, a list for another date
   form.test.js          recent form: links saved from the day's matches, team pages read once and kept, refusals
   backup.test.js        Export / Import
   worldfootball.test.js day list, head-to-head capture, the full round trip, the merge
@@ -258,6 +269,7 @@ Locally, `CHROME_PATH` can point at an installed Chrome; otherwise Playwright's 
 | `fbref_form_links` | both teams' links saved from a Head-to-Head link (7 days) |
 | `fbref_form_teams` | each team's last results from its FBref page, kept until it plays again |
 | `fbref_form_state` | time of the last team-page request; pause after a refusal |
+| `fbref_xg_days` | xGaura predictions lists per day (7 days) |
 | `fbref_tools_meta` | storage schema version |
 
 `src/core/storage.js` is the only file that lists them. Future changes to stored data get a migration step there.

@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.15.0 — 2026-12-17
+
+xG from xGaura on the day's matches page (first step of the xGaura feature).
+
+- **HxG · AxG** columns after the odds columns: the home and away team's expected goals from xGaura's model.
+  Hovering a value shows xGaura's game and its link.
+- When the page opens, the script reads xGaura's predictions list for the page's date: one request per xGaura
+  day. xGaura's days run on UTC+1, so a late kick-off (say 19:30 in Colombia) is on the next day's list; that day
+  is read too. Yesterday, today and tomorrow use xGaura's own pages; other dates its dated pages, every game listed.
+- Games are paired by kick-off and team names, the same rules as worldfootball.net's (a clear name plus a loose
+  one is enough at the same kick-off). Finished and live games show no time on xGaura and are paired by names
+  within the day. A list whose own date isn't the one asked for is not used.
+- Lists are kept for 30 minutes (for today and later) or a day (days that are over), for 7 days in all.
+- **New permission:** Violentmonkey will ask to allow www.xgaura.com when this version installs.
+
 ## 2.14.0 — 2026-12-17
 
 Recent form on head-to-head pages (roadmap R17).

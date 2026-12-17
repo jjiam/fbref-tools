@@ -2,7 +2,7 @@
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
 // @version      {{VERSION}}
-// @description  FBref daily pages: match watchlist with odds and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
+// @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
 // @supportURL   https://github.com/jjiam/fbref-tools/issues
@@ -23,6 +23,7 @@
 // @connect      query.wikidata.org
 // @connect      www.wikidata.org
 // @connect      nominatim.openstreetmap.org
+// @connect      www.xgaura.com
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
