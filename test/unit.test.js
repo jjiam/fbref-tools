@@ -73,8 +73,7 @@ test('league list: unique ids, left-out competitions stay out', () => {
     assert.equal(new Set(ids).size, ids.length);
     assert.equal(new Set(LEAGUES.map(l => l.key)).size, LEAGUES.length);
     // Second tiers left out on purpose (Frauen-Bundesliga 183 and A-League Men 65 came back in 2.13.2).
-    for (const removed of ['33', '18', '17'])
-        assert.equal(leagueForComp(removed), null, `FBref ${removed} must not be fetched`);
+    for (const removed of ['33', '18', '17']) assert.equal(leagueForComp(removed), null, `FBref ${removed} must not be fetched`);
     assert.equal(leagueForComp(9).key, 'soccer_epl');
     assert.equal(leagueForComp('56').key, 'soccer_austria_bundesliga');
 });
