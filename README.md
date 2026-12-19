@@ -67,6 +67,15 @@ UTC+1, so late kick-offs come from the next day's list) and pairs games by kick-
 points to a single game). Lists are kept
 for 30 minutes, or a day once the day is over. Hover a value for xGaura's game.
 
+## Match browser (day's matches page)
+
+**⇆** in the 📋 panel opens a second tab in the background and sends every plain click on a **Head-to-Head** link
+to it, so the matches page stays put and the game shows beside it; the row shown is marked in blue. Put the two
+tabs side by side with Firefox's **Split View**: hold Alt and click the "⇆ Match browser" tab (or right-click it →
+Open in Split View). A userscript can't create a split or read Firefox's split-view setting, so the page asks the
+second tab whether it is on screen (both sides of a split are) and removes its message when it is; **Continue without
+split** works too. Ctrl/Shift/Alt/middle clicks and Match Report links behave as usual; turning ⇆ off asks the second tab to close.
+
 ## Recent form (head-to-head pages)
 
 A **Recent form** box above the head-to-head table shows each team's last 5 results in all competitions, newest
@@ -202,6 +211,7 @@ src/
     geo.js                where a match was played: look-up order, caches, your fixes
     ephemeris.js          loads @swisseph/browser from jsDelivr; whole-sign chart for 7 planets
     significators.js      Tables of Significators and Significator Aspects (rulers, aspects, merge, sort)
+    match-browser.js      match browser: channel name, allowed pages, split check
     picks.js              selected odds
     watchlist-store.js    saved matches
   features/             what you see
@@ -209,6 +219,7 @@ src/
     odds/                 columns, odds line, Odds settings section
     dd/                   DD panel, theme, styles, digit-sum maths, worldfootball line (wf-history.js)
     xg/                   HxG · AxG · xGdiff columns and the ⚙️ xG section (daily pages); xGaura card (head-to-head)
+    match-browser/        ⇆ Match browser: the matches page side (click → second tab, split check) and the second tab
     form/                 Head-to-Head link capture (daily pages), Recent form box and head-to-head average
                           (head-to-head pages)
     astro/                Astro tab panel: next game, kick-off, UTC offset, location and its fix; the board;
@@ -226,6 +237,7 @@ test/
   oddspapi.test.js      OddsPapi: 5 leagues per request, bookmaker in tooltips, requests left, costs
   star-odds.test.js     ☆ buys a league's odds; "Enable <league>?" popup for exceptions
   matchup.test.js       DD panel, power dates, ⚡ round trip, page routing
+  match-browser.test.js ⇆ Match browser: second tab, split message, clicks, modified clicks, closed tab, off
   xg-h2h.test.js        xGaura card on head-to-head pages: saved game or next fixture, not listed, xG Off,
                         kept odds (none bought), no key
   xg.test.js            HxG · AxG: xGaura days, pairing, today/tomorrow pages, a list for another date; the real
@@ -281,6 +293,7 @@ Locally, `CHROME_PATH` can point at an installed Chrome; otherwise Playwright's 
 | `fbref_form_links` | both teams' links saved from a Head-to-Head link (7 days) |
 | `fbref_form_teams` | each team's last results from its FBref page, kept until it plays again |
 | `fbref_form_state` | time of the last team-page request; pause after a refusal |
+| `fbref_match_browser` | match browser on/off |
 | `fbref_xg_settings` | which xG columns are shown (all three, HxG · AxG, or off) |
 | `fbref_xg_days` | xGaura predictions lists per day (7 days) |
 | `fbref_tools_meta` | storage schema version |

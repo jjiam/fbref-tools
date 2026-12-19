@@ -139,6 +139,25 @@ export function createWatchlistPanel(deps) {
                     },
                     settingsOpen ? '📋' : '⚙️',
                 ),
+                deps.matchBrowser
+                    ? el(
+                          'button',
+                          {
+                              type: 'button',
+                              class: deps.matchBrowser.isOn() ? 'fd-mb-on' : '',
+                              title: deps.matchBrowser.isOn()
+                                  ? 'Match browser is on: Head-to-Head links open in the second tab (click to turn off)'
+                                  : 'Match browser: open Head-to-Head links in a second tab beside this one',
+                              on: {
+                                  click: () => {
+                                      deps.matchBrowser.toggle();
+                                      render();
+                                  },
+                              },
+                          },
+                          '⇆',
+                      )
+                    : null,
                 el(
                     'button',
                     {

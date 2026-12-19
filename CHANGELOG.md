@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.19.0 — 2026-12-19
+
+**Match browser** (R42), first version: Head-to-Head links open in a second tab, so the day's matches and the
+head-to-head page can sit side by side in Firefox's Split View.
+
+- ⇆ in the 📋 panel turns it on (and off). The second tab is opened in the background, next to the current one, and
+  shows a short note until a link arrives. On the matches page, a plain click on a **Head-to-Head** link is sent to that
+  tab over a browser channel instead of leaving the page, and the row it shows is marked in blue. Ctrl, Shift, Alt
+  and middle clicks open normal tabs as before; Match Report links are untouched. If the second tab was closed,
+  the next click opens it again.
+- Split View is detected, not driven: Firefox gives its split-view information only to extensions, so a userscript
+  can't read it or create the split. The page pings the second tab (no network) and compares what each side reports:
+  a tab in the background says "hidden", the two sides of a split both say "visible". Until then a message tells you to
+  hold Alt and click the "⇆ Match browser" tab (or right-click it → Open in Split View); it goes away on its own when
+  the split is on. **Continue without split** hides it and the links still load in the second tab. After that a small
+  chip shows "split" or "not split" and what the second tab reported (visible/hidden and its width), so the detection can
+  be checked on your Firefox.
+- New `@grant GM_openInTab`. The setting is kept as `fbref_match_browser`.
+- Not in this version: stepping through games, and Match Report links (FBref posts results about a day late).
+
 ## 2.18.2 — 2026-12-19
 
 Fix (your report): odds disappeared when a game ended.

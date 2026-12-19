@@ -20,6 +20,7 @@ window.__gm = window.__gm || {};
 window.GM_getValue = (k, d) => (k in window.__gm ? JSON.parse(window.__gm[k]) : d);
 window.GM_setValue = (k, v) => { const s = JSON.stringify(v); window.__gm[k] = s; window.__gmPush(k, s); };
 window.GM_addValueChangeListener = () => 1;
+window.GM_openInTab = (u, o) => { (window.__tabs = window.__tabs || []).push({ u, o }); };
 window.__reqs = []; window.__credits = 500; window.__API = window.__API || {};
 window.__MOCK = window.__MOCK || [];
 window.__OPAPI = window.__OPAPI || {}; window.__opUsed = 0;

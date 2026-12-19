@@ -1,6 +1,7 @@
 // FBref Tools — entry point. Starts the module(s) for the current page.
 // Each module is started on its own, so one failing can't stop another.
 import { ensureSchema } from './core/storage.js';
+import { startViewer, isPlaceholder } from './features/match-browser/viewer.js';
 import { DAILY_PAGES, runDaily } from './pages/daily.js';
 import { MATCHUP_PAGES, runMatchup } from './pages/matchup.js';
 import { WF_DAY_PAGES, WF_H2H_PAGES, runWorldfootball } from './pages/worldfootball.js';
@@ -25,8 +26,17 @@ try {
 
     const path = location.pathname;
     let started = 0;
+    // The match browser's second tab answers the day's matches page; its empty first page runs nothing else.
+    let placeholder = false;
+    if (location.hostname === 'fbref.com') {
+        try {
+            placeholder = startViewer() && isPlaceholder();
+        } catch (err) {
+            console.error('[FBref Tools] Match browser tab failed to start:', err);
+        }
+    }
     for (const mod of MODULES) {
-        if (location.hostname !== mod.host || !mod.pages.test(path)) continue;
+        if (placeholder || location.hostname !== mod.host || !mod.pages.test(path)) continue;
         try {
             mod.run();
             started++;
@@ -35,7 +45,7 @@ try {
             console.error(`[FBref Tools] ${mod.name} failed to start:`, err);
         }
     }
-    if (!started) console.info('[FBref Tools] No module runs on this page.');
+    if (!started && !placeholder) console.info('[FBref Tools] No module runs on this page.');
 } catch (err) {
     console.error('[FBref Tools] Script failed while loading:', err);
 }

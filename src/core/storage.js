@@ -26,6 +26,7 @@ export const KEYS = {
     formTeams: 'fbref_form_teams', // { "<squad id>": { at, path, games: [...], next } } read from FBref team pages
     formState: 'fbref_form_state', // { lastAt, pausedUntil } spacing and pause for FBref team pages
     xgSettings: 'fbref_xg_settings', // { show: 'full' (HxG, AxG, xGdiff) | 'basic' (HxG, AxG) | 'off' }
+    matchBrowser: 'fbref_match_browser', // { on } the match browser (second tab beside the day's matches)
     xgDays: 'fbref_xg_days', // { "YYYY-MM-DD": { at, games: [{ id, path, h, a, xh, xa, t }] } } xGaura lists (7 days)
 };
 

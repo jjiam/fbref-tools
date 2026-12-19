@@ -31,6 +31,10 @@ const browser = Object.fromEntries(
         'GM_setValue',
         'GM_addValueChangeListener',
         'GM_xmlhttpRequest',
+        'GM_openInTab',
+        'BroadcastChannel',
+        'setInterval',
+        'clearInterval',
     ].map(n => [n, 'readonly']),
 );
 const node = Object.fromEntries(['process', 'console', 'setTimeout', 'URL', 'structuredClone', 'globalThis'].map(n => [n, 'readonly']));

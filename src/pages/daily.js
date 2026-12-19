@@ -17,6 +17,7 @@ import { renderHeadingRefresh, ago } from '../features/odds/heading.js';
 import { askEnableLeague } from '../features/odds/enable-dialog.js';
 import { captureFormLinks } from '../features/form/capture.js';
 import { createXgColumns } from '../features/xg/columns.js';
+import { createMatchBrowser, MATCH_BROWSER_CSS } from '../features/match-browser/opener.js';
 
 const LOG = '[FBref Watchlist]';
 
@@ -27,11 +28,13 @@ export function runDaily({ version }) {
     if (!pageDate) return;
 
     const style = document.createElement('style');
-    style.textContent = WATCHLIST_CSS;
+    style.textContent = WATCHLIST_CSS + MATCH_BROWSER_CSS;
     document.head.appendChild(style);
 
     // Head-to-Head links save both teams' links for the recent-form box (R17).
     captureFormLinks();
+    // ⇆ Match browser: Head-to-Head links open in a second tab (after captureFormLinks, so the team links are saved first).
+    const matchBrowser = createMatchBrowser();
 
     // Each star button → what we read from its row.
     const btnInfo = new WeakMap();
@@ -70,6 +73,7 @@ export function runDaily({ version }) {
         state,
         update,
         onPick: pick,
+        matchBrowser,
         strip: () => oddsStrip({ pageDate, state, runFetch }),
         settings: () =>
             settingsView({
@@ -262,6 +266,8 @@ export function runDaily({ version }) {
     }
 
     // ── Start ──
+    matchBrowser.start();
+    matchBrowser.onState(() => panel.renderIfOpen());
     refreshUI();
     scan();
 

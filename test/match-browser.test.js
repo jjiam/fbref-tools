@@ -1,0 +1,167 @@
+// R42: match browser: Head-to-Head links on the day's matches page open in a second tab (two pages here),
+// and the page notices when the two sides are on screen together (Split View).
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { launch, fbrefContext, open, runScript, gmGet } from './helpers/browser.js';
+import { splitState, isAllowedTarget, withTag } from '../src/services/match-browser.js';
+
+const MATCHUP = '/en/stathead/matchup/teams/69d84c29/3ae11b52/Braga-vs-FK-Egnatia-History';
+const ROUTES = {
+    '/en/matches/2026-12-17': 'daily-2026-12-17.html',
+    '/en/matches/': 'daily-2026-12-17.html',
+    [MATCHUP]: 'matchup-braga-egnatia.html',
+};
+const NOW = { now: '2026-12-17T14:30:00' };
+const LINK = `a[href^="${MATCHUP}"]`;
+
+let browser;
+before(async () => {
+    browser = await launch();
+});
+after(async () => {
+    await browser.close();
+});
+
+const hide = (page, hidden = true) =>
+    page.evaluate(
+        h => Object.defineProperty(document, 'visibilityState', { get: () => (h ? 'hidden' : 'visible'), configurable: true }),
+        hidden,
+    );
+
+// Records whether the script already stopped a click, then stops it so the test page stays put.
+const watchClicks = page =>
+    page.evaluate(() => {
+        window.__seen = [];
+        document.addEventListener('click', e => {
+            window.__seen.push(e.defaultPrevented);
+            e.preventDefault();
+        });
+    });
+
+async function pair({ on = true, viewerHidden = false } = {}) {
+    const ctx = await fbrefContext(browser, ROUTES, NOW);
+    const viewer = await open(ctx, 'https://fbref.com/en/matches/#match-browser');
+    if (viewerHidden) await hide(viewer.page);
+    const opener = await open(ctx, 'https://fbref.com/en/matches/2026-12-17', {
+        before: on ? p => p.evaluate(() => window.GM_setValue('fbref_match_browser', { on: true })) : undefined,
+    });
+    await watchClicks(opener.page);
+    return { ctx, viewer, opener };
+}
+
+test('the logic: split needs both sides on screen; only head-to-head pages are loaded', () => {
+    assert.equal(splitState(true, null), 'none');
+    assert.equal(splitState(true, { visible: false }), 'hidden');
+    assert.equal(splitState(false, { visible: true }), 'hidden');
+    assert.equal(splitState(true, { visible: true }), 'split');
+    assert.equal(isAllowedTarget(`https://fbref.com${MATCHUP}`), true);
+    assert.equal(isAllowedTarget('https://fbref.com/en/squads/69d84c29/Braga-Stats'), false);
+    assert.equal(isAllowedTarget(`https://evil.example${MATCHUP}`), false);
+    assert.equal(isAllowedTarget('javascript:alert(1)'), false);
+    assert.ok(withTag(`https://fbref.com${MATCHUP}`).endsWith('#match-browser'));
+});
+
+test('the second tab’s first page is a plain note, with no watchlist', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, NOW);
+    const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/#match-browser');
+    assert.match(await page.locator('#fd-mb-placeholder').innerText(), /Match browser/);
+    assert.equal(await page.locator('#fd-watchlist-trigger').count(), 0);
+    assert.equal(await page.title(), '⇆ Match browser');
+    assert.deepEqual(errors, []);
+});
+
+test('the ⇆ button turns it on: the second tab is opened in the background and the steps are shown', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, NOW);
+    const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/2026-12-17');
+    await page.click('#fd-watchlist-trigger');
+    await page.click('.fd-panel-header button[title^="Match browser"]');
+    const tabs = await page.evaluate(() => window.__tabs);
+    assert.equal(tabs.length, 1);
+    assert.equal(tabs[0].u, 'https://fbref.com/en/matches/#match-browser');
+    assert.deepEqual(tabs[0].o, { active: false, insert: true });
+    assert.match(await page.locator('#fd-mb').innerText(), /open Split View/i);
+    assert.deepEqual(await gmGet(page, 'fbref_match_browser'), { on: true });
+    assert.equal(await page.locator('.fd-panel-header button.fd-mb-on').count(), 1);
+    assert.deepEqual(errors, []);
+});
+
+test('the steps stay while the second tab is in the background and go away once both sides are visible', async () => {
+    const { viewer, opener } = await pair({ viewerHidden: true });
+    const box = opener.page.locator('#fd-mb');
+    await opener.page.waitForFunction(() => /second tab: hidden/.test(document.querySelector('#fd-mb')?.textContent || ''), null, {
+        timeout: 8000,
+    });
+    assert.equal(await box.getAttribute('data-mode'), 'prompt');
+    await hide(viewer.page, false);
+    await opener.page.waitForFunction(() => document.querySelector('#fd-mb')?.dataset.mode === 'chip', null, { timeout: 8000 });
+    const chip = await box.innerText();
+    assert.match(chip, /Match browser · split/);
+    assert.match(chip, /second tab: visible, \d+ px/);
+    // the split ends: only the chip says so, the steps come back with the next click
+    await hide(viewer.page);
+    await opener.page.waitForFunction(() => /not split/.test(document.querySelector('#fd-mb')?.textContent || ''), null, { timeout: 8000 });
+    assert.equal(await box.getAttribute('data-mode'), 'chip');
+    assert.deepEqual([...viewer.errors, ...opener.errors], []);
+});
+
+test('Continue without split hides the steps; the links still go to the second tab', async () => {
+    const { viewer, opener } = await pair({ viewerHidden: true });
+    await opener.page.locator('#fd-mb button', { hasText: 'Continue without split' }).click();
+    assert.equal(await opener.page.locator('#fd-mb').getAttribute('data-mode'), 'chip');
+    await opener.page.locator(LINK).first().click();
+    await viewer.page.waitForURL(/matchup\/teams\/69d84c29\/3ae11b52/);
+    assert.equal(await opener.page.locator('#fd-mb').getAttribute('data-mode'), 'chip', 'not asked again');
+});
+
+test('a click loads the head-to-head page in the second tab; the matches page stays and marks the row', async () => {
+    const { viewer, opener } = await pair();
+    await opener.page.waitForFunction(() => document.querySelector('#fd-mb'), null, { timeout: 8000 });
+    await opener.page.locator(LINK).first().click();
+    await viewer.page.waitForURL(/matchup\/teams\/69d84c29\/3ae11b52/);
+    assert.equal(opener.page.url(), 'https://fbref.com/en/matches/2026-12-17');
+    assert.deepEqual(await opener.page.evaluate(() => window.__seen), [true]);
+    assert.equal(await opener.page.evaluate(() => window.__tabs?.length || 0), 0, 'no extra tab: the second tab answered');
+    // the second tab runs the script on the new page and tells which game it shows
+    await runScript(viewer.page);
+    await opener.page.waitForSelector('tr.fd-mb-row');
+    assert.match(await opener.page.locator('tr.fd-mb-row').innerText(), /Braga/);
+    assert.equal(await opener.page.locator('tr.fd-mb-row').count(), 1);
+    // a second click on another game moves the mark
+    assert.equal(await viewer.page.evaluate(() => window.name), 'fbref-match-browser');
+    assert.deepEqual([...viewer.errors, ...opener.errors], []);
+});
+
+test('Ctrl, Shift, Alt and middle clicks are left alone', async () => {
+    const { opener } = await pair();
+    const link = opener.page.locator(LINK).first();
+    for (const modifiers of [['Control'], ['Shift'], ['Alt'], ['Meta']]) await link.click({ modifiers });
+    await link.click({ button: 'middle' });
+    assert.deepEqual(await opener.page.evaluate(() => window.__seen), [false, false, false, false]);
+});
+
+test('no second tab answers: the link is opened in a new background tab', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, NOW);
+    const opener = await open(ctx, 'https://fbref.com/en/matches/2026-12-17', {
+        before: p => p.evaluate(() => window.GM_setValue('fbref_match_browser', { on: true })),
+    });
+    await watchClicks(opener.page);
+    await opener.page.locator(LINK).first().click();
+    await opener.page.waitForFunction(() => window.__tabs && window.__tabs.length === 1, null, { timeout: 5000 });
+    const [tab] = await opener.page.evaluate(() => window.__tabs);
+    assert.equal(tab.u, `https://fbref.com${MATCHUP}#match-browser`);
+    assert.match(await opener.page.locator('#fd-mb').innerText(), /opening|Open the tab again/);
+});
+
+test('turned off: clicks go their own way and the message is gone', async () => {
+    const { opener } = await pair();
+    await opener.page.waitForSelector('#fd-mb:not([hidden])');
+    await opener.page
+        .locator('#fd-mb button', { hasText: /Turn off|✕/ })
+        .first()
+        .click();
+    assert.equal(await opener.page.locator('#fd-mb').isHidden(), true);
+    assert.deepEqual(await gmGet(opener.page, 'fbref_match_browser'), { on: false });
+    await opener.page.evaluate(() => (window.__seen = []));
+    await opener.page.locator(LINK).first().click();
+    assert.deepEqual(await opener.page.evaluate(() => window.__seen), [false]);
+});

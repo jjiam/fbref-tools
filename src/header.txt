@@ -18,6 +18,7 @@
 // @grant        GM_setValue
 // @grant        GM_addValueChangeListener
 // @grant        GM_xmlhttpRequest
+// @grant        GM_openInTab
 // @connect      api.the-odds-api.com
 // @connect      api.oddspapi.io
 // @connect      query.wikidata.org

@@ -8,3 +8,5 @@ declare function GM_xmlhttpRequest(details: {
     onload?: (r: { status: number; responseText: string; responseHeaders?: string }) => void;
     onerror?: (e?: any) => void; ontimeout?: () => void;
 }): void;
+
+declare function GM_openInTab(url: string, options?: { active?: boolean; insert?: boolean; setParent?: boolean }): any;
