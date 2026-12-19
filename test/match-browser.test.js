@@ -165,3 +165,16 @@ test('turned off: clicks go their own way and the message is gone', async () => 
     await opener.page.locator(LINK).first().click();
     assert.deepEqual(await opener.page.evaluate(() => window.__seen), [false]);
 });
+
+test('while on, Score, Attendance, Referee, Wk and Round are hidden to make room; ☆ and the other columns stay', async () => {
+    const { opener } = await pair();
+    const shown = stat => opener.page.locator(`table th[data-stat="${stat}"]`).first().isVisible();
+    for (const stat of ['score', 'attendance', 'referee', 'gameweek', 'round']) assert.equal(await shown(stat), false, stat);
+    for (const stat of ['home_team', 'away_team', 'start_time', 'venue']) assert.equal(await shown(stat), true, stat);
+    assert.ok(await opener.page.locator('.fd-save-btn').first().isVisible(), 'the star is still there');
+    await opener.page
+        .locator('#fd-mb button', { hasText: /Turn off|✕/ })
+        .first()
+        .click();
+    for (const stat of ['score', 'attendance', 'referee', 'gameweek', 'round']) assert.equal(await shown(stat), true, `${stat} back`);
+});

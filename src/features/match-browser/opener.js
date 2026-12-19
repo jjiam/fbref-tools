@@ -16,6 +16,10 @@ const STALE = 4000; // an older answer no longer counts
 export const MATCH_BROWSER_CSS = `
     #fd-saved-list-panel .fd-panel-header button.fd-mb-on { background: #d4af37; color: #01371a; border-radius: 4px; }
     tr.fd-mb-row td, tr.fd-mb-row th { box-shadow: inset 0 -2px 0 #1565c0; background-color: #e3f0ff !important; }
+    /* Room for the split: the columns that matter least while games are opened beside the table. */
+    body.fd-mb-compact table [data-stat="score"], body.fd-mb-compact table [data-stat="attendance"],
+    body.fd-mb-compact table [data-stat="referee"], body.fd-mb-compact table [data-stat="gameweek"],
+    body.fd-mb-compact table [data-stat="round"] { display: none !important; }
     #fd-mb { position: fixed; left: 20px; bottom: 20px; z-index: 99997; font: 13px sans-serif; color: #01371a;
         background: #fff; border: 2px solid #01371a; border-radius: 8px; box-shadow: 0 6px 14px rgba(0,0,0,.25);
         max-width: 340px; padding: 10px 12px; }
@@ -236,6 +240,7 @@ export function createMatchBrowser() {
 
     function set(next) {
         on = next;
+        document.body.classList.toggle('fd-mb-compact', on);
         matchBrowser.setOn(next);
         if (next) {
             dismissed = false;
@@ -264,6 +269,7 @@ export function createMatchBrowser() {
         toggle: () => set(!on),
         // the page just opened: carry on if it was left on
         start() {
+            document.body.classList.toggle('fd-mb-compact', on);
             if (on) startBeat();
         },
         // for the panel button

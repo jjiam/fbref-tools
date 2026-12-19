@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.19.1 — 2026-12-19
+
+- Match browser: while ⇆ is on, the day's matches tables hide **Score, Attendance, Referee, Wk and Round** to make
+  room for the split. The ☆, Home, Away, Time, Venue, Match Report, Notes and the odds and xG columns stay. Turning
+  ⇆ off brings them back. Only hidden, nothing is removed: scores are still read for the watchlist.
+
 ## 2.19.0 — 2026-12-19
 
 **Match browser** (R42), first version: Head-to-Head links open in a second tab, so the day's matches and the

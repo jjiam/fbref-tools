@@ -74,7 +74,7 @@ to it, so the matches page stays put and the game shows beside it; the row shown
 tabs side by side with Firefox's **Split View**: hold Alt and click the "⇆ Match browser" tab (or right-click it →
 Open in Split View). A userscript can't create a split or read Firefox's split-view setting, so the page asks the
 second tab whether it is on screen (both sides of a split are) and removes its message when it is; **Continue without
-split** works too. Ctrl/Shift/Alt/middle clicks and Match Report links behave as usual; turning ⇆ off asks the second tab to close.
+split** works too. Ctrl/Shift/Alt/middle clicks and Match Report links behave as usual; while ⇆ is on the tables hide Score, Attendance, Referee, Wk and Round to give the games more room; turning ⇆ off brings them back and asks the second tab to close.
 
 ## Recent form (head-to-head pages)
 
