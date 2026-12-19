@@ -14,7 +14,7 @@ const API = 'https://api.the-odds-api.com';
 const OP_API = 'https://api.oddspapi.io';
 const OP_BATCH = 5; // tournaments per OddsPapi request
 const OP_GAP = 1100; // ms between OddsPapi odds requests (its limit: 1 s)
-const PLAYED_AFTER = 3 * 3600e3; // a game's odds are dropped 3 h after kick-off
+const PLAYED_AFTER = 7 * 24 * 3600e3; // a game's odds are kept 7 days after kick-off (results, the ledger)
 const MATCH_MIN = 0.6; // minimum team-name similarity (0–1)
 // Same kick-off (±5 min): one team clear (≥ 0.9) is enough if the other scores ≥ 0.4 or shares a word with
 // FBref's name ("K Beerschot VA" ~ "Beerschot Wilrijk", "Jeugd KAA Gent B" ~ "Gent II"). As for worldfootball.
@@ -290,7 +290,7 @@ function dayWindow(date) {
     };
 }
 
-// ── Kept odds: per league, all its upcoming games ──
+// ── Kept odds: per league, all its upcoming games (and its games of the last 7 days) ──
 const inWindow = (ev, { from, to }) => ev.start >= from && ev.start <= to;
 const notPlayed = now => ev => !ev.start || Date.parse(ev.start) > now - PLAYED_AFTER;
 
@@ -385,10 +385,19 @@ async function fetchOdds(date, keys, { force = false, onProgress = undefined } =
     const kept = store();
     for (const [key, r] of Object.entries(results)) {
         const dates = new Set([...((kept[key] && kept[key].dates) || []), date]);
-        kept[key] = { at: r.at, events: r.events, dates: [...dates] };
+        kept[key] = { at: r.at, events: mergeEvents((kept[key] && kept[key].events) || [], r.events), dates: [...dates] };
     }
     write(KEYS.oddsLeagues, kept);
     return { fetched: Object.keys(results).length, skipped: keys.length - all.length, errors };
+}
+
+// A league fetched again: games still to come take the new prices; games already kicked off keep the
+// prices they had before kick-off (a bookmaker drops them, or prices them live), and stay kept.
+function mergeEvents(old, fresh, now = Date.now()) {
+    const started = e => e.start && Date.parse(e.start) <= now;
+    const keep = old.filter(started);
+    const ids = new Set(keep.map(e => e.id));
+    return [...keep, ...fresh.filter(e => !ids.has(e.id) && !(started(e) && keep.some(k => k.home === e.home && k.away === e.away)))];
 }
 
 // Odds for one FBref fixture, from FBref's home/away point of view. utc: FBref's kick-off (ms), if known.
@@ -454,6 +463,7 @@ function findKept(homeNames, awayNames, utc) {
 export const Odds = {
     settings,
     findKept,
+    mergeEvents,
     saveSettings,
     leagues,
     leagueForComp,

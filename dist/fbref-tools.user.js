@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.18.1
+// @version      2.18.2
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -586,7 +586,7 @@
   var OP_API = "https://api.oddspapi.io";
   var OP_BATCH = 5;
   var OP_GAP = 1100;
-  var PLAYED_AFTER = 3 * 36e5;
+  var PLAYED_AFTER = 7 * 24 * 36e5;
   var MATCH_MIN = 0.6;
   var NAME_CLEAR = 0.9;
   var NAME_WEAK = 0.4;
@@ -898,10 +898,16 @@
     const kept = store();
     for (const [key, r] of Object.entries(results)) {
       const dates = /* @__PURE__ */ new Set([...kept[key] && kept[key].dates || [], date]);
-      kept[key] = { at: r.at, events: r.events, dates: [...dates] };
+      kept[key] = { at: r.at, events: mergeEvents(kept[key] && kept[key].events || [], r.events), dates: [...dates] };
     }
     write(KEYS.oddsLeagues, kept);
     return { fetched: Object.keys(results).length, skipped: keys.length - all.length, errors };
+  }
+  function mergeEvents(old, fresh, now = Date.now()) {
+    const started = (e) => e.start && Date.parse(e.start) <= now;
+    const keep = old.filter(started);
+    const ids = new Set(keep.map((e) => e.id));
+    return [...keep, ...fresh.filter((e) => !ids.has(e.id) && !(started(e) && keep.some((k) => k.home === e.home && k.away === e.away)))];
   }
   function bestEvent(events, homeNames, awayNames, utc) {
     let top2 = null;
@@ -954,6 +960,7 @@
   var Odds = {
     settings,
     findKept,
+    mergeEvents,
     saveSettings,
     leagues,
     leagueForComp: leagueForComp2,
@@ -5572,7 +5579,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
   }
 
   // src/main.js
-  var VERSION = "2.18.1";
+  var VERSION = "2.18.2";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

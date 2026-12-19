@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.18.2 — 2026-12-19
+
+Fix (your report): odds disappeared when a game ended.
+
+- Played games now keep their odds for 7 days after kick-off (was 3 hours), in the table, the watchlist and the
+  head-to-head card: what you could have bet at stays visible, and the ledger (R39) will need it.
+- A ↻ re-fetch no longer drops or overwrites games that have kicked off: they keep their pre-match prices
+  (bookmakers stop listing a game, or price it live, once it starts). Games still to come take the new prices.
+- Odds dropped before this version can't be brought back.
+
 ## 2.18.1 — 2026-12-17
 
 - The xGaura card's odds are now taken straight from the odds kept by the day's matches page: every kept league

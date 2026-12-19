@@ -16,18 +16,35 @@ const localDate = ms => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-test('kept odds: played games are dropped; a league is held for days it has games or was bought for', async () => {
+test('kept odds: played games stay 7 days, then drop; a league is held for days it has games or was bought for', async () => {
     gmMemory();
     const { KEYS } = await import('../src/core/storage.js');
     const { Odds } = await import('../src/services/odds.js');
     const now = Date.now();
     const ev = (home, start) => ({ id: home, home, away: 'X', start: iso(start), books: 3 });
     GM_setValue(KEYS.oddsLeagues, {
-        soccer_epl: { at: now - 864e5, events: [ev('Played', now - 10 * 3600e3), ev('Ahead', now + 48 * 3600e3)], dates: [] },
+        soccer_epl: {
+            at: now - 864e5,
+            events: [ev('LastWeek', now - 8 * 864e5), ev('Played', now - 10 * 3600e3), ev('Ahead', now + 48 * 3600e3)],
+            dates: [],
+        },
     });
     assert.deepEqual(
         Odds.league('soccer_epl').events.map(e => e.home),
-        ['Ahead'],
+        ['Played', 'Ahead'],
+        'a game played 10 h ago keeps its odds; one played 8 days ago is gone',
+    );
+
+    // Fetched again: games to come take the new prices; a game already kicked off keeps its pre-match prices,
+    // even when the bookmaker no longer lists it or prices it live.
+    const old = [{ ...ev('Started', now - 3600e3), h2h: 'pre' }, { ...ev('Later', now + 864e5), h2h: 'old' }, ev('Gone', now + 2 * 864e5)];
+    const fresh = [
+        { ...ev('Started', now - 3600e3), id: 'live-id', h2h: 'live' },
+        { ...ev('Later', now + 864e5), h2h: 'new' },
+    ];
+    assert.deepEqual(
+        Odds.mergeEvents(old, fresh, now).map(e => `${e.home}:${e.h2h}`),
+        ['Started:pre', 'Later:new'],
     );
     assert.equal(Odds.isHeld('soccer_epl', localDate(now + 48 * 3600e3)), true, 'a day with kept games');
     assert.equal(Odds.isHeld('soccer_epl', localDate(now + 10 * 864e5)), false, 'a day beyond what was bought');

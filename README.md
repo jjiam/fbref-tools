@@ -22,7 +22,8 @@ Your API key is entered in the 📋 watchlist → ⚙️ settings. It is stored 
 
 Prices come from one bookmaker per game, the same on both providers: **1xBet**, or **Marathonbet** where 1xBet has
 none. ⚙️ → **Bookmaker** swaps them (Marathonbet as default, 1xBet as fallback). Odds are bought per league: one request to The Odds API (1 credit; free when the league has no games) brings
-all of that league's upcoming games. They are kept until each game is played, so the next days' pages reuse
+all of that league's upcoming games. They are kept, played games for 7 days after kick-off with their pre-match
+prices (a ↻ doesn't replace those), so the next days' pages reuse
 them: **Fetch odds (n cr)** only counts leagues not held yet for the page's date. Nothing is fetched again by
 itself; **↻** on a competition's heading buys that league again, and **Refresh all** buys every league that
 "Fetch odds" covers again.
@@ -220,7 +221,7 @@ src/
 test/
   unit.test.js          pure functions (no browser)
   daily.test.js         stars, watchlist, odds, picks, settings
-  odds-keep.test.js     odds kept per league until played, reused across days, ↻ per league
+  odds-keep.test.js     odds kept per league (played games 7 days, pre-match prices), reused across days, ↻ per league
   bookmakers.test.js    1xBet first, Marathonbet fallback, on both providers; old settings switch once
   oddspapi.test.js      OddsPapi: 5 leagues per request, bookmaker in tooltips, requests left, costs
   star-odds.test.js     ☆ buys a league's odds; "Enable <league>?" popup for exceptions
@@ -263,7 +264,7 @@ Locally, `CHROME_PATH` can point at an installed Chrome; otherwise Playwright's 
 | `fbref_watchlist_registry` | saved matches |
 | `fbref_power_dates` | matchup pages with a power date (7 days) |
 | `fbref_odds_settings` | odds options, API key, leagues |
-| `fbref_odds_leagues` | fetched odds per league, kept until each game is played |
+| `fbref_odds_leagues` | fetched odds per league; played games kept 7 days with their pre-match prices |
 | `fbref_odds_cache` | fetched odds per date (before 2.9.0; moved into `fbref_odds_leagues`) |
 | `fbref_odds_credits` | credits left, from the last request |
 | `fbref_oddspapi_credits` | OddsPapi requests used / allowed this month (from its free account check) |
