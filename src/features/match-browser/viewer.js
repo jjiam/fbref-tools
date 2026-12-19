@@ -3,8 +3,20 @@
 // window.name so it survives the pages loaded after.
 import { CHANNEL, TAG, TAB_NAME, isAllowedTarget, withTag } from '../../services/match-browser.js';
 
+// The tab keeps its role in three ways, because a trip to another site (the worldfootball.net h2h list and back)
+// drops the first two: the mark in the address, window.name (Firefox clears it on leaving the site), and a flag in
+// this tab's sessionStorage, which stays with the tab through the round trip.
+const FLAG = 'fbref_match_browser_tab';
+function flagged() {
+    try {
+        return sessionStorage.getItem(FLAG) === '1';
+    } catch {
+        return false;
+    }
+}
+
 export function isViewer() {
-    return location.hash === TAG || window.name === TAB_NAME;
+    return location.hash === TAG || window.name === TAB_NAME || flagged();
 }
 
 // Is this the empty first page (the day's matches page opened with the mark)?
@@ -26,9 +38,19 @@ function showPlaceholder() {
 export function startViewer() {
     if (!isViewer()) return false;
     window.name = TAB_NAME;
+    try {
+        sessionStorage.setItem(FLAG, '1');
+    } catch {
+        // storage blocked: the mark and the name still work between FBref pages
+    }
     if (typeof BroadcastChannel === 'undefined') return false;
     const ch = new BroadcastChannel(CHANNEL);
     const send = m => ch.postMessage({ from: 'viewer', ...m });
+    let loading = false; // leaving for a link the matches page sent: not "away"
+    // Leaving FBref (the worldfootball trip): tell the matches page, which would otherwise think the tab is gone.
+    window.addEventListener('pagehide', () => {
+        if (!loading) send({ type: 'away' });
+    });
     ch.onmessage = e => {
         const m = e.data || {};
         if (m.from !== 'opener') return;
@@ -43,6 +65,7 @@ export function startViewer() {
             });
         } else if (m.type === 'go' && isAllowedTarget(m.url)) {
             send({ type: 'ack', n: m.n });
+            loading = true;
             location.assign(withTag(m.url));
         } else if (m.type === 'close') {
             window.close();

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.19.2 — 2026-12-19
+
+Fix (your report): after the second tab went to worldfootball.net and came back, the matches page said the tab was
+not found and the next click opened a new tab.
+
+- The second tab now keeps its role through the trip. The `#match-browser` mark in the address is replaced by the
+  return link and Firefox clears `window.name` on leaving a site, so the tab also keeps a flag in its own
+  sessionStorage, which survives the round trip.
+- While the tab is on worldfootball.net the chip says "second tab: away on another site (← Back to FBref returns
+  it)" instead of "not found". A click on a Head-to-Head link then shows "use ← Back to FBref there first" and does
+  nothing else (no new tab, no page change). An **Open tab** button is there if the tab was closed meanwhile.
+
 ## 2.19.1 — 2026-12-19
 
 - Match browser: while ⇆ is on, the day's matches tables hide **Score, Attendance, Referee, Wk and Round** to make

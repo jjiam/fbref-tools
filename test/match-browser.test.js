@@ -10,6 +10,7 @@ const ROUTES = {
     '/en/matches/2026-12-17': 'daily-2026-12-17.html',
     '/en/matches/': 'daily-2026-12-17.html',
     [MATCHUP]: 'matchup-braga-egnatia.html',
+    'https://www.worldfootball.net/matches-today/': 'daily-2026-12-17.html',
 };
 const NOW = { now: '2026-12-17T14:30:00' };
 const LINK = `a[href^="${MATCHUP}"]`;
@@ -177,4 +178,42 @@ test('while on, Score, Attendance, Referee, Wk and Round are hidden to make room
         .first()
         .click();
     for (const stat of ['score', 'attendance', 'referee', 'gameweek', 'round']) assert.equal(await shown(stat), true, `${stat} back`);
+});
+
+test('a trip to worldfootball and back: the matches page says the tab is away, then the tab is found again', async () => {
+    const { viewer, opener } = await pair();
+    const chip = () => opener.page.evaluate(() => document.querySelector('#fd-mb')?.textContent || '');
+    await opener.page.waitForFunction(() => /second tab: visible/.test(document.querySelector('#fd-mb')?.textContent || ''), null, {
+        timeout: 8000,
+    });
+    await viewer.page.goto('https://www.worldfootball.net/matches-today/');
+    // the test pages have a fixed clock: move the matches page's on, so the silent tab counts as gone
+    await opener.page.clock.setFixedTime(new Date('2026-12-17T14:30:10'));
+    await opener.page.waitForFunction(() => /away on another site/.test(document.querySelector('#fd-mb')?.textContent || ''), null, {
+        timeout: 12000,
+    });
+    assert.doesNotMatch(await chip(), /not found/);
+    // a click while it is away neither opens a new tab nor leaves the page
+    await opener.page.evaluate(() => (window.__seen = []));
+    await opener.page.locator(LINK).first().click();
+    assert.match(await chip(), /use ← Back to FBref there first/);
+    assert.equal(await opener.page.evaluate(() => window.__tabs?.length || 0), 0);
+    assert.equal(opener.page.url(), 'https://fbref.com/en/matches/2026-12-17');
+    // back on FBref without the mark and without window.name (Firefox clears it): the tab is still the viewer
+    await viewer.page.addInitScript(() => {
+        window.name = '';
+    });
+    await viewer.page.goto(`https://fbref.com${MATCHUP}`);
+    await runScript(viewer.page);
+    await opener.page.waitForFunction(
+        () => /second tab: (visible|hidden)/.test(document.querySelector('#fd-mb')?.textContent || ''),
+        null,
+        { timeout: 8000 },
+    );
+    assert.doesNotMatch(await chip(), /away|not found/);
+    await opener.page.waitForTimeout(5200); // the notice is gone
+    await opener.page.locator('a[href^="/en/stathead/matchup/teams/7848bd64/19c3f8c4"]').first().click();
+    await viewer.page.waitForURL(/7848bd64\/19c3f8c4/);
+    assert.equal(await opener.page.evaluate(() => window.__tabs?.length || 0), 0, 'no new tab: the old one answered');
+    assert.deepEqual([...viewer.errors, ...opener.errors], []);
 });

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.19.1
+// @version      2.19.2
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -193,8 +193,16 @@
   }
 
   // src/features/match-browser/viewer.js
+  var FLAG = "fbref_match_browser_tab";
+  function flagged() {
+    try {
+      return sessionStorage.getItem(FLAG) === "1";
+    } catch {
+      return false;
+    }
+  }
   function isViewer() {
-    return location.hash === TAG || window.name === TAB_NAME;
+    return location.hash === TAG || window.name === TAB_NAME || flagged();
   }
   function isPlaceholder() {
     return location.hash === TAG && /^\/en\/matches\/?(\d{4}-\d{2}-\d{2}\/?)?$/.test(location.pathname);
@@ -210,9 +218,17 @@
   function startViewer() {
     if (!isViewer()) return false;
     window.name = TAB_NAME;
+    try {
+      sessionStorage.setItem(FLAG, "1");
+    } catch {
+    }
     if (typeof BroadcastChannel === "undefined") return false;
     const ch = new BroadcastChannel(CHANNEL);
     const send2 = (m) => ch.postMessage({ from: "viewer", ...m });
+    let loading2 = false;
+    window.addEventListener("pagehide", () => {
+      if (!loading2) send2({ type: "away" });
+    });
     ch.onmessage = (e) => {
       const m = e.data || {};
       if (m.from !== "opener") return;
@@ -227,6 +243,7 @@
         });
       } else if (m.type === "go" && isAllowedTarget(m.url)) {
         send2({ type: "ack", n: m.n });
+        loading2 = true;
         location.assign(withTag(m.url));
       } else if (m.type === "close") {
         window.close();
@@ -3150,6 +3167,9 @@ ${XG_ORIGIN}${g.path}`;
     let sig = "";
     let settled = false;
     let openedAt = 0;
+    let awayAt = 0;
+    let loadedAt = 0;
+    let notice = "";
     let onState = () => {
     };
     const present = () => !!other && Date.now() - other.at < STALE;
@@ -3157,6 +3177,7 @@ ${XG_ORIGIN}${g.path}`;
     const send2 = (m) => ch && ch.postMessage({ from: "opener", ...m });
     function openTab(url) {
       openedAt = Date.now();
+      awayAt = 0;
       try {
         GM_openInTab(withTag(url || `${location.origin}/en/matches/`), { active: false, insert: true });
       } catch (err) {
@@ -3184,7 +3205,11 @@ ${XG_ORIGIN}${g.path}`;
         } else if (m.type === "ack") {
           clearTimeout(waiting.get(m.n));
           waiting.delete(m.n);
+        } else if (m.type === "away") {
+          awayAt = Date.now();
+          update();
         } else if (m.type === "loaded") {
+          loadedAt = Date.now();
           other = { ...other || { visible: false }, at: Date.now() };
           highlight(m.href);
           update();
@@ -3202,7 +3227,17 @@ ${XG_ORIGIN}${g.path}`;
       );
       highlight(a.getAttribute("href"));
     }
+    const away = () => !present() && awayAt > loadedAt && Date.now() - awayAt < 30 * 60 * 1e3;
     function go(url) {
+      if (away()) {
+        notice = "The second tab is on another site: use ← Back to FBref there first.";
+        setTimeout(() => {
+          notice = "";
+          update();
+        }, 5e3);
+        update();
+        return;
+      }
       n2++;
       const mine = n2;
       if (state2() !== "split" && !dismissed) promptOpen = true;
@@ -3219,6 +3254,8 @@ ${XG_ORIGIN}${g.path}`;
       update();
     }
     function diag() {
+      if (notice) return notice;
+      if (away()) return "second tab: away on another site (← Back to FBref returns it)";
       if (!present()) return Date.now() - openedAt < 8e3 ? "second tab: opening…" : "second tab: not found";
       const w = other.w ? `, ${other.w} px` : "";
       return `second tab: ${other.visible ? "visible" : "hidden"}${w}`;
@@ -3264,7 +3301,7 @@ ${XG_ORIGIN}${g.path}`;
           el(
             "div",
             { class: "fd-mb-btns" },
-            s === "none" && Date.now() - openedAt >= 8e3 ? el("button", { type: "button", class: "fd-mb-main", on: { click: () => openTab() } }, "Open the tab again") : null,
+            s === "none" && (away() || Date.now() - openedAt >= 8e3) ? el("button", { type: "button", class: "fd-mb-main", on: { click: () => openTab() } }, "Open the tab again") : null,
             el(
               "button",
               {
@@ -3287,6 +3324,7 @@ ${XG_ORIGIN}${g.path}`;
         show(
           el("span", { class: "fd-mb-h" }, `⇆ Match browser · ${s === "split" ? "split" : "not split"}`),
           el("span", { class: "fd-mb-diag" }, diag()),
+          s === "none" ? el("button", { type: "button", on: { click: () => openTab() } }, "Open tab") : null,
           s === "split" ? null : el(
             "button",
             {
@@ -5924,7 +5962,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
   }
 
   // src/main.js
-  var VERSION = "2.19.1";
+  var VERSION = "2.19.2";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

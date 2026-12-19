@@ -48,6 +48,9 @@ export function createMatchBrowser() {
     let sig = ''; // what is drawn now: the box is only rebuilt when it changes (so a click is not lost to a redraw)
     let settled = false; // nothing is drawn until the second tab has answered or had a moment to
     let openedAt = 0;
+    let awayAt = 0; // the second tab left FBref (worldfootball trip) at this time
+    let loadedAt = 0; // and was last seen on an FBref page at this time
+    let notice = ''; // a line shown for a few seconds
     /** @type {(s: string) => void} */
     let onState = () => {};
 
@@ -58,6 +61,7 @@ export function createMatchBrowser() {
     // ── the second tab ──
     function openTab(url) {
         openedAt = Date.now();
+        awayAt = 0;
         try {
             GM_openInTab(withTag(url || `${location.origin}/en/matches/`), { active: false, insert: true });
         } catch (err) {
@@ -89,7 +93,11 @@ export function createMatchBrowser() {
             } else if (m.type === 'ack') {
                 clearTimeout(waiting.get(m.n));
                 waiting.delete(m.n);
+            } else if (m.type === 'away') {
+                awayAt = Date.now();
+                update();
             } else if (m.type === 'loaded') {
+                loadedAt = Date.now();
                 other = { ...(other || { visible: false }), at: Date.now() };
                 highlight(m.href);
                 update();
@@ -107,7 +115,20 @@ export function createMatchBrowser() {
         highlight(a.getAttribute('href'));
     }
 
+    // The second tab is on another site (worldfootball.net) and comes back with its own ← Back to FBref link.
+    const away = () => !present() && awayAt > loadedAt && Date.now() - awayAt < 30 * 60 * 1000;
+
     function go(url) {
+        if (away()) {
+            // Not a new tab: it would end up as a second viewer when the first one comes back.
+            notice = 'The second tab is on another site: use ← Back to FBref there first.';
+            setTimeout(() => {
+                notice = '';
+                update();
+            }, 5000);
+            update();
+            return;
+        }
         n++;
         const mine = n;
         if (state() !== 'split' && !dismissed) promptOpen = true;
@@ -126,6 +147,8 @@ export function createMatchBrowser() {
 
     // ── the message and the chip ──
     function diag() {
+        if (notice) return notice;
+        if (away()) return 'second tab: away on another site (← Back to FBref returns it)';
         if (!present()) return Date.now() - openedAt < 8000 ? 'second tab: opening…' : 'second tab: not found';
         const w = other.w ? `, ${other.w} px` : '';
         return `second tab: ${other.visible ? 'visible' : 'hidden'}${w}`;
@@ -174,7 +197,7 @@ export function createMatchBrowser() {
                 el(
                     'div',
                     { class: 'fd-mb-btns' },
-                    s === 'none' && Date.now() - openedAt >= 8000
+                    s === 'none' && (away() || Date.now() - openedAt >= 8000)
                         ? el('button', { type: 'button', class: 'fd-mb-main', on: { click: () => openTab() } }, 'Open the tab again')
                         : null,
                     el(
@@ -199,6 +222,7 @@ export function createMatchBrowser() {
             show(
                 el('span', { class: 'fd-mb-h' }, `⇆ Match browser · ${s === 'split' ? 'split' : 'not split'}`),
                 el('span', { class: 'fd-mb-diag' }, diag()),
+                s === 'none' ? el('button', { type: 'button', on: { click: () => openTab() } }, 'Open tab') : null,
                 s === 'split'
                     ? null
                     : el(
