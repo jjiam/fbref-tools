@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.21.0 — 2026-12-21
+
+**Selectable odds on the head-to-head page.** The odds strip on the xG card (1 · X · 2 · 1X · 12 · X2) is now clickable,
+the same way as the odds columns on the day's matches page and the boxes in the watchlist.
+
+- A click selects that odd for the game; another odd replaces it; the same odd again deselects it. It is stored as the
+  same pick (same id) as everywhere else, so it shows at once on the day's matches page and in the watchlist, and an
+  odd selected there shows here. Other open tabs follow.
+- The game's pick id is saved with its team links when its Head-to-Head link is opened on the day's matches page. A
+  page opened another way (or from a link saved before 2.21.0) shows the odds as before, marked "(not selectable)",
+  with a hint to open it from the day's matches.
+
 ## 2.20.0 — 2026-12-20
 
 - Head-to-head page: the small "last 5, newest on the right · all competitions" line beside **Recent form** is

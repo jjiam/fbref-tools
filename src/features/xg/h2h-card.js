@@ -7,6 +7,8 @@ import { loadDay, xgFor, xgSettings, xgDiff, fmtDiff } from '../../services/xg.j
 import { XG_ORIGIN, xgDateOf } from '../../sources/xgaura.js';
 import { Odds } from '../../services/odds.js';
 import { OUTCOMES } from '../odds/format.js';
+import { picks, togglePick, PICKS_KEY } from '../../services/picks.js';
+import { onChange } from '../../core/storage.js';
 
 export const XG_CARD_CSS = `
 #fd-xg{flex:1 1 360px;min-width:300px;padding:2px 0 2px 14px;border-left:1px solid #ddd}
@@ -14,6 +16,9 @@ export const XG_CARD_CSS = `
 #fd-xg .fd-xg-h{font-weight:bold}
 #fd-xg .fd-xg-odds{display:flex;align-items:flex-end;gap:6px}
 #fd-xg .fd-xg-odds .fd-xg-c b{background:#fff;border:1px solid #d5d5d5;min-width:34px}
+#fd-xg .fd-xg-odds .fd-xg-c.fd-pickable b{cursor:pointer}
+#fd-xg .fd-xg-odds .fd-xg-c.fd-pickable b:hover{border-color:#1d6b40}
+#fd-xg .fd-xg-odds .fd-xg-c.fd-picked b{background:#1d6b40;border-color:#1d6b40;color:#fff;font-weight:bold}
 #fd-xg .fd-xg-odds > small{font-size:10px;color:#777;padding-bottom:5px}
 #fd-xg .fd-xg-nodds{font-size:11px;color:#888;max-width:220px;text-align:right}
 #fd-xg .fd-xg-lg{color:#666;font-size:12px;margin-bottom:6px}
@@ -73,17 +78,45 @@ function oddsRow(match) {
         const v = c.get(o);
         return v && v.avg ? v.avg.toFixed(2) : null;
     });
+    const pickId = match.pickId || null;
+    const picked = pickId ? picks()[pickId] : null;
     const at = o.at ? ` · fetched ${new Date(o.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}` : '';
     return el(
         'span',
         { class: 'fd-xg-odds', title: `${o.source || `Average of ${o.books} bookmakers`} · ${o.league}${at}` },
-        cells(
-            OUTCOMES.map(c => c.label),
-            vals,
-            '',
+        el(
+            'span',
+            { class: 'fd-xg-cells' },
+            OUTCOMES.map((c, i) => {
+                const can = !!pickId && vals[i] !== null;
+                return el(
+                    'span',
+                    {
+                        class: `fd-xg-c${can ? ' fd-pickable' : ''}${can && picked === c.label ? ' fd-picked' : ''}`,
+                        on: {
+                            click: () => {
+                                if (!can) return;
+                                togglePick(pickId, c.label); // the same pick as on the day's matches and in the watchlist
+                                refreshOdds(match);
+                            },
+                        },
+                    },
+                    el('small', {}, c.label),
+                    el('b', {}, pct(vals[i])),
+                );
+            }),
         ),
         el('small', {}, o.source || 'avg'),
+        pickId ? '' : el('small', { title: NO_PICK }, ' (not selectable)'),
     );
+}
+
+const NO_PICK = 'Open this page from the day’s matches (its Head-to-Head link) to select an odd; then it counts as a pick everywhere.';
+
+// Draws the odds again (after a pick here or in another tab).
+function refreshOdds(match) {
+    const old = document.querySelector('#fd-xg .fd-xg-top > .fd-xg-odds, #fd-xg .fd-xg-top > .fd-xg-nodds');
+    if (old && match) old.replaceWith(oddsRow(match) || '');
 }
 
 const top = (title, match) => el('div', { class: 'fd-xg-top' }, el('div', { class: 'fd-xg-h' }, title), match ? oddsRow(match) : '');
@@ -147,6 +180,10 @@ export function showXgCard(wrap, match) {
     if (xgSettings().show === 'off') return null;
     const box = el('div', { id: 'fd-xg' });
     wrap.append(box);
+    // an odd picked in another tab or the watchlist
+    onChange(PICKS_KEY, (v, remote) => {
+        if (remote) refreshOdds(match);
+    });
     const note = text =>
         box.replaceChildren(
             top(match ? `xG ${match.home} vs ${match.away}` : 'xG (xGaura)', match && match.utc ? match : null),

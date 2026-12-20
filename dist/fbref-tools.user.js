@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.20.0
+// @version      2.21.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -3012,6 +3012,7 @@ This replaces what is saved now.`
     if (!link || !id) return null;
     return { id, name: cellText(link), path: new URL(link.getAttribute("href"), location.origin).pathname };
   }
+  var idOf = () => null;
   function onActivate(e) {
     const a = e.target instanceof Element ? e.target.closest(H2H) : null;
     const row = a && a.closest("tr");
@@ -3024,12 +3025,20 @@ This replaces what is saved now.`
     const epoch = vt ? Number(vt.getAttribute("data-venue-epoch")) : NaN;
     try {
       const table2 = row.closest("table");
-      saveLinks(key, { home, away, utc: epoch > 0 ? epoch * 1e3 : null, compId: table2 ? compIdOf(table2) : null, date: getPageDate() });
+      saveLinks(key, {
+        home,
+        away,
+        utc: epoch > 0 ? epoch * 1e3 : null,
+        compId: table2 ? compIdOf(table2) : null,
+        date: getPageDate(),
+        pickId: idOf(row)
+      });
     } catch (err) {
       console.warn("[FBref Tools] Could not save team links:", err);
     }
   }
-  function captureFormLinks() {
+  function captureFormLinks(opts = {}) {
+    if (opts.idOf) idOf = opts.idOf;
     document.addEventListener("mousedown", onActivate, true);
     document.addEventListener("click", onActivate, true);
   }
@@ -3428,7 +3437,7 @@ ${XG_ORIGIN}${g.path}`;
     const style = document.createElement("style");
     style.textContent = WATCHLIST_CSS + MATCH_BROWSER_CSS;
     document.head.appendChild(style);
-    captureFormLinks();
+    captureFormLinks({ idOf: (tr) => (infoOfRow(tr) || {}).id || null });
     const matchBrowser2 = isViewer() ? null : createMatchBrowser();
     const btnInfo = /* @__PURE__ */ new WeakMap();
     const infoOfRow = (tr) => {
@@ -5403,6 +5412,9 @@ ${XG_ORIGIN}${g.path}`;
 #fd-xg .fd-xg-h{font-weight:bold}
 #fd-xg .fd-xg-odds{display:flex;align-items:flex-end;gap:6px}
 #fd-xg .fd-xg-odds .fd-xg-c b{background:#fff;border:1px solid #d5d5d5;min-width:34px}
+#fd-xg .fd-xg-odds .fd-xg-c.fd-pickable b{cursor:pointer}
+#fd-xg .fd-xg-odds .fd-xg-c.fd-pickable b:hover{border-color:#1d6b40}
+#fd-xg .fd-xg-odds .fd-xg-c.fd-picked b{background:#1d6b40;border-color:#1d6b40;color:#fff;font-weight:bold}
 #fd-xg .fd-xg-odds > small{font-size:10px;color:#777;padding-bottom:5px}
 #fd-xg .fd-xg-nodds{font-size:11px;color:#888;max-width:220px;text-align:right}
 #fd-xg .fd-xg-lg{color:#666;font-size:12px;margin-bottom:6px}
@@ -5455,17 +5467,42 @@ ${XG_ORIGIN}${g.path}`;
       const v = c.get(o);
       return v && v.avg ? v.avg.toFixed(2) : null;
     });
+    const pickId = match.pickId || null;
+    const picked = pickId ? picks()[pickId] : null;
     const at = o.at ? ` · fetched ${new Date(o.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : "";
     return el(
       "span",
       { class: "fd-xg-odds", title: `${o.source || `Average of ${o.books} bookmakers`} · ${o.league}${at}` },
-      cells2(
-        OUTCOMES.map((c) => c.label),
-        vals,
-        ""
+      el(
+        "span",
+        { class: "fd-xg-cells" },
+        OUTCOMES.map((c, i) => {
+          const can = !!pickId && vals[i] !== null;
+          return el(
+            "span",
+            {
+              class: `fd-xg-c${can ? " fd-pickable" : ""}${can && picked === c.label ? " fd-picked" : ""}`,
+              on: {
+                click: () => {
+                  if (!can) return;
+                  togglePick(pickId, c.label);
+                  refreshOdds(match);
+                }
+              }
+            },
+            el("small", {}, c.label),
+            el("b", {}, pct2(vals[i]))
+          );
+        })
       ),
-      el("small", {}, o.source || "avg")
+      el("small", {}, o.source || "avg"),
+      pickId ? "" : el("small", { title: NO_PICK }, " (not selectable)")
     );
+  }
+  var NO_PICK = "Open this page from the day’s matches (its Head-to-Head link) to select an odd; then it counts as a pick everywhere.";
+  function refreshOdds(match) {
+    const old = document.querySelector("#fd-xg .fd-xg-top > .fd-xg-odds, #fd-xg .fd-xg-top > .fd-xg-nodds");
+    if (old && match) old.replaceWith(oddsRow(match) || "");
   }
   var top = (title, match) => el("div", { class: "fd-xg-top" }, el("div", { class: "fd-xg-h" }, title), match ? oddsRow(match) : "");
   function card(box2, match, x) {
@@ -5521,6 +5558,9 @@ ${XG_ORIGIN}${g.path}`;
     if (xgSettings().show === "off") return null;
     const box2 = el("div", { id: "fd-xg" });
     wrap.append(box2);
+    onChange(PICKS_KEY, (v, remote) => {
+      if (remote) refreshOdds(match);
+    });
     const note = (text2) => box2.replaceChildren(
       top(match ? `xG ${match.home} vs ${match.away}` : "xG (xGaura)", match && match.utc ? match : null),
       el("p", { class: "fd-xg-note" }, text2)
@@ -5631,7 +5671,8 @@ ${XG_ORIGIN}${g.path}`;
         homeNames: side(links.home),
         awayNames: side(links.away),
         compId: links.compId || null,
-        date: links.date || null
+        date: links.date || null,
+        pickId: links.pickId || null
       };
     }
     const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
@@ -6008,7 +6049,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
   }
 
   // src/main.js
-  var VERSION = "2.20.0";
+  var VERSION = "2.21.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

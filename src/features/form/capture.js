@@ -16,6 +16,11 @@ function teamOf(cell) {
     return { id, name: cellText(link), path: new URL(link.getAttribute('href'), location.origin).pathname };
 }
 
+// idOf(row) → the id the watchlist and the odds columns use for that game, so an odd picked on the head-to-head page
+// is the same pick as one picked on the day's matches or in the watchlist.
+/** @type {(row: Element) => string | null} */
+let idOf = () => null;
+
 function onActivate(e) {
     const a = e.target instanceof Element ? e.target.closest(H2H) : null;
     const row = a && a.closest('tr');
@@ -29,13 +34,21 @@ function onActivate(e) {
     try {
         const table = row.closest('table');
         // compId and date: to find the odds kept for this game (xGaura card on the head-to-head page).
-        saveLinks(key, { home, away, utc: epoch > 0 ? epoch * 1000 : null, compId: table ? compIdOf(table) : null, date: getPageDate() });
+        saveLinks(key, {
+            home,
+            away,
+            utc: epoch > 0 ? epoch * 1000 : null,
+            compId: table ? compIdOf(table) : null,
+            date: getPageDate(),
+            pickId: idOf(row),
+        });
     } catch (err) {
         console.warn('[FBref Tools] Could not save team links:', err);
     }
 }
 
-export function captureFormLinks() {
+export function captureFormLinks(opts = {}) {
+    if (opts.idOf) idOf = opts.idOf;
     document.addEventListener('mousedown', onActivate, true); // also right-click → "Open in new tab"
     document.addEventListener('click', onActivate, true); // keyboard and plain clicks
 }

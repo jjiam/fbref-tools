@@ -47,6 +47,7 @@ function gameOfPage(links, table) {
             awayNames: side(links.away),
             compId: links.compId || null,
             date: links.date || null,
+            pickId: links.pickId || null,
         };
     }
     const today = new Date().toISOString().slice(0, 10);

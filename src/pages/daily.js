@@ -33,7 +33,7 @@ export function runDaily({ version }) {
     document.head.appendChild(style);
 
     // Head-to-Head links save both teams' links for the recent-form box (R17).
-    captureFormLinks();
+    captureFormLinks({ idOf: tr => (infoOfRow(tr) || {}).id || null });
     // ⇆ Match browser: Head-to-Head links open in a second tab (after captureFormLinks, so the team links are saved first).
     // (not in the match browser's own second tab: it only answers the matches page)
     const matchBrowser = isViewer() ? null : createMatchBrowser();
