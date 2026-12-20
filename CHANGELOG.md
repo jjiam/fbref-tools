@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.20.0 — 2026-12-20
+
+- Head-to-head page: the small "last 5, newest on the right · all competitions" line beside **Recent form** is
+  replaced by an **OTHER FIXTURES** link to the day's matches page for the game's date, in FBref's own address form
+  (e.g. `https://fbref.com/en/matches/2026-12-20`). The date is the one of the matches page the game was opened from,
+  else the page's next fixture, else today. The old wording is in the link's tooltip.
+- In the match browser's second tab the link asks the matches page on the other side to show that day (the second tab
+  stays on the game). If no matches page answers, it just opens the day. A matches page opened inside that second tab no
+  longer starts a match browser of its own.
+
 ## 2.19.2 — 2026-12-19
 
 Fix (your report): after the second tab went to worldfootball.net and came back, the matches page said the tab was

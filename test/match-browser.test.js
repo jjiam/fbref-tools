@@ -9,6 +9,7 @@ const MATCHUP = '/en/stathead/matchup/teams/69d84c29/3ae11b52/Braga-vs-FK-Egnati
 const ROUTES = {
     '/en/matches/2026-12-17': 'daily-2026-12-17.html',
     '/en/matches/': 'daily-2026-12-17.html',
+    '/en/matches/2026-12-18': 'daily-2026-12-17.html',
     [MATCHUP]: 'matchup-braga-egnatia.html',
     'https://www.worldfootball.net/matches-today/': 'daily-2026-12-17.html',
 };
@@ -216,4 +217,36 @@ test('a trip to worldfootball and back: the matches page says the tab is away, t
     await viewer.page.waitForURL(/7848bd64\/19c3f8c4/);
     assert.equal(await opener.page.evaluate(() => window.__tabs?.length || 0), 0, 'no new tab: the old one answered');
     assert.deepEqual([...viewer.errors, ...opener.errors], []);
+});
+
+test('OTHER FIXTURES in the second tab shows that day on the matches page; the second tab stays', async () => {
+    const { viewer, opener } = await pair();
+    await opener.page.waitForFunction(() => /second tab: visible/.test(document.querySelector('#fd-mb')?.textContent || ''), null, {
+        timeout: 8000,
+    });
+    await opener.page.locator(LINK).first().click();
+    await viewer.page.waitForURL(/matchup\/teams\/69d84c29\/3ae11b52/);
+    await runScript(viewer.page);
+    const link = viewer.page.locator('a.fd-form-fixtures');
+    await link.waitFor();
+    assert.equal(await link.getAttribute('href'), 'https://fbref.com/en/matches/2026-12-17');
+    await link.evaluate(a => a.setAttribute('href', 'https://fbref.com/en/matches/2026-12-18'));
+    await link.click();
+    await opener.page.waitForURL('https://fbref.com/en/matches/2026-12-18');
+    assert.match(viewer.page.url(), /matchup\/teams\/69d84c29/, 'the second tab did not move');
+});
+
+test('OTHER FIXTURES with no matches page listening: the second tab goes to the day itself and does not act as a second matches page', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, NOW);
+    const viewer = await open(ctx, 'https://fbref.com/en/matches/#match-browser');
+    await viewer.page.goto(`https://fbref.com${MATCHUP}`);
+    await runScript(viewer.page);
+    const link = viewer.page.locator('a.fd-form-fixtures');
+    await link.waitFor();
+    await link.click();
+    await viewer.page.waitForURL(/\/en\/matches\/\d{4}-\d{2}-\d{2}$/);
+    await runScript(viewer.page);
+    await viewer.page.locator('#fd-watchlist-trigger').waitFor();
+    assert.equal(await viewer.page.locator('#fd-mb').count(), 0, 'no match browser chip in the second tab');
+    assert.deepEqual(viewer.errors, []);
 });

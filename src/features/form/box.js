@@ -6,12 +6,14 @@ import { FORM_GAMES, FormError, formOf, linksFor, pairKeyOfPage } from '../../se
 import { historyTable, readUpcoming, nextGame } from '../../fbref/matchup-page.js';
 import { showXgCard, XG_CARD_CSS } from '../xg/h2h-card.js';
 import { h2hBlock } from './h2h-avg.js';
+import { isViewer, askMatchesPageToShow } from '../match-browser/viewer.js';
 
 const CSS = `
 #fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid #ccc;border-radius:6px;background:#fafafa;color:#222;padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
 #fd-form{flex:1 1 380px;min-width:300px}
 #fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
-#fd-form .fd-form-h small{font-weight:normal;color:#666}
+#fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#666;text-decoration:none}
+#fd-form .fd-form-h a.fd-form-fixtures:hover{color:#01371a;text-decoration:underline}
 #fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid #e6e6e6}
 #fd-form .fd-form-team{min-width:190px;max-width:260px}
 #fd-form .fd-form-team a{font-weight:bold;text-decoration:none}
@@ -99,6 +101,32 @@ function failed(row, team, side, err) {
     row.replaceChildren(teamCell(team, side), el('span', { class: 'fd-form-err' }, msg));
 }
 
+// OTHER FIXTURES: the day's matches page for the game's date (FBref's own date for it, as on the page it was opened from).
+function fixturesLink(game) {
+    const date = (game && game.date) || new Date().toISOString().slice(0, 10);
+    const href = `https://fbref.com/en/matches/${date}`;
+    return el(
+        'a',
+        {
+            class: 'fd-form-fixtures',
+            href,
+            title: `All matches on ${fmtDate(date)} · last ${FORM_GAMES} results, newest on the right, all competitions`,
+            on: {
+                click: e => {
+                    // In the match browser's second tab the day's matches belong on the other side.
+                    if (!isViewer() || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                    e.preventDefault();
+                    const to = /** @type {HTMLAnchorElement} */ (e.currentTarget).href;
+                    askMatchesPageToShow(to).then(ok => {
+                        if (!ok) location.assign(to);
+                    });
+                },
+            },
+        },
+        'Other fixtures',
+    );
+}
+
 export function showForm() {
     if (document.getElementById('fd-form')) return;
     const table = historyTable();
@@ -106,16 +134,13 @@ export function showForm() {
     const anchor = table.closest('.table_wrapper') || table;
 
     if (!document.getElementById('fd-form-css')) document.head.append(el('style', { id: 'fd-form-css' }, CSS + XG_CARD_CSS));
-    const box = el(
-        'div',
-        { id: 'fd-form' },
-        el('div', { class: 'fd-form-h' }, 'Recent form', el('small', {}, `last ${FORM_GAMES}, newest on the right · all competitions`)),
-    );
+    const box = el('div', { id: 'fd-form' }, el('div', { class: 'fd-form-h' }, 'Recent form'));
     const wrap = el('div', { id: 'fd-h2h-boxes' }, box);
     anchor.parentNode.insertBefore(wrap, anchor);
 
     const links = linksFor(pairKeyOfPage());
     const game = gameOfPage(links, table);
+    box.firstChild.append(fixturesLink(game));
     // Goals per game in past meetings (FBref's table), under the form rows.
     const addAverages = () => {
         try {

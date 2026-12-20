@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.19.2
+// @version      2.20.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -214,6 +214,22 @@
     box2.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#f4f7f5;display:flex;align-items:center;justify-content:center;font:16px sans-serif;color:#01371a;text-align:center;padding:2em";
     box2.textContent = "⇆ Match browser. Click a Head-to-Head link on the day’s matches page in the other tab and it opens here.";
     document.body.appendChild(box2);
+  }
+  function askMatchesPageToShow(url) {
+    return new Promise((resolve) => {
+      if (typeof BroadcastChannel === "undefined") return resolve(false);
+      const ch = new BroadcastChannel(CHANNEL);
+      const done = (ok) => {
+        clearTimeout(timer);
+        ch.close();
+        resolve(ok);
+      };
+      const timer = setTimeout(() => done(false), 700);
+      ch.onmessage = (e) => {
+        if (e.data && e.data.from === "opener" && e.data.type === "dayack") done(true);
+      };
+      ch.postMessage({ from: "viewer", type: "day", url });
+    });
   }
   function startViewer() {
     if (!isViewer()) return false;
@@ -3130,6 +3146,7 @@ ${XG_ORIGIN}${g.path}`;
 
   // src/features/match-browser/opener.js
   var H2H2 = 'a[href*="/en/stathead/matchup/teams/"]';
+  var DAY_URL = /^https:\/\/fbref\.com\/en\/matches\/\d{4}-\d{2}-\d{2}$/;
   var BEAT = 1500;
   var ACK_WAIT = 700;
   var STALE = 4e3;
@@ -3205,6 +3222,9 @@ ${XG_ORIGIN}${g.path}`;
         } else if (m.type === "ack") {
           clearTimeout(waiting.get(m.n));
           waiting.delete(m.n);
+        } else if (m.type === "day" && DAY_URL.test(m.url)) {
+          send2({ type: "dayack" });
+          if (location.href.split("#")[0] !== m.url) location.assign(m.url);
         } else if (m.type === "away") {
           awayAt = Date.now();
           update();
@@ -3409,7 +3429,7 @@ ${XG_ORIGIN}${g.path}`;
     style.textContent = WATCHLIST_CSS + MATCH_BROWSER_CSS;
     document.head.appendChild(style);
     captureFormLinks();
-    const matchBrowser2 = createMatchBrowser();
+    const matchBrowser2 = isViewer() ? null : createMatchBrowser();
     const btnInfo = /* @__PURE__ */ new WeakMap();
     const infoOfRow = (tr) => {
       const btn = tr.querySelector(".fd-save-btn");
@@ -3610,8 +3630,10 @@ ${XG_ORIGIN}${g.path}`;
         applyOdds();
       }
     }
-    matchBrowser2.start();
-    matchBrowser2.onState(() => panel.renderIfOpen());
+    if (matchBrowser2) {
+      matchBrowser2.start();
+      matchBrowser2.onState(() => panel.renderIfOpen());
+    }
     refreshUI();
     scan();
     xgColumns.load(pageInfos()).catch((err) => console.warn(`${LOG2} xGaura:`, err));
@@ -5580,7 +5602,8 @@ ${XG_ORIGIN}${g.path}`;
 #fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid #ccc;border-radius:6px;background:#fafafa;color:#222;padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
 #fd-form{flex:1 1 380px;min-width:300px}
 #fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
-#fd-form .fd-form-h small{font-weight:normal;color:#666}
+#fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#666;text-decoration:none}
+#fd-form .fd-form-h a.fd-form-fixtures:hover{color:#01371a;text-decoration:underline}
 #fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid #e6e6e6}
 #fd-form .fd-form-team{min-width:190px;max-width:260px}
 #fd-form .fd-form-team a{font-weight:bold;text-decoration:none}
@@ -5652,21 +5675,44 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
     const msg = err instanceof FormError ? err.message : "Could not read the team page.";
     row.replaceChildren(teamCell(team, side), el("span", { class: "fd-form-err" }, msg));
   }
+  function fixturesLink(game) {
+    const date = game && game.date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    const href = `https://fbref.com/en/matches/${date}`;
+    return el(
+      "a",
+      {
+        class: "fd-form-fixtures",
+        href,
+        title: `All matches on ${fmtDate(date)} · last ${FORM_GAMES} results, newest on the right, all competitions`,
+        on: {
+          click: (e) => {
+            if (!isViewer() || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            const to = (
+              /** @type {HTMLAnchorElement} */
+              e.currentTarget.href
+            );
+            askMatchesPageToShow(to).then((ok) => {
+              if (!ok) location.assign(to);
+            });
+          }
+        }
+      },
+      "Other fixtures"
+    );
+  }
   function showForm() {
     if (document.getElementById("fd-form")) return;
     const table2 = historyTable();
     if (!table2) return;
     const anchor = table2.closest(".table_wrapper") || table2;
     if (!document.getElementById("fd-form-css")) document.head.append(el("style", { id: "fd-form-css" }, CSS + XG_CARD_CSS));
-    const box2 = el(
-      "div",
-      { id: "fd-form" },
-      el("div", { class: "fd-form-h" }, "Recent form", el("small", {}, `last ${FORM_GAMES}, newest on the right · all competitions`))
-    );
+    const box2 = el("div", { id: "fd-form" }, el("div", { class: "fd-form-h" }, "Recent form"));
     const wrap = el("div", { id: "fd-h2h-boxes" }, box2);
     anchor.parentNode.insertBefore(wrap, anchor);
     const links = linksFor(pairKeyOfPage());
     const game = gameOfPage(links, table2);
+    box2.firstChild.append(fixturesLink(game));
     const addAverages = () => {
       try {
         box2.append(h2hBlock(table2, game));
@@ -5962,7 +6008,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
   }
 
   // src/main.js
-  var VERSION = "2.19.2";
+  var VERSION = "2.20.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

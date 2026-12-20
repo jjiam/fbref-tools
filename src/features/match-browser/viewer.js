@@ -35,6 +35,25 @@ function showPlaceholder() {
     document.body.appendChild(box);
 }
 
+// "OTHER FIXTURES" on a head-to-head page shown in this tab: the day's matches belong on the other side, so ask the
+// matches page to go to that day. Resolves false when nobody answers (then the link works as usual).
+export function askMatchesPageToShow(url) {
+    return new Promise(resolve => {
+        if (typeof BroadcastChannel === 'undefined') return resolve(false);
+        const ch = new BroadcastChannel(CHANNEL);
+        const done = ok => {
+            clearTimeout(timer);
+            ch.close();
+            resolve(ok);
+        };
+        const timer = setTimeout(() => done(false), 700);
+        ch.onmessage = e => {
+            if (e.data && e.data.from === 'opener' && e.data.type === 'dayack') done(true);
+        };
+        ch.postMessage({ from: 'viewer', type: 'day', url });
+    });
+}
+
 export function startViewer() {
     if (!isViewer()) return false;
     window.name = TAB_NAME;

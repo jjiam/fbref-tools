@@ -9,6 +9,7 @@ import { Power } from '../../services/power.js';
 import { CHANNEL, matchBrowser, splitState, withTag } from '../../services/match-browser.js';
 
 const H2H = 'a[href*="/en/stathead/matchup/teams/"]';
+const DAY_URL = /^https:\/\/fbref\.com\/en\/matches\/\d{4}-\d{2}-\d{2}$/;
 const BEAT = 1500; // ping every 1.5 s while on
 const ACK_WAIT = 700; // no answer to a link within this: the second tab is closed
 const STALE = 4000; // an older answer no longer counts
@@ -93,6 +94,10 @@ export function createMatchBrowser() {
             } else if (m.type === 'ack') {
                 clearTimeout(waiting.get(m.n));
                 waiting.delete(m.n);
+            } else if (m.type === 'day' && DAY_URL.test(m.url)) {
+                // "OTHER FIXTURES" in the second tab: show that day here
+                send({ type: 'dayack' });
+                if (location.href.split('#')[0] !== m.url) location.assign(m.url);
             } else if (m.type === 'away') {
                 awayAt = Date.now();
                 update();

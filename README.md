@@ -80,6 +80,8 @@ split** works too. Ctrl/Shift/Alt/middle clicks and Match Report links behave as
 
 A **Recent form** box above the head-to-head table shows each team's last 5 results in all competitions, newest
 on the right, with home/away and W/D/L totals; hover a result for the date, competition, opponent and score.
+**OTHER FIXTURES** (top right of the box) opens the day's matches page for the game's date; in the match browser's second tab it
+shows that day on the matches page side instead.
 Beside it, **xG <home> vs <away>** shows xGaura's view of the game: xG, 1 · X · 2, over 2.5, both teams to score,
 the model pick with odds and EV, and xGdiff (from the same xGaura list as the xG columns; hidden when ⚙️ xG is Off).
 Its top right shows the game's odds (1 · X · 2 · 1X · 12 · X2) as already fetched for the day's matches page; under

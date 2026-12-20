@@ -73,6 +73,14 @@ test('Head-to-Head click saves both teams; the head-to-head page shows each team
     const tip = await page.locator('#fd-form .fd-form-row').nth(1).locator('.fd-fm').nth(2).getAttribute('title');
     assert.match(tip, /2026 · Champions Lg\nHome v Porto · 3–1$/);
     assert.deepEqual(seen, [PALACE, UNITED], 'one request per team');
+    // OTHER FIXTURES replaces the small "last 5…" line: the day's matches page for the game's date
+    const fixtures = page.locator('#fd-form .fd-form-h a.fd-form-fixtures');
+    assert.equal(await fixtures.textContent(), 'Other fixtures');
+    assert.equal(await fixtures.innerText(), 'OTHER FIXTURES');
+    assert.equal(await fixtures.evaluate(a => getComputedStyle(a).textTransform), 'uppercase');
+    assert.equal(await fixtures.getAttribute('href'), 'https://fbref.com/en/matches/' + rec.date);
+    assert.match(rec.date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(await page.locator('#fd-form > .fd-form-h small').count(), 0);
 
     const teams = await gmGet(page, 'fbref_form_teams');
     assert.equal(teams['47c64c55'].games.length, 10, 'last 10 played kept');
