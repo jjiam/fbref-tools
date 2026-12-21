@@ -3,7 +3,7 @@
 A Violentmonkey userscript for [FBref](https://fbref.com):
 
 - **Daily Match Watchlist** on `/en/matches/YYYY-MM-DD` pages: a ☆ on every fixture, a 📋 watchlist, odds columns (1 · X · 2 · 1X · 12 · X2) from The Odds API, selected odds, and ⚡ on matches with a power date.
-- **DD Sum Predictor** on `/en/stathead/matchup/teams/<id>/<id>/…` pages: an **Analyze** tab that opens the DD panel and saves power dates (current month + the DD you type).
+- **DD Sum Predictor** on `/en/stathead/matchup/teams/<id>/<id>/…` pages: an **Analyze** tab that opens the DD panel and saves power dates (current month + the DD you type). The tabs sit in FBref's tab switcher; on pages with only a few games, where FBref draws none, a copy of it holding just Analyze and Astro is drawn above the table.
 - **Astro tab** on head-to-head pages: the next game's local kick-off, UTC offset and location (the input for the astro calculations).
 - **Older meetings from worldfootball.net**: FBref's head-to-head often starts around 2014; worldfootball goes back much further. The script saves worldfootball's lists and adds the meetings FBref is missing to the DD analysis.
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.22.0 — 2026-12-21
+
+**Analyze and Astro on head-to-head pages with only a few games.** FBref leaves its tab switcher ("All Matches / team /
+Draws / team") out on those pages, and our two tabs were then drawn as green buttons floating at the bottom right, over
+the page. Now, when FBref's switcher is missing (or not displayed), a replacement is drawn in its place: the same
+element and classes as FBref's (`filter switcher`, `data-controls="#switcher_games_history"`), so FBref's own styling
+applies, right above the history table, holding only **Analyze** and **Astro**.
+
+- The tab whose panel is open is marked current, and follows when a panel is closed (Astro's ✕).
+- Pages where FBref's switcher shows are unchanged: the two tabs sit after its own.
+- Floating buttons are used only when there is no history table at all.
+- Code: the tabs are registered in one place (`src/pages/tabs.js`, `registerTab`), so a future tab is one call.
+- Tests: 104 → 109 (a trimmed copy of the real Trabzonspor v Kocaelispor page is the new "no switcher" fixture; the two
+  older fixtures now use FBref's real switcher markup).
+
 ## 2.21.1 — 2026-12-21
 
 Fix (your report): some odds showed "avg" instead of 1xBet or Marathonbet.

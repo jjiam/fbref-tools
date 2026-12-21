@@ -7,14 +7,22 @@ export const MATCHUP_PAGES = /^\/en\/stathead\/matchup\/teams\/[A-Za-z0-9]{8}\/[
 // The match history table.
 export const historyTable = () => document.querySelector('table.stats_table') || document.querySelector('table');
 
-// The tab row ("All Matches / <team> / Draws / <team>") next to the history table, if any.
-export function tabRow(table) {
-    let filter = null;
-    if (table) {
-        const wrapper = table.closest('.table_wrapper') || table.closest('.section_wrapper');
-        filter = wrapper ? wrapper.querySelector('.filter') : null;
-    }
-    return filter || document.querySelector('.filter');
+// FBref's own tab switcher ("All Matches / <team> / Draws / <team>") above the history table.
+// FBref leaves it out when there are only a few games. Returns the element only when it is displayed.
+export const SWITCHER = '.filter.switcher[data-controls="#switcher_games_history"]';
+export function fbrefSwitcher() {
+    const el = document.querySelector(SWITCHER);
+    return el && el.getClientRects().length > 0 ? el : null;
+}
+
+// Where a switcher belongs: right before the tables. FBref's own sits before #switcher_games_history; small pages have no
+// wrapper, so it goes before the history table's container. Returns { parent, before } or null when there is no table.
+export function switcherSpot(table) {
+    const before =
+        document.getElementById('switcher_games_history') ||
+        document.getElementById('div_games_history_all') ||
+        (table && table.closest('.table_container'));
+    return before && before.parentElement ? { parent: before.parentElement, before } : null;
 }
 
 // One history entry, as the DD panel uses it. Returns null when the date has no day number.

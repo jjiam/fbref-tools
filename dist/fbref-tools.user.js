@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.21.1
+// @version      2.22.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -3711,13 +3711,14 @@ ${XG_ORIGIN}${g.path}`;
   // src/fbref/matchup-page.js
   var MATCHUP_PAGES = /^\/en\/stathead\/matchup\/teams\/[A-Za-z0-9]{8}\/[A-Za-z0-9]{8}(\/|$)/;
   var historyTable = () => document.querySelector("table.stats_table") || document.querySelector("table");
-  function tabRow(table2) {
-    let filter = null;
-    if (table2) {
-      const wrapper = table2.closest(".table_wrapper") || table2.closest(".section_wrapper");
-      filter = wrapper ? wrapper.querySelector(".filter") : null;
-    }
-    return filter || document.querySelector(".filter");
+  var SWITCHER = '.filter.switcher[data-controls="#switcher_games_history"]';
+  function fbrefSwitcher() {
+    const el2 = document.querySelector(SWITCHER);
+    return el2 && el2.getClientRects().length > 0 ? el2 : null;
+  }
+  function switcherSpot(table2) {
+    const before = document.getElementById("switcher_games_history") || document.getElementById("div_games_history_all") || table2 && table2.closest(".table_container");
+    return before && before.parentElement ? { parent: before.parentElement, before } : null;
   }
   function historyEntry({
     dateStr,
@@ -3842,6 +3843,79 @@ ${XG_ORIGIN}${g.path}`;
   }
   function nextGame(upcoming, today) {
     return upcoming.find((u) => u.date >= today) || upcoming[upcoming.length - 1] || null;
+  }
+
+  // src/pages/tabs.js
+  var tabs = [];
+  function registerTab(tab) {
+    if (!tabs.some((t) => t.id === tab.id)) tabs.push(tab);
+  }
+  var FLOAT = "position: fixed !important; right: 30px !important; z-index: 2147483646 !important; background: #01371a !important; color: #fff !important; padding: 10px 15px !important; border-radius: 5px !important; font-weight: bold !important; text-decoration: none !important; box-shadow: 0 4px 8px rgba(0,0,0,0.3) !important;";
+  function makeLink(tab) {
+    const a = document.createElement("a");
+    a.id = tab.id;
+    a.href = "javascript:void(0)";
+    a.textContent = tab.label;
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const panel = tab.panelId && document.getElementById(tab.panelId);
+      if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+      else tab.open();
+      refreshTabs();
+    });
+    return a;
+  }
+  var wrapOf = (tab) => document.getElementById(tab.wrapId);
+  function refreshTabs() {
+    const own = document.querySelector("[data-fd-switcher]");
+    if (!own) return;
+    for (const t of tabs) {
+      const w = wrapOf(t);
+      if (w) w.classList.toggle("current", !!(t.panelId && document.getElementById(t.panelId)));
+    }
+  }
+  function mountTabs() {
+    const todo = tabs.filter((t) => !document.getElementById(t.id));
+    if (!todo.length) return;
+    const table2 = historyTable();
+    const original = fbrefSwitcher();
+    if (original) {
+      for (const t of todo) {
+        const wrap = document.createElement("div");
+        wrap.id = t.wrapId;
+        wrap.appendChild(makeLink(t));
+        original.appendChild(wrap);
+      }
+      return;
+    }
+    const spot = switcherSpot(table2);
+    if (spot) {
+      let own = document.querySelector("[data-fd-switcher]");
+      if (!own) {
+        own = document.createElement("div");
+        own.className = "filter switcher";
+        own.setAttribute("data-controls", SWITCHER.match(/"(.*)"/)[1]);
+        own.setAttribute("data-fd-switcher", "1");
+        spot.parent.insertBefore(own, spot.before);
+      }
+      for (const t of todo) {
+        const wrap = document.createElement("div");
+        wrap.id = t.wrapId;
+        const a = makeLink(t);
+        a.className = "sr_preset";
+        wrap.appendChild(a);
+        own.appendChild(wrap);
+      }
+      refreshTabs();
+      new MutationObserver(refreshTabs).observe(document.body, { childList: true, subtree: true });
+      return;
+    }
+    todo.forEach((t, i) => {
+      const a = makeLink(t);
+      a.style.cssText = FLOAT + `bottom: ${100 + 50 * i}px !important;`;
+      document.body.appendChild(a);
+    });
   }
 
   // src/services/history-merge.js
@@ -5794,72 +5868,9 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
   }
 
   // src/pages/matchup.js
-  function createButton() {
-    if (document.getElementById("fd-btn")) return;
-    const a = document.createElement("a");
-    a.id = "fd-btn";
-    a.href = "javascript:void(0)";
-    a.textContent = "Analyze";
-    const wrap = document.createElement("div");
-    wrap.id = "fd-tab-wrap";
-    wrap.appendChild(a);
-    const filter = tabRow(historyTable());
-    if (filter) {
-      filter.appendChild(wrap);
-    } else {
-      a.style.cssText = `
-            position: fixed !important;
-            bottom: 100px !important;
-            right: 30px !important;
-            z-index: 2147483646 !important;
-            background: #01371a !important;
-            color: #fff !important;
-            padding: 10px 15px !important;
-            border-radius: 5px !important;
-            font-weight: bold !important;
-            text-decoration: none !important;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.3) !important;
-        `;
-      document.body.appendChild(a);
-    }
-    a.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const dash = document.getElementById("fd-dashboard");
-      if (dash) {
-        dash.scrollIntoView({ behavior: "smooth", block: "start" });
-      } else {
-        openDDPanel();
-      }
-    });
-  }
-  function createAstroTab() {
-    if (document.getElementById("fd-astro-btn")) return;
-    const a = document.createElement("a");
-    a.id = "fd-astro-btn";
-    a.href = "javascript:void(0)";
-    a.textContent = "Astro";
-    const analyze = document.getElementById("fd-tab-wrap");
-    if (analyze && analyze.parentElement && analyze.parentElement.classList.contains("filter")) {
-      const wrap = document.createElement("div");
-      wrap.id = "fd-astro-wrap";
-      wrap.appendChild(a);
-      analyze.after(wrap);
-    } else {
-      a.style.cssText = `
-            position: fixed !important; bottom: 150px !important; right: 30px !important; z-index: 2147483646 !important;
-            background: #01371a !important; color: #fff !important; padding: 10px 15px !important; border-radius: 5px !important;
-            font-weight: bold !important; text-decoration: none !important; box-shadow: 0 4px 8px rgba(0,0,0,0.3) !important;
-        `;
-      document.body.appendChild(a);
-    }
-    a.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const panel = document.getElementById("fd-astro");
-      if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
-      else openAstroPanel();
-    });
+  function registerTabs() {
+    registerTab({ id: "fd-btn", wrapId: "fd-tab-wrap", label: "Analyze", panelId: "fd-dashboard", open: openDDPanel });
+    registerTab({ id: "fd-astro-btn", wrapId: "fd-astro-wrap", label: "Astro", panelId: "fd-astro", open: openAstroPanel });
   }
   function openIfReturning() {
     if (location.hash !== RETURN_HASH) return;
@@ -5867,11 +5878,12 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
     openDDPanel();
     const dash = document.getElementById("fd-dashboard");
     if (dash) dash.scrollIntoView({ block: "start" });
+    refreshTabs();
   }
   function runMatchup() {
     const start = () => {
-      createButton();
-      createAstroTab();
+      registerTabs();
+      mountTabs();
       try {
         showForm();
       } catch (err) {
@@ -6049,7 +6061,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
   }
 
   // src/main.js
-  var VERSION = "2.21.1";
+  var VERSION = "2.22.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
