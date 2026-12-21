@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.21.1 — 2026-12-21
+
+Fix (your report): some odds showed "avg" instead of 1xBet or Marathonbet.
+
+- Those were games kept before 2.13.0 (16 Dec), when odds were averaged over a region's bookmakers and no source was
+  stored. Everything fetched since names its bookmaker, and kept odds are never re-bought by themselves, so the old
+  averages stayed. Kept odds with no named source are no longer used anywhere (day's matches, watchlist, head-to-head
+  card): those games show no odds until their league is fetched again (↻ on its heading, 1 credit).
+
 ## 2.21.0 — 2026-12-21
 
 **Selectable odds on the head-to-head page.** The odds strip on the xG card (1 · X · 2 · 1X · 12 · X2) is now clickable,

@@ -21,7 +21,7 @@ test('kept odds: played games stay 7 days, then drop; a league is held for days 
     const { KEYS } = await import('../src/core/storage.js');
     const { Odds } = await import('../src/services/odds.js');
     const now = Date.now();
-    const ev = (home, start) => ({ id: home, home, away: 'X', start: iso(start), books: 3 });
+    const ev = (home, start) => ({ id: home, home, away: 'X', start: iso(start), books: 3, source: '1xBet' });
     GM_setValue(KEYS.oddsLeagues, {
         soccer_epl: {
             at: now - 864e5,
@@ -166,4 +166,30 @@ test('switch off: headings get "Odds · 1 cr" (not exceptions); after buying, it
     assert.equal(await page.locator('.fd-league-buy').count(), 0, 'no Odds buttons while the switch is on');
     assert.deepEqual(errors, []);
     await ctx.close();
+});
+
+test('kept odds without a named source (averages kept before 2.13.0) are not used', async () => {
+    gmMemory();
+    const { KEYS } = await import('../src/core/storage.js');
+    const { Odds } = await import('../src/services/odds.js');
+    const now = Date.now();
+    const ev = (home, source) => ({
+        id: home,
+        home,
+        away: 'X',
+        start: iso(now + 48 * 3600e3),
+        books: 3,
+        ...(source ? { source } : {}),
+        h2h: { home: { avg: 2 }, draw: { avg: 3 }, away: { avg: 4 } },
+    });
+    GM_setValue(KEYS.oddsLeagues, {
+        soccer_epl: { at: now - 864e5, events: [ev('Old average'), ev('Named', '1xBet'), ev('Other', 'Marathonbet')], dates: [] },
+    });
+    const kept = Odds.league('soccer_epl');
+    assert.deepEqual(
+        kept.events.map(e => e.home),
+        ['Named', 'Other'],
+    );
+    assert.equal(Odds.findKept(['Old average'], ['X'], now + 48 * 3600e3), null);
+    assert.equal(Odds.findKept(['Named'], ['X'], now + 48 * 3600e3).source, '1xBet');
 });

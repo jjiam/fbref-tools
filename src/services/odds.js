@@ -318,7 +318,8 @@ function store(now = Date.now()) {
     const out = {};
     for (const [key, lg] of Object.entries(raw)) {
         if (!lg) continue;
-        const events = (lg.events || []).filter(notPlayed(now));
+        // Odds kept before 2.13.0 were averages over a region's bookmakers, with no source named: not used any more.
+        const events = (lg.events || []).filter(e => e.source).filter(notPlayed(now));
         const dates = (lg.dates || []).filter(d => d >= today);
         if (events.length || dates.length) out[key] = { at: lg.at || 0, events, dates };
     }

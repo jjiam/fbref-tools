@@ -172,6 +172,7 @@ test('same kick-off rule: a loose team name is accepted only at the same time, w
         away,
         start: iso(start),
         books: 1,
+        source: '1xBet',
         h2h: { home: { avg: 1.3 }, draw: { avg: 6 }, away: { avg: 8 } },
     });
     GM_setValue(KEYS.oddsLeagues, {
