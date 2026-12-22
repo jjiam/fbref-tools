@@ -33,6 +33,7 @@ const browser = Object.fromEntries(
         'GM_xmlhttpRequest',
         'GM_openInTab',
         'BroadcastChannel',
+        'Event',
         'sessionStorage',
         'setInterval',
         'clearInterval',

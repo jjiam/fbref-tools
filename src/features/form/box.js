@@ -6,6 +6,7 @@ import { FORM_GAMES, FormError, formOf, linksFor, pairKeyOfPage } from '../../se
 import { historyTable, readUpcoming, nextGame } from '../../fbref/matchup-page.js';
 import { showXgCard, XG_CARD_CSS } from '../xg/h2h-card.js';
 import { h2hBlock } from './h2h-avg.js';
+import { olderTotals, renderScoreboxSide, listenOlder, OLDER_CSS } from './older-side.js';
 import { isViewer, askMatchesPageToShow } from '../match-browser/viewer.js';
 
 const CSS = `
@@ -134,7 +135,7 @@ export function showForm() {
     if (!table) return;
     const anchor = table.closest('.table_wrapper') || table;
 
-    if (!document.getElementById('fd-form-css')) document.head.append(el('style', { id: 'fd-form-css' }, CSS + XG_CARD_CSS));
+    if (!document.getElementById('fd-form-css')) document.head.append(el('style', { id: 'fd-form-css' }, CSS + XG_CARD_CSS + OLDER_CSS));
     const box = el('div', { id: 'fd-form' }, el('div', { class: 'fd-form-h' }, 'Recent form'));
     const wrap = el('div', { id: 'fd-h2h-boxes' }, box);
     anchor.parentNode.insertBefore(wrap, anchor);
@@ -143,12 +144,23 @@ export function showForm() {
     const game = gameOfPage(links, table);
     box.firstChild.append(fixturesLink(game));
     // Goals per game in past meetings (FBref's table), under the form rows.
+    // The older meetings from worldfootball (when saved) are counted beside FBref's own, here and in its scorebox.
+    let avg = null;
     const addAverages = () => {
-        try {
-            box.append(h2hBlock(table, game));
-        } catch (err) {
-            console.warn('[FBref Tools] Head-to-head average:', err);
-        }
+        const draw = () => {
+            try {
+                const older = olderTotals(table);
+                const next = h2hBlock(table, game, older);
+                if (avg && avg.isConnected) avg.replaceWith(next);
+                else box.append(next);
+                avg = next;
+                renderScoreboxSide(older);
+            } catch (err) {
+                console.warn('[FBref Tools] Head-to-head average:', err);
+            }
+        };
+        draw();
+        listenOlder(draw);
     };
     try {
         const xg = showXgCard(wrap, game);

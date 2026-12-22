@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.22.0
+// @version      2.23.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -140,19 +140,19 @@
       throw new Error(`This backup is from a newer version (schema ${backup.schema}). Update the script first.`);
     }
     const d = backup.data;
-    const parse = (v) => typeof v === "string" ? (() => {
+    const parse2 = (v) => typeof v === "string" ? (() => {
       try {
         return JSON.parse(v);
       } catch (e) {
         return null;
       }
     })() : v;
-    const list = parse(d.watchlist);
+    const list = parse2(d.watchlist);
     return {
       matches: Array.isArray(list) ? list.length : 0,
-      powerDates: parse(d.power) && typeof parse(d.power) === "object" ? Object.keys(parse(d.power)).length : 0,
-      picks: parse(d.picks) && typeof parse(d.picks) === "object" ? Object.keys(parse(d.picks)).length : 0,
-      histories: parse(d.wfHistory) && typeof parse(d.wfHistory) === "object" ? Object.keys(parse(d.wfHistory)).length : 0,
+      powerDates: parse2(d.power) && typeof parse2(d.power) === "object" ? Object.keys(parse2(d.power)).length : 0,
+      picks: parse2(d.picks) && typeof parse2(d.picks) === "object" ? Object.keys(parse2(d.picks)).length : 0,
+      histories: parse2(d.wfHistory) && typeof parse2(d.wfHistory) === "object" ? Object.keys(parse2(d.wfHistory)).length : 0,
       hasSettings: !!d.oddsSettings,
       exportedAt: backup.exportedAt || ""
     };
@@ -3987,6 +3987,15 @@ ${XG_ORIGIN}${g.path}`;
     return out;
   }
 
+  // src/services/older-meetings.js
+  function olderFor(fbData, teams, pairKey) {
+    const hit = pairKey ? historyFor(pairKey, teams) : null;
+    if (!hit) return { found: false, added: [], include: false };
+    const merge = mergeHistory(fbData, hit.rec, teams);
+    const added = merge.ok ? merge.added.map(historyEntry).filter(Boolean) : [];
+    return { found: true, ok: merge.ok, merge, added, include: wfSettings().include, saved: hit.rec, key: hit.key, linked: hit.linked };
+  }
+
   // src/sources/worldfootball.js
   var WF_ORIGIN = "https://www.worldfootball.net";
   var WF_DAY_PAGES = /^\/matches-today(\/.*)?$/;
@@ -4098,16 +4107,14 @@ ${XG_ORIGIN}${g.path}`;
   var shortDate = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
   function olderMatches(fbData, teams) {
     const pairKey = Power.keyFromHref(location.pathname);
-    const hit = pairKey ? historyFor(pairKey, teams) : null;
-    if (!hit) return { found: false, added: [], include: false, pairKey };
-    const merge = mergeHistory(fbData, hit.rec, teams);
-    if (merge.ok) {
-      if (!hit.linked) linkHistory(hit.key, pairKey);
+    const r = olderFor(fbData, teams, pairKey);
+    if (!r.found) return { found: false, added: [], include: false, pairKey };
+    if (r.ok) {
+      if (!r.linked) linkHistory(r.key, pairKey);
       const p = getPending();
-      if (p && p.pairKey === pairKey && (hit.rec.at || 0) >= p.at) clearPending();
+      if (p && p.pairKey === pairKey && (r.saved.at || 0) >= p.at) clearPending();
     }
-    const added = merge.ok ? merge.added.map(historyEntry).filter(Boolean) : [];
-    return { found: true, ok: merge.ok, merge, added, include: wfSettings().include, saved: hit.rec, pairKey };
+    return { found: true, ok: r.ok, merge: r.merge, added: r.added, include: r.include, saved: r.saved, pairKey };
   }
   function tripLink(label, href, pending, title) {
     return el(
@@ -4568,6 +4575,7 @@ ${XG_ORIGIN}${g.path}`;
       ...wfLine(wf, {
         upcoming: readUpcoming(table2),
         onToggle: (include) => {
+          document.dispatchEvent(new Event("fbref-tools:wf-changed"));
           setDataset(include);
           dashboard.querySelector("#fd-count").textContent = `${dataset.length} matches`;
           dashboard.querySelector("#fd-count-src").textContent = srcText();
@@ -5678,13 +5686,14 @@ ${XG_ORIGIN}${g.path}`;
     const homeFirst = bestSimilarity([game.home, ...game.homeNames || []], teams[0].name) >= bestSimilarity([game.home, ...game.homeNames || []], teams[1].name);
     return homeFirst ? teams : [teams[1], teams[0]];
   }
-  function h2hBlock(table2, game) {
+  function h2hBlock(table2, game, older = null) {
     const { games, teams } = h2hAverages(table2);
     const head = el(
       "div",
       { class: "fd-form-h fd-h2h-h" },
       "Head-to-head average",
-      el("small", {}, games ? `FBref table · ${games} meeting${games === 1 ? "" : "s"}` : "FBref table")
+      el("small", {}, games ? `FBref table · ${games} meeting${games === 1 ? "" : "s"}` : "FBref table"),
+      older && games ? el("small", { class: "fd-h2h-newhead" }, `with worldfootball · ${games + older.extra.games} meetings`) : null
     );
     if (!games)
       return el(
@@ -5694,6 +5703,9 @@ ${XG_ORIGIN}${g.path}`;
         el("p", { class: "fd-form-note" }, "No past meetings in FBref’s head-to-head table.")
       );
     const both = teams.reduce((s, t) => s + t.goals, 0);
+    const more = (name) => older ? older.extra.teams.find((x) => x.name === name) : null;
+    const allGames = older ? games + older.extra.games : games;
+    const allBoth = older ? both + older.extra.teams.reduce((s, t) => s + t.goals, 0) : both;
     return el(
       "div",
       { class: "fd-h2h-avg" },
@@ -5704,11 +5716,115 @@ ${XG_ORIGIN}${g.path}`;
           { class: "fd-form-row fd-h2h-row" },
           el("span", { class: "fd-form-team" }, t.name),
           el("b", { class: "fd-h2h-v", title: `${t.goals} goals in ${games} meetings` }, t.avg.toFixed(2)),
-          el("span", { class: "fd-form-sum" }, `goals per game (${t.goals} in ${games})`)
+          el("span", { class: "fd-form-sum" }, `goals per game (${t.goals} in ${games})`),
+          more(t.name) ? el(
+            "span",
+            { class: "fd-h2h-new", title: `FBref's table plus ${older.added} older meetings from worldfootball` },
+            el("b", {}, ((t.goals + more(t.name).goals) / allGames).toFixed(2)),
+            `(${t.goals + more(t.name).goals} in ${allGames})`
+          ) : null
         )
       ),
-      el("div", { class: "fd-form-note" }, `Both teams: ${(both / games).toFixed(2)} goals per game.`)
+      el(
+        "div",
+        { class: "fd-form-note" },
+        `Both teams: ${(both / games).toFixed(2)} goals per game.`,
+        older ? el("span", { class: "fd-h2h-newhead" }, ` · with worldfootball: ${(allBoth / allGames).toFixed(2)}`) : null
+      )
     );
+  }
+
+  // src/services/h2h-tally.js
+  var parse = (s) => String(s || "").replace(/[–—]/g, "-").split("-").map((x) => parseInt(x, 10));
+  function tally(entries, names) {
+    const t = names.map((name) => ({ name, w: 0, d: 0, l: 0, goals: 0 }));
+    const by = new Map(t.map((x) => [x.name, x]));
+    let games = 0;
+    for (const e of entries) {
+      const [h, a] = parse(e.score);
+      const H = by.get(e.home);
+      const A = by.get(e.away);
+      if (isNaN(h) || isNaN(a) || !H || !A || H === A) continue;
+      games++;
+      H.goals += h;
+      A.goals += a;
+      if (h > a) {
+        H.w++;
+        A.l++;
+      } else if (h < a) {
+        A.w++;
+        H.l++;
+      } else {
+        H.d++;
+        A.d++;
+      }
+    }
+    return { games, teams: t };
+  }
+
+  // src/features/form/older-side.js
+  var WF_CHANGED = "fbref-tools:wf-changed";
+  var OLDER_CSS = `
+.fd-sb-line{position:relative}
+.fd-sb-new{position:absolute;left:50%;margin-left:64px;white-space:nowrap;text-align:left;font-weight:bold;color:#01371a;border-left:3px solid #01371a;padding-left:8px}
+.fd-sb-note{font-size:12px;color:#01371a;margin-top:4px}
+#fd-form .fd-h2h-new{margin-left:auto;padding-left:10px;border-left:3px solid #01371a;color:#01371a;white-space:nowrap}
+#fd-form .fd-h2h-new b{margin-right:6px}
+#fd-form .fd-h2h-h .fd-h2h-newhead{color:#01371a;font-weight:bold}
+`;
+  var shortDate2 = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
+  function olderTotals(table2) {
+    const { matches, teams } = readHistory(table2);
+    const r = olderFor(matches, teams, Power.keyFromHref(location.pathname));
+    if (!r.found || !r.ok || !r.include || !r.added.length) return null;
+    return { teams, extra: tally(r.added, teams), added: r.added.length, savedAt: r.saved.at };
+  }
+  function sideOf(name, teams) {
+    const i = teams.indexOf(name);
+    if (i >= 0) return i;
+    return bestSimilarity([name], teams[0]) >= bestSimilarity([name], teams[1]) ? 0 : 1;
+  }
+  var KINDS = { win: "w", draw: "d", loss: "l", goal: "goals" };
+  var LABEL = { w: ["win", "wins"], d: ["draw", "draws"], l: ["loss", "losses"], goals: ["goal", "goals"] };
+  function renderScoreboxSide(totals) {
+    document.querySelectorAll(".fd-sb-new, .fd-sb-note").forEach((n2) => n2.remove());
+    document.querySelectorAll(".fd-sb-line").forEach((n2) => n2.classList.remove("fd-sb-line"));
+    if (!totals) return;
+    const boxes = [...document.querySelectorAll("#sb_h2h .scorebox_team")];
+    if (!boxes.length) return;
+    for (const box2 of boxes) {
+      const link = box2.querySelector("strong a");
+      if (!link) continue;
+      const extra = totals.extra.teams[sideOf(link.textContent.trim(), totals.teams)];
+      for (const line of box2.children) {
+        const m = line.tagName === "DIV" && line.textContent.trim().match(/^(\d+)\s+(win|draw|loss|goal)/);
+        if (!m) continue;
+        const key = KINDS[m[2]];
+        const n2 = +m[1] + extra[key];
+        line.classList.add("fd-sb-line");
+        line.append(
+          el(
+            "span",
+            { class: "fd-sb-new", title: `FBref: ${m[1]} · with ${totals.added} older meetings from worldfootball: ${n2}` },
+            `${n2} ${LABEL[key][n2 === 1 ? 0 : 1]}`
+          )
+        );
+      }
+    }
+    const meta = document.querySelector("#sb_h2h .scorebox_meta");
+    if (meta)
+      meta.append(
+        el(
+          "div",
+          { class: "fd-sb-note" },
+          `Green-bar figures: FBref's totals plus ${totals.added} older meeting${totals.added === 1 ? "" : "s"} from worldfootball (saved ${shortDate2(totals.savedAt)}).`
+        )
+      );
+  }
+  function listenOlder(refresh) {
+    document.addEventListener(WF_CHANGED, refresh);
+    onChange(KEYS.wfSettings, () => refresh());
+    onChange(KEYS.wfHistory, () => refresh());
   }
 
   // src/features/form/box.js
@@ -5821,19 +5937,29 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
     const table2 = historyTable();
     if (!table2) return;
     const anchor = table2.closest(".table_wrapper") || table2;
-    if (!document.getElementById("fd-form-css")) document.head.append(el("style", { id: "fd-form-css" }, CSS + XG_CARD_CSS));
+    if (!document.getElementById("fd-form-css")) document.head.append(el("style", { id: "fd-form-css" }, CSS + XG_CARD_CSS + OLDER_CSS));
     const box2 = el("div", { id: "fd-form" }, el("div", { class: "fd-form-h" }, "Recent form"));
     const wrap = el("div", { id: "fd-h2h-boxes" }, box2);
     anchor.parentNode.insertBefore(wrap, anchor);
     const links = linksFor(pairKeyOfPage());
     const game = gameOfPage(links, table2);
     box2.firstChild.append(fixturesLink(game));
+    let avg2 = null;
     const addAverages = () => {
-      try {
-        box2.append(h2hBlock(table2, game));
-      } catch (err) {
-        console.warn("[FBref Tools] Head-to-head average:", err);
-      }
+      const draw = () => {
+        try {
+          const older = olderTotals(table2);
+          const next = h2hBlock(table2, game, older);
+          if (avg2 && avg2.isConnected) avg2.replaceWith(next);
+          else box2.append(next);
+          avg2 = next;
+          renderScoreboxSide(older);
+        } catch (err) {
+          console.warn("[FBref Tools] Head-to-head average:", err);
+        }
+      };
+      draw();
+      listenOlder(draw);
     };
     try {
       const xg = showXgCard(wrap, game);
@@ -6061,7 +6187,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
   }
 
   // src/main.js
-  var VERSION = "2.22.0";
+  var VERSION = "2.23.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

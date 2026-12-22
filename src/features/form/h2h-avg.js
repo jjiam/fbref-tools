@@ -31,14 +31,15 @@ function inGameOrder(teams, game) {
     return homeFirst ? teams : [teams[1], teams[0]];
 }
 
-// game: { home, away, homeNames } or null.
-export function h2hBlock(table, game) {
+// game: { home, away, homeNames } or null. older: olderTotals() or null (adds a column beside FBref's numbers).
+export function h2hBlock(table, game, older = null) {
     const { games, teams } = h2hAverages(table);
     const head = el(
         'div',
         { class: 'fd-form-h fd-h2h-h' },
         'Head-to-head average',
         el('small', {}, games ? `FBref table · ${games} meeting${games === 1 ? '' : 's'}` : 'FBref table'),
+        older && games ? el('small', { class: 'fd-h2h-newhead' }, `with worldfootball · ${games + older.extra.games} meetings`) : null,
     );
     if (!games)
         return el(
@@ -48,6 +49,9 @@ export function h2hBlock(table, game) {
             el('p', { class: 'fd-form-note' }, 'No past meetings in FBref’s head-to-head table.'),
         );
     const both = teams.reduce((s, t) => s + t.goals, 0);
+    const more = name => (older ? older.extra.teams.find(x => x.name === name) : null);
+    const allGames = older ? games + older.extra.games : games;
+    const allBoth = older ? both + older.extra.teams.reduce((s, t) => s + t.goals, 0) : both;
     return el(
         'div',
         { class: 'fd-h2h-avg' },
@@ -59,8 +63,21 @@ export function h2hBlock(table, game) {
                 el('span', { class: 'fd-form-team' }, t.name),
                 el('b', { class: 'fd-h2h-v', title: `${t.goals} goals in ${games} meetings` }, t.avg.toFixed(2)),
                 el('span', { class: 'fd-form-sum' }, `goals per game (${t.goals} in ${games})`),
+                more(t.name)
+                    ? el(
+                          'span',
+                          { class: 'fd-h2h-new', title: `FBref's table plus ${older.added} older meetings from worldfootball` },
+                          el('b', {}, ((t.goals + more(t.name).goals) / allGames).toFixed(2)),
+                          `(${t.goals + more(t.name).goals} in ${allGames})`,
+                      )
+                    : null,
             ),
         ),
-        el('div', { class: 'fd-form-note' }, `Both teams: ${(both / games).toFixed(2)} goals per game.`),
+        el(
+            'div',
+            { class: 'fd-form-note' },
+            `Both teams: ${(both / games).toFixed(2)} goals per game.`,
+            older ? el('span', { class: 'fd-h2h-newhead' }, ` · with worldfootball: ${(allBoth / allGames).toFixed(2)}`) : null,
+        ),
     );
 }

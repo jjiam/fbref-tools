@@ -7,18 +7,8 @@
 //   4. Back here: the meetings FBref doesn't have are added to the DD analysis.
 import { el } from '../../core/dom.js';
 import { Power } from '../../services/power.js';
-import { mergeHistory } from '../../services/history-merge.js';
-import { historyEntry } from '../../fbref/matchup-page.js';
-import {
-    findGame,
-    historyFor,
-    linkHistory,
-    setPending,
-    getPending,
-    clearPending,
-    wfSettings,
-    saveWfSettings,
-} from '../../services/wf-store.js';
+import { olderFor } from '../../services/older-meetings.js';
+import { findGame, linkHistory, setPending, getPending, clearPending, saveWfSettings } from '../../services/wf-store.js';
 import { WF_ORIGIN } from '../../sources/worldfootball.js';
 import { todayISO, addDays, dottedDate } from '../../core/dates.js';
 
@@ -30,17 +20,15 @@ const shortDate = ms => new Date(ms).toLocaleDateString([], { day: 'numeric', mo
 // { found, ok, include, added: [history entries], merge, saved }
 export function olderMatches(fbData, teams) {
     const pairKey = Power.keyFromHref(location.pathname);
-    const hit = pairKey ? historyFor(pairKey, teams) : null;
-    if (!hit) return { found: false, added: [], include: false, pairKey };
+    const r = olderFor(fbData, teams, pairKey);
+    if (!r.found) return { found: false, added: [], include: false, pairKey };
 
-    const merge = mergeHistory(fbData, hit.rec, teams);
-    if (merge.ok) {
-        if (!hit.linked) linkHistory(hit.key, pairKey);
+    if (r.ok) {
+        if (!r.linked) linkHistory(r.key, pairKey);
         const p = getPending();
-        if (p && p.pairKey === pairKey && (hit.rec.at || 0) >= p.at) clearPending(); // trip finished
+        if (p && p.pairKey === pairKey && (r.saved.at || 0) >= p.at) clearPending(); // trip finished
     }
-    const added = merge.ok ? merge.added.map(historyEntry).filter(Boolean) : [];
-    return { found: true, ok: merge.ok, merge, added, include: wfSettings().include, saved: hit.rec, pairKey };
+    return { found: true, ok: r.ok, merge: r.merge, added: r.added, include: r.include, saved: r.saved, pairKey };
 }
 
 // Link that remembers where to come back to before leaving for worldfootball.

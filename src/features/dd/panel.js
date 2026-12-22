@@ -152,6 +152,7 @@ export function openDDPanel() {
         ...wfLine(wf, {
             upcoming: readUpcoming(table),
             onToggle: include => {
+                document.dispatchEvent(new Event('fbref-tools:wf-changed')); // the scorebox and averages follow
                 setDataset(include);
                 dashboard.querySelector('#fd-count').textContent = `${dataset.length} matches`;
                 dashboard.querySelector('#fd-count-src').textContent = srcText();

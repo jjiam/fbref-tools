@@ -86,7 +86,7 @@ shows that day on the matches page side instead.
 Beside it, **xG <home> vs <away>** shows xGaura's view of the game: xG, 1 · X · 2, over 2.5, both teams to score,
 the model pick with odds and EV, and xGdiff (from the same xGaura list as the xG columns; hidden when ⚙️ xG is Off).
 Its top right shows the game's odds (1 · X · 2 · 1X · 12 · X2) as already fetched for the day's matches page; under
-Recent form, **Head-to-head average** gives each team's goals per game over the meetings in FBref's table.
+Recent form, **Head-to-head average** gives each team's goals per game over the meetings in FBref's table. When the worldfootball meetings for the pair are saved, a second figure with the older meetings is shown beside FBref's own, in the scorebox and in this block (green bar; the DD panel's *Include older matches* box switches it).
 
 Open the head-to-head page from the day's matches (the game's **Head-to-Head** link): that saves both teams' FBref
 links, and the head-to-head page reads the two team pages, at least 3 seconds apart. Each team's results are kept

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.23.0 — 2026-12-22
+
+**Older meetings from worldfootball, counted beside FBref's numbers** (side by side for now: FBref's own numbers are
+never changed, so the two can be compared before this becomes the main display).
+
+- When the worldfootball list for a pair is saved (the ← Back to FBref trip) and passes the existing checks, FBref's
+  scorebox (wins, draws, losses, goals) shows a second figure beside each count: FBref's count plus the older
+  meetings FBref lacks, marked with a green bar. The line under the scorebox says how many meetings were added.
+- The **Head-to-head average** gets a second column the same way (goals per game, "N in M"), a second header
+  ("with worldfootball · M meetings") and a "Both teams" figure with worldfootball.
+- One switch: the DD panel's "Include older matches from worldfootball" box. Unticking it takes the new figures away
+  at once; other open tabs follow.
+- Nothing saved, a saved list that fails the checks, or a list with nothing FBref lacks: nothing is shown.
+- Code: the saved-list check now lives in `src/services/older-meetings.js` (the DD panel uses it too) and the counting
+  in `src/services/h2h-tally.js`.
+- Tests: 109 → 113.
+
 ## 2.22.0 — 2026-12-21
 
 **Analyze and Astro on head-to-head pages with only a few games.** FBref leaves its tab switcher ("All Matches / team /
