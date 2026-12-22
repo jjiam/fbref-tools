@@ -14,7 +14,7 @@ export const KEYS = {
     picks: 'fbref_odds_picks', // { "<match id>": "1" | "X" | "2" | "1X" | "12" | "X2" }
     meta: 'fbref_tools_meta', // { schema, version, updatedAt }
     wfDays: 'fbref_wf_days', // { "YYYY-MM-DD": { at, games: [...] } } worldfootball day lists
-    wfHistory: 'fbref_wf_history', // { "<wf id>/<wf id>": { teams, matches, at, url, fbrefPairs } }
+    wfHistory: 'fbref_wf_history', // { "<wf id>/<wf id>": { teams, matches, at, url, fbrefPairs, accepted } }
     wfPending: 'fbref_wf_pending', // { fbrefUrl, pairKey, teams, date, utc, wfMatchId, at } trip in progress
     wfSettings: 'fbref_wf_settings', // { include }
     teamAliases: 'fbref_team_aliases', // { "<fbref name, lower case>": ["<worldfootball name>", ...] }

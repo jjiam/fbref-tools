@@ -90,6 +90,24 @@ const cells = row => ({
     awayCell: row.querySelector('td[data-stat="away_team"]') || row.querySelector('td[data-stat="away"]'),
 });
 
+// The two team names when no meeting has been played yet: from the fixtures still to play, else the scorebox, else the
+// page's heading ("Braga vs. FK Egnatia Historical Head-to-Head"). [] when none of them has two names.
+function namesWithoutMeetings(table) {
+    const two = list => {
+        const names = [...new Set(list.map(s => s.trim()).filter(Boolean))];
+        return names.length === 2 ? names : null;
+    };
+    const fixtures = [...table.querySelectorAll('tbody tr')].map(cells).filter(c => c.dateCell && c.homeCell && c.awayCell);
+    const heading = document.querySelector('h1');
+    const m = heading && heading.textContent.match(/^\s*(.+?)\s+vs\.?\s+(.+?)\s+(?:Historical|Head-to-Head)/i);
+    return (
+        two(fixtures.flatMap(c => [c.homeCell.textContent, c.awayCell.textContent])) ||
+        two([...document.querySelectorAll('#sb_h2h .scorebox_team strong a')].map(a => a.textContent)) ||
+        two(m ? [m[1], m[2]] : []) ||
+        []
+    );
+}
+
 // Played matches in the history table (rows without a score are skipped).
 // Returns { matches, teams }: teams in the order they first appear.
 export function readHistory(table) {
@@ -125,7 +143,7 @@ export function readHistory(table) {
         });
         if (entry) out.push(entry);
     });
-    const t = [...teams];
+    const t = teams.size ? [...teams] : namesWithoutMeetings(table);
     return { matches: out, teams: [t[0] || 'Home Team', t[1] || 'Away Team'] };
 }
 

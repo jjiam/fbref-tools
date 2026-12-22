@@ -157,7 +157,7 @@ Licence: `@swisseph/browser` is AGPL-3.0, and the Swiss Ephemeris is dual-licens
 3. On worldfootball's head-to-head page the script saves every meeting and shows **← Back to FBref**.
 4. Back on FBref the panel opens by itself: "Parsed 52 matches (16 FBref + 36 worldfootball)". Worldfootball rows are marked **WF** in the history (they have no venue). A checkbox turns them off.
 
-Safety checks: meetings both sites have are kept as FBref's rows (same teams within one day = same meeting). Before anything is added, most of FBref's own meetings must appear in the worldfootball list with the same home team and score; otherwise the list is not used and the panel says why. FBref's own table is never changed.
+Safety checks: meetings both sites have are kept as FBref's rows (same teams within one day = same meeting). Before anything is added, most of FBref's own meetings must appear in the worldfootball list with the same home team and score; otherwise the list is not used until you decide: the panel shows it with the reason, and **Accept** merges it (with an undo) while **Reject** discards it. When FBref has no meeting in the same period, the team names are compared instead. FBref's own table is never changed.
 
 ## Backup
 
@@ -220,7 +220,8 @@ src/
   features/             what you see
     watchlist/            📋 button, panel, styles, ⚙️ settings view (Odds, xG, Places, Backup sections)
     odds/                 columns, odds line, Odds settings section
-    dd/                   DD panel, theme, styles, digit-sum maths, worldfootball line (wf-history.js)
+    dd/                   DD panel, theme, styles, digit-sum maths, worldfootball line (wf-history.js),
+                          review of a list that fails the check (wf-review.js)
     xg/                   HxG · AxG · xGdiff columns and the ⚙️ xG section (daily pages); xGaura card (head-to-head)
     match-browser/        ⇆ Match browser: the matches page side (click → second tab, split check) and the second tab
     form/                 Head-to-Head link capture (daily pages), Recent form box and head-to-head average

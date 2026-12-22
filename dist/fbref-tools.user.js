@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.23.0
+// @version      2.24.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -56,7 +56,7 @@
     wfDays: "fbref_wf_days",
     // { "YYYY-MM-DD": { at, games: [...] } } worldfootball day lists
     wfHistory: "fbref_wf_history",
-    // { "<wf id>/<wf id>": { teams, matches, at, url, fbrefPairs } }
+    // { "<wf id>/<wf id>": { teams, matches, at, url, fbrefPairs, accepted } }
     wfPending: "fbref_wf_pending",
     // { fbrefUrl, pairKey, teams, date, utc, wfMatchId, at } trip in progress
     wfSettings: "fbref_wf_settings",
@@ -2515,6 +2515,7 @@
     const pairs = new Set(old.fbrefPairs || []);
     if (fbrefPair) pairs.add(fbrefPair);
     all[key] = { teams: rec.teams, matches: rec.matches, url: rec.url, at: Date.now(), fbrefPairs: [...pairs] };
+    if (old.accepted) all[key].accepted = old.accepted;
     Object.entries(all).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(KEEP_HISTORIES).forEach(([k]) => delete all[k]);
     write(KEYS.wfHistory, all);
     return key;
@@ -2524,6 +2525,22 @@
     const rec = all[wfKey];
     if (!rec || (rec.fbrefPairs || []).includes(fbrefPair)) return;
     rec.fbrefPairs = [...rec.fbrefPairs || [], fbrefPair];
+    write(KEYS.wfHistory, all);
+  }
+  function acceptHistory(wfKey, fbrefPair, names) {
+    const all = readMap(KEYS.wfHistory);
+    const rec = all[wfKey];
+    if (!rec) return;
+    rec.accepted = { ...rec.accepted || {} };
+    if (names) rec.accepted[fbrefPair] = names;
+    else delete rec.accepted[fbrefPair];
+    rec.fbrefPairs = [.../* @__PURE__ */ new Set([...rec.fbrefPairs || [], fbrefPair])];
+    write(KEYS.wfHistory, all);
+  }
+  function discardHistory(wfKey) {
+    const all = readMap(KEYS.wfHistory);
+    if (!all[wfKey]) return;
+    delete all[wfKey];
     write(KEYS.wfHistory, all);
   }
   function historyFor(fbrefPair, [teamA, teamB]) {
@@ -3774,6 +3791,16 @@ ${XG_ORIGIN}${g.path}`;
     homeCell: row.querySelector('td[data-stat="home_team"]') || row.querySelector('td[data-stat="home"]'),
     awayCell: row.querySelector('td[data-stat="away_team"]') || row.querySelector('td[data-stat="away"]')
   });
+  function namesWithoutMeetings(table2) {
+    const two = (list) => {
+      const names = [...new Set(list.map((s) => s.trim()).filter(Boolean))];
+      return names.length === 2 ? names : null;
+    };
+    const fixtures = [...table2.querySelectorAll("tbody tr")].map(cells).filter((c) => c.dateCell && c.homeCell && c.awayCell);
+    const heading = document.querySelector("h1");
+    const m = heading && heading.textContent.match(/^\s*(.+?)\s+vs\.?\s+(.+?)\s+(?:Historical|Head-to-Head)/i);
+    return two(fixtures.flatMap((c) => [c.homeCell.textContent, c.awayCell.textContent])) || two([...document.querySelectorAll("#sb_h2h .scorebox_team strong a")].map((a) => a.textContent)) || two(m ? [m[1], m[2]] : []) || [];
+  }
   function readHistory(table2) {
     const out = [];
     const teams = /* @__PURE__ */ new Set();
@@ -3803,7 +3830,7 @@ ${XG_ORIGIN}${g.path}`;
       });
       if (entry) out.push(entry);
     });
-    const t = [...teams];
+    const t = teams.size ? [...teams] : namesWithoutMeetings(table2);
     return { matches: out, teams: [t[0] || "Home Team", t[1] || "Away Team"] };
   }
   function readUpcoming(table2) {
@@ -3927,8 +3954,8 @@ ${XG_ORIGIN}${g.path}`;
     const m = String(s || "").match(/(\d+)\s*[–-]\s*(\d+)/);
     return m ? [+m[1], +m[2]] : null;
   }
-  function mergeHistory(fb, wf, fbTeams) {
-    const out = { ok: false, reason: "", names: null, added: [], overlap: { checked: 0, found: 0, disagree: 0 } };
+  function mergeHistory(fb, wf, fbTeams, { variants = fbTeams.map((t) => [t]), accepted = null } = {}) {
+    const out = { ok: false, byHand: false, reason: "", names: null, added: [], overlap: { checked: 0, found: 0, disagree: 0 } };
     if (!wf || !wf.teams || wf.teams.length !== 2 || !Array.isArray(wf.matches)) {
       out.reason = "The saved worldfootball list is incomplete.";
       return out;
@@ -3952,7 +3979,7 @@ ${XG_ORIGIN}${g.path}`;
     };
     const straight = tryMap({ [x.id]: A, [y.id]: B });
     const swapped = tryMap({ [x.id]: B, [y.id]: A });
-    const nameScore = (a, b) => Math.min(bestSimilarity([A], a.name), bestSimilarity([B], b.name));
+    const nameScore = (a, b) => Math.min(bestSimilarity(variants[0], a.name), bestSimilarity(variants[1], b.name));
     let best;
     if (straight.found !== swapped.found) best = straight.found > swapped.found ? straight : swapped;
     else best = nameScore(x, y) >= nameScore(y, x) ? straight : swapped;
@@ -3961,22 +3988,26 @@ ${XG_ORIGIN}${g.path}`;
     if (inRange.length) {
       if (best.found / inRange.length < MIN_OVERLAP) {
         out.reason = `Only ${best.found} of FBref's ${inRange.length} meetings since ${first} are in the worldfootball list.`;
-        return out;
       }
     } else {
       const score = Math.max(nameScore(x, y), nameScore(y, x));
       if (score < MIN_NAME) {
-        out.reason = `Team names don't match (${x.name} / ${y.name}).`;
-        return out;
+        out.reason = `Team names don't match: worldfootball has ${x.name} and ${y.name}, FBref has ${A} and ${B}.`;
       }
+    }
+    if (out.reason) {
+      const yours = accepted ? [accepted[x.id], accepted[y.id]] : [];
+      if (!(yours.includes(A) && yours.includes(B))) return out;
+      out.names = accepted;
+      out.byHand = true;
     }
     for (const m of wf.matches) {
       const dup = fb.some((f) => near(f.dateStr, m.date));
       if (dup) continue;
       out.added.push({
         dateStr: m.date,
-        home: best.names[m.home],
-        away: best.names[m.away],
+        home: out.names[m.home],
+        away: out.names[m.away],
         score: `${m.hg}–${m.ag}`,
         venue: "",
         comp: m.comp || "",
@@ -3991,9 +4022,86 @@ ${XG_ORIGIN}${g.path}`;
   function olderFor(fbData, teams, pairKey) {
     const hit = pairKey ? historyFor(pairKey, teams) : null;
     if (!hit) return { found: false, added: [], include: false };
-    const merge = mergeHistory(fbData, hit.rec, teams);
+    const merge = mergeHistory(fbData, hit.rec, teams, {
+      variants: teams.map((t) => withAliases([t])),
+      accepted: (hit.rec.accepted || {})[pairKey] || null
+    });
     const added = merge.ok ? merge.added.map(historyEntry).filter(Boolean) : [];
     return { found: true, ok: merge.ok, merge, added, include: wfSettings().include, saved: hit.rec, key: hit.key, linked: hit.linked };
+  }
+
+  // src/features/dd/wf-review.js
+  function wfReview(wf, onDecide) {
+    const [x, y] = wf.saved.teams;
+    const nameOf = { [x.id]: x.name, [y.id]: y.name };
+    let names = wf.merge.names;
+    const n2 = wf.saved.matches.length;
+    const done = () => {
+      const p = getPending();
+      if (p && p.pairKey === wf.pairKey) clearPending();
+      onDecide();
+    };
+    const accept = () => {
+      acceptHistory(wf.key, wf.pairKey, names);
+      saveWfSettings({ include: true });
+      done();
+    };
+    const reject = () => {
+      discardHistory(wf.key);
+      done();
+    };
+    const button2 = (cls, label, title, click) => el("button", { type: "button", class: `fd-btn ${cls}`, title, on: { click } }, label);
+    const pairing = el("span", { class: "fd-review-pairs" });
+    const drawPairing = () => {
+      pairing.textContent = `${x.name} = ${names[x.id]} · ${y.name} = ${names[y.id]}`;
+    };
+    drawPairing();
+    const swap = () => {
+      names = { [x.id]: names[y.id], [y.id]: names[x.id] };
+      drawPairing();
+    };
+    const rows = [...wf.saved.matches].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0).flatMap((m) => [
+      el("div", { class: "fd-date" }, m.date),
+      el("div", { class: "fd-teams" }, `${nameOf[m.home]} vs ${nameOf[m.away]}`),
+      el("div", { class: "fd-score" }, `${m.hg}–${m.ag}`),
+      el("div", { class: "fd-venue", title: m.comp || "" }, m.comp || "—")
+    ]);
+    return el(
+      "div",
+      { class: "fd-review" },
+      el("div", { class: "fd-warn" }, "⚠️ The saved worldfootball list doesn't match this page. Is it the right one?"),
+      el("div", { class: "fd-review-why" }, wf.merge.reason),
+      el(
+        "div",
+        { class: "fd-review-line" },
+        el("span", {}, "Teams (worldfootball = FBref): "),
+        pairing,
+        el("button", { type: "button", class: "fd-link", title: "Pair the teams the other way round", on: { click: swap } }, "⇄ swap")
+      ),
+      el(
+        "div",
+        { class: "fd-hist-scroll" },
+        el(
+          "div",
+          { class: "fd-hist" },
+          ...["Date", "Teams", "Score", "Competition"].map(
+            (h, i) => el("div", { class: `fd-hhead${i === 2 ? " fd-score" : ""}` }, h)
+          ),
+          ...rows
+        )
+      ),
+      el(
+        "div",
+        { class: "fd-review-line" },
+        button2(
+          "fd-primary",
+          `Accept ${n2} meeting${n2 === 1 ? "" : "s"}`,
+          "Merge the list; meetings FBref also has stay as FBref's",
+          accept
+        ),
+        button2("fd-secondary", "Reject", "Discard the saved list", reject)
+      )
+    );
   }
 
   // src/sources/worldfootball.js
@@ -4114,7 +4222,7 @@ ${XG_ORIGIN}${g.path}`;
       const p = getPending();
       if (p && p.pairKey === pairKey && (r.saved.at || 0) >= p.at) clearPending();
     }
-    return { found: true, ok: r.ok, merge: r.merge, added: r.added, include: r.include, saved: r.saved, pairKey };
+    return { found: true, ok: r.ok, merge: r.merge, added: r.added, include: r.include, saved: r.saved, key: r.key, pairKey };
   }
   function tripLink(label, href, pending, title) {
     return el(
@@ -4127,7 +4235,7 @@ ${XG_ORIGIN}${g.path}`;
       label
     );
   }
-  function wfLine(wf, { upcoming, onToggle }) {
+  function wfLine(wf, { upcoming, onToggle, onDecide }) {
     const parts = [];
     const yesterday = addDays(todayISO(), -1);
     const next = upcoming.find((u) => u.date >= yesterday) || null;
@@ -4142,7 +4250,7 @@ ${XG_ORIGIN}${g.path}`;
     if (wf.found && wf.ok) {
       const n2 = wf.added.length;
       const m = wf.merge;
-      const checkTip = m.overlap.checked ? `Checked: ${m.overlap.found} of FBref's ${m.overlap.checked} meetings in the same period match worldfootball` + (m.overlap.disagree ? `; ${m.overlap.disagree} differ (FBref's kept)` : "") + "." : "No meetings in common to check; matched by team names.";
+      const checkTip = m.byHand ? `Accepted by you. ${m.reason}` : m.overlap.checked ? `Checked: ${m.overlap.found} of FBref's ${m.overlap.checked} meetings in the same period match worldfootball` + (m.overlap.disagree ? `; ${m.overlap.disagree} differ (FBref's kept)` : "") + "." : "No meetings in common to check; matched by team names.";
       if (n2) {
         const box2 = el("input", {
           type: "checkbox",
@@ -4171,12 +4279,25 @@ ${XG_ORIGIN}${g.path}`;
           )
         )
       );
+      if (m.byHand) {
+        const undo = () => {
+          acceptHistory(wf.key, wf.pairKey, null);
+          onDecide();
+        };
+        parts.push(
+          el(
+            "span",
+            { title: checkTip },
+            "accepted by you · ",
+            el("button", { type: "button", class: "fd-link", title: "Review this list again", on: { click: undo } }, "undo")
+          )
+        );
+      }
       return parts;
     }
     if (wf.found && !wf.ok) {
-      parts.push(
-        el("span", { class: "fd-warn", title: wf.merge.reason }, "⚠️ Saved worldfootball list doesn't match this page, not used.")
-      );
+      if (wf.merge.names) return [wfReview(wf, onDecide)];
+      parts.push(el("span", { class: "fd-warn", title: wf.merge.reason }, "⚠️ Saved worldfootball list can't be read, not used."));
     }
     if (!next) {
       parts.push(
@@ -4371,6 +4492,16 @@ ${XG_ORIGIN}${g.path}`;
         ${D} .fd-wf a { color: ${g.title}; font-weight: bold; }
         ${D} .fd-wf label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; color: ${t.text}; margin: 0; }
         ${D} .fd-wf .fd-warn { color: ${t.loss}; }
+        ${D} .fd-link { font: inherit; font-weight: bold; color: ${g.title}; background: none; border: 0; padding: 0; cursor: pointer; }
+        ${D} .fd-link:hover { text-decoration: underline; }
+        ${D} .fd-review { flex: 1 1 100%; background: ${t.bg}; color: ${t.text}; border: 1px solid ${t.border}; border-left: 5px solid ${t.loss};
+                          border-radius: 4px; padding: 10px 12px; }
+        ${D} .fd-review > .fd-warn { font-weight: bold; }
+        ${D} .fd-review-why { color: ${t.muted}; margin: 2px 0 8px; }
+        ${D} .fd-review-line { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin: 8px 0; }
+        ${D} .fd-review-line:last-child { margin: 10px 0 0; }
+        ${D} .fd-review-pairs { font-weight: bold; }
+        ${D} .fd-review .fd-btn { font-size: 13px; padding: 6px 14px; }
         ${D} .fd-src { display: inline-block; font-size: 10px; font-weight: bold; line-height: 1.4; padding: 0 4px; border-radius: 2px;
                        background: ${g.soft}; color: ${g.softText}; }
         ${D} .fd-team-a { color: ${t.teamA} !important; font-weight: bold; }
@@ -4471,7 +4602,7 @@ ${XG_ORIGIN}${g.path}`;
       matches: fbData,
       teams: [teamA, teamB]
     } = readHistory(table2);
-    const wf = olderMatches(fbData, [teamA, teamB]);
+    let wf = olderMatches(fbData, [teamA, teamB]);
     let dataset = fbData;
     const setDataset = (include) => {
       dataset = include && wf.added.length ? fbData.concat(wf.added) : fbData;
@@ -4571,18 +4702,25 @@ ${XG_ORIGIN}${g.path}`;
     if (isWomenMatchup(table2)) dashboard.querySelector(".fd-title")?.append(womenBadge());
     table2.parentNode.insertBefore(dashboard, table2);
     let lastExact = null;
-    dashboard.querySelector("#fd-wf").append(
+    const applyOlder = (include) => {
+      document.dispatchEvent(new Event("fbref-tools:wf-changed"));
+      setDataset(include);
+      dashboard.querySelector("#fd-count").textContent = `${dataset.length} matches`;
+      dashboard.querySelector("#fd-count-src").textContent = srcText();
+      if (lastExact !== null) performAnalysis(lastExact);
+    };
+    const drawWfLine = () => dashboard.querySelector("#fd-wf").replaceChildren(
       ...wfLine(wf, {
         upcoming: readUpcoming(table2),
-        onToggle: (include) => {
-          document.dispatchEvent(new Event("fbref-tools:wf-changed"));
-          setDataset(include);
-          dashboard.querySelector("#fd-count").textContent = `${dataset.length} matches`;
-          dashboard.querySelector("#fd-count-src").textContent = srcText();
-          if (lastExact !== null) performAnalysis(lastExact);
+        onToggle: applyOlder,
+        onDecide: () => {
+          wf = olderMatches(fbData, [teamA, teamB]);
+          drawWfLine();
+          applyOlder(wf.include);
         }
       })
     );
+    drawWfLine();
     function renderTeamDetails(key) {
       const details = document.getElementById("fd-team-details");
       if (!details || !currentStats || currentStats.empty) return;
@@ -5693,15 +5831,16 @@ ${XG_ORIGIN}${g.path}`;
       { class: "fd-form-h fd-h2h-h" },
       "Head-to-head average",
       el("small", {}, games ? `FBref table · ${games} meeting${games === 1 ? "" : "s"}` : "FBref table"),
-      older && games ? el("small", { class: "fd-h2h-newhead" }, `with worldfootball · ${games + older.extra.games} meetings`) : null
+      older ? el("small", { class: "fd-h2h-newhead" }, `with worldfootball · ${games + older.extra.games} meetings`) : null
     );
-    if (!games)
+    if (!games && !older)
       return el(
         "div",
         { class: "fd-h2h-avg" },
         head,
         el("p", { class: "fd-form-note" }, "No past meetings in FBref’s head-to-head table.")
       );
+    const shown2 = games ? teams : older.extra.teams.map((t) => ({ name: t.name, goals: 0, avg: 0 }));
     const both = teams.reduce((s, t) => s + t.goals, 0);
     const more = (name) => older ? older.extra.teams.find((x) => x.name === name) : null;
     const allGames = older ? games + older.extra.games : games;
@@ -5710,13 +5849,13 @@ ${XG_ORIGIN}${g.path}`;
       "div",
       { class: "fd-h2h-avg" },
       head,
-      inGameOrder(teams, game).map(
+      inGameOrder(shown2, game).map(
         (t) => el(
           "div",
           { class: "fd-form-row fd-h2h-row" },
           el("span", { class: "fd-form-team" }, t.name),
-          el("b", { class: "fd-h2h-v", title: `${t.goals} goals in ${games} meetings` }, t.avg.toFixed(2)),
-          el("span", { class: "fd-form-sum" }, `goals per game (${t.goals} in ${games})`),
+          el("b", { class: "fd-h2h-v", title: `${t.goals} goals in ${games} meetings` }, games ? t.avg.toFixed(2) : "–"),
+          el("span", { class: "fd-form-sum" }, games ? `goals per game (${t.goals} in ${games})` : "no meetings on FBref"),
           more(t.name) ? el(
             "span",
             { class: "fd-h2h-new", title: `FBref's table plus ${older.added} older meetings from worldfootball` },
@@ -5728,7 +5867,7 @@ ${XG_ORIGIN}${g.path}`;
       el(
         "div",
         { class: "fd-form-note" },
-        `Both teams: ${(both / games).toFixed(2)} goals per game.`,
+        games ? `Both teams: ${(both / games).toFixed(2)} goals per game.` : "Both teams: no meetings on FBref",
         older ? el("span", { class: "fd-h2h-newhead" }, ` · with worldfootball: ${(allBoth / allGames).toFixed(2)}`) : null
       )
     );
@@ -6187,7 +6326,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
   }
 
   // src/main.js
-  var VERSION = "2.23.0";
+  var VERSION = "2.24.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

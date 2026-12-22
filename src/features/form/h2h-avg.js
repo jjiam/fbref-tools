@@ -39,15 +39,17 @@ export function h2hBlock(table, game, older = null) {
         { class: 'fd-form-h fd-h2h-h' },
         'Head-to-head average',
         el('small', {}, games ? `FBref table · ${games} meeting${games === 1 ? '' : 's'}` : 'FBref table'),
-        older && games ? el('small', { class: 'fd-h2h-newhead' }, `with worldfootball · ${games + older.extra.games} meetings`) : null,
+        older ? el('small', { class: 'fd-h2h-newhead' }, `with worldfootball · ${games + older.extra.games} meetings`) : null,
     );
-    if (!games)
+    if (!games && !older)
         return el(
             'div',
             { class: 'fd-h2h-avg' },
             head,
             el('p', { class: 'fd-form-note' }, 'No past meetings in FBref’s head-to-head table.'),
         );
+    // No meeting in FBref's table, but some from worldfootball: the teams come from there, FBref's column stays empty.
+    const shown = games ? teams : older.extra.teams.map(t => ({ name: t.name, goals: 0, avg: 0 }));
     const both = teams.reduce((s, t) => s + t.goals, 0);
     const more = name => (older ? older.extra.teams.find(x => x.name === name) : null);
     const allGames = older ? games + older.extra.games : games;
@@ -56,13 +58,13 @@ export function h2hBlock(table, game, older = null) {
         'div',
         { class: 'fd-h2h-avg' },
         head,
-        inGameOrder(teams, game).map(t =>
+        inGameOrder(shown, game).map(t =>
             el(
                 'div',
                 { class: 'fd-form-row fd-h2h-row' },
                 el('span', { class: 'fd-form-team' }, t.name),
-                el('b', { class: 'fd-h2h-v', title: `${t.goals} goals in ${games} meetings` }, t.avg.toFixed(2)),
-                el('span', { class: 'fd-form-sum' }, `goals per game (${t.goals} in ${games})`),
+                el('b', { class: 'fd-h2h-v', title: `${t.goals} goals in ${games} meetings` }, games ? t.avg.toFixed(2) : '–'),
+                el('span', { class: 'fd-form-sum' }, games ? `goals per game (${t.goals} in ${games})` : 'no meetings on FBref'),
                 more(t.name)
                     ? el(
                           'span',
@@ -76,7 +78,7 @@ export function h2hBlock(table, game, older = null) {
         el(
             'div',
             { class: 'fd-form-note' },
-            `Both teams: ${(both / games).toFixed(2)} goals per game.`,
+            games ? `Both teams: ${(both / games).toFixed(2)} goals per game.` : 'Both teams: no meetings on FBref',
             older ? el('span', { class: 'fd-h2h-newhead' }, ` · with worldfootball: ${(allBoth / allGames).toFixed(2)}`) : null,
         ),
     );

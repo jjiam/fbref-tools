@@ -135,6 +135,7 @@ export function saveHistory(rec, fbrefPair = null) {
     const pairs = new Set(old.fbrefPairs || []);
     if (fbrefPair) pairs.add(fbrefPair);
     all[key] = { teams: rec.teams, matches: rec.matches, url: rec.url, at: Date.now(), fbrefPairs: [...pairs] };
+    if (old.accepted) all[key].accepted = old.accepted; // a refresh keeps your decision
     Object.entries(all)
         .sort((a, b) => (b[1].at || 0) - (a[1].at || 0))
         .slice(KEEP_HISTORIES)
@@ -148,6 +149,26 @@ export function linkHistory(wfKey, fbrefPair) {
     const rec = all[wfKey];
     if (!rec || (rec.fbrefPairs || []).includes(fbrefPair)) return;
     rec.fbrefPairs = [...(rec.fbrefPairs || []), fbrefPair];
+    write(KEYS.wfHistory, all);
+}
+
+// Your decision on a list that failed the check, for one FBref page. names: { wfId: FBref name }, or null to take it back.
+export function acceptHistory(wfKey, fbrefPair, names) {
+    const all = readMap(KEYS.wfHistory);
+    const rec = all[wfKey];
+    if (!rec) return;
+    rec.accepted = { ...(rec.accepted || {}) };
+    if (names) rec.accepted[fbrefPair] = names;
+    else delete rec.accepted[fbrefPair];
+    rec.fbrefPairs = [...new Set([...(rec.fbrefPairs || []), fbrefPair])];
+    write(KEYS.wfHistory, all);
+}
+
+// Rejected: the saved list is thrown away. Visiting its worldfootball page saves it again.
+export function discardHistory(wfKey) {
+    const all = readMap(KEYS.wfHistory);
+    if (!all[wfKey]) return;
+    delete all[wfKey];
     write(KEYS.wfHistory, all);
 }
 

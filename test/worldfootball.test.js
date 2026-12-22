@@ -3,6 +3,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, fbrefContext, open, follow, gmGet } from './helpers/browser.js';
+import { mergeHistory } from '../src/services/history-merge.js';
 
 const WF = 'https://www.worldfootball.net';
 const FB_PATH = '/en/stathead/matchup/teams/9eb5fbc7/01888db1/Helmond-Sport-vs-Emmen-History';
@@ -196,4 +197,126 @@ test('an unrecognised name: pick the game once, it is remembered', async () => {
     const again = await open(ctx, WF + '/matches-today/dn2026-12-14/', { before: trip });
     assert.match(await again.page.locator('#fd-wf-bar').textContent(), /found Hull City – Tottenham Hotspur/);
     await ctx.close();
+});
+
+// ── A saved list that fails the check: reviewed by hand ──
+const FIRST = '/en/stathead/matchup/teams/69d84c29/3ae11b52/Braga-vs-FK-Egnatia-History';
+const PAIR = '3ae11b52/69d84c29';
+// FBref has no meeting of these two yet. names: what worldfootball calls them.
+const saved = (names, extra = {}) =>
+    JSON.stringify({
+        'te1/te2': {
+            teams: [
+                { id: 'te1', name: names[0] },
+                { id: 'te2', name: names[1] },
+            ],
+            matches: [
+                { id: '1', date: '2009-08-20', home: 'te1', away: 'te2', hg: 3, ag: 1, comp: 'Europa League' },
+                { id: '2', date: '2009-08-27', home: 'te2', away: 'te1', hg: 0, ag: 0, comp: 'Europa League' },
+            ],
+            at: Date.parse('2026-12-14T08:00:00Z'),
+            url: H2H_PATH,
+            fbrefPairs: [PAIR],
+            ...extra,
+        },
+    });
+const firstMeeting = async (names, extra) => {
+    const ctx = await fbrefContext(browser, { [FIRST]: 'matchup-braga-egnatia.html' }, { now: NOW });
+    ctx.__gm.fbref_wf_history = saved(names, extra);
+    const { page, errors } = await open(ctx, 'https://fbref.com' + FIRST);
+    await page.click('#fd-btn');
+    return { ctx, page, errors };
+};
+const parsed = page => page.locator('.fd-parsed').textContent();
+
+test('no meeting on FBref yet: the teams are named and the right list is used without asking', async () => {
+    const { ctx, page, errors } = await firstMeeting(['SC Braga', 'KF Egnatia']);
+    const text = await parsed(page);
+    assert.match(text, /Parsed 2 matches \(0 FBref \+ 2 worldfootball\)/);
+    assert.match(text, /Comparing Braga vs FK Egnatia/);
+    assert.equal(await page.locator('.fd-review').count(), 0);
+    // The averages show the worldfootball figure, with nothing in FBref's column.
+    const rows = await page.$$eval('#fd-form .fd-h2h-row', r => r.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
+    assert.deepEqual(rows, ['Braga – no meetings on FBref 1.50(3 in 2)', 'FK Egnatia – no meetings on FBref 0.50(1 in 2)']);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('a list that fails the check is shown; Accept merges it, undo brings the review back', async () => {
+    const { ctx, page, errors } = await firstMeeting(['Arsenal Clube', 'Rrogozhine 1934']);
+    assert.match(await parsed(page), /Parsed 0 matches\./);
+    const review = page.locator('.fd-review');
+    assert.match(await review.textContent(), /Team names don't match: worldfootball has Arsenal Clube and Rrogozhine 1934/);
+    assert.deepEqual(await review.locator('.fd-date').allTextContents(), ['2009-08-27', '2009-08-20']);
+    assert.equal(await page.locator('#fd-form .fd-h2h-new').count(), 0, 'not counted before a decision');
+
+    await review.getByRole('button', { name: 'Accept 2 meetings' }).click();
+    assert.equal(await review.count(), 0);
+    assert.match(await parsed(page), /Parsed 2 matches \(0 FBref \+ 2 worldfootball\)/);
+    assert.equal(await page.locator('#fd-form .fd-h2h-new').count(), 2, 'the averages follow');
+
+    // Remembered on the next visit.
+    const again = await open(ctx, 'https://fbref.com' + FIRST);
+    await again.page.click('#fd-btn');
+    assert.match(await parsed(again.page), /Parsed 2 matches/);
+    assert.match(await again.page.locator('#fd-wf').textContent(), /accepted by you/);
+    await again.page.getByRole('button', { name: 'undo' }).click();
+    assert.equal(await again.page.locator('.fd-review').count(), 1);
+    assert.match(await parsed(again.page), /Parsed 0 matches\./);
+    assert.deepEqual([...errors, ...again.errors], []);
+    await ctx.close();
+});
+
+test('review: swapping the teams changes whose wins they are', async () => {
+    const { ctx, page } = await firstMeeting(['Arsenal Clube', 'Rrogozhine 1934']);
+    const pairs = page.locator('.fd-review-pairs');
+    const paired = await pairs.textContent();
+    await page.getByRole('button', { name: '⇄ swap' }).click();
+    assert.notEqual(await pairs.textContent(), paired);
+    const te1 = (await pairs.textContent()).match(/Arsenal Clube = (.+?) ·/)[1];
+    await page.getByRole('button', { name: /^Accept/ }).click();
+    await page.fill('#fd-input', '20');
+    await page.click('#fd-analyze-exact-btn');
+    const card = page.locator('.fd-team-card', { hasText: te1 });
+    assert.match(await card.textContent(), /1 Wins/);
+    await ctx.close();
+});
+
+test('review: Reject discards the saved list and offers worldfootball again', async () => {
+    const { ctx, page, errors } = await firstMeeting(['Arsenal Clube', 'Rrogozhine 1934']);
+    await page.getByRole('button', { name: 'Reject' }).click();
+    assert.equal(await page.locator('.fd-review').count(), 0);
+    assert.deepEqual(await gmGet(page, 'fbref_wf_history'), {});
+    assert.match(await parsed(page), /Parsed 0 matches\./);
+    assert.match(await page.locator('#fd-wf a').textContent(), /on worldfootball/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('mergeHistory: a low overlap needs your acceptance, and FBref keeps the meetings both have', () => {
+    const fb = [
+        { dateStr: '2020-01-01', home: 'A', away: 'B', score: '1–0' },
+        { dateStr: '2021-01-01', home: 'B', away: 'A', score: '2–2' },
+    ];
+    const wf = {
+        teams: [
+            { id: 'x', name: 'A' },
+            { id: 'y', name: 'B' },
+        ],
+        matches: [
+            { date: '2020-01-01', home: 'x', away: 'y', hg: 1, ag: 0 },
+            { date: '2010-01-01', home: 'y', away: 'x', hg: 4, ag: 0 },
+        ],
+    };
+    const no = mergeHistory(fb, wf, ['A', 'B']);
+    assert.equal(no.ok, false);
+    assert.deepEqual(no.added, []);
+    const yes = mergeHistory(fb, wf, ['A', 'B'], { accepted: { x: 'A', y: 'B' } });
+    assert.equal(yes.ok && yes.byHand, true);
+    assert.deepEqual(
+        yes.added.map(m => [m.dateStr, m.home, m.score]),
+        [['2010-01-01', 'B', '4–0']],
+    );
+    // Accepted under other names: asked again instead of guessing.
+    assert.equal(mergeHistory(fb, wf, ['A', 'B'], { accepted: { x: 'A', y: 'C' } }).ok, false);
 });

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.24.0 — 2026-12-22
+
+**A saved worldfootball list that doesn't match the page is now yours to decide on** (your report and suggestion).
+
+- Cause: when FBref has no played meeting of the two teams yet, the page's team names were not read ("Home Team vs Away
+  Team"), so the name check rejected a correct list. The names now come from the fixture still to play, else the
+  scorebox, else the page's heading, and such a list is used without asking. Names you taught the script by picking a
+  game on worldfootball count in this check too.
+- When a list still fails the check, the DD panel shows it: the reason, which worldfootball team is which FBref team
+  (with ⇄ swap), and every meeting. **Accept** merges it (meetings FBref also has stay as FBref's) and turns "Include
+  older matches" on; it is remembered for that page, with an **undo**. **Reject** discards the saved list.
+- The head-to-head average shows the worldfootball figure even when FBref has no meeting to put beside it.
+- Tests: 113 → 118.
+
 ## 2.23.0 — 2026-12-22
 
 **Older meetings from worldfootball, counted beside FBref's numbers** (side by side for now: FBref's own numbers are

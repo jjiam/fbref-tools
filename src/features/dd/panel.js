@@ -27,7 +27,7 @@ export function openDDPanel() {
     } = readHistory(table);
 
     // Older meetings saved from worldfootball.net (shown in this panel only; FBref's table is left alone).
-    const wf = olderMatches(fbData, [teamA, teamB]);
+    let wf = olderMatches(fbData, [teamA, teamB]);
     let dataset = fbData;
     const setDataset = include => {
         dataset = include && wf.added.length ? fbData.concat(wf.added) : fbData;
@@ -148,18 +148,26 @@ export function openDDPanel() {
     table.parentNode.insertBefore(dashboard, table);
 
     let lastExact = null; // last analysis run, so it can be redone when the data changes
-    dashboard.querySelector('#fd-wf').append(
-        ...wfLine(wf, {
-            upcoming: readUpcoming(table),
-            onToggle: include => {
-                document.dispatchEvent(new Event('fbref-tools:wf-changed')); // the scorebox and averages follow
-                setDataset(include);
-                dashboard.querySelector('#fd-count').textContent = `${dataset.length} matches`;
-                dashboard.querySelector('#fd-count-src').textContent = srcText();
-                if (lastExact !== null) performAnalysis(lastExact);
-            },
-        }),
-    );
+    const applyOlder = include => {
+        document.dispatchEvent(new Event('fbref-tools:wf-changed')); // the scorebox and averages follow
+        setDataset(include);
+        dashboard.querySelector('#fd-count').textContent = `${dataset.length} matches`;
+        dashboard.querySelector('#fd-count-src').textContent = srcText();
+        if (lastExact !== null) performAnalysis(lastExact);
+    };
+    const drawWfLine = () =>
+        dashboard.querySelector('#fd-wf').replaceChildren(
+            ...wfLine(wf, {
+                upcoming: readUpcoming(table),
+                onToggle: applyOlder,
+                onDecide: () => {
+                    wf = olderMatches(fbData, [teamA, teamB]);
+                    drawWfLine();
+                    applyOlder(wf.include);
+                },
+            }),
+        );
+    drawWfLine();
 
     // ─── 3-column date details renderer ───
     function renderTeamDetails(key) {

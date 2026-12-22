@@ -51,6 +51,16 @@ export function injectStyles(t) {
         ${D} .fd-wf a { color: ${g.title}; font-weight: bold; }
         ${D} .fd-wf label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; color: ${t.text}; margin: 0; }
         ${D} .fd-wf .fd-warn { color: ${t.loss}; }
+        ${D} .fd-link { font: inherit; font-weight: bold; color: ${g.title}; background: none; border: 0; padding: 0; cursor: pointer; }
+        ${D} .fd-link:hover { text-decoration: underline; }
+        ${D} .fd-review { flex: 1 1 100%; background: ${t.bg}; color: ${t.text}; border: 1px solid ${t.border}; border-left: 5px solid ${t.loss};
+                          border-radius: 4px; padding: 10px 12px; }
+        ${D} .fd-review > .fd-warn { font-weight: bold; }
+        ${D} .fd-review-why { color: ${t.muted}; margin: 2px 0 8px; }
+        ${D} .fd-review-line { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin: 8px 0; }
+        ${D} .fd-review-line:last-child { margin: 10px 0 0; }
+        ${D} .fd-review-pairs { font-weight: bold; }
+        ${D} .fd-review .fd-btn { font-size: 13px; padding: 6px 14px; }
         ${D} .fd-src { display: inline-block; font-size: 10px; font-weight: bold; line-height: 1.4; padding: 0 4px; border-radius: 2px;
                        background: ${g.soft}; color: ${g.softText}; }
         ${D} .fd-team-a { color: ${t.teamA} !important; font-weight: bold; }
