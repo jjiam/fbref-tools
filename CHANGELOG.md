@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.25.0 — 2026-12-22
+
+- Head-to-head page: when FBref has no meeting of the two teams, its scorebox shows only their names. With a
+  worldfootball list saved for the pair, its wins, draws, losses and goals now stand in the same side column
+  as on other pages (green bar), FBref's own column stays empty, and the line under the scorebox says where they come from. The "Include older matches from worldfootball" box switches
+  them too. Pages where FBref has counts are unchanged.
+- Tests: 118 → 119.
+
 ## 2.24.0 — 2026-12-22
 
 **A saved worldfootball list that doesn't match the page is now yours to decide on** (your report and suggestion).

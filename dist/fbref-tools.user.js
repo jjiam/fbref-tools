@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.24.0
+// @version      2.25.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -5924,20 +5924,24 @@ ${XG_ORIGIN}${g.path}`;
     return bestSimilarity([name], teams[0]) >= bestSimilarity([name], teams[1]) ? 0 : 1;
   }
   var KINDS = { win: "w", draw: "d", loss: "l", goal: "goals" };
+  var meetings = (n2) => `${n2} meeting${n2 === 1 ? "" : "s"}`;
   var LABEL = { w: ["win", "wins"], d: ["draw", "draws"], l: ["loss", "losses"], goals: ["goal", "goals"] };
   function renderScoreboxSide(totals) {
-    document.querySelectorAll(".fd-sb-new, .fd-sb-note").forEach((n2) => n2.remove());
+    document.querySelectorAll(".fd-sb-new, .fd-sb-own, .fd-sb-note").forEach((n2) => n2.remove());
     document.querySelectorAll(".fd-sb-line").forEach((n2) => n2.classList.remove("fd-sb-line"));
     if (!totals) return;
     const boxes = [...document.querySelectorAll("#sb_h2h .scorebox_team")];
     if (!boxes.length) return;
+    let own = 0;
     for (const box2 of boxes) {
       const link = box2.querySelector("strong a");
       if (!link) continue;
       const extra = totals.extra.teams[sideOf(link.textContent.trim(), totals.teams)];
+      let counts = 0;
       for (const line of box2.children) {
         const m = line.tagName === "DIV" && line.textContent.trim().match(/^(\d+)\s+(win|draw|loss|goal)/);
         if (!m) continue;
+        counts++;
         const key = KINDS[m[2]];
         const n2 = +m[1] + extra[key];
         line.classList.add("fd-sb-line");
@@ -5949,6 +5953,19 @@ ${XG_ORIGIN}${g.path}`;
           )
         );
       }
+      if (counts) continue;
+      own++;
+      const title = `From ${meetings(totals.added)} on worldfootball; FBref has none`;
+      for (const key of ["w", "d", "l", "goals"])
+        box2.append(
+          el(
+            "div",
+            { class: "fd-sb-line fd-sb-own" },
+            " ",
+            // FBref's column: empty, but as tall as a count
+            el("span", { class: "fd-sb-new", title }, `${extra[key]} ${LABEL[key][extra[key] === 1 ? 0 : 1]}`)
+          )
+        );
     }
     const meta = document.querySelector("#sb_h2h .scorebox_meta");
     if (meta)
@@ -5956,7 +5973,7 @@ ${XG_ORIGIN}${g.path}`;
         el(
           "div",
           { class: "fd-sb-note" },
-          `Green-bar figures: FBref's totals plus ${totals.added} older meeting${totals.added === 1 ? "" : "s"} from worldfootball (saved ${shortDate2(totals.savedAt)}).`
+          own ? `Green-bar figures: ${meetings(totals.added)} from worldfootball, FBref has none (saved ${shortDate2(totals.savedAt)}).` : `Green-bar figures: FBref's totals plus ${totals.added} older meeting${totals.added === 1 ? "" : "s"} from worldfootball (saved ${shortDate2(totals.savedAt)}).`
         )
       );
   }
@@ -6326,7 +6343,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
   }
 
   // src/main.js
-  var VERSION = "2.24.0";
+  var VERSION = "2.25.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

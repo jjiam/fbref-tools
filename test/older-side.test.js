@@ -1,7 +1,7 @@
 // Head-to-head page: older meetings from worldfootball counted beside FBref's own numbers (scorebox + average).
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, fbrefContext, open } from './helpers/browser.js';
+import { launch, fbrefContext, open, fixture } from './helpers/browser.js';
 import { tally } from '../src/services/h2h-tally.js';
 
 const PATH = '/en/stathead/matchup/teams/c8ad3091/37fcbb73/Trabzonspor-vs-Kocaelispor-History';
@@ -139,4 +139,39 @@ test('nothing saved, or a saved list that does not check out: nothing changes', 
     const c = await open(same, 'https://fbref.com' + PATH);
     assert.equal(await c.page.locator('.fd-sb-new, .fd-h2h-new').count(), 0);
     await same.close();
+});
+
+test('FBref has no meeting: worldfootball’s counts stand in the side column, FBref’s stays empty', async () => {
+    const ctx = await seeded(GOOD);
+    // The same page as FBref draws it for two teams that never met: names only in the scorebox, no played row.
+    await ctx.route('https://fbref.com' + PATH, route => {
+        const html = fixture('matchup-trabzonspor-kocaelispor.html')
+            .replace(/<div>\d+ (wins?|draws?|loss(es)?|goals?)<\/div>/g, '')
+            .replace(/(<td[^>]*data-stat="score"[^>]*>)[\s\S]*?<\/td>/g, '$1</td>');
+        return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html });
+    });
+    const { page, errors } = await open(ctx, 'https://fbref.com' + PATH);
+    // All 5 saved meetings: Trabzonspor 3-1-1, 7 goals; Kocaelispor 1-1-3, 4 goals.
+    assert.deepEqual(await side(page, 0), ['3 wins', '1 draw', '1 loss', '7 goals']);
+    assert.deepEqual(await side(page, 1), ['1 win', '1 draw', '3 losses', '4 goals']);
+    assert.match(await page.locator('.fd-sb-note').textContent(), /5 meetings from worldfootball, FBref has none/);
+    // FBref's own column is left blank, and the figures sit to its right, as on pages where FBref has counts.
+    assert.deepEqual(await page.$$eval('#sb_team_0 .fd-sb-own', l => l.map(x => x.firstChild.textContent.trim())), ['', '', '', '']);
+    const [line, fig] = await page.$eval('#sb_team_0 .fd-sb-own', l =>
+        [l, l.querySelector('.fd-sb-new')].map(x => x.getBoundingClientRect().toJSON()),
+    );
+    assert.equal(Math.round(fig.left - (line.left + line.width / 2)), 64);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+
+    const set = include =>
+        page.evaluate(on => {
+            window.GM_setValue('fbref_wf_settings', { include: on });
+            document.dispatchEvent(new window.Event('fbref-tools:wf-changed'));
+        }, include);
+    await set(false);
+    assert.equal(await page.locator('.fd-sb-own, .fd-sb-note').count(), 0);
+    await set(true);
+    assert.equal(await page.locator('.fd-sb-own').count(), 8, 'four lines per team, drawn once');
+    assert.deepEqual(errors, []);
+    await ctx.close();
 });
