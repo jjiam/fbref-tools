@@ -2708,7 +2708,7 @@
     ];
   }
 
-  // src/features/backup.js
+  // src/infrastructure/storage/backup.js
   function backupSection({ version, onImported }) {
     const status = el(
       "p",
