@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.28.1 — 2026-12-23
+
+**Paid odds are no longer lost or bought twice.**
+
+- Odds are saved after each request. Before, they were saved after the last league: closing the page or opening a link
+  during a fetch lost everything bought so far.
+- Tabs take turns fetching odds, and a league another tab has just bought is not bought again.
+- The odds line says "Fetching odds…" from the click on, also while another tab has its turn.
+- Tests: 145 → 153, with the first ones for odds errors and for stopping when credits run out.
+
 ## 2.28.0 — 2026-12-23
 
 **Match history is now plain data that features ask for; DD is a module of its own.** Nothing changes on screen.

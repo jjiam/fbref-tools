@@ -6,6 +6,7 @@
 // OddsPapi: 1 request (of 250 a month on the free plan) buys up to 5 leagues from one bookmaker; every call
 // counts, even an empty one. See docs/oddspapi.md.
 import { KEYS, readObj, write } from '../../infrastructure/storage/index.js';
+import { inTurn } from '../../infrastructure/http/index.js';
 import { LEAGUES, leagueForComp as anyLeagueForComp, leagueByKey } from './odds-leagues.js';
 import { summarize, singleBook, dutch, round2 } from './odds-summary.js';
 import { bestSimilarity, norm } from '../../shared/index.js';
@@ -230,10 +231,10 @@ const opList = fixtures =>
 
 // Buys OddsPapi leagues, up to OP_BATCH per request, from the chosen bookmaker. Leagues with games it doesn't
 // price are asked again from the fallback bookmaker (1 more request per batch, only when needed).
-// → { "<league key>": { at, events } }
-async function fetchOddspapi(keys, onStep, errors) {
+// save(key, { at, events }): called as soon as a league is complete, so a page closed meanwhile loses nothing paid for.
+async function fetchOddspapi(keys, onStep, errors, save) {
     const [slug, fallback] = bookOrder();
-    const results = {};
+    const saveAll = (some, byLeague) => some.forEach(l => save(l.key, { at: Date.now(), events: byLeague.get(l.key).filter(e => e.h2h) }));
     for (let i = 0; i < keys.length; i += OP_BATCH) {
         const batch = keys
             .slice(i, i + OP_BATCH)
@@ -248,6 +249,10 @@ async function fetchOddspapi(keys, onStep, errors) {
                 batch.map(l => [l.key, list.filter(f => Number(f.tournamentId) === l.tid).map(f => summarizeOp(f, slug))]),
             );
             const gaps = batch.filter(l => byLeague.get(l.key).some(e => !e.h2h));
+            saveAll(
+                batch.filter(l => !gaps.includes(l)),
+                byLeague,
+            );
             if (fallback && gaps.length) {
                 await sleep(OP_GAP);
                 try {
@@ -268,8 +273,7 @@ async function fetchOddspapi(keys, onStep, errors) {
                     errors.push(`OddsPapi fallback ${fallback}: ${err.message}`);
                 }
             }
-            const at = Date.now();
-            for (const l of batch) results[l.key] = { at, events: byLeague.get(l.key).filter(e => e.h2h) };
+            saveAll(gaps, byLeague);
         } catch (err) {
             errors.push(`OddsPapi (${batch.map(l => l.name).join(', ')}): ${err.message}`);
             if (fatal(err)) break;
@@ -277,7 +281,6 @@ async function fetchOddspapi(keys, onStep, errors) {
         if (i + OP_BATCH < keys.length) await sleep(OP_GAP);
     }
     if (keys.length) await checkOddspapi().catch(() => {});
-    return results;
 }
 
 // The page date as a local day, widened by 3 h each side for kick-offs near midnight.
@@ -348,19 +351,44 @@ function oddsFor(date) {
     return Object.keys(out).length ? out : null;
 }
 
+// Adds a league just bought for a page date to the kept odds.
+function keepLeague(key, { at, events }, date) {
+    const kept = store();
+    const old = kept[key] || { events: [], dates: [] };
+    kept[key] = { at, events: mergeEvents(old.events, events), dates: [...new Set([...old.dates, date])] };
+    write(KEYS.oddsLeagues, kept);
+}
+
 // Buys the given leagues for a page date: one request each, skipping leagues already held unless forced.
+// Tabs take turns, and what another tab bought while this one waited is not bought again.
 /** @param {string} date @param {string[]} keys
  *  @param {{ force?: boolean, onProgress?: (i: number, n: number, name: string) => void }} [opts] */
 async function fetchOdds(date, keys, { force = false, onProgress = undefined } = {}) {
     const mk = markets();
     if (!mk.length) throw new Error('Select at least one market in ⚙️ settings');
-    const all = [...new Set(keys)].filter(k => force || !isHeld(k, date));
+    const asked = Date.now();
+    return inTurn('fbref-tools:odds', () =>
+        buy(date, keys, { mk, onProgress, needed: k => !boughtSince(k, asked) && (force || !isHeld(k, date)) }),
+    );
+}
+const boughtSince = (key, time) => {
+    const lg = league(key);
+    return !!lg && lg.at > time;
+};
+
+async function buy(date, keys, { mk, onProgress, needed }) {
+    const all = [...new Set(keys)].filter(needed);
     const opKeys = all.filter(isOp);
     const todo = all.filter(k => !isOp(k));
     const steps = todo.length + Math.ceil(opKeys.length / OP_BATCH);
     let step = 0;
     const errors = [];
-    const results = await fetchOddspapi(opKeys, name => onProgress && onProgress(++step, steps, name), errors);
+    let fetched = 0;
+    const save = (key, bought) => {
+        keepLeague(key, bought, date);
+        fetched++;
+    };
+    await fetchOddspapi(opKeys, name => onProgress && onProgress(++step, steps, name), errors, save);
     for (let i = 0; i < todo.length; i++) {
         const key = todo[i];
         const lg = leagueByKey(key);
@@ -376,20 +404,14 @@ async function fetchOdds(date, keys, { force = false, onProgress = undefined } =
                 oddsFormat: 'decimal',
                 dateFormat: 'iso',
             });
-            results[key] = { at: Date.now(), events: (events || []).map(e => summarize(e, order, names)).filter(e => e.h2h) };
+            save(key, { at: Date.now(), events: (events || []).map(e => summarize(e, order, names)).filter(e => e.h2h) });
         } catch (err) {
             errors.push(`${lg ? lg.name : key}: ${err.message}`);
             if (fatal(err)) break;
         }
         await sleep(250);
     }
-    const kept = store();
-    for (const [key, r] of Object.entries(results)) {
-        const dates = new Set([...((kept[key] && kept[key].dates) || []), date]);
-        kept[key] = { at: r.at, events: mergeEvents((kept[key] && kept[key].events) || [], r.events), dates: [...dates] };
-    }
-    write(KEYS.oddsLeagues, kept);
-    return { fetched: Object.keys(results).length, skipped: keys.length - all.length, errors };
+    return { fetched, skipped: keys.length - all.length, errors };
 }
 
 // A league fetched again: games still to come take the new prices; games already kicked off keep the

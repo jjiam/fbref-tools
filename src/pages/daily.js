@@ -174,17 +174,19 @@ export function runDaily({ version }) {
         const targets = keys ? keys.map(key => ({ key })) : oddsTargets(pageDate);
         if (!targets.length) return;
         state.lastErrors = [];
+        const showBusy = text => {
+            state.busy = text;
+            panel.renderIfOpen();
+            renderHeadingRefresh({ pageDate, busy: state.busy, past: false, refresh: () => {}, buy: () => {} });
+        };
+        showBusy('Fetching odds…');
         try {
             const res = await Odds.fetchOdds(
                 pageDate,
                 targets.map(t => t.key),
                 {
                     force,
-                    onProgress: (i, n, name) => {
-                        state.busy = `Fetching odds ${i}/${n}: ${name}…`;
-                        panel.renderIfOpen();
-                        renderHeadingRefresh({ pageDate, busy: state.busy, past: false, refresh: () => {}, buy: () => {} });
-                    },
+                    onProgress: (i, n, name) => showBusy(`Fetching odds ${i}/${n}: ${name}…`),
                 },
             );
             state.lastErrors = res.errors || [];

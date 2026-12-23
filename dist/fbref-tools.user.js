@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.28.0
+// @version      2.28.1
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -2210,6 +2210,69 @@ ${worldfootballStyles(D, t, g)}
     document.getElementById("fd-analyze-btn").addEventListener("click", () => performAnalysis("family"));
   }
 
+  // src/infrastructure/http/http.js
+  var lastAt = /* @__PURE__ */ new Map();
+  var queues = /* @__PURE__ */ new Map();
+  var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  function send(url, headers, timeout, asText = false) {
+    return new Promise((resolve, reject) => {
+      GM_xmlhttpRequest({
+        method: "GET",
+        url,
+        headers: { Accept: asText ? "text/html" : "application/json", ...headers },
+        timeout,
+        onload: (r) => {
+          if (r.status < 200 || r.status >= 300) return reject(new Error(`HTTP ${r.status}`));
+          if (asText) return resolve(r.responseText || "");
+          try {
+            resolve(JSON.parse(r.responseText));
+          } catch (e) {
+            reject(new Error("Unreadable response"));
+          }
+        },
+        onerror: () => reject(new Error("Network error")),
+        ontimeout: () => reject(new Error("Request timed out"))
+      });
+    });
+  }
+  function getJSON(url, opts = {}) {
+    return queued(url, opts, false);
+  }
+  function getText(url, opts = {}) {
+    return queued(url, opts, true);
+  }
+  function queued(url, { headers = {}, gapMs = 0, timeout = 2e4 } = {}, asText) {
+    const host = new URL(url).host;
+    const run = async () => {
+      const wait = (lastAt.get(host) || 0) + gapMs - Date.now();
+      if (wait > 0) await sleep(wait);
+      lastAt.set(host, Date.now());
+      return send(url, headers, timeout, asText);
+    };
+    const p = (queues.get(host) || Promise.resolve()).then(run, run);
+    queues.set(
+      host,
+      p.catch(() => {
+      })
+    );
+    return p;
+  }
+
+  // src/infrastructure/http/in-turn.js
+  var HANDOVER = 500;
+  var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
+  function inTurn(name, fn) {
+    const locks = typeof navigator !== "undefined" && navigator.locks;
+    if (!locks) return Promise.resolve().then(fn);
+    return new Promise((resolve, reject) => {
+      const hold = async () => {
+        await Promise.resolve().then(fn).then(resolve, reject);
+        await sleep2(HANDOVER);
+      };
+      locks.request(name, hold).catch(reject);
+    });
+  }
+
   // src/domain/odds/odds-leagues.js
   var LEAGUES = [
     [9, "soccer_epl", "Premier League"],
@@ -2431,7 +2494,7 @@ ${worldfootballStyles(D, t, g)}
     const o = new Set(words(other));
     return names.some((n2) => words(n2).some((w) => o.has(w)));
   };
-  var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  var sleep3 = (ms) => new Promise((r) => setTimeout(r, ms));
   var BOOKS = ["1xbet", "marathonbet"];
   var BOOK_NAMES = { "1xbet": "1xBet", marathonbet: "Marathonbet" };
   var TOA_KEY = { "1xbet": "onexbet", marathonbet: "marathonbet" };
@@ -2600,9 +2663,9 @@ ${worldfootballStyles(D, t, g)}
     return h && d && a ? singleBook(base, { h, d, a }, BOOK_NAMES[slug] || slug) : base;
   }
   var opList = (fixtures) => (Array.isArray(fixtures) ? fixtures : Object.values(fixtures || {})).filter((f) => f.statusId === 0 || f.statusId === void 0);
-  async function fetchOddspapi(keys, onStep, errors) {
+  async function fetchOddspapi(keys, onStep, errors, save) {
     const [slug, fallback] = bookOrder();
-    const results = {};
+    const saveAll = (some, byLeague) => some.forEach((l) => save(l.key, { at: Date.now(), events: byLeague.get(l.key).filter((e) => e.h2h) }));
     for (let i = 0; i < keys.length; i += OP_BATCH) {
       const batch = keys.slice(i, i + OP_BATCH).map(leagueByKey).filter(Boolean);
       onStep(batch.map((l) => l.name).join(", "));
@@ -2614,8 +2677,12 @@ ${worldfootballStyles(D, t, g)}
           batch.map((l) => [l.key, list.filter((f) => Number(f.tournamentId) === l.tid).map((f) => summarizeOp(f, slug))])
         );
         const gaps = batch.filter((l) => byLeague.get(l.key).some((e) => !e.h2h));
+        saveAll(
+          batch.filter((l) => !gaps.includes(l)),
+          byLeague
+        );
         if (fallback && gaps.length) {
-          await sleep(OP_GAP);
+          await sleep3(OP_GAP);
           try {
             const more = opList(
               await opGet("/v4/odds-by-tournaments", {
@@ -2634,17 +2701,15 @@ ${worldfootballStyles(D, t, g)}
             errors.push(`OddsPapi fallback ${fallback}: ${err.message}`);
           }
         }
-        const at = Date.now();
-        for (const l of batch) results[l.key] = { at, events: byLeague.get(l.key).filter((e) => e.h2h) };
+        saveAll(gaps, byLeague);
       } catch (err) {
         errors.push(`OddsPapi (${batch.map((l) => l.name).join(", ")}): ${err.message}`);
         if (fatal(err)) break;
       }
-      if (i + OP_BATCH < keys.length) await sleep(OP_GAP);
+      if (i + OP_BATCH < keys.length) await sleep3(OP_GAP);
     }
     if (keys.length) await checkOddspapi().catch(() => {
     });
-    return results;
   }
   function dayWindow(date) {
     const [y, m, d] = date.split("-").map(Number);
@@ -2700,16 +2765,38 @@ ${worldfootballStyles(D, t, g)}
     }
     return Object.keys(out).length ? out : null;
   }
+  function keepLeague(key, { at, events }, date) {
+    const kept = store();
+    const old = kept[key] || { events: [], dates: [] };
+    kept[key] = { at, events: mergeEvents(old.events, events), dates: [.../* @__PURE__ */ new Set([...old.dates, date])] };
+    write(KEYS.oddsLeagues, kept);
+  }
   async function fetchOdds(date, keys, { force = false, onProgress = void 0 } = {}) {
     const mk = markets();
     if (!mk.length) throw new Error("Select at least one market in ⚙️ settings");
-    const all = [...new Set(keys)].filter((k) => force || !isHeld(k, date));
+    const asked = Date.now();
+    return inTurn(
+      "fbref-tools:odds",
+      () => buy(date, keys, { mk, onProgress, needed: (k) => !boughtSince(k, asked) && (force || !isHeld(k, date)) })
+    );
+  }
+  var boughtSince = (key, time) => {
+    const lg = league(key);
+    return !!lg && lg.at > time;
+  };
+  async function buy(date, keys, { mk, onProgress, needed }) {
+    const all = [...new Set(keys)].filter(needed);
     const opKeys = all.filter(isOp);
     const todo = all.filter((k) => !isOp(k));
     const steps = todo.length + Math.ceil(opKeys.length / OP_BATCH);
     let step = 0;
     const errors = [];
-    const results = await fetchOddspapi(opKeys, (name) => onProgress && onProgress(++step, steps, name), errors);
+    let fetched = 0;
+    const save = (key, bought) => {
+      keepLeague(key, bought, date);
+      fetched++;
+    };
+    await fetchOddspapi(opKeys, (name) => onProgress && onProgress(++step, steps, name), errors, save);
     for (let i = 0; i < todo.length; i++) {
       const key = todo[i];
       const lg = leagueByKey(key);
@@ -2723,20 +2810,14 @@ ${worldfootballStyles(D, t, g)}
           oddsFormat: "decimal",
           dateFormat: "iso"
         });
-        results[key] = { at: Date.now(), events: (events || []).map((e) => summarize(e, order, names)).filter((e) => e.h2h) };
+        save(key, { at: Date.now(), events: (events || []).map((e) => summarize(e, order, names)).filter((e) => e.h2h) });
       } catch (err) {
         errors.push(`${lg ? lg.name : key}: ${err.message}`);
         if (fatal(err)) break;
       }
-      await sleep(250);
+      await sleep3(250);
     }
-    const kept = store();
-    for (const [key, r] of Object.entries(results)) {
-      const dates = /* @__PURE__ */ new Set([...kept[key] && kept[key].dates || [], date]);
-      kept[key] = { at: r.at, events: mergeEvents(kept[key] && kept[key].events || [], r.events), dates: [...dates] };
-    }
-    write(KEYS.oddsLeagues, kept);
-    return { fetched: Object.keys(results).length, skipped: keys.length - all.length, errors };
+    return { fetched, skipped: keys.length - all.length, errors };
   }
   function mergeEvents(old, fresh, now = Date.now()) {
     const started = (e) => e.start && Date.parse(e.start) <= now;
@@ -3055,7 +3136,7 @@ ${worldfootballStyles(D, t, g)}
     return m < 60 ? `${m} min` : m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`;
   };
   var STYLE = "margin-left:8px;padding:0 7px;border:1px solid #9aa;border-radius:4px;background:#fff;cursor:pointer;font:12px/18px system-ui,sans-serif;vertical-align:middle;color:#234";
-  function renderHeadingRefresh({ pageDate, refresh, buy, busy, past }) {
+  function renderHeadingRefresh({ pageDate, refresh, buy: buy2, busy, past }) {
     const s = Odds.settings();
     scheduleTables().forEach((table2) => {
       const wrap = document.getElementById(`all_${table2.id}`) || table2.closest(".table_wrapper");
@@ -3071,7 +3152,7 @@ ${worldfootballStyles(D, t, g)}
       );
       let btn = null;
       if (kept) btn = refreshButton(league2, kept, cost, busy, refresh);
-      else if (usable && !s.allLeagues && unplayed) btn = buyButton(league2, cost, busy, buy);
+      else if (usable && !s.allLeagues && unplayed) btn = buyButton(league2, cost, busy, buy2);
       if (!btn) {
         if (old) old.remove();
         return;
@@ -3080,7 +3161,7 @@ ${worldfootballStyles(D, t, g)}
       else h2.append(btn);
     });
   }
-  function buyButton(league2, cost, busy, buy) {
+  function buyButton(league2, cost, busy, buy2) {
     return el(
       "button",
       {
@@ -3093,7 +3174,7 @@ ${worldfootballStyles(D, t, g)}
           click: (e) => {
             e.preventDefault();
             e.stopPropagation();
-            buy(league2.key);
+            buy2(league2.key);
           }
         }
       },
@@ -3712,54 +3793,6 @@ ${worldfootballStyles(D, t, g)}
     .fd-settings label.fd-master { font-weight: bold; margin-bottom: 6px; }
     .fd-settings .fd-ok { color: #1d6b40; font-size: 11px; margin: 4px 0 0; }
 `;
-
-  // src/infrastructure/http/http.js
-  var lastAt = /* @__PURE__ */ new Map();
-  var queues = /* @__PURE__ */ new Map();
-  var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
-  function send(url, headers, timeout, asText = false) {
-    return new Promise((resolve, reject) => {
-      GM_xmlhttpRequest({
-        method: "GET",
-        url,
-        headers: { Accept: asText ? "text/html" : "application/json", ...headers },
-        timeout,
-        onload: (r) => {
-          if (r.status < 200 || r.status >= 300) return reject(new Error(`HTTP ${r.status}`));
-          if (asText) return resolve(r.responseText || "");
-          try {
-            resolve(JSON.parse(r.responseText));
-          } catch (e) {
-            reject(new Error("Unreadable response"));
-          }
-        },
-        onerror: () => reject(new Error("Network error")),
-        ontimeout: () => reject(new Error("Request timed out"))
-      });
-    });
-  }
-  function getJSON(url, opts = {}) {
-    return queued(url, opts, false);
-  }
-  function getText(url, opts = {}) {
-    return queued(url, opts, true);
-  }
-  function queued(url, { headers = {}, gapMs = 0, timeout = 2e4 } = {}, asText) {
-    const host = new URL(url).host;
-    const run = async () => {
-      const wait = (lastAt.get(host) || 0) + gapMs - Date.now();
-      if (wait > 0) await sleep2(wait);
-      lastAt.set(host, Date.now());
-      return send(url, headers, timeout, asText);
-    };
-    const p = (queues.get(host) || Promise.resolve()).then(run, run);
-    queues.set(
-      host,
-      p.catch(() => {
-      })
-    );
-    return p;
-  }
 
   // src/adapters/sources/nominatim.js
   var URL_ = "https://nominatim.openstreetmap.org/search";
@@ -4885,31 +4918,19 @@ ${worldfootballStyles(D, t, g)}
   };
   var state = () => readMap(KEYS.formState);
   var pausedUntil = () => Math.max(0, Number(state().pausedUntil) || 0);
-  var sleep3 = (ms) => new Promise((r) => setTimeout(r, ms));
-  var HANDOVER = 500;
-  function inTurn(fn) {
-    const locks = typeof navigator !== "undefined" && navigator.locks;
-    if (!locks) return Promise.resolve().then(fn);
-    return new Promise((resolve, reject) => {
-      const hold = async () => {
-        await Promise.resolve().then(fn).then(resolve, reject);
-        await sleep3(HANDOVER);
-      };
-      locks.request("fbref-tools:team-pages", hold).catch(reject);
-    });
-  }
+  var sleep4 = (ms) => new Promise((r) => setTimeout(r, ms));
   var chain = Promise.resolve();
   function queued2(ready, fn) {
     const turn = async () => {
       const wait = ready() ? 0 : (Number(state().lastAt) || 0) + GAP2 - Date.now();
-      if (wait > 0) await sleep3(Math.min(wait, GAP2));
+      if (wait > 0) await sleep4(Math.min(wait, GAP2));
       const got = ready();
       if (got) return got;
       if (pausedUntil() > Date.now()) throw new FormError("paused", "FBref asked us to slow down; trying again later.");
       write(KEYS.formState, { ...state(), lastAt: Date.now() });
       return fn();
     };
-    const run = chain.then(() => inTurn(turn));
+    const run = chain.then(() => inTurn("fbref-tools:team-pages", turn));
     chain = run.catch(() => {
     });
     return run;
@@ -5766,19 +5787,21 @@ ${XG_ORIGIN}${g.path}`;
       const targets = keys ? keys.map((key) => ({ key })) : oddsTargets(pageDate);
       if (!targets.length) return;
       state2.lastErrors = [];
+      const showBusy = (text2) => {
+        state2.busy = text2;
+        panel.renderIfOpen();
+        renderHeadingRefresh({ pageDate, busy: state2.busy, past: false, refresh: () => {
+        }, buy: () => {
+        } });
+      };
+      showBusy("Fetching odds…");
       try {
         const res = await Odds.fetchOdds(
           pageDate,
           targets.map((t) => t.key),
           {
             force,
-            onProgress: (i, n2, name) => {
-              state2.busy = `Fetching odds ${i}/${n2}: ${name}…`;
-              panel.renderIfOpen();
-              renderHeadingRefresh({ pageDate, busy: state2.busy, past: false, refresh: () => {
-              }, buy: () => {
-              } });
-            }
+            onProgress: (i, n2, name) => showBusy(`Fetching odds ${i}/${n2}: ${name}…`)
           }
         );
         state2.lastErrors = res.errors || [];
@@ -6375,7 +6398,7 @@ ${XG_ORIGIN}${g.path}`;
   }
 
   // src/main.js
-  var VERSION = "2.28.0";
+  var VERSION = "2.28.1";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

@@ -2,6 +2,7 @@
 // the head-to-head page then reads the two team pages from FBref and keeps each team's results
 // until that team plays again.
 import { KEYS, readMap, write } from '../../infrastructure/storage/index.js';
+import { inTurn } from '../../infrastructure/http/index.js';
 import { keyFromHref } from '../../shared/index.js';
 import { readTeamGames } from './team-page.js';
 
@@ -70,21 +71,6 @@ const state = () => readMap(KEYS.formState);
 export const pausedUntil = () => Math.max(0, Number(state().pausedUntil) || 0);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// All FBref tabs take turns: the browser gives the lock to one of them at a time. It is kept for HANDOVER after the
-// answer, because what this tab saved reaches the other tabs a moment later. (Browsers without locks: per tab only.)
-const HANDOVER = 500;
-function inTurn(fn) {
-    const locks = typeof navigator !== 'undefined' && navigator.locks;
-    if (!locks) return Promise.resolve().then(fn);
-    return new Promise((resolve, reject) => {
-        const hold = async () => {
-            await Promise.resolve().then(fn).then(resolve, reject);
-            await sleep(HANDOVER);
-        };
-        locks.request('fbref-tools:team-pages', hold).catch(reject);
-    });
-}
-
 // One request at a time, at least GAP apart, in this tab and across tabs. Everything is decided when the turn comes:
 // how long to wait since the last request of any tab, whether FBref refused one meanwhile, and whether another tab
 // has already fetched the same thing (`ready()` returns it, else null).
@@ -99,7 +85,7 @@ function queued(ready, fn) {
         write(KEYS.formState, { ...state(), lastAt: Date.now() });
         return fn();
     };
-    const run = chain.then(() => inTurn(turn));
+    const run = chain.then(() => inTurn('fbref-tools:team-pages', turn));
     chain = run.catch(() => {});
     return run;
 }

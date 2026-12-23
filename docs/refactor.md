@@ -100,9 +100,9 @@ Order and contents follow the Leiden, Clean Architecture and Clean Code audits (
 
 ### 0. Version 2.28.1: protect paid odds
 
-- [ ] Save odds after each request (closing the page during a fetch lost everything bought so far)
-- [ ] Tests for odds errors and for running out of credits
-- [ ] Check whether two tabs can buy the same odds twice
+- [x] Save odds after each request (closing the page during a fetch lost everything bought so far)
+- [x] Tests for odds errors and for running out of credits (`test/odds-spend.test.js`)
+- [x] Two tabs could buy the same odds twice: they take turns now
 
 ### 1. One "same match" rule
 

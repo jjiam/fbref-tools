@@ -3,23 +3,11 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { gmMemory, shareLocks, settle, pass, keepGlobals } from './helpers/tabs.js';
 
 const NOW = Date.parse('2026-12-17T09:00:00Z');
 const PALACE = { id: '47c64c55', name: 'Crystal Palace', path: '/en/squads/47c64c55/Crystal-Palace-Stats' };
 const UNITED = { id: '19538871', name: 'Manchester Utd', path: '/en/squads/19538871/Manchester-United-Stats' };
-
-// Violentmonkey storage: values are kept as text, as in the browser tests.
-function gmMemory(start = {}) {
-    const store = new Map(Object.entries(start).map(([k, v]) => [k, JSON.stringify(v)]));
-    globalThis.GM_getValue = (k, d) => (store.has(k) ? JSON.parse(store.get(k)) : d);
-    globalThis.GM_setValue = (k, v) => store.set(k, JSON.stringify(v));
-    return store;
-}
-
-// Lets promise chains run on while the clock stands still.
-const settle = async () => {
-    for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
-};
 
 // Fresh copy of the form module, a stopped clock, and a stand-in for FBref that notes each request.
 async function formAt(copy, answer) {
@@ -40,20 +28,6 @@ async function formAt(copy, answer) {
     return { form, store, asked, ask };
 }
 
-// The browser's lock shared by all tabs of a site (navigator.locks), one holder at a time in the order asked.
-function shareLocks() {
-    const queue = new Map();
-    const request = (name, fn) => {
-        const run = (queue.get(name) || Promise.resolve()).then(fn);
-        queue.set(
-            name,
-            run.catch(() => {}),
-        );
-        return run;
-    };
-    Object.defineProperty(globalThis, 'navigator', { value: { locks: { request } }, configurable: true });
-}
-
 // Several tabs: a copy of the form module each, with the same clock, storage, lock and FBref.
 async function tabsAt(copy, n, answer) {
     shareLocks();
@@ -68,21 +42,7 @@ async function tabsAt(copy, n, answer) {
     return { ...first, ask };
 }
 const team = id => ({ id, name: id, path: `/en/squads/${id}/X-Stats` });
-async function pass(ms) {
-    for (let t = 0; t < ms; t += 500) {
-        await settle();
-        mock.timers.tick(500);
-    }
-    await settle();
-}
-
-const realFetch = globalThis.fetch;
-const realNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-test.afterEach(() => {
-    mock.timers.reset();
-    globalThis.fetch = realFetch;
-    if (realNavigator) Object.defineProperty(globalThis, 'navigator', realNavigator);
-});
+test.afterEach(keepGlobals());
 
 test('FBref team pages: the second request waits until 3 seconds after the first', async () => {
     const { asked, ask } = await formAt('gap', () => ({ status: 500 }));
