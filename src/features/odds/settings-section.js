@@ -1,6 +1,6 @@
 // ⚙️ settings — Odds: show/auto-fetch; The Odds API key + credits; OddsPapi key + credits; one bookmaker for both
 // (1xBet or Marathonbet, the other as fallback); "All leagues on the page" and exceptions.
-import { el } from '../../core/dom.js';
+import { el } from '../../infrastructure/dom/dom.js';
 import { Odds } from '../../services/odds.js';
 import { pageLeagues } from './targets.js';
 import { womenBadge } from '../../fbref/women.js';

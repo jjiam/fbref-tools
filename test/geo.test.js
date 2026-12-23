@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { utcOffsetMinutes, formatOffset, utcClock } from '../src/core/time.js';
+import { utcOffsetMinutes, formatOffset, utcClock } from '../src/infrastructure/dom/time.js';
 import { parsePoint, parseTeam, parseVenues } from '../src/sources/wikidata.js';
 import { parsePlaces } from '../src/sources/nominatim.js';
 

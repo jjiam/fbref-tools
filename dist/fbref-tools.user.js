@@ -32,7 +32,7 @@
 // BUILT FILE — do not edit here. Edit src/ and run `npm run build` (see README).
 'use strict';
 (() => {
-  // src/core/storage.js
+  // src/infrastructure/storage/storage.js
   var SCHEMA_VERSION = 1;
   var KEYS = {
     watchlist: "fbref_watchlist_registry",
@@ -270,7 +270,7 @@
     return true;
   }
 
-  // src/core/dom.js
+  // src/infrastructure/dom/dom.js
   function el(tag, props = {}, ...children) {
     const node = document.createElement(tag);
     for (const [k, v] of Object.entries(props)) {
@@ -288,7 +288,7 @@
   var clean = (s) => (s || "").replace(/\s+/g, " ").trim();
   var cellText = (cell) => cell ? clean(cell.textContent) : "";
 
-  // src/services/power.js
+  // src/shared/power.js
   var TTL_MS = 7 * 24 * 60 * 60 * 1e3;
   var Power = {
     KEY: KEYS.power,
@@ -583,7 +583,7 @@
     return out;
   }
 
-  // src/services/team-match.js
+  // src/shared/team-match.js
   var STOP = /* @__PURE__ */ new Set([
     // Women's-team suffixes: FBref writes "Manchester City", odds feeds "Manchester City Women".
     "women",
@@ -1128,7 +1128,7 @@
     write(KEYS.watchlist, list);
   }
 
-  // src/core/dates.js
+  // src/infrastructure/dom/dates.js
   var MONTHS = [
     "january",
     "february",
@@ -1991,7 +1991,7 @@
     ];
   }
 
-  // src/core/http.js
+  // src/infrastructure/http/http.js
   var lastAt = /* @__PURE__ */ new Map();
   var queues = /* @__PURE__ */ new Map();
   var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -3737,7 +3737,7 @@ ${XG_ORIGIN}${g.path}`;
     });
   }
 
-  // src/features/dd/dd-math.js
+  // src/shared/dd-math.js
   function reduceToRoot(n2) {
     while (n2 > 9) {
       n2 = String(n2).split("").reduce((a, b) => a + parseInt(b, 10), 0);
@@ -4372,7 +4372,7 @@ ${XG_ORIGIN}${g.path}`;
     return parts;
   }
 
-  // src/features/dd/theme.js
+  // src/infrastructure/dom/theme.js
   function parseRGB(c) {
     const m = c && c.match(/rgba?\(([^)]+)\)/);
     if (!m) return null;
@@ -4910,7 +4910,7 @@ ${XG_ORIGIN}${g.path}`;
     document.getElementById("fd-analyze-btn").addEventListener("click", () => performAnalysis(false));
   }
 
-  // src/core/time.js
+  // src/infrastructure/dom/time.js
   function utcOffsetMinutes(utcMs, localHHMM) {
     const m = String(localHHMM || "").match(/^(\d{1,2}):(\d{2})/);
     if (!utcMs || !m) return null;

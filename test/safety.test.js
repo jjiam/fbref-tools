@@ -101,20 +101,20 @@ for (const [name, answer] of [
 const read = name => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
 
 test('storage keys are the ones 2.26.0 used', async () => {
-    const { KEYS } = await import('../src/core/storage.js');
+    const { KEYS } = await import('../src/infrastructure/storage/storage.js');
     assert.deepEqual(Object.values(KEYS).sort(), Object.keys(JSON.parse(read('storage-2.26.0.json'))).sort());
 });
 
 test('backup: the file is byte for byte the one 2.26.0 made', async () => {
     mock.timers.enable({ apis: ['Date'], now: NOW });
     gmMemory(JSON.parse(read('storage-2.26.0.json')));
-    const { exportData } = await import('../src/core/storage.js');
+    const { exportData } = await import('../src/infrastructure/storage/storage.js');
     assert.equal(`${JSON.stringify(exportData('2.26.0'), null, 2)}\n`, read('backup-2.26.0.json'));
 });
 
 test('backup: a 2.26.0 file restores everything in it, and touches nothing else', async () => {
     const saved = JSON.parse(read('storage-2.26.0.json'));
-    const { importData } = await import('../src/core/storage.js');
+    const { importData } = await import('../src/infrastructure/storage/storage.js');
     const store = gmMemory({ fbref_odds_leagues: { kept: true } });
     importData(JSON.parse(read('backup-2.26.0.json')));
     const notBackedUp = [

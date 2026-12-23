@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { reduceToRoot, getDDDigitSum, getMatchingDDs, powerLabel } from '../src/features/dd/dd-math.js';
-import { similarity, bestSimilarity, norm } from '../src/services/team-match.js';
+import { reduceToRoot, getDDDigitSum, getMatchingDDs, powerLabel } from '../src/shared/dd-math.js';
+import { similarity, bestSimilarity, norm } from '../src/shared/team-match.js';
 import { summarize, dutch } from '../src/services/odds-summary.js';
 import { LEAGUES, leagueForComp } from '../src/services/odds-leagues.js';
-import { Power } from '../src/services/power.js';
+import { Power } from '../src/shared/power.js';
 
 // Minimal Violentmonkey storage for the modules that read it.
 function gmMemory() {
@@ -90,7 +90,7 @@ test('power dates: keyed by sorted team ids, expire after 7 days', () => {
 
 test('backup: export, check and import', async () => {
     const store = gmMemory();
-    const { exportData, checkBackup, importData, KEYS } = await import('../src/core/storage.js');
+    const { exportData, checkBackup, importData, KEYS } = await import('../src/infrastructure/storage/storage.js');
     GM_setValue(KEYS.watchlist, [{ id: '2026-12-13|Premier League|Arsenal|Bournemouth' }]);
     GM_setValue(KEYS.picks, { '2026-12-13|Premier League|Arsenal|Bournemouth': '1' });
     GM_setValue(KEYS.oddsCache, { '2026-12-13': {} });
@@ -115,7 +115,7 @@ test('backup: export, check and import', async () => {
 
 test('storage reads values saved as JSON strings by older versions', async () => {
     gmMemory();
-    const { readList, readMap } = await import('../src/core/storage.js');
+    const { readList, readMap } = await import('../src/infrastructure/storage/storage.js');
     GM_setValue('a', JSON.stringify([{ id: 'x' }]));
     GM_setValue('b', 'not json');
     assert.deepEqual(readList('a'), [{ id: 'x' }]);

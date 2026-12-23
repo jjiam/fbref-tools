@@ -1,5 +1,5 @@
 // DD panel: a saved worldfootball list that fails the check is shown for you to accept (merge) or reject (discard).
-import { el } from '../../core/dom.js';
+import { el } from '../../infrastructure/dom/dom.js';
 import { acceptHistory, discardHistory, saveWfSettings, getPending, clearPending } from '../../services/wf-store.js';
 
 // wf: olderMatches() with ok: false and merge.names (the suggested pairing of the teams).

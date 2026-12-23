@@ -1,7 +1,7 @@
 // Daily fixtures page (/en/matches/YYYY-MM-DD): ☆ stars, the 📋 watchlist, odds and xG columns, ⚡ marks.
-import { el } from '../core/dom.js';
-import { onChange } from '../core/storage.js';
-import { Power } from '../services/power.js';
+import { el } from '../infrastructure/dom/dom.js';
+import { onChange } from '../infrastructure/storage/storage.js';
+import { Power } from '../shared/power.js';
 import { Odds } from '../services/odds.js';
 import { PICKS_KEY, togglePick } from '../services/picks.js';
 import { WATCHLIST_KEY, loadWatchlist, saveWatchlist } from '../services/watchlist-store.js';

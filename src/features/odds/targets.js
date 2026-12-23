@@ -1,7 +1,7 @@
 // Which leagues on this daily page have odds coverage, games left, and are enabled.
 import { Odds } from '../../services/odds.js';
 import { pageCompetitions } from '../../fbref/daily-page.js';
-import { todayISO } from '../../core/dates.js';
+import { todayISO } from '../../infrastructure/dom/dates.js';
 
 // Competitions on the page, each with its odds league (or null when not covered).
 export const pageLeagues = () => pageCompetitions().map(p => ({ ...p, league: Odds.leagueForComp(p.compId) }));

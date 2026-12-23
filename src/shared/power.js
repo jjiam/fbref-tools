@@ -2,7 +2,7 @@
 // the DD panel saves them, the watchlist marks matching entries with ⚡.
 // A power date = current month + the day (DD) typed into the DD panel.
 // Pages are keyed by their two team IDs, sorted, so either team order matches.
-import { KEYS, readMap, write } from '../core/storage.js';
+import { KEYS, readMap, write } from '../infrastructure/storage/storage.js';
 
 const TTL_MS = 7 * 24 * 60 * 60 * 1000;
 

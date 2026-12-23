@@ -1,5 +1,5 @@
 // Showing odds: the six outcomes, pills for watchlist entries, and hover text.
-import { el } from '../../core/dom.js';
+import { el } from '../../infrastructure/dom/dom.js';
 
 // The six outcomes, in column order.
 export const OUTCOMES = [

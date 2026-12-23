@@ -1,7 +1,7 @@
 // OpenStreetMap's Nominatim search: the last resort for a venue Wikidata doesn't know.
 // Usage policy: at most 1 request a second, identify the app, cache results, no bulk use,
 // must be possible to switch off (⚙️ settings), credit "© OpenStreetMap contributors".
-import { getJSON } from '../core/http.js';
+import { getJSON } from '../infrastructure/http/http.js';
 
 const URL_ = 'https://nominatim.openstreetmap.org/search';
 const HEADERS = { 'User-Agent': 'FBref-Tools-userscript/1 (personal use; Violentmonkey)' };

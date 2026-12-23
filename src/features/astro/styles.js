@@ -1,5 +1,5 @@
 // Astro panel styles: same paper look and greens as the DD panel, scoped to #fd-astro.
-import { grainURL } from '../dd/theme.js';
+import { grainURL } from '../../infrastructure/dom/theme.js';
 
 export function injectAstroStyles(t) {
     let st = document.getElementById('fa-style');

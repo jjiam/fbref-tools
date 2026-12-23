@@ -1,6 +1,6 @@
 // FBref Tools — entry point. Starts the module(s) for the current page.
 // Each module is started on its own, so one failing can't stop another.
-import { ensureSchema } from './core/storage.js';
+import { ensureSchema } from './infrastructure/storage/storage.js';
 import { startViewer, isPlaceholder } from './features/match-browser/viewer.js';
 import { DAILY_PAGES, runDaily } from './pages/daily.js';
 import { MATCHUP_PAGES, runMatchup } from './pages/matchup.js';

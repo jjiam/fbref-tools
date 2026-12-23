@@ -4,8 +4,8 @@
 // Why not ask Firefox: the split-view information is in the browser's extension API, which a userscript cannot call.
 // What a page can see is whether it is on screen: a tab in the background reports "hidden", the two sides of a split
 // both report "visible". So the second tab is pinged over the channel and the answer is compared.
-import { el } from '../../core/dom.js';
-import { Power } from '../../services/power.js';
+import { el } from '../../infrastructure/dom/dom.js';
+import { Power } from '../../shared/power.js';
 import { CHANNEL, matchBrowser, splitState, withTag } from '../../services/match-browser.js';
 
 const H2H = 'a[href*="/en/stathead/matchup/teams/"]';

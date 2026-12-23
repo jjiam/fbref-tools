@@ -1,5 +1,5 @@
 // ⚙️ Settings view inside the watchlist panel: Odds, xG, Places (Astro tab) and Backup sections.
-import { el } from '../../core/dom.js';
+import { el } from '../../infrastructure/dom/dom.js';
 import { oddsSection } from '../odds/settings-section.js';
 import { placesSection } from '../astro/places-settings.js';
 import { xgSection } from '../xg/settings-section.js';

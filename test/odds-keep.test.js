@@ -18,7 +18,7 @@ const localDate = ms => {
 
 test('kept odds: played games stay 7 days, then drop; a league is held for days it has games or was bought for', async () => {
     gmMemory();
-    const { KEYS } = await import('../src/core/storage.js');
+    const { KEYS } = await import('../src/infrastructure/storage/storage.js');
     const { Odds } = await import('../src/services/odds.js');
     const now = Date.now();
     const ev = (home, start) => ({ id: home, home, away: 'X', start: iso(start), books: 3, source: '1xBet' });
@@ -170,7 +170,7 @@ test('switch off: headings get "Odds · 1 cr" (not exceptions); after buying, it
 
 test('kept odds without a named source (averages kept before 2.13.0) are not used', async () => {
     gmMemory();
-    const { KEYS } = await import('../src/core/storage.js');
+    const { KEYS } = await import('../src/infrastructure/storage/storage.js');
     const { Odds } = await import('../src/services/odds.js');
     const now = Date.now();
     const ev = (home, source) => ({

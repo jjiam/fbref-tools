@@ -1,8 +1,8 @@
 // The Astro boards for T (kick-off) and T60 (kick-off + 60 minutes):
 //   page 2: whole-sign Tables of Significators + Significator Aspects, positions folded below;
 //   page 3: Sripati Tables of Significators + Significator Aspects, positions (house frames) folded below.
-import { el } from '../../core/dom.js';
-import { utcClock, utcStamp } from '../../core/time.js';
+import { el } from '../../infrastructure/dom/dom.js';
+import { utcClock, utcStamp } from '../../infrastructure/dom/time.js';
 import { signOf, houseFromCusps } from '../../core/zodiac.js';
 import { wholeSignChart, SWE_VERSION } from '../../services/ephemeris.js';
 import { significatorTable, mergeAspects, MAX_ORB } from '../../services/significators.js';

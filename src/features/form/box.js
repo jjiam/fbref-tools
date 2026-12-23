@@ -1,7 +1,7 @@
 // Head-to-head page: a box above the history table with "Recent form" — each team's last results
 // (all competitions) from its FBref team page, using the links saved on the day's matches page — and,
 // beside it, xGaura's card for the game (features/xg/h2h-card.js).
-import { el } from '../../core/dom.js';
+import { el } from '../../infrastructure/dom/dom.js';
 import { FORM_GAMES, FormError, formOf, linksFor, pairKeyOfPage } from '../../services/form.js';
 import { historyTable, readUpcoming, nextGame } from '../../fbref/matchup-page.js';
 import { showXgCard, XG_CARD_CSS } from '../xg/h2h-card.js';

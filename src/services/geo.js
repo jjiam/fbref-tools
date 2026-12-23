@@ -8,8 +8,8 @@
 //      e.g. a sponsor name such as "SolarUnie Stadion")                    → medium
 //   5. OpenStreetMap (Nominatim) search, if allowed in ⚙️                  → medium (a stadium) / low
 // Results are cached; a venue is looked up once.
-import { KEYS, readMap, write } from '../core/storage.js';
-import { similarity } from './team-match.js';
+import { KEYS, readMap, write } from '../infrastructure/storage/storage.js';
+import { similarity } from '../shared/team-match.js';
 import { teamByFbrefId, searchVenue } from '../sources/wikidata.js';
 import { searchPlace, OSM_CREDIT } from '../sources/nominatim.js';
 

@@ -2,7 +2,7 @@
 //   Day list:      /matches-today/  or  /matches-today/dnYYYY-MM-DD/   (also /matches-today/cy<country>/)
 //   Head-to-head:  /match-report/co50/<competition>/ma12136399/<home>_<away>/head-to-head/
 
-import { clean } from '../core/dom.js';
+import { clean } from '../infrastructure/dom/dom.js';
 
 export const WF_ORIGIN = 'https://www.worldfootball.net';
 export const WF_DAY_PAGES = /^\/matches-today(\/.*)?$/;

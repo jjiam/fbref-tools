@@ -2,7 +2,7 @@
 //   ↻            its odds are kept: buys that league again (1 request);
 //   Odds · 1 cr  "All leagues on the page" is off and the league isn't held yet: buys it (1 request).
 // Exceptions get neither.
-import { el } from '../../core/dom.js';
+import { el } from '../../infrastructure/dom/dom.js';
 import { Odds } from '../../services/odds.js';
 import { scheduleTables, compIdOf } from '../../fbref/daily-page.js';
 

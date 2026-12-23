@@ -159,7 +159,7 @@ test('same kick-off rule: a loose team name is accepted only at the same time, w
     globalThis.GM_getValue = (k, d) => (store.has(k) ? structuredClone(store.get(k)) : d);
     globalThis.GM_setValue = (k, v) => store.set(k, structuredClone(v));
     const { Odds } = await import('../src/services/odds.js');
-    const { KEYS } = await import('../src/core/storage.js');
+    const { KEYS } = await import('../src/infrastructure/storage/storage.js');
     // Tomorrow 19:00 UTC, so the game is never "played" whenever the test runs.
     const ko = new Date(Date.now() + 864e5);
     ko.setUTCHours(19, 0, 0, 0);

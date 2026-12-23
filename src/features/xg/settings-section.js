@@ -1,5 +1,5 @@
 // ⚙️ settings — xG on the day's matches page: all three columns, HxG and AxG only, or off.
-import { el } from '../../core/dom.js';
+import { el } from '../../infrastructure/dom/dom.js';
 import { xgSettings, saveXgSettings } from '../../services/xg.js';
 
 const CHOICES = [

@@ -1,9 +1,9 @@
 // Backup section of ⚙️ settings: download everything saved as a JSON file, or restore one.
 // Backed up: watchlist, power dates, odds settings (including the API key) and selected odds.
 // Not backed up: fetched odds and credit counts (they are fetched again).
-import { el } from '../core/dom.js';
-import { exportData, importData, checkBackup } from '../core/storage.js';
-import { todayISO } from '../core/dates.js';
+import { el } from '../infrastructure/dom/dom.js';
+import { exportData, importData, checkBackup } from '../infrastructure/storage/storage.js';
+import { todayISO } from '../infrastructure/dom/dates.js';
 
 export function backupSection({ version, onImported }) {
     const status = el(

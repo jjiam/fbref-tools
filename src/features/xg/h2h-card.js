@@ -2,13 +2,13 @@
 // to score and the model pick, as xGaura lists them — and, at the top, the game's odds as already fetched for the
 // day's matches page (1xBet, Marathonbet where 1xBet has none; nothing is bought here). Read from xGaura's day list (the one the day's matches page
 // reads for its xG columns), so usually nothing new is asked. Hidden while ⚙️ xG is Off.
-import { el } from '../../core/dom.js';
+import { el } from '../../infrastructure/dom/dom.js';
 import { loadDay, xgFor, xgSettings, xgDiff, fmtDiff } from '../../services/xg.js';
 import { XG_ORIGIN, xgDateOf } from '../../sources/xgaura.js';
 import { Odds } from '../../services/odds.js';
 import { OUTCOMES } from '../odds/format.js';
 import { picks, togglePick, PICKS_KEY } from '../../services/picks.js';
-import { onChange } from '../../core/storage.js';
+import { onChange } from '../../infrastructure/storage/storage.js';
 
 export const XG_CARD_CSS = `
 #fd-xg{flex:1 1 360px;min-width:300px;padding:2px 0 2px 14px;border-left:1px solid #ddd}

@@ -1,8 +1,8 @@
 // Day's matches page: when a Head-to-Head link is opened (any button, Ctrl/middle-click, keyboard),
 // both teams' links from that row are saved for the recent-form box on the head-to-head page.
 // Nothing is requested from FBref here.
-import { cellText } from '../../core/dom.js';
-import { Power } from '../../services/power.js';
+import { cellText } from '../../infrastructure/dom/dom.js';
+import { Power } from '../../shared/power.js';
 import { saveLinks } from '../../services/form.js';
 import { squadIdOf } from '../../fbref/team-links.js';
 import { compIdOf, getPageDate } from '../../fbref/daily-page.js';

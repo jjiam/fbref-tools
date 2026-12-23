@@ -24,7 +24,7 @@ Every step: `npm run check` green and `dist/` rebuilt in the same commit. From s
 - [x] **0c** `test:unit` / `test:browser` scripts (`npm test` still runs both); `tools/mdg.js` reports cycles, boundary
       breaks, `fd-` names shared between modules, and MQ (information only)
 - [ ] *Pause: go-ahead before anything moves*
-- [ ] **1** `core/` → `infrastructure/`; create `shared/`. Script identical
+- [x] **1** `core/` → `infrastructure/`; create `shared/`. Script identical
 - [ ] **2** Adapters. Script identical
 - [ ] **3** Odds and watchlist. Script identical
 - [ ] **4** Form, history, power dates. Script identical

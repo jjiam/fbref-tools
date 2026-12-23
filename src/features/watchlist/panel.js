@@ -1,6 +1,6 @@
 // The 📋 button, its count badge and the watchlist panel (list view and ⚙️ settings view).
-import { el } from '../../core/dom.js';
-import { todayISO } from '../../core/dates.js';
+import { el } from '../../infrastructure/dom/dom.js';
+import { todayISO } from '../../infrastructure/dom/dates.js';
 import { loadWatchlist } from '../../services/watchlist-store.js';
 import { picks } from '../../services/picks.js';
 import { oddsBoxes } from '../odds/format.js';
