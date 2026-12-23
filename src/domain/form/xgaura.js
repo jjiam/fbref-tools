@@ -1,6 +1,6 @@
 // Everything that reads xGaura.com: a day's predictions list (each game's model xG for both teams).
 // xGaura's days run on its own time zone (West Africa Time, UTC+1).
-import { clean } from '../infrastructure/dom/dom.js';
+import { clean } from '../../infrastructure/dom/dom.js';
 
 export const XG_ORIGIN = 'https://www.xgaura.com';
 const WAT = 3600e3; // UTC+1

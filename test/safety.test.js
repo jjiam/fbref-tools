@@ -31,7 +31,7 @@ async function formAt(copy, answer) {
         const { status, body = '' } = answer(path);
         return { status, ok: status >= 200 && status < 300, text: async () => body };
     };
-    const form = await import(`../src/services/form.js?${copy}`);
+    const form = await import(`../src/domain/form/form.js?${copy}`);
     const ask = team =>
         form.formOf(team).then(
             () => 'read',

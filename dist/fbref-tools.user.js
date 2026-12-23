@@ -2356,7 +2356,7 @@
     ];
   }
 
-  // src/sources/xgaura.js
+  // src/domain/form/xgaura.js
   var XG_ORIGIN = "https://www.xgaura.com";
   var WAT = 36e5;
   var ymd = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -2426,7 +2426,7 @@
     return { date: titleDate(doc.title), games: [...games.values()], next: restOf(doc) };
   }
 
-  // src/services/wf-store.js
+  // src/domain/history/wf-store.js
   var KEEP_DAYS2 = 7;
   var KEEP_HISTORIES = 300;
   var PENDING_TTL = 3 * 36e5;
@@ -2573,7 +2573,7 @@
     write(KEYS.wfSettings, { ...wfSettings(), ...patch });
   }
 
-  // src/services/xg.js
+  // src/domain/form/xg.js
   var KEEP_DAYS3 = 7;
   var DAY_V = 3;
   var MAX_PARTS = 4;
@@ -2675,7 +2675,7 @@
     return swapped ? { home: g.xa, away: g.xh, game: g, swapped } : { home: g.xh, away: g.xa, game: g, swapped };
   }
 
-  // src/features/xg/settings-section.js
+  // src/domain/form/xg-ui/settings-section.js
   var CHOICES = [
     ["full", "HxG · AxG · xGdiff"],
     ["basic", "HxG · AxG"],
@@ -2929,7 +2929,7 @@ This replaces what is saved now.`
     });
   }
 
-  // src/fbref/team-page.js
+  // src/domain/form/team-page.js
   var KEEP = 10;
   function readTeamGames(doc) {
     const table2 = doc.querySelector("table#matchlogs_for");
@@ -2964,7 +2964,7 @@ This replaces what is saved now.`
     return { games: games.slice(-KEEP), next };
   }
 
-  // src/services/form.js
+  // src/domain/form/form.js
   var FORM_GAMES = 5;
   var LINKS_TTL = 7 * 24 * 36e5;
   var AFTER_KICKOFF = 3 * 36e5;
@@ -3053,7 +3053,7 @@ This replaces what is saved now.`
   }
   var pairKeyOfPage = () => Power.keyFromHref(location.pathname);
 
-  // src/features/form/capture.js
+  // src/domain/form/form-ui/capture.js
   var H2H = 'a[href*="/en/stathead/matchup/teams/"]';
   function teamOf(cell) {
     const link = cell && cell.querySelector('a[href*="/en/squads/"]');
@@ -3092,7 +3092,7 @@ This replaces what is saved now.`
     document.addEventListener("click", onActivate, true);
   }
 
-  // src/features/xg/columns.js
+  // src/domain/form/xg-ui/columns.js
   var ALL = [
     { label: "HxG", tip: "Home team’s expected goals (xGaura model)" },
     { label: "AxG", tip: "Away team’s expected goals (xGaura model)" },
@@ -3979,7 +3979,7 @@ ${XG_ORIGIN}${g.path}`;
     });
   }
 
-  // src/services/history-merge.js
+  // src/domain/history/history-merge.js
   var MIN_NAME = 0.6;
   var MIN_OVERLAP = 0.6;
   var dayNum = (iso) => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5);
@@ -4052,7 +4052,7 @@ ${XG_ORIGIN}${g.path}`;
     return out;
   }
 
-  // src/services/older-meetings.js
+  // src/domain/history/older-meetings.js
   function olderFor(fbData, teams, pairKey) {
     const hit = pairKey ? historyFor(pairKey, teams) : null;
     if (!hit) return { found: false, added: [], include: false };
@@ -4064,7 +4064,7 @@ ${XG_ORIGIN}${g.path}`;
     return { found: true, ok: merge.ok, merge, added, include: wfSettings().include, saved: hit.rec, key: hit.key, linked: hit.linked };
   }
 
-  // src/features/dd/wf-review.js
+  // src/domain/power-dates/wf-review.js
   function wfReview(wf, onDecide) {
     const [x, y] = wf.saved.teams;
     const nameOf = { [x.id]: x.name, [y.id]: y.name };
@@ -4138,7 +4138,7 @@ ${XG_ORIGIN}${g.path}`;
     );
   }
 
-  // src/sources/worldfootball.js
+  // src/domain/history/worldfootball.js
   var WF_ORIGIN = "https://www.worldfootball.net";
   var WF_DAY_PAGES = /^\/matches-today(\/.*)?$/;
   var WF_H2H_PAGES = /^\/match-report\/[^/]+\/[^/]+\/ma\d+\/[^/]+\/head-to-head\/?$/;
@@ -4244,7 +4244,7 @@ ${XG_ORIGIN}${g.path}`;
     };
   }
 
-  // src/features/dd/wf-history.js
+  // src/domain/power-dates/wf-history.js
   var RETURN_HASH = "#fbref-tools-dd";
   var shortDate = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
   function olderMatches(fbData, teams) {
@@ -4479,7 +4479,7 @@ ${XG_ORIGIN}${g.path}`;
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   }
 
-  // src/features/dd/styles.js
+  // src/domain/power-dates/styles.js
   function injectStyles(t) {
     let st = document.getElementById("fd-style");
     if (!st) {
@@ -4622,7 +4622,7 @@ ${XG_ORIGIN}${g.path}`;
     `;
   }
 
-  // src/features/dd/panel.js
+  // src/domain/power-dates/panel.js
   function openDDPanel() {
     if (document.getElementById("fd-dashboard")) return;
     const table2 = historyTable();
@@ -5659,7 +5659,7 @@ ${XG_ORIGIN}${g.path}`;
     lookUp2();
   }
 
-  // src/features/xg/h2h-card.js
+  // src/domain/form/xg-ui/h2h-card.js
   var XG_CARD_CSS = `
 #fd-xg{flex:1 1 360px;min-width:300px;padding:2px 0 2px 14px;border-left:1px solid #ddd}
 #fd-xg .fd-xg-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:4px}
@@ -5837,7 +5837,7 @@ ${XG_ORIGIN}${g.path}`;
     );
   }
 
-  // src/features/form/h2h-avg.js
+  // src/domain/form/form-ui/h2h-avg.js
   function h2hAverages(table2) {
     const goals = /* @__PURE__ */ new Map();
     let games = 0;
@@ -5905,7 +5905,7 @@ ${XG_ORIGIN}${g.path}`;
     );
   }
 
-  // src/services/h2h-tally.js
+  // src/domain/history/h2h-tally.js
   var parse = (s) => String(s || "").replace(/[–—]/g, "-").split("-").map((x) => parseInt(x, 10));
   function tally(entries, names) {
     const t = names.map((name) => ({ name, w: 0, d: 0, l: 0, goals: 0 }));
@@ -5933,7 +5933,7 @@ ${XG_ORIGIN}${g.path}`;
     return { games, teams: t };
   }
 
-  // src/features/form/older-side.js
+  // src/domain/form/form-ui/older-side.js
   var WF_CHANGED = "fbref-tools:wf-changed";
   var OLDER_CSS = `
 .fd-sb-line{position:relative}
@@ -6015,7 +6015,7 @@ ${XG_ORIGIN}${g.path}`;
     onChange(KEYS.wfHistory, () => refresh());
   }
 
-  // src/features/form/box.js
+  // src/domain/form/form-ui/box.js
   var CSS = `
 #fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid #ccc;border-radius:6px;background:#fafafa;color:#222;padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
 #fd-form{flex:1 1 380px;min-width:300px}

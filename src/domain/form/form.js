@@ -1,9 +1,9 @@
 // Recent form (R17). The day's matches page saves both teams' links when a Head-to-Head link is opened;
 // the head-to-head page then reads the two team pages from FBref and keeps each team's results
 // until that team plays again.
-import { KEYS, readMap, write } from '../infrastructure/storage/storage.js';
-import { Power } from '../shared/power.js';
-import { readTeamGames } from '../fbref/team-page.js';
+import { KEYS, readMap, write } from '../../infrastructure/storage/storage.js';
+import { Power } from '../../shared/power.js';
+import { readTeamGames } from './team-page.js';
 
 export const FORM_GAMES = 5; // results shown per team
 

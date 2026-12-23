@@ -2,7 +2,7 @@
 // No page access and no writes: the DD panel, the scorebox and the average block all read it through here.
 import { mergeHistory } from './history-merge.js';
 import { historyFor, wfSettings, withAliases } from './wf-store.js';
-import { historyEntry } from '../adapters/fbref/matchup-page.js';
+import { historyEntry } from '../../adapters/fbref/matchup-page.js';
 
 // fbData: FBref's played meetings (readHistory().matches); teams: its two team names; pairKey: the page's pair key.
 // → { found: false } or

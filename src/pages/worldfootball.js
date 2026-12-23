@@ -1,7 +1,16 @@
 // worldfootball.net pages: save day lists and head-to-head lists for use on FBref.
 import { el } from '../infrastructure/dom/dom.js';
-import { WF_DAY_PAGES, WF_H2H_PAGES, readDayPage, readH2HPage } from '../sources/worldfootball.js';
-import { saveDay, findGame, candidateGames, learnAlias, getPending, setPending, saveHistory, withAliases } from '../services/wf-store.js';
+import { WF_DAY_PAGES, WF_H2H_PAGES, readDayPage, readH2HPage } from '../domain/history/worldfootball.js';
+import {
+    saveDay,
+    findGame,
+    candidateGames,
+    learnAlias,
+    getPending,
+    setPending,
+    saveHistory,
+    withAliases,
+} from '../domain/history/wf-store.js';
 import { addDays, dottedDate } from '../infrastructure/dom/dates.js';
 import { bestSimilarity } from '../shared/team-match.js';
 

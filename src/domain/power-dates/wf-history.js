@@ -7,10 +7,10 @@
 //   4. Back here: the meetings FBref doesn't have are added to the DD analysis.
 import { el } from '../../infrastructure/dom/dom.js';
 import { Power } from '../../shared/power.js';
-import { olderFor } from '../../services/older-meetings.js';
-import { findGame, linkHistory, setPending, getPending, clearPending, saveWfSettings, acceptHistory } from '../../services/wf-store.js';
+import { olderFor } from '../history/older-meetings.js';
+import { findGame, linkHistory, setPending, getPending, clearPending, saveWfSettings, acceptHistory } from '../history/wf-store.js';
 import { wfReview } from './wf-review.js';
-import { WF_ORIGIN } from '../../sources/worldfootball.js';
+import { WF_ORIGIN } from '../history/worldfootball.js';
 import { todayISO, addDays, dottedDate } from '../../infrastructure/dom/dates.js';
 
 export const RETURN_HASH = '#fbref-tools-dd';

@@ -2,7 +2,7 @@
 import { el } from '../infrastructure/dom/dom.js';
 import { oddsSection } from '../domain/odds/odds-ui/settings-section.js';
 import { placesSection } from '../features/astro/places-settings.js';
-import { xgSection } from '../features/xg/settings-section.js';
+import { xgSection } from '../domain/form/xg-ui/settings-section.js';
 import { backupSection } from '../features/backup.js';
 
 // rerender(): redraw the panel; applyOdds(): refresh columns/entries; applyXg(): redraw the xG columns;

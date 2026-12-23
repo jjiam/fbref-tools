@@ -1,5 +1,5 @@
 // Reading an FBref team page (/en/squads/<id>/<Name>-Stats): its "Scores & Fixtures" table (all competitions).
-import { cellText } from '../infrastructure/dom/dom.js';
+import { cellText } from '../../infrastructure/dom/dom.js';
 
 const KEEP = 10; // played games kept per team (newest)
 

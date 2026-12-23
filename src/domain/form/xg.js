@@ -1,11 +1,11 @@
 // xG from xGaura.com for the day's matches page: the day lists FBref's games fall on (xGaura's days run on
 // UTC+1, so a late kick-off can be on the next day's list), kept for a while, and each FBref row paired
 // with its xGaura game.
-import { KEYS, readMap, write } from '../infrastructure/storage/storage.js';
-import { getText } from '../infrastructure/http/http.js';
-import { dayUrl, readDay, xgDateOf } from '../sources/xgaura.js';
-import { findGame, withAliases } from './wf-store.js';
-import { bestSimilarity } from '../shared/team-match.js';
+import { KEYS, readMap, write } from '../../infrastructure/storage/storage.js';
+import { getText } from '../../infrastructure/http/http.js';
+import { dayUrl, readDay, xgDateOf } from './xgaura.js';
+import { findGame, withAliases } from '../history/wf-store.js';
+import { bestSimilarity } from '../../shared/team-match.js';
 
 const KEEP_DAYS = 7;
 const DAY_V = 3; // kept lists from before 2.26.0 may be short without saying so: read again

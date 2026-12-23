@@ -2,7 +2,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, fbrefContext, open, runScript, gmGet } from './helpers/browser.js';
-import { isFresh } from '../src/services/form.js';
+import { isFresh } from '../src/domain/form/form.js';
 
 const MATCHUP = '/en/stathead/matchup/teams/47c64c55/19538871/Crystal-Palace-vs-Manchester-United-History';
 const PALACE = '/en/squads/47c64c55/Crystal-Palace-Stats';

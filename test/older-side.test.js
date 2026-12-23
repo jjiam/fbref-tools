@@ -2,7 +2,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, fbrefContext, open, fixture } from './helpers/browser.js';
-import { tally } from '../src/services/h2h-tally.js';
+import { tally } from '../src/domain/history/h2h-tally.js';
 
 const PATH = '/en/stathead/matchup/teams/c8ad3091/37fcbb73/Trabzonspor-vs-Kocaelispor-History';
 const ROUTES = { [PATH]: 'matchup-trabzonspor-kocaelispor.html' };

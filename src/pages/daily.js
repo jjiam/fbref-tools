@@ -15,8 +15,8 @@ import { settingsView } from './settings-view.js';
 import { oddsTargets, oddsForInfo, isPastDate } from '../domain/odds/odds-ui/targets.js';
 import { renderHeadingRefresh, ago } from '../domain/odds/odds-ui/heading.js';
 import { askEnableLeague } from '../domain/odds/odds-ui/enable-dialog.js';
-import { captureFormLinks } from '../features/form/capture.js';
-import { createXgColumns } from '../features/xg/columns.js';
+import { captureFormLinks } from '../domain/form/form-ui/capture.js';
+import { createXgColumns } from '../domain/form/xg-ui/columns.js';
 import { isViewer } from '../features/match-browser/viewer.js';
 import { createMatchBrowser, MATCH_BROWSER_CSS } from '../features/match-browser/opener.js';
 

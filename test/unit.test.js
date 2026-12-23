@@ -124,7 +124,7 @@ test('storage reads values saved as JSON strings by older versions', async () =>
 });
 
 test('history merge: adds only missing meetings, and refuses a list for other teams', async () => {
-    const { mergeHistory } = await import('../src/services/history-merge.js');
+    const { mergeHistory } = await import('../src/domain/history/history-merge.js');
     const fb = [
         { dateStr: '2025-12-12', home: 'Emmen', away: 'Helmond Sport', score: '4–1' },
         { dateStr: '2025-08-22', home: 'Helmond Sport', away: 'Emmen', score: '2–0' },
@@ -179,7 +179,7 @@ test('history merge: adds only missing meetings, and refuses a list for other te
 
 test('finding an FBref fixture in a worldfootball day list', async () => {
     gmMemory();
-    const { findGame } = await import('../src/services/wf-store.js');
+    const { findGame } = await import('../src/domain/history/wf-store.js');
     const t = Date.parse('2026-12-14T19:00:00Z');
     const games = [
         { id: '1', t, tk: true, h: 'FC Volendam', a: 'FC Eindhoven', hs: 'FC Volendam', as: 'FC Eindhoven' },
@@ -210,7 +210,7 @@ test('names with dotted initials and club prefixes', () => {
 
 test('worldfootball lookup: Benfica v Braga, same-kick-off rule, learned names', async () => {
     gmMemory();
-    const { findGame, candidateGames, learnAlias } = await import('../src/services/wf-store.js');
+    const { findGame, candidateGames, learnAlias } = await import('../src/domain/history/wf-store.js');
     const at = iso => Date.parse(iso);
     const games = [
         { id: '12223909', t: at('2026-12-14T20:15:00Z'), tk: true, h: 'SL Benfica', a: 'S.C. Braga', hs: 'Benfica', as: 'S.C. Braga' },
