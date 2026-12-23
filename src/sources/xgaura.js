@@ -40,7 +40,15 @@ const num = s => {
     return isNaN(n) ? null : n;
 };
 
-// A day's list → { date (from the page title, or null), games: XgGame[] }. Rows without both xG values are skipped.
+// The address of the games xGaura leaves out until "Show all N matches" is clicked, or null when the list is whole.
+// Only an address on xGaura itself is accepted.
+function restOf(doc) {
+    const more = doc.querySelector('.more-wrap[data-src]');
+    const src = more ? more.getAttribute('data-src') : '';
+    return /^\/(?!\/)/.test(src) ? XG_ORIGIN + src : null;
+}
+
+// A day's list → { date (from the page title, or null), games: XgGame[], next (address of the rest, or null) }. Rows without both xG values are skipped.
 //   t        kick-off (ms) for upcoming games; finished and live rows show no time
 //   p        model probabilities 1 · X · 2 (%); o25, btts (%)
 //   pick     { label "Under 3.5", prob 68, odds 1.62, ev "+10%", verdict "Model pick" | "Correct ✓" | "Wrong ✗" }
@@ -89,5 +97,5 @@ export function readDay(doc) {
             note: clean((q('.fm-fx-m .xt') || {}).textContent),
         });
     });
-    return { date: titleDate(doc.title), games: [...games.values()] };
+    return { date: titleDate(doc.title), games: [...games.values()], next: restOf(doc) };
 }

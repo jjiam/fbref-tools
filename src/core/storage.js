@@ -27,7 +27,7 @@ export const KEYS = {
     formState: 'fbref_form_state', // { lastAt, pausedUntil } spacing and pause for FBref team pages
     xgSettings: 'fbref_xg_settings', // { show: 'full' (HxG, AxG, xGdiff) | 'basic' (HxG, AxG) | 'off' }
     matchBrowser: 'fbref_match_browser', // { on } the match browser (second tab beside the day's matches)
-    xgDays: 'fbref_xg_days', // { "YYYY-MM-DD": { at, games: [{ id, path, h, a, xh, xa, t }] } } xGaura lists (7 days)
+    xgDays: 'fbref_xg_days', // { "YYYY-MM-DD": { at, games: [{ id, path, h, a, xh, xa, t }], next, from } } xGaura lists (7 days)
 };
 
 // Keys included in a backup. The odds cache and credits are left out: they are refetched.

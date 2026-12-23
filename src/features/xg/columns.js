@@ -2,7 +2,7 @@
 // ⚙️ xG decides which are shown: all three, HxG and AxG only, or none (then nothing is asked from xGaura).
 // Values are drawn from data attributes, so FBref's cell text and CSV export stay unchanged.
 import { scheduleTables } from '../../fbref/daily-page.js';
-import { datesFor, loadDays, xgFor, xgSettings, xgDiff, fmtDiff } from '../../services/xg.js';
+import { loadDays, xgFor, xgSettings, xgDiff, fmtDiff } from '../../services/xg.js';
 import { XG_ORIGIN } from '../../sources/xgaura.js';
 
 const ALL = [
@@ -15,6 +15,7 @@ const shown = () => ({ full: ALL, basic: ALL.slice(0, 2), off: [] })[xgSettings(
 // infoOf(tr) → the row's info (or null).
 export function createXgColumns({ infoOf, pageDate }) {
     let games = null; // null until a list has been read
+    let short = false; // part of a list could not be read
     let loading = null;
     let infosAtLoad = [];
     const paired = new Map(); // info.id → pairing (or null)
@@ -65,7 +66,7 @@ export function createXgColumns({ infoOf, pageDate }) {
         }
         if (!x) {
             c.setAttribute('data-v', '');
-            c.title = 'Not on xGaura’s list';
+            c.title = short ? 'Not found: part of xGaura’s list could not be read. Reload the page to try again.' : 'Not on xGaura’s list';
             return;
         }
         const g = x.game;
@@ -107,10 +108,11 @@ export function createXgColumns({ infoOf, pageDate }) {
             render();
             return null;
         }
-        loading = loadDays(datesFor(infos, pageDate));
+        loading = loadDays(infos, pageDate);
         const res = await loading;
         if (res.errors.length) console.warn('[FBref Tools] xGaura:', res.errors.join('; '));
         games = res.games;
+        short = res.short.length > 0;
         paired.clear();
         render();
         return res;

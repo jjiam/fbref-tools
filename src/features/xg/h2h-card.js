@@ -195,14 +195,12 @@ export function showXgCard(wrap, match) {
     }
     note('Loading…');
     const date = xgDateOf(match.utc);
-    return loadDay(date).then(
-        games => {
-            const x = xgFor(
-                { utc: match.utc, homeNames: match.homeNames, awayNames: match.awayNames },
-                date,
-                games.map(g => ({ ...g, day: date })),
-            );
+    const info = { utc: match.utc, homeNames: match.homeNames, awayNames: match.awayNames };
+    return loadDay(date, [info]).then(
+        ({ games, short }) => {
+            const x = xgFor(info, date, games);
             if (x) card(box, match, x);
+            else if (short) note('Not found: part of xGaura’s list could not be read. Reload the page to try again.');
             else note('This game is not on xGaura’s list.');
         },
         err => note(`Could not read xGaura’s list: ${err.message}`),

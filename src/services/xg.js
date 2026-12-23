@@ -8,7 +8,8 @@ import { findGame, withAliases } from './wf-store.js';
 import { bestSimilarity } from './team-match.js';
 
 const KEEP_DAYS = 7;
-const DAY_V = 2; // kept lists from before 2.17.0 lack the probabilities, pick and score: read again
+const DAY_V = 3; // kept lists from before 2.26.0 may be short without saying so: read again
+const MAX_PARTS = 4; // further parts of one day's list, at most
 
 // Which xG columns the day's matches page shows: 'full' = HxG, AxG, xGdiff; 'basic' = HxG, AxG; 'off' = none
 // (and nothing is asked from xGaura).
@@ -28,22 +29,26 @@ const FRESH_OPEN = 30 * 60e3; // today or later: read the list again after 30 mi
 const FRESH_DONE = 24 * 3600e3; // a day that is over: once a day is plenty
 const GAP = 1500; // between requests to xGaura
 
-// The xGaura days to read for these FBref rows (from their kick-offs; the page's date for rows without one).
-export function datesFor(infos, pageDate) {
-    const set = new Set();
-    infos.forEach(i => set.add(i && i.utc ? xgDateOf(i.utc) : pageDate));
+// The xGaura day an FBref row falls on (from its kick-off; the page's date without one).
+const dayOf = (info, pageDate) => (info && info.utc ? xgDateOf(info.utc) : pageDate);
+
+// The xGaura days to read for these FBref rows.
+function datesFor(infos, pageDate) {
+    const set = new Set(infos.map(i => dayOf(i, pageDate)));
     if (!set.size) set.add(pageDate);
     return [...set].sort();
 }
 
 function isFresh(rec, date, now = Date.now()) {
     if (!rec || !rec.at || rec.v !== DAY_V || !Array.isArray(rec.games)) return false;
+    // The rest of a named page ("today") belongs to another day once the date has changed.
+    if (rec.next && rec.from !== dayUrl(date, now)) return false;
     return now - rec.at < (date < xgDateOf(now) ? FRESH_DONE : FRESH_OPEN);
 }
 
-function keepDay(date, games) {
+function keepDay(date, rec) {
     const all = readMap(KEYS.xgDays);
-    all[date] = { v: DAY_V, at: Date.now(), games };
+    all[date] = rec;
     Object.keys(all)
         .sort()
         .reverse()
@@ -52,34 +57,66 @@ function keepDay(date, games) {
     write(KEYS.xgDays, all);
 }
 
-// One day's games: kept ones while fresh, else read from xGaura (older kept ones if that fails).
-export async function loadDay(date) {
+const readPage = async url => readDay(new DOMParser().parseFromString(await getText(url, { gapMs: GAP }), 'text/html'));
+
+// The first part of a day's list: kept while fresh, else read from xGaura (the older kept one if that fails).
+async function firstPart(date) {
     const kept = readMap(KEYS.xgDays)[date];
-    if (isFresh(kept, date)) return kept.games;
+    if (isFresh(kept, date)) return kept;
     try {
-        const html = await getText(dayUrl(date), { gapMs: GAP });
-        const read = readDay(new DOMParser().parseFromString(html, 'text/html'));
+        const from = dayUrl(date);
+        const read = await readPage(from);
         if (read.date && read.date !== date) throw new Error(`xGaura sent the list for ${read.date} instead of ${date}`);
-        keepDay(date, read.games);
-        return read.games;
+        const rec = { v: DAY_V, at: Date.now(), games: read.games, next: read.next, from };
+        keepDay(date, rec);
+        return rec;
     } catch (err) {
-        if (kept && Array.isArray(kept.games)) return kept.games;
+        if (kept && Array.isArray(kept.games)) return { ...kept, next: null };
         throw err;
     }
 }
 
-// Several days → { games (each with its xGaura day as `day`), errors }.
-export async function loadDays(dates) {
-    const games = [],
-        errors = [];
-    for (const date of dates) {
+// One day's games for these FBref rows. xGaura may leave games out until "Show all" is clicked: the rest is asked for
+// only when one of the rows is not in what we have, and is then kept with the list.
+// → { games (each with its xGaura day as `day`), short: why the rest could not be read, or '' }
+export async function loadDay(date, infos, pageDate = date) {
+    let rec = await firstPart(date);
+    const withDay = () => rec.games.map(g => ({ ...g, day: date }));
+    const missing = () => {
+        const games = withDay();
+        return infos.some(i => i && dayOf(i, pageDate) === date && !xgFor(i, pageDate, games));
+    };
+    for (let n = 0; rec.next && n < MAX_PARTS && missing(); n++) {
         try {
-            (await loadDay(date)).forEach(g => games.push({ ...g, day: date }));
+            const part = await readPage(rec.next);
+            if (!part.games.length) throw new Error('no games in the rest of the list');
+            const byId = new Map([...rec.games, ...part.games].map(g => [g.id, g]));
+            rec = { ...rec, games: [...byId.values()], next: part.next === rec.next ? null : part.next };
+            keepDay(date, rec);
+        } catch (err) {
+            // What we have is used; the rest is asked for again the next time a page needs it.
+            console.warn('[FBref Tools] xGaura, rest of the list:', err);
+            return { games: withDay(), short: err.message };
+        }
+    }
+    return { games: withDay(), short: '' };
+}
+
+// Every day these FBref rows fall on → { games, short: [days whose list is not whole], errors }.
+export async function loadDays(infos, pageDate) {
+    const games = [],
+        short = [],
+        errors = [];
+    for (const date of datesFor(infos, pageDate)) {
+        try {
+            const day = await loadDay(date, infos, pageDate);
+            games.push(...day.games);
+            if (day.short) short.push(date);
         } catch (err) {
             errors.push(`${date}: ${err.message}`);
         }
     }
-    return { games, errors };
+    return { games, short, errors };
 }
 
 const SAME_KICKOFF = 5 * 60e3;

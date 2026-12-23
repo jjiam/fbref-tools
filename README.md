@@ -64,7 +64,8 @@ in ⚙️ Odds and on the DD / Astro panels of a women's head-to-head. ⚙️ Od
 model, and **xGdiff** = HxG − AxG (positive = home team better, negative = away team better). ⚙️ **xG → Columns**
 chooses all three, HxG · AxG only, or Off (nothing is asked from xGaura then). The page reads xGaura's list for its date when it opens (one request per xGaura day; xGaura's days run on
 UTC+1, so late kick-offs come from the next day's list) and pairs games by kick-off and team names (at the same kick-off, one clearly matching team is enough when it
-points to a single game). Lists are kept
+points to a single game). On long days xGaura leaves games out until its "Show all" button is clicked; that rest is asked for (one more request)
+only when a game on your page isn't in the first part. Lists are kept
 for 30 minutes, or a day once the day is over. Hover a value for xGaura's game.
 
 ## Match browser (day's matches page)

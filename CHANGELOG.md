@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.26.0 — 2026-12-23
+
+**Games xGaura hides behind "Show all N matches"** (your report). xGaura's page holds only the first part of a long day;
+the rest is loaded from a second address when the button is clicked.
+
+- The rest is asked for only when a game on your page is not in the part already read (your rule), for the xG columns on
+  the day's matches page and the head-to-head card. When every game is in the first part there is no extra request.
+- Once read, the rest is kept with the day's list, so other pages don't ask again until the list is refreshed.
+- If the rest can't be read, the games already read are used and the cell's tooltip (or the card) says part of the list
+  is missing; the next page load tries again.
+- Lists kept by earlier versions are read again once.
+- Tests: 119 → 122.
+
 ## 2.25.0 — 2026-12-22
 
 - Head-to-head page: when FBref has no meeting of the two teams, its scorebox shows only their names. With a

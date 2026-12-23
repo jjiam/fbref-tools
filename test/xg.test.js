@@ -205,3 +205,83 @@ test('⚙️ xG: all three columns, HxG · AxG only, or off (then nothing is ask
     assert.deepEqual(off.errors, []);
     await ctx.close();
 });
+
+// ── "Show all N matches": the rest of the list is behind a second address ──
+const TODAY17 = fixture('xgaura-today-2026-12-17.html');
+const REST = '<div class="more-wrap fm-fxlist" data-src="/today-predictions?part=next" hidden></div>';
+const ROW = /<a[^>]*class="[^"]*fm-fx[ "][\s\S]*?<\/a>/g;
+// The real list without the games `hidden` picks, and a second part holding only those.
+const split = hidden => {
+    const out = [];
+    const first = TODAY17.replace(ROW, r => (hidden(r) ? (out.push(r), '') : r)).replace('</body>', `${REST}</body>`);
+    assert.ok(first.includes(REST));
+    return { first, rest: `<section>${out.join('')}</section>`, n: out.length };
+};
+const EMPTY = '<html><head><title>xGaura</title></head><body></body></html>';
+const NEXT = 'https://www.xgaura.com/today-predictions?part=next';
+const open17 = async (mock, ctx) => {
+    ctx = ctx || (await fbrefContext(browser, { '/en/matches/2026-12-17': 'daily-2026-12-17.html' }, { now: '2026-12-17T14:30:00' }));
+    const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/2026-12-17', { mock });
+    await page.waitForFunction(() => document.querySelectorAll('td.fd-xg-col[data-v]:not([data-v=""])').length > 0, null, {
+        timeout: 12000,
+    });
+    await page.waitForTimeout(300);
+    return { ctx, page, errors };
+};
+
+test('"Show all": a game missing from the first part is found in the rest, which is then kept', async () => {
+    const { first, rest, n } = split(r => /Braga|Crewe/.test(r));
+    assert.equal(n, 2);
+    const mock = [
+        ['xgaura\\.com/today-predictions\\?part=next', rest],
+        ['xgaura\\.com/today-predictions', first],
+        ['xgaura\\.com/', EMPTY],
+    ];
+    const { ctx, page, errors } = await open17(mock);
+    const xg = await xgCells(page);
+    assert.equal(xg['Braga v FK Egnatia'], '1.75/0.67');
+    assert.equal(xg['Crewe Alexandra v Salford City FC'], '1.43/1.53');
+    assert.equal((await xgRequests(page)).filter(u => u === NEXT).length, 1, 'the rest is asked for once');
+    assert.deepEqual(errors, []);
+
+    const again = await open17(mock, ctx);
+    assert.ok(!(await xgRequests(again.page)).includes(NEXT), 'kept with the list');
+    assert.equal((await xgCells(again.page))['Braga v FK Egnatia'], '1.75/0.67');
+    await ctx.close();
+});
+
+test('"Show all": no second request when the first part has every game', async () => {
+    // FBref's rows of the 16th that fall on the 17th on xGaura are all in that list, which says there is more.
+    const ctx = await fbrefContext(browser, ROUTES, { now: '2026-12-20T09:00:00' });
+    const only = DAY17.replace('</body>', `${REST}</body>`);
+    const mock = [
+        ['xgaura\\.com/predictions/2026-12-16\\?all=1', DAY16],
+        ['xgaura\\.com/predictions/2026-12-17\\?all=1', only],
+        ['part=next', DAY17],
+    ];
+    const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', { mock });
+    await xgSettled(page, 2);
+    await page.waitForTimeout(1800); // longer than the pause between requests
+    assert.equal((await xgRequests(page)).length, 2);
+    assert.equal((await xgCells(page))['Bucaramanga v Santa Fe'], '1.37/1.11');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('"Show all": when the rest cannot be read, the first part is used and the next visit tries again', async () => {
+    const { first, rest } = split(r => /Braga/.test(r));
+    const bad = [
+        ['xgaura\\.com/today-predictions\\?part=next', EMPTY],
+        ['xgaura\\.com/today-predictions', first],
+        ['xgaura\\.com/', EMPTY],
+    ];
+    const { ctx, page } = await open17(bad);
+    const xg = await xgCells(page);
+    assert.equal(xg['Braga v FK Egnatia'], '/');
+    assert.equal(xg['Crewe Alexandra v Salford City FC'], '1.43/1.53');
+    assert.ok(await page.locator('td.fd-xg-col[title*="part of xGaura’s list could not be read"]').count());
+
+    const again = await open17([['part=next', rest], ...bad.slice(1)], ctx);
+    assert.equal((await xgCells(again.page))['Braga v FK Egnatia'], '1.75/0.67');
+    await ctx.close();
+});
