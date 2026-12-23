@@ -9,25 +9,13 @@ import { KEYS, readObj, write } from '../../infrastructure/storage/index.js';
 import { inTurn } from '../../infrastructure/http/index.js';
 import { LEAGUES, leagueForComp as anyLeagueForComp, leagueByKey } from './odds-leagues.js';
 import { summarize, singleBook, dutch, round2 } from './odds-summary.js';
-import { bestSimilarity, norm } from '../../shared/index.js';
+import { withAliases, findSameMatch, SAME_KICKOFF } from '../../shared/index.js';
 
 const API = 'https://api.the-odds-api.com';
 const OP_API = 'https://api.oddspapi.io';
 const OP_BATCH = 5; // tournaments per OddsPapi request
 const OP_GAP = 1100; // ms between OddsPapi odds requests (its limit: 1 s)
 const PLAYED_AFTER = 7 * 24 * 3600e3; // a game's odds are kept 7 days after kick-off (results, the ledger)
-const MATCH_MIN = 0.6; // minimum team-name similarity (0–1)
-// Same kick-off (±5 min): one team clear (≥ 0.9) is enough if the other scores ≥ 0.4 or shares a word with
-// FBref's name ("K Beerschot VA" ~ "Beerschot Wilrijk", "Jeugd KAA Gent B" ~ "Gent II"). As for worldfootball.
-const NAME_CLEAR = 0.9;
-const NAME_WEAK = 0.4;
-const SAME_KICKOFF = 5 * 60e3;
-const words = n => norm(n).filter(w => w.length >= 3);
-const sharesWord = (names, other) => {
-    const o = new Set(words(other));
-    return names.some(n => words(n).some(w => o.has(w)));
-};
-
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // The two bookmakers, the same on both providers so prices are uniform: the chosen one is the default, the other
@@ -423,29 +411,17 @@ function mergeEvents(old, fresh, now = Date.now()) {
     return [...keep, ...fresh.filter(e => !ids.has(e.id) && !(started(e) && keep.some(k => k.home === e.home && k.away === e.away)))];
 }
 
-// Odds for one FBref fixture, from FBref's home/away point of view. utc: FBref's kick-off (ms), if known.
-// The best-matching game among events: { score, ev, swapped } or null. Both teams match (≥ 0.6), or at the same
-// kick-off (±5 min) one team matches clearly (≥ 0.9) and the other loosely (≥ 0.4) or shares a word.
-function bestEvent(events, homeNames, awayNames, utc) {
-    let top = null;
-    for (const ev of events || []) {
-        const sameKickoff = !!utc && !!ev.start && Math.abs(Date.parse(ev.start) - utc) <= SAME_KICKOFF;
-        for (const swapped of [false, true]) {
-            const h = swapped ? ev.away : ev.home;
-            const a = swapped ? ev.home : ev.away;
-            const sh = bestSimilarity(homeNames, h);
-            const sa = bestSimilarity(awayNames, a);
-            const lo = Math.min(sh, sa);
-            const hi = Math.max(sh, sa);
-            const weak = sh <= sa ? sharesWord(homeNames, h) : sharesWord(awayNames, a);
-            const ok = lo >= MATCH_MIN || (sameKickoff && hi >= NAME_CLEAR && (lo >= NAME_WEAK || weak));
-            if (!ok) continue;
-            const score = lo + hi / 100 - (swapped ? 0.01 : 0) + (sameKickoff ? 0.001 : 0);
-            if (!top || score > top.score) top = { score, ev, swapped };
-        }
-    }
-    return top;
-}
+// ── The odds of one fixture ──
+const fixtureOf = ({ homeNames, awayNames, utc, women }) => ({ utc, women, home: withAliases(homeNames), away: withAliases(awayNames) });
+const candidatesOf = (events, leagueKey) =>
+    (events || []).map(ev => ({
+        utc: ev.start ? Date.parse(ev.start) : null,
+        home: [ev.home],
+        away: [ev.away],
+        women: !!(leagueByKey(leagueKey) || {}).women,
+        ev,
+        leagueKey,
+    }));
 
 // A kept game as shown: 1X2 and double chance turned to FBref's home/away order.
 function oddsOf(ev, swapped, leagueKey, at) {
@@ -461,26 +437,30 @@ function oddsOf(ev, swapped, leagueKey, at) {
     return { league: lgInfo ? lgInfo.name : leagueKey, leagueKey, books: ev.books, source: ev.source || null, h2h, dc, at };
 }
 
-function matchFixture(date, leagueKey, homeNames, awayNames, utc = null) {
+// Odds for one FBref fixture, from FBref's home/away point of view: looked for among its league's games of that day.
+// (Only that day's: the same teams may meet again weeks later, in two-legged ties.)
+// game: { homeNames, awayNames, utc }
+function matchFixture(date, leagueKey, game) {
     const day = oddsFor(date);
     const lg = day && day[leagueKey];
     if (!lg) return null;
-    // Only that day's games: the same teams may meet again weeks later (two-legged ties).
-    const top = bestEvent(lg.events, homeNames, awayNames, utc);
-    return top ? oddsOf(top.ev, top.swapped, leagueKey, lg.at) : null;
+    const hit = findSameMatch(fixtureOf(game), candidatesOf(lg.events, leagueKey), { anyTime: true });
+    return hit ? oddsOf(hit.candidate.ev, hit.swapped, leagueKey, lg.at) : null;
 }
 
-// Kept odds for a game wherever they are: every kept league, games kicking off within 5 minutes of utc.
+// Kept odds for a game wherever they are: every kept league, games kicking off within 5 minutes of it.
 // For pages without a league or date at hand (the head-to-head page). Nothing is bought.
-function findKept(homeNames, awayNames, utc) {
-    if (!utc) return null;
-    let best = null;
-    for (const [key, lg] of Object.entries(store())) {
-        const near = lg.events.filter(e => e.start && Math.abs(Date.parse(e.start) - utc) <= SAME_KICKOFF);
-        const top = near.length ? bestEvent(near, homeNames, awayNames, utc) : null;
-        if (top && (!best || top.score > best.top.score)) best = { top, key, at: lg.at };
-    }
-    return best ? oddsOf(best.top.ev, best.top.swapped, best.key, best.at) : null;
+// game: { homeNames, awayNames, utc, women }
+function findKept(game) {
+    if (!game.utc) return null;
+    const kept = store();
+    const near = Object.entries(kept)
+        .flatMap(([key, lg]) => candidatesOf(lg.events, key))
+        .filter(c => c.utc && Math.abs(c.utc - game.utc) <= SAME_KICKOFF);
+    const hit = findSameMatch(fixtureOf(game), near);
+    if (!hit) return null;
+    const { ev, leagueKey } = hit.candidate;
+    return oddsOf(ev, hit.swapped, leagueKey, kept[leagueKey].at);
 }
 
 export const Odds = {

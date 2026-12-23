@@ -28,7 +28,7 @@ export const isPastDate = date => date < todayISO();
 export function oddsForInfo(info) {
     if (!info || !info.leagueKey || !Odds.settings().enabled || Odds.isException(info.leagueKey)) return null;
     try {
-        return Odds.matchFixture(info.record.date, info.leagueKey, info.homeNames, info.awayNames, info.utc);
+        return Odds.matchFixture(info.record.date, info.leagueKey, info);
     } catch (err) {
         return null;
     }

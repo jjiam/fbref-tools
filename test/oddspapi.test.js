@@ -184,12 +184,10 @@ test('same kick-off rule: a loose team name is accepted only at the same time, w
     });
     const home = ['Beerschot Wilrijk', 'Beerschot Wilrijk'];
     const away = ['Club NXT', 'Club NXT'];
-    assert.ok(Odds.matchFixture(date, 'op_9', home, away, ko.getTime()), 'same kick-off: accepted');
-    assert.equal(Odds.matchFixture(date, 'op_9', home, away, null), null, 'no kick-off time: names alone are not enough');
-    assert.equal(Odds.matchFixture(date, 'op_9', home, away, ko.getTime() + 3600e3), null, 'other kick-off: not accepted');
-    assert.equal(Odds.matchFixture(date, 'op_9', ['Patro Eisden'], away, ko.getTime()), null, 'a different team at that time: not taken');
-    assert.ok(
-        Odds.matchFixture(date, 'op_9', ['Lommel'], ['RSCA Futures'], ko.getTime() + 2 * 3600e3),
-        'clear names still match as before',
-    );
+    const find = (homeNames, awayNames, utc) => Odds.matchFixture(date, 'op_9', { homeNames, awayNames, utc });
+    assert.ok(find(home, away, ko.getTime()), 'same kick-off: accepted');
+    assert.equal(find(home, away, null), null, 'no kick-off time: names alone are not enough');
+    assert.equal(find(home, away, ko.getTime() + 3600e3), null, 'other kick-off: not accepted');
+    assert.equal(find(['Patro Eisden'], away, ko.getTime()), null, 'a different team at that time: not taken');
+    assert.ok(find(['Lommel'], ['RSCA Futures'], ko.getTime() + 2 * 3600e3), 'clear names still match as before');
 });

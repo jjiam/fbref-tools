@@ -51,6 +51,7 @@ export function worldfootballLine(history, { upcoming, onToggle, onDecide }) {
         awayNames: next ? next.awayNames : [],
         date: next ? next.date : null,
         utc: next ? next.utc : null,
+        women: next ? next.women : undefined,
     };
 
     if (saved && saved.ok) {
@@ -131,7 +132,7 @@ export function worldfootballLine(history, { upcoming, onToggle, onDecide }) {
         );
         return parts;
     }
-    const game = findGame({ date: next.date, utc: next.utc, homeNames: next.homeNames, awayNames: next.awayNames });
+    const game = findGame(next);
     if (game) {
         parts.push(
             tripLink(

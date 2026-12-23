@@ -8,13 +8,11 @@ import {
     saveDay,
     findGame,
     candidateGames,
-    learnAlias,
     getPending,
     setPending,
     saveHistory,
-    withAliases,
 } from '../domain/history/index.js';
-import { bestSimilarity } from '../shared/index.js';
+import { learnAlias, withAliases, pairTeams, BOTH_TEAMS } from '../shared/index.js';
 
 export { WF_DAY_PAGES, WF_H2H_PAGES };
 
@@ -90,6 +88,7 @@ function runDay() {
     const fx = {
         date: p.date,
         utc: p.utc,
+        women: p.women,
         homeNames: p.homeNames && p.homeNames.length ? p.homeNames : [p.teams[0]],
         awayNames: p.awayNames && p.awayNames.length ? p.awayNames : [p.teams[1]],
     };
@@ -162,6 +161,12 @@ function runDay() {
     );
 }
 
+// Are these the two teams of the trip, by name?
+function sameTeams([a, b], teams) {
+    const [x, y] = teams;
+    return pairTeams({ home: withAliases([a]), away: withAliases([b]) }, { home: [x.name], away: [y.name] }).lo >= BOTH_TEAMS;
+}
+
 // Head-to-head page: save every meeting, linked to the FBref page we came from.
 function runH2H() {
     const h = readH2HPage();
@@ -171,21 +176,7 @@ function runH2H() {
         return;
     }
     const p = getPending();
-    const sameGame =
-        p &&
-        ((p.wfMatchId && p.wfMatchId === h.matchId) ||
-            (p.teams &&
-                p.teams.length === 2 &&
-                (() => {
-                    const A = withAliases([p.teams[0]]),
-                        B = withAliases([p.teams[1]]);
-                    return (
-                        Math.max(
-                            Math.min(bestSimilarity(A, h.teams[0].name), bestSimilarity(B, h.teams[1].name)),
-                            Math.min(bestSimilarity(A, h.teams[1].name), bestSimilarity(B, h.teams[0].name)),
-                        ) >= 0.6
-                    );
-                })()));
+    const sameGame = p && ((p.wfMatchId && p.wfMatchId === h.matchId) || (p.teams && p.teams.length === 2 && sameTeams(p.teams, h.teams)));
     saveHistory(h, sameGame ? p.pairKey : null);
     const span = `${h.matches[h.matches.length - 1].date.slice(0, 4)}–${h.matches[0].date.slice(0, 4)}`;
     console.info(`${LOG} Saved ${h.matches.length} meetings (${span}).`);

@@ -190,6 +190,6 @@ test('kept odds without a named source (averages kept before 2.13.0) are not use
         kept.events.map(e => e.home),
         ['Named', 'Other'],
     );
-    assert.equal(Odds.findKept(['Old average'], ['X'], now + 48 * 3600e3), null);
-    assert.equal(Odds.findKept(['Named'], ['X'], now + 48 * 3600e3).source, '1xBet');
+    assert.equal(Odds.findKept({ homeNames: ['Old average'], awayNames: ['X'], utc: now + 48 * 3600e3 }), null);
+    assert.equal(Odds.findKept({ homeNames: ['Named'], awayNames: ['X'], utc: now + 48 * 3600e3 }).source, '1xBet');
 });

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.29.0 — 2026-12-23
+
+**One rule decides whether two listings are the same match**, for odds, worldfootball and xG (`src/shared/same-match.js`).
+
+- Team names you teach the script on worldfootball now count for odds too.
+- A women's head-to-head page no longer shows the men's kept odds when both games kick off at the same time.
+- No game on the saved test pages matches differently: 142 fixtures against all three sources.
+- Tests: 153 → 162.
+
 ## 2.28.1 — 2026-12-23
 
 **Paid odds are no longer lost or bought twice.**

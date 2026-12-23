@@ -1,0 +1,99 @@
+// The one rule for "is this the same match?" (shared/same-match.js): no browser.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { gmMemory } from './helpers/tabs.js';
+import { findSameMatch, pairTeams } from '../src/shared/same-match.js';
+
+const KO = Date.parse('2026-12-17T18:00:00Z');
+const min = 60e3;
+const fixture = (home, away, more = {}) => ({ utc: KO, date: '2026-12-17', home: [home].flat(), away: [away].flat(), ...more });
+const game = (home, away, more = {}) => ({ utc: KO, home: [home], away: [away], ...more });
+const names = hit => hit && `${hit.candidate.home[0]} – ${hit.candidate.away[0]}${hit.swapped ? ' (swapped)' : ''}`;
+const find = (fx, list, opts) => names(findSameMatch(fx, [list].flat(), opts));
+
+test('both teams match: up to 3 hours apart, or within the day when a kick-off is missing', () => {
+    const fx = fixture('Braga', 'Porto');
+    assert.equal(find(fx, game('S.C. Braga', 'FC Porto', { utc: KO + 180 * min })), 'S.C. Braga – FC Porto');
+    assert.equal(find(fx, game('S.C. Braga', 'FC Porto', { utc: KO + 181 * min })), null);
+    assert.equal(
+        find(fx, game('S.C. Braga', 'FC Porto', { utc: null, near: Date.parse('2026-12-17T12:00:00Z') })),
+        'S.C. Braga – FC Porto',
+    );
+    assert.equal(find(fx, game('S.C. Braga', 'FC Porto', { utc: null, near: Date.parse('2026-12-20T12:00:00Z') })), null);
+    assert.equal(find(fx, game('S.C. Braga', 'FC Porto', { utc: KO + 600 * min }), { anyTime: true }), 'S.C. Braga – FC Porto');
+});
+
+test('one clear and one loose name are enough at the same kick-off (±5 minutes) only', () => {
+    const fx = fixture('Gent', 'K Beerschot VA');
+    assert.equal(find(fx, game('Gent', 'Beerschot Wilrijk', { utc: KO + 5 * min })), 'Gent – Beerschot Wilrijk');
+    assert.equal(find(fx, game('Gent', 'Beerschot Wilrijk', { utc: KO + 6 * min })), null);
+});
+
+test('one clear name alone: only when asked for, and only when a single game fits', () => {
+    const fx = fixture('Red Star', 'Trabzonspor');
+    const right = game('FK Crvena Zvezda', 'Trabzonspor');
+    assert.equal(find(fx, right), null);
+    assert.equal(find(fx, right, { oneTeam: true }), 'FK Crvena Zvezda – Trabzonspor');
+    assert.equal(find(fx, [right, game('Trabzonspor', 'Rizespor')], { oneTeam: true }), null, 'two games fit: not guessed');
+    assert.equal(find(fx, { ...right, utc: KO + 6 * min }, { oneTeam: true }), null);
+});
+
+test('teams listed the other way round are recognised', () => {
+    assert.equal(find(fixture('Braga', 'Porto'), game('Porto', 'Braga')), 'Porto – Braga (swapped)');
+    assert.deepEqual(pairTeams({ home: ['Braga'], away: ['Porto'] }, { home: ['Porto'], away: ['Braga'] }), {
+        swapped: true,
+        home: 1,
+        away: 1,
+        lo: 1,
+        hi: 1,
+    });
+});
+
+test('the best of several: names first, then the nearer kick-off', () => {
+    const fx = fixture('Manchester City', 'Arsenal');
+    assert.equal(find(fx, [game('Manchester United', 'Arsenal'), game('Manchester City', 'Arsenal')]), 'Manchester City – Arsenal');
+    const later = game('Manchester City', 'Arsenal', { utc: KO + 60 * min });
+    const hit = findSameMatch(fx, [later, game('Manchester City', 'Arsenal')]);
+    assert.equal(hit.candidate.utc, KO);
+});
+
+test("a women's game is never a men's game with the same teams", () => {
+    const women = fixture('Doncaster', 'Oxford United', { women: true });
+    const men = game('Doncaster Rovers', 'Oxford United', { women: false });
+    assert.equal(find(women, men), null);
+    assert.equal(find(women, [men, game('Doncaster Belles', 'Oxford United', { women: true })]), 'Doncaster Belles – Oxford United');
+    assert.equal(find(women, { ...men, women: undefined }), 'Doncaster Rovers – Oxford United', 'not known: names decide');
+});
+
+test('a name learned on worldfootball counts for odds and xG too', async () => {
+    gmMemory();
+    const { learnAlias } = await import('../src/shared/team-names.js');
+    const { Odds } = await import('../src/domain/odds/odds.js');
+    const { findGame } = await import('../src/domain/history/wf-store.js');
+    const utc = Date.now() + 864e5;
+    const start = new Date(utc).toISOString();
+    const price = p => ({ avg: p, best: null, n: 1 });
+    const h2h = { home: price(2), draw: price(3), away: price(4) };
+    const event = { id: '1', home: 'FK Crvena Zvezda', away: 'Trabzonspor', start, source: '1xBet', books: 1, h2h };
+    GM_setValue('fbref_odds_leagues', { soccer_epl: { at: Date.now(), events: [event], dates: [] } });
+    const row = { utc, date: start.slice(0, 10), homeNames: ['Red Star'], awayNames: ['Trabzonspor'] };
+    const listed = [{ h: 'FK Crvena Zvezda', a: 'Trabzonspor', t: utc, tk: true }];
+    assert.equal(Odds.findKept(row), null);
+    assert.equal(findGame(row, listed), null);
+    learnAlias('Red Star', ['Crvena Zvezda']);
+    assert.equal(Odds.findKept(row).source, '1xBet');
+    assert.ok(findGame(row, listed));
+});
+
+test("kept odds: a women's page doesn't get the men's odds", async () => {
+    gmMemory();
+    const { Odds } = await import('../src/domain/odds/odds.js');
+    const utc = Date.now() + 864e5;
+    const price = p => ({ avg: p, best: null, n: 1 });
+    const h2h = { home: price(2), draw: price(3), away: price(4) };
+    const event = { id: '1', home: 'Arsenal', away: 'Chelsea', start: new Date(utc).toISOString(), source: '1xBet', books: 1, h2h };
+    GM_setValue('fbref_odds_leagues', { soccer_epl: { at: Date.now(), events: [event], dates: [] } });
+    const page = { utc, homeNames: ['Arsenal'], awayNames: ['Chelsea'] };
+    assert.equal(Odds.findKept({ ...page, women: true }), null);
+    assert.ok(Odds.findKept({ ...page, women: false }));
+});

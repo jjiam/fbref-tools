@@ -3,9 +3,9 @@
 // them count the same meetings. Collecting only: what the meetings mean is up to the feature.
 import { readHistory } from '../../adapters/fbref/index.js';
 import { KEYS, onChange } from '../../infrastructure/storage/index.js';
-import { keyFromHref } from '../../shared/index.js';
+import { keyFromHref, withAliases } from '../../shared/index.js';
 import { mergeHistory } from './history-merge.js';
-import { historyFor, wfSettings, withAliases } from './wf-store.js';
+import { historyFor, wfSettings } from './wf-store.js';
 import { meeting } from './meeting.js';
 
 // FBref's part is read from the table once.

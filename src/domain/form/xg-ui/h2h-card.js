@@ -67,7 +67,7 @@ function oddsRow(match) {
     if (!Odds.settings().enabled) return '';
     let o = null;
     try {
-        o = Odds.findKept(match.homeNames, match.awayNames, match.utc);
+        o = Odds.findKept(match);
     } catch (err) {
         console.warn('[FBref Tools] Kept odds:', err);
     }

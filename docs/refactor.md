@@ -106,8 +106,8 @@ Order and contents follow the Leiden, Clean Architecture and Clean Code audits (
 
 ### 1. One "same match" rule
 
-- [ ] One rule instead of three (odds, worldfootball, xG); learned team names count for odds too
-- [ ] Show every game that would match differently before release
+- [x] One rule instead of three (odds, worldfootball, xG); learned team names count for odds too
+- [x] Show every game that would match differently before release (none on the saved pages)
 
 ### 2. Split `odds.js`
 
@@ -146,6 +146,8 @@ Order and contents follow the Leiden, Clean Architecture and Clean Code audits (
 
 ### To decide (owner)
 
+- Should odds accept a match on one clearly matching team at the same kick-off, as xG does? It would add games such as
+  Red Star v Trabzonspor ("Crvena Zvezda") without teaching the name first. Off today: a wrong match shows wrong odds.
 - Should the head-to-head average count meetings that went to penalties? "(4) 1–1 (3)" is left out today.
 
 ### Decided against

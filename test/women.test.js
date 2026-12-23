@@ -114,3 +114,23 @@ test("head-to-head page: W on the DD and Astro titles for a women's matchup only
     assert.deepEqual([...errors, ...men.errors], []);
     await ctx.close();
 });
+
+test("head-to-head page: the men's kept odds are not shown on the women's page of the same clubs", async () => {
+    // Both games kick off at 19:45 UTC on 15 December 2026.
+    const price = p => ({ avg: p, best: { price: p, book: '1xBet' }, n: 1 });
+    const h2h = { home: price(2), draw: price(3), away: price(4) };
+    const men = { id: '1', home: 'Doncaster Rovers', away: 'Oxford United', start: '2026-12-15T19:45:00Z', source: '1xBet', books: 1, h2h };
+    const oddsOn = async file => {
+        const path = '/en/stathead/matchup/teams/aaaaaaaa/bbbbbbbb/x';
+        const ctx = await fbrefContext(browser, { [path]: file }, { now: '2026-12-14T09:00:00' });
+        ctx.__gm.fbref_odds_leagues = JSON.stringify({ soccer_england_league1: { at: 1, dates: ['2026-12-15'], events: [men] } });
+        const { page, errors } = await open(ctx, 'https://fbref.com' + path);
+        await page.locator('#fd-xg .fd-xg-top').waitFor();
+        const shown = await page.locator('#fd-xg .fd-xg-odds').count();
+        assert.deepEqual(errors, []);
+        await ctx.close();
+        return shown;
+    };
+    assert.equal(await oddsOn('matchup-oxford-doncaster.html'), 1);
+    assert.equal(await oddsOn('matchup-oxford-doncaster-women.html'), 0);
+});

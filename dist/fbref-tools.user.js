@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.28.1
+// @version      2.29.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -516,6 +516,81 @@ This replaces what is saved now.`
     return contained ? Math.max(dice, 0.8) : dice;
   }
   var bestSimilarity = (names, other) => Math.max(0, ...names.filter(Boolean).map((n2) => similarity(n2, other)));
+
+  // src/shared/same-match.js
+  var BOTH_TEAMS = 0.6;
+  var CLEAR = 0.9;
+  var LOOSE = 0.4;
+  var SAME_KICKOFF = 5 * 6e4;
+  var SAME_GAME = 3 * 36e5;
+  var SAME_DAY = 36 * 36e5;
+  var words = (name) => norm(name).filter((w) => w.length >= 3);
+  var shareWord = (names, others) => {
+    const known = new Set(others.flatMap(words));
+    return names.some((n2) => words(n2).some((w) => known.has(w)));
+  };
+  var nameScore = (names, others) => Math.max(0, ...others.filter(Boolean).map((o) => bestSimilarity(names, o)));
+  function pairTeams(a, b) {
+    const score = (swapped2) => {
+      const home = nameScore(a.home, swapped2 ? b.away : b.home);
+      const away = nameScore(a.away, swapped2 ? b.home : b.away);
+      return { swapped: swapped2, home, away, lo: Math.min(home, away), hi: Math.max(home, away) };
+    };
+    const [straight, swapped] = [score(false), score(true)];
+    const rank = (s) => s.lo + s.hi / 100;
+    return rank(swapped) > rank(straight) ? swapped : straight;
+  }
+  function timeGap(fixture, candidate, anyTime) {
+    let gap = null;
+    let limit = SAME_DAY;
+    const at = candidate.utc || candidate.near;
+    if (fixture.utc && candidate.utc) {
+      gap = Math.abs(fixture.utc - candidate.utc);
+      limit = SAME_GAME;
+    } else if (fixture.date && at) gap = Math.abs(Date.parse(`${fixture.date}T12:00:00Z`) - at);
+    if (anyTime) return gap ?? 0;
+    return gap !== null && gap <= limit ? gap : null;
+  }
+  var otherSex = (a, b) => typeof a.women === "boolean" && typeof b.women === "boolean" && a.women !== b.women;
+  function findSameMatch(fixture, candidates, { oneTeam = false, anyTime = false } = {}) {
+    let best = null;
+    const clear = [];
+    for (const candidate of candidates) {
+      const gap = timeGap(fixture, candidate, anyTime);
+      if (gap === null || otherSex(fixture, candidate)) continue;
+      const sameKickoff = !!fixture.utc && !!candidate.utc && Math.abs(fixture.utc - candidate.utc) <= SAME_KICKOFF;
+      const teams = pairTeams(fixture, candidate);
+      const { lo, hi, swapped } = teams;
+      if (sameKickoff && hi >= CLEAR) clear.push({ candidate, swapped });
+      const weaker = teams.home <= teams.away ? "home" : "away";
+      const loosely = lo >= LOOSE || shareWord(fixture[weaker], candidate[swapped ? otherSide(weaker) : weaker]);
+      if (!(lo >= BOTH_TEAMS || sameKickoff && hi >= CLEAR && loosely)) continue;
+      const score = lo + hi / 100;
+      if (!best || score > best.score || score === best.score && gap < best.gap) best = { score, gap, candidate, swapped };
+    }
+    if (best) return { candidate: best.candidate, swapped: best.swapped };
+    return oneTeam && clear.length === 1 ? clear[0] : null;
+  }
+  var otherSide = (side) => side === "home" ? "away" : "home";
+
+  // src/shared/team-names.js
+  var aliasKey = (n2) => String(n2 || "").trim().toLowerCase();
+  var teamAliases = () => readMap(KEYS.teamAliases);
+  function withAliases(names) {
+    const map = teamAliases();
+    const out = names.filter(Boolean);
+    names.forEach((n2) => (map[aliasKey(n2)] || []).forEach((a) => out.includes(a) || out.push(a)));
+    return out;
+  }
+  function learnAlias(fbrefName, otherNames) {
+    if (!fbrefName) return;
+    const map = teamAliases();
+    const k = aliasKey(fbrefName);
+    const list = new Set(map[k] || []);
+    otherNames.filter(Boolean).forEach((n2) => list.add(n2));
+    map[k] = [...list];
+    write(KEYS.teamAliases, map);
+  }
 
   // src/match-browser/match-browser.js
   var CHANNEL = "fbref-tools-match-browser";
@@ -1116,6 +1191,7 @@ This replaces what is saved now.`
   var historyDates = (table2) => playedRows(table2).map(({ dateCell }) => ({ cell: dateCell, dateStr: dateText(dateCell) }));
   function readUpcoming(table2) {
     const out = [];
+    const women = isWomenMatchup(table2);
     const txt = (row, stat) => {
       const c = row.querySelector(`[data-stat="${stat}"]`);
       return c ? c.textContent.trim() : "";
@@ -1144,7 +1220,8 @@ This replaces what is saved now.`
         )?.[1] || null,
         round: txt(row, "round"),
         day: txt(row, "dayofweek"),
-        venue: txt(row, "venue")
+        venue: txt(row, "venue"),
+        women
       });
     });
     return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
@@ -1187,10 +1264,10 @@ This replaces what is saved now.`
     };
     const straight = tryMap({ [x.id]: A, [y.id]: B });
     const swapped = tryMap({ [x.id]: B, [y.id]: A });
-    const nameScore = (a, b) => Math.min(bestSimilarity(variants[0], a.name), bestSimilarity(variants[1], b.name));
+    const nameScore2 = (a, b) => Math.min(bestSimilarity(variants[0], a.name), bestSimilarity(variants[1], b.name));
     let best;
     if (straight.found !== swapped.found) best = straight.found > swapped.found ? straight : swapped;
-    else best = nameScore(x, y) >= nameScore(y, x) ? straight : swapped;
+    else best = nameScore2(x, y) >= nameScore2(y, x) ? straight : swapped;
     out.names = best.names;
     out.overlap = { checked: inRange.length, found: best.found, disagree: best.disagree };
     if (inRange.length) {
@@ -1198,7 +1275,7 @@ This replaces what is saved now.`
         out.reason = `Only ${best.found} of FBref's ${inRange.length} meetings since ${first} are in the worldfootball list.`;
       }
     } else {
-      const score = Math.max(nameScore(x, y), nameScore(y, x));
+      const score = Math.max(nameScore2(x, y), nameScore2(y, x));
       if (score < MIN_NAME) {
         out.reason = `Team names don't match: worldfootball has ${x.name} and ${y.name}, FBref has ${A} and ${B}.`;
       }
@@ -1230,11 +1307,6 @@ This replaces what is saved now.`
   var KEEP_DAYS = 7;
   var KEEP_HISTORIES = 300;
   var PENDING_TTL = 3 * 36e5;
-  var NAME_MIN = 0.6;
-  var NAME_WEAK = 0.4;
-  var NAME_CLEAR = 0.9;
-  var SAME_KICKOFF = 5 * 6e4;
-  var TIME_WINDOW = 3 * 36e5;
   var wfPairKey = (a, b) => [a, b].sort().join("/");
   function saveDay(date, games) {
     if (!date || !games.length) return 0;
@@ -1247,60 +1319,27 @@ This replaces what is saved now.`
     return days[date].games.length;
   }
   var savedDays = () => readMap(KEYS.wfDays);
-  var aliasKey = (n2) => String(n2 || "").trim().toLowerCase();
-  var teamAliases = () => readMap(KEYS.teamAliases);
-  function withAliases(names) {
-    const map = teamAliases();
-    const out = names.filter(Boolean);
-    names.forEach((n2) => (map[aliasKey(n2)] || []).forEach((a) => out.includes(a) || out.push(a)));
-    return out;
-  }
-  function learnAlias(fbrefName, wfNames) {
-    if (!fbrefName) return;
-    const map = teamAliases();
-    const k = aliasKey(fbrefName);
-    const list = new Set(map[k] || []);
-    wfNames.filter(Boolean).forEach((n2) => list.add(n2));
-    map[k] = [...list];
-    write(KEYS.teamAliases, map);
-  }
-  function sideScores(fx, g) {
-    const homeNames = withAliases(fx.homeNames), awayNames = withAliases(fx.awayNames);
-    const s = (names, wfNames) => Math.max(...wfNames.filter(Boolean).map((n2) => bestSimilarity(names, n2)));
-    const straight = { home: s(homeNames, [g.h, g.hs]), away: s(awayNames, [g.a, g.as]), swapped: false };
-    const swapped = { home: s(homeNames, [g.a, g.as]), away: s(awayNames, [g.h, g.hs]), swapped: true };
-    const rank = (x) => Math.min(x.home, x.away) + Math.max(x.home, x.away) / 100;
-    return rank(swapped) > rank(straight) ? swapped : straight;
-  }
+  var fixtureOf = (fx) => ({ utc: fx.utc, date: fx.date, women: fx.women, home: withAliases(fx.homeNames), away: withAliases(fx.awayNames) });
+  var candidateOf = (g) => ({
+    utc: g.tk ? g.t : null,
+    near: g.t,
+    home: [g.h, g.hs],
+    away: [g.a, g.as],
+    women: g.g ? g.g === "female" : void 0,
+    game: g
+  });
   function findGame(fx, games = null) {
     const list = games || Object.values(savedDays()).flatMap((d) => d.games || []);
-    let top2 = null;
-    for (const g of list) {
-      let gap;
-      if (fx.utc && g.t && g.tk) {
-        gap = Math.abs(fx.utc - g.t);
-        if (gap > TIME_WINDOW) continue;
-      } else if (fx.date && g.t) {
-        gap = Math.abs(Date.parse(fx.date + "T12:00:00Z") - g.t);
-        if (gap > 36 * 36e5) continue;
-      } else continue;
-      const sc = sideScores(fx, g);
-      const lo = Math.min(sc.home, sc.away), hi = Math.max(sc.home, sc.away);
-      const sameKickoff = fx.utc && g.tk && gap <= SAME_KICKOFF;
-      if (!(lo >= NAME_MIN || sameKickoff && hi >= NAME_CLEAR && lo >= NAME_WEAK)) continue;
-      const score = lo + hi / 100;
-      if (!top2 || score > top2.score || score === top2.score && gap < top2.gap) top2 = { score, gap, g };
-    }
-    return top2 ? top2.g : null;
+    const hit = findSameMatch(fixtureOf(fx), list.map(candidateOf));
+    return hit ? hit.candidate.game : null;
   }
   function candidateGames(fx, games) {
-    const scored = games.map((g) => ({ g, sc: sideScores(fx, g) }));
+    const fixture = fixtureOf(fx);
+    const scored = games.map((g) => ({ g, sc: pairTeams(fixture, candidateOf(g)) }));
     let pick;
     if (fx.utc) pick = scored.filter((x) => x.g.t && Math.abs(x.g.t - fx.utc) <= 15 * 6e4);
-    if (!pick || !pick.length) pick = scored.filter((x) => Math.max(x.sc.home, x.sc.away) >= 0.5);
-    return pick.sort(
-      (a, b) => Math.max(b.sc.home, b.sc.away) + Math.min(b.sc.home, b.sc.away) - Math.max(a.sc.home, a.sc.away) - Math.min(a.sc.home, a.sc.away)
-    ).slice(0, 8).map((x) => ({ ...x.g, swapped: x.sc.swapped }));
+    if (!pick || !pick.length) pick = scored.filter((x) => x.sc.hi >= 0.5);
+    return pick.sort((a, b) => b.sc.hi + b.sc.lo - a.sc.hi - a.sc.lo).slice(0, 8).map((x) => ({ ...x.g, swapped: x.sc.swapped }));
   }
   function setPending(p) {
     write(KEYS.wfPending, { ...p, at: Date.now() });
@@ -1354,15 +1393,12 @@ This replaces what is saved now.`
       if ((rec.fbrefPairs || []).includes(fbrefPair)) return { key, rec, linked: true };
     }
     let top2 = null;
-    const A = withAliases([teamA]), B = withAliases([teamB]);
+    const teams = { home: withAliases([teamA]), away: withAliases([teamB]) };
     for (const [key, rec] of Object.entries(all)) {
       if (!rec.teams) continue;
       const [x, y] = rec.teams;
-      const score = Math.max(
-        Math.min(bestSimilarity(A, x.name), bestSimilarity(B, y.name)),
-        Math.min(bestSimilarity(A, y.name), bestSimilarity(B, x.name))
-      );
-      if (score >= NAME_MIN && (!top2 || score > top2.score)) top2 = { key, rec, linked: false, score };
+      const score = pairTeams(teams, { home: [x.name], away: [y.name] }).lo;
+      if (score >= BOTH_TEAMS && (!top2 || score > top2.score)) top2 = { key, rec, linked: false, score };
     }
     return top2;
   }
@@ -1645,7 +1681,8 @@ This replaces what is saved now.`
       homeNames: next ? next.homeNames : [],
       awayNames: next ? next.awayNames : [],
       date: next ? next.date : null,
-      utc: next ? next.utc : null
+      utc: next ? next.utc : null,
+      women: next ? next.women : void 0
     };
     if (saved && saved.ok) {
       settle(history2);
@@ -1716,7 +1753,7 @@ This replaces what is saved now.`
       );
       return parts;
     }
-    const game = findGame({ date: next.date, utc: next.utc, homeNames: next.homeNames, awayNames: next.awayNames });
+    const game = findGame(next);
     if (game) {
       parts.push(
         tripLink(
@@ -2485,15 +2522,6 @@ ${worldfootballStyles(D, t, g)}
   var OP_BATCH = 5;
   var OP_GAP = 1100;
   var PLAYED_AFTER = 7 * 24 * 36e5;
-  var MATCH_MIN = 0.6;
-  var NAME_CLEAR2 = 0.9;
-  var NAME_WEAK2 = 0.4;
-  var SAME_KICKOFF2 = 5 * 6e4;
-  var words = (n2) => norm(n2).filter((w) => w.length >= 3);
-  var sharesWord = (names, other) => {
-    const o = new Set(words(other));
-    return names.some((n2) => words(n2).some((w) => o.has(w)));
-  };
   var sleep3 = (ms) => new Promise((r) => setTimeout(r, ms));
   var BOOKS = ["1xbet", "marathonbet"];
   var BOOK_NAMES = { "1xbet": "1xBet", marathonbet: "Marathonbet" };
@@ -2825,26 +2853,15 @@ ${worldfootballStyles(D, t, g)}
     const ids = new Set(keep.map((e) => e.id));
     return [...keep, ...fresh.filter((e) => !ids.has(e.id) && !(started(e) && keep.some((k) => k.home === e.home && k.away === e.away)))];
   }
-  function bestEvent(events, homeNames, awayNames, utc) {
-    let top2 = null;
-    for (const ev of events || []) {
-      const sameKickoff = !!utc && !!ev.start && Math.abs(Date.parse(ev.start) - utc) <= SAME_KICKOFF2;
-      for (const swapped of [false, true]) {
-        const h = swapped ? ev.away : ev.home;
-        const a = swapped ? ev.home : ev.away;
-        const sh = bestSimilarity(homeNames, h);
-        const sa = bestSimilarity(awayNames, a);
-        const lo = Math.min(sh, sa);
-        const hi = Math.max(sh, sa);
-        const weak = sh <= sa ? sharesWord(homeNames, h) : sharesWord(awayNames, a);
-        const ok = lo >= MATCH_MIN || sameKickoff && hi >= NAME_CLEAR2 && (lo >= NAME_WEAK2 || weak);
-        if (!ok) continue;
-        const score = lo + hi / 100 - (swapped ? 0.01 : 0) + (sameKickoff ? 1e-3 : 0);
-        if (!top2 || score > top2.score) top2 = { score, ev, swapped };
-      }
-    }
-    return top2;
-  }
+  var fixtureOf2 = ({ homeNames, awayNames, utc, women }) => ({ utc, women, home: withAliases(homeNames), away: withAliases(awayNames) });
+  var candidatesOf = (events, leagueKey) => (events || []).map((ev) => ({
+    utc: ev.start ? Date.parse(ev.start) : null,
+    home: [ev.home],
+    away: [ev.away],
+    women: !!(leagueByKey(leagueKey) || {}).women,
+    ev,
+    leagueKey
+  }));
   function oddsOf(ev, swapped, leagueKey, at) {
     const h2h = ev.h2h && (swapped ? { home: ev.h2h.away, draw: ev.h2h.draw, away: ev.h2h.home } : ev.h2h);
     const lgInfo = leagueByKey(leagueKey);
@@ -2856,22 +2873,21 @@ ${worldfootballStyles(D, t, g)}
     if (dc && swapped) dc = { homeDraw: dc.drawAway, homeAway: dc.homeAway, drawAway: dc.homeDraw };
     return { league: lgInfo ? lgInfo.name : leagueKey, leagueKey, books: ev.books, source: ev.source || null, h2h, dc, at };
   }
-  function matchFixture(date, leagueKey, homeNames, awayNames, utc = null) {
+  function matchFixture(date, leagueKey, game) {
     const day2 = oddsFor(date);
     const lg = day2 && day2[leagueKey];
     if (!lg) return null;
-    const top2 = bestEvent(lg.events, homeNames, awayNames, utc);
-    return top2 ? oddsOf(top2.ev, top2.swapped, leagueKey, lg.at) : null;
+    const hit = findSameMatch(fixtureOf2(game), candidatesOf(lg.events, leagueKey), { anyTime: true });
+    return hit ? oddsOf(hit.candidate.ev, hit.swapped, leagueKey, lg.at) : null;
   }
-  function findKept(homeNames, awayNames, utc) {
-    if (!utc) return null;
-    let best = null;
-    for (const [key, lg] of Object.entries(store())) {
-      const near2 = lg.events.filter((e) => e.start && Math.abs(Date.parse(e.start) - utc) <= SAME_KICKOFF2);
-      const top2 = near2.length ? bestEvent(near2, homeNames, awayNames, utc) : null;
-      if (top2 && (!best || top2.score > best.top.score)) best = { top: top2, key, at: lg.at };
-    }
-    return best ? oddsOf(best.top.ev, best.top.swapped, best.key, best.at) : null;
+  function findKept(game) {
+    if (!game.utc) return null;
+    const kept = store();
+    const near2 = Object.entries(kept).flatMap(([key, lg]) => candidatesOf(lg.events, key)).filter((c) => c.utc && Math.abs(c.utc - game.utc) <= SAME_KICKOFF);
+    const hit = findSameMatch(fixtureOf2(game), near2);
+    if (!hit) return null;
+    const { ev, leagueKey } = hit.candidate;
+    return oddsOf(ev, hit.swapped, leagueKey, kept[leagueKey].at);
   }
   var Odds = {
     settings,
@@ -2992,7 +3008,7 @@ ${worldfootballStyles(D, t, g)}
   function oddsForInfo(info) {
     if (!info || !info.leagueKey || !Odds.settings().enabled || Odds.isException(info.leagueKey)) return null;
     try {
-      return Odds.matchFixture(info.record.date, info.leagueKey, info.homeNames, info.awayNames, info.utc);
+      return Odds.matchFixture(info.record.date, info.leagueKey, info);
     } catch (err) {
       return null;
     }
@@ -5129,22 +5145,14 @@ ${worldfootballStyles(D, t, g)}
     }
     return { games, short, errors };
   }
-  var SAME_KICKOFF3 = 5 * 6e4;
-  var CLEAR = 0.9;
-  function byOneTeam(info, H, A, list) {
-    if (!info.utc) return null;
-    const hits = list.filter(
-      (g) => g.tk && Math.abs(g.t - info.utc) <= SAME_KICKOFF3 && Math.max(bestSimilarity(H, g.h), bestSimilarity(A, g.a), bestSimilarity(H, g.a), bestSimilarity(A, g.h)) >= CLEAR
-    );
-    return hits.length === 1 ? hits[0] : null;
-  }
   function xgFor(info, pageDate, games) {
-    const list = games.map((g2) => ({ ...g2, t: g2.t || Date.parse(g2.day + "T12:00:00Z"), tk: !!g2.t }));
-    const H = withAliases(info.homeNames), A = withAliases(info.awayNames);
-    const g = findGame({ date: pageDate, utc: info.utc, homeNames: info.homeNames, awayNames: info.awayNames }, list) || byOneTeam(info, H, A, list);
-    if (!g) return null;
-    const swapped = bestSimilarity(H, g.a) + bestSimilarity(A, g.h) > bestSimilarity(H, g.h) + bestSimilarity(A, g.a);
-    return swapped ? { home: g.xa, away: g.xh, game: g, swapped } : { home: g.xh, away: g.xa, game: g, swapped };
+    const fixture = { utc: info.utc, date: pageDate, home: withAliases(info.homeNames), away: withAliases(info.awayNames) };
+    const candidates = games.map((g) => ({ utc: g.t, near: g.t || Date.parse(g.day + "T12:00:00Z"), home: [g.h], away: [g.a], game: g }));
+    const hit = findSameMatch(fixture, candidates, { oneTeam: true });
+    if (!hit) return null;
+    const { swapped } = hit;
+    const { game } = hit.candidate;
+    return swapped ? { home: game.xa, away: game.xh, game, swapped } : { home: game.xh, away: game.xa, game, swapped };
   }
 
   // src/domain/form/xg-ui/h2h-card.js
@@ -5200,7 +5208,7 @@ ${worldfootballStyles(D, t, g)}
     if (!Odds.settings().enabled) return "";
     let o = null;
     try {
-      o = Odds.findKept(match.homeNames, match.awayNames, match.utc);
+      o = Odds.findKept(match);
     } catch (err) {
       console.warn("[FBref Tools] Kept odds:", err);
     }
@@ -5348,6 +5356,7 @@ ${worldfootballStyles(D, t, g)}
   var VENUE = { H: "Home", A: "Away", N: "Neutral" };
   var nameOfPath = (path) => decodeURIComponent((String(path).match(/\/([^/]+)-Stats$/) || [])[1] || "").replace(/-/g, " ");
   function gameOfPage(links, table2) {
+    const women = isWomenMatchup(table2);
     if (links && links.utc) {
       const side = (t) => [t.name, nameOfPath(t.path)].filter(Boolean);
       return {
@@ -5358,12 +5367,22 @@ ${worldfootballStyles(D, t, g)}
         awayNames: side(links.away),
         compId: links.compId || null,
         date: links.date || null,
-        pickId: links.pickId || null
+        pickId: links.pickId || null,
+        women
       };
     }
     const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     const up = nextGame(readUpcoming(table2), today);
-    return up && up.utc ? { utc: up.utc, home: up.home, away: up.away, homeNames: up.homeNames, awayNames: up.awayNames, compId: up.compId, date: up.date } : null;
+    return up && up.utc ? {
+      utc: up.utc,
+      home: up.home,
+      away: up.away,
+      homeNames: up.homeNames,
+      awayNames: up.awayNames,
+      compId: up.compId,
+      date: up.date,
+      women
+    } : null;
   }
   var fmtDate = (d) => {
     const t = /* @__PURE__ */ new Date(d + "T12:00:00Z");
@@ -6300,6 +6319,7 @@ ${XG_ORIGIN}${g.path}`;
     const fx = {
       date: p.date,
       utc: p.utc,
+      women: p.women,
       homeNames: p.homeNames && p.homeNames.length ? p.homeNames : [p.teams[0]],
       awayNames: p.awayNames && p.awayNames.length ? p.awayNames : [p.teams[1]]
     };
@@ -6364,6 +6384,10 @@ ${XG_ORIGIN}${g.path}`;
       )
     );
   }
+  function sameTeams([a, b], teams) {
+    const [x, y] = teams;
+    return pairTeams({ home: withAliases([a]), away: withAliases([b]) }, { home: [x.name], away: [y.name] }).lo >= BOTH_TEAMS;
+  }
   function runH2H() {
     const h = readH2HPage();
     if (!h.teams || !h.matches.length) {
@@ -6372,13 +6396,7 @@ ${XG_ORIGIN}${g.path}`;
       return;
     }
     const p = getPending();
-    const sameGame = p && (p.wfMatchId && p.wfMatchId === h.matchId || p.teams && p.teams.length === 2 && (() => {
-      const A = withAliases([p.teams[0]]), B = withAliases([p.teams[1]]);
-      return Math.max(
-        Math.min(bestSimilarity(A, h.teams[0].name), bestSimilarity(B, h.teams[1].name)),
-        Math.min(bestSimilarity(A, h.teams[1].name), bestSimilarity(B, h.teams[0].name))
-      ) >= 0.6;
-    })());
+    const sameGame = p && (p.wfMatchId && p.wfMatchId === h.matchId || p.teams && p.teams.length === 2 && sameTeams(p.teams, h.teams));
     saveHistory(h, sameGame ? p.pairKey : null);
     const span = `${h.matches[h.matches.length - 1].date.slice(0, 4)}–${h.matches[0].date.slice(0, 4)}`;
     console.info(`${LOG3} Saved ${h.matches.length} meetings (${span}).`);
@@ -6398,7 +6416,7 @@ ${XG_ORIGIN}${g.path}`;
   }
 
   // src/main.js
-  var VERSION = "2.28.1";
+  var VERSION = "2.29.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

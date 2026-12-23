@@ -211,7 +211,8 @@ test('names with dotted initials and club prefixes', () => {
 
 test('worldfootball lookup: Benfica v Braga, same-kick-off rule, learned names', async () => {
     gmMemory();
-    const { findGame, candidateGames, learnAlias } = await import('../src/domain/history/wf-store.js');
+    const { findGame, candidateGames } = await import('../src/domain/history/wf-store.js');
+    const { learnAlias } = await import('../src/shared/team-names.js');
     const at = iso => Date.parse(iso);
     const games = [
         { id: '12223909', t: at('2026-12-14T20:15:00Z'), tk: true, h: 'SL Benfica', a: 'S.C. Braga', hs: 'Benfica', as: 'S.C. Braga' },

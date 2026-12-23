@@ -1,5 +1,6 @@
 // Reading FBref head-to-head pages (/en/stathead/matchup/teams/<id>/<id>/...).
 import { squadIdOf, fullNameOf } from './team-links.js';
+import { isWomenMatchup } from './women.js';
 
 export const MATCHUP_PAGES = /^\/en\/stathead\/matchup\/teams\/[A-Za-z0-9]{8}\/[A-Za-z0-9]{8}(\/|$)/;
 
@@ -79,9 +80,10 @@ export const historyDates = table => playedRows(table).map(({ dateCell }) => ({ 
 
 // Fixtures still to be played (no score yet), soonest first.
 // Each: { date, utc (ms or null), localTime ("19:45" at the venue), home, away, homeNames, awayNames,
-//         homeSquad, awaySquad, comp, compId (FBref competition ID, for kept odds), round, day, venue }
+//         homeSquad, awaySquad, comp, compId (FBref competition ID, for kept odds), round, day, venue, women }
 export function readUpcoming(table) {
     const out = [];
+    const women = isWomenMatchup(table);
     const txt = (row, stat) => {
         const c = row.querySelector(`[data-stat="${stat}"]`);
         return c ? c.textContent.trim() : '';
@@ -113,6 +115,7 @@ export function readUpcoming(table) {
             round: txt(row, 'round'),
             day: txt(row, 'dayofweek'),
             venue: txt(row, 'venue'),
+            women,
         });
     });
     return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));

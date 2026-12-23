@@ -14,7 +14,7 @@ holds no logic. Files inside a module import each other directly.
 | `astro` | charts, venue look-up, Astro tab | infrastructure, shared, adapters |
 | `match-browser` | the second tab beside the day's matches | infrastructure, shared |
 | `adapters/fbref`, `adapters/sources` | read FBref's pages; Wikidata and OpenStreetMap | infrastructure, shared |
-| `shared` | head-to-head page keys, team-name matching | infrastructure |
+| `shared` | head-to-head page keys; team names, learned names, and the one "same match" rule | infrastructure |
 | `infrastructure/storage`, `/http`, `/dom` | saved data and backup, requests, page helpers and dates | other infrastructure modules |
 
 `npm run lint` checks this with `tools/mdg.js --check`: no import cycles, no import against the table, none that goes past an
@@ -41,4 +41,6 @@ Changing one side breaks the other without any import error:
 - **Astro is a folder, not a separate package**: this script is its only user.
 - **Each odds provider keeps its own bookmaker fallback**: The Odds API is asked for both bookmakers in one request; OddsPapi
   gets a second request only for leagues with gaps. One generic fallback could cost extra credits.
+- **One "same match" rule** (`shared/same-match.js`) pairs FBref fixtures with every other site. Only xG accepts a match on one
+  team alone: for odds and past meetings a wrong match costs more than a missing one.
 - **Tests import files directly**, not through `index.js`.

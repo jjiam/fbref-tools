@@ -3,7 +3,7 @@
 // beside it, xGaura's card for the game (domain/form/xg-ui/h2h-card.js).
 import { el } from '../../../infrastructure/dom/index.js';
 import { FORM_GAMES, FormError, formOf, linksFor, pairKeyOfPage } from '../form.js';
-import { historyTable, readUpcoming, nextGame } from '../../../adapters/fbref/index.js';
+import { historyTable, readUpcoming, nextGame, isWomenMatchup } from '../../../adapters/fbref/index.js';
 import { showXgCard, XG_CARD_CSS } from '../xg-ui/h2h-card.js';
 import { isViewer, askMatchesPageToShow } from '../../../match-browser/index.js';
 
@@ -34,6 +34,7 @@ const nameOfPath = path => decodeURIComponent((String(path).match(/\/([^/]+)-Sta
 
 // The game this page is about: the one opened from the day's matches (saved links), else the page's next fixture.
 function gameOfPage(links, table) {
+    const women = isWomenMatchup(table);
     if (links && links.utc) {
         const side = t => [t.name, nameOfPath(t.path)].filter(Boolean);
         return {
@@ -45,12 +46,22 @@ function gameOfPage(links, table) {
             compId: links.compId || null,
             date: links.date || null,
             pickId: links.pickId || null,
+            women,
         };
     }
     const today = new Date().toISOString().slice(0, 10);
     const up = nextGame(readUpcoming(table), today);
     return up && up.utc
-        ? { utc: up.utc, home: up.home, away: up.away, homeNames: up.homeNames, awayNames: up.awayNames, compId: up.compId, date: up.date }
+        ? {
+              utc: up.utc,
+              home: up.home,
+              away: up.away,
+              homeNames: up.homeNames,
+              awayNames: up.awayNames,
+              compId: up.compId,
+              date: up.date,
+              women,
+          }
         : null;
 }
 

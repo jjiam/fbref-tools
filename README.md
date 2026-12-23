@@ -245,7 +245,8 @@ src/
       women.js              women's competitions and their W badge
     sources/              wikidata.js: team by FBref squad ID with home grounds, venue search;
                           nominatim.js: OpenStreetMap search (fallback)
-  shared/               pair-key.js: which two teams a head-to-head page is about; team-match.js: team-name matching
+  shared/               pair-key.js: which two teams a head-to-head page is about; team-match.js: how alike two
+                        team names are; team-names.js: names you taught it; same-match.js: is this the same match?
   infrastructure/
     storage/              storage.js: all keys, schema version, backup data; backup.js: Export / Import
     http/                 requests to other sites; in-turn.js: one tab at a time
@@ -269,6 +270,7 @@ test/
   history-dd.test.js    match history as data; exact, family and power numbers, verdict
   history-uses.test.js  DD panel, averages and scorebox against a record of 2.27.1: every day, six pages
   odds-spend.test.js    paid odds: saved after each request, bought once by several tabs, stop when credits run out
+  same-match.test.js    the one rule for "is this the same match?"
   safety.test.js        what the refactor must keep: 3 s between FBref requests, the 1 h pause, storage keys, the backup file
   worldfootball.test.js day list, head-to-head capture, the full round trip, the merge
   geo.test.js           kick-off offsets, Wikidata/OpenStreetMap answers, the place look-up order
