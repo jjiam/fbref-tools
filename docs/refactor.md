@@ -18,9 +18,9 @@ Each step's commit ticks its own box, so this list matches the code.
 Every step: `npm run check` green and `dist/` rebuilt in the same commit. From step 1 on: no import cycles between modules.
 "Script identical" = `dist/fbref-tools.user.js` is unchanged apart from the `// src/...` path comments.
 
-- [ ] **0a** Rollback tag, lockfile, baseline (bundle size, test times, graph numbers)
+- [x] **0a** Rollback point, lockfile, baseline (below)
 - [ ] **0b** Missing safety tests, passing on today's code: 3 s between FBref team-page requests, the 1 h pause after a
-      refusal, a full backup comparison
+      refusal, a full backup comparison (`test/safety.test.js`)
 - [ ] **0c** `test:unit` / `test:browser` scripts (`npm test` still runs both); `tools/mdg.js` reports cycles, boundary
       breaks, `fd-` names shared between modules, and MQ (information only)
 - [ ] *Pause: go-ahead before anything moves*
@@ -44,6 +44,15 @@ Every step: `npm run check` green and `dist/` rebuilt in the same commit. From s
 - [ ] worldfootball: one full round trip
 - [ ] Match browser: opens and follows clicks
 - [ ] Watchlist, picks and settings are still there
+
+### Baseline (before step 1)
+
+- Rollback point: commit `ddf59a7` on `main` (v2.26.0). A tag could not be pushed from the cloud session.
+- Built script: 267,034 bytes.
+- Tests: 131, of which 38 need no browser (about 4 s); the 93 browser tests take about 67 s.
+- `node tools/mdg.js`: 68 files, 191 imports (33 inside a module), 13 modules, largest 18 files, MQ +0.024,
+  1 cycle between modules (`fbref`, `features/dd`, `services`), 33 of 186 `fd-` names shared between modules.
+- Dry run of the final layout: 55 imports inside a module, largest 14 files, MQ +0.066, no cycles.
 
 ## Move map
 
