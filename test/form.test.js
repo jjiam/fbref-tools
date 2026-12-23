@@ -133,7 +133,7 @@ test('two tabs opened together: each team page is asked for once, 3 seconds apar
         const p = new URL(r.url()).pathname;
         if (p.startsWith('/en/squads/')) asked.push({ p, at: Date.now() });
     });
-    // Violentmonkey passes what one tab saves on to the other tabs.
+    // Violentmonkey passes what one tab saves on to the other tabs, a moment later.
     const linkStorage = page =>
         page.evaluate(() => {
             const ch = new BroadcastChannel('test-gm');
@@ -142,9 +142,7 @@ test('two tabs opened together: each team page is asked for once, 3 seconds apar
                 ch.postMessage([k, s]);
                 return push(k, s);
             };
-            ch.onmessage = e => {
-                window.__gm[e.data[0]] = e.data[1];
-            };
+            ch.onmessage = e => setTimeout(() => (window.__gm[e.data[0]] = e.data[1]), 200);
         });
     const tabs = await Promise.all([1, 2].map(() => open(ctx, 'https://fbref.com' + MATCHUP, { before: linkStorage })));
     for (const { page, errors } of tabs) {

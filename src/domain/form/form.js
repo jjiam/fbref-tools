@@ -70,11 +70,20 @@ const state = () => readMap(KEYS.formState);
 export const pausedUntil = () => Math.max(0, Number(state().pausedUntil) || 0);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// All FBref tabs take turns: the browser gives the lock to one of them at a time. (Browsers without it: per tab only.)
-const inTurn = fn =>
-    typeof navigator !== 'undefined' && navigator.locks
-        ? navigator.locks.request('fbref-tools:team-pages', fn)
-        : Promise.resolve().then(fn);
+// All FBref tabs take turns: the browser gives the lock to one of them at a time. It is kept for HANDOVER after the
+// answer, because what this tab saved reaches the other tabs a moment later. (Browsers without locks: per tab only.)
+const HANDOVER = 500;
+function inTurn(fn) {
+    const locks = typeof navigator !== 'undefined' && navigator.locks;
+    if (!locks) return Promise.resolve().then(fn);
+    return new Promise((resolve, reject) => {
+        const hold = async () => {
+            await Promise.resolve().then(fn).then(resolve, reject);
+            await sleep(HANDOVER);
+        };
+        locks.request('fbref-tools:team-pages', hold).catch(reject);
+    });
+}
 
 // One request at a time, at least GAP apart, in this tab and across tabs. Everything is decided when the turn comes:
 // how long to wait since the last request of any tab, whether FBref refused one meanwhile, and whether another tab
@@ -82,10 +91,10 @@ const inTurn = fn =>
 let chain = Promise.resolve();
 function queued(ready, fn) {
     const turn = async () => {
+        const wait = ready() ? 0 : (Number(state().lastAt) || 0) + GAP - Date.now();
+        if (wait > 0) await sleep(Math.min(wait, GAP));
         const got = ready();
         if (got) return got;
-        const wait = (Number(state().lastAt) || 0) + GAP - Date.now();
-        if (wait > 0) await sleep(Math.min(wait, GAP));
         if (pausedUntil() > Date.now()) throw new FormError('paused', 'FBref asked us to slow down; trying again later.');
         write(KEYS.formState, { ...state(), lastAt: Date.now() });
         return fn();

@@ -3937,14 +3937,25 @@ This replaces what is saved now.`
   var state = () => readMap(KEYS.formState);
   var pausedUntil = () => Math.max(0, Number(state().pausedUntil) || 0);
   var sleep3 = (ms) => new Promise((r) => setTimeout(r, ms));
-  var inTurn = (fn) => typeof navigator !== "undefined" && navigator.locks ? navigator.locks.request("fbref-tools:team-pages", fn) : Promise.resolve().then(fn);
+  var HANDOVER = 500;
+  function inTurn(fn) {
+    const locks = typeof navigator !== "undefined" && navigator.locks;
+    if (!locks) return Promise.resolve().then(fn);
+    return new Promise((resolve, reject) => {
+      const hold = async () => {
+        await Promise.resolve().then(fn).then(resolve, reject);
+        await sleep3(HANDOVER);
+      };
+      locks.request("fbref-tools:team-pages", hold).catch(reject);
+    });
+  }
   var chain = Promise.resolve();
   function queued2(ready, fn) {
     const turn = async () => {
+      const wait = ready() ? 0 : (Number(state().lastAt) || 0) + GAP2 - Date.now();
+      if (wait > 0) await sleep3(Math.min(wait, GAP2));
       const got = ready();
       if (got) return got;
-      const wait = (Number(state().lastAt) || 0) + GAP2 - Date.now();
-      if (wait > 0) await sleep3(Math.min(wait, GAP2));
       if (pausedUntil() > Date.now()) throw new FormError("paused", "FBref asked us to slow down; trying again later.");
       write(KEYS.formState, { ...state(), lastAt: Date.now() });
       return fn();
