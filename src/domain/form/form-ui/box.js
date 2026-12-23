@@ -7,7 +7,7 @@ import { historyTable, readUpcoming, nextGame } from '../../../adapters/fbref/ma
 import { showXgCard, XG_CARD_CSS } from '../xg-ui/h2h-card.js';
 import { h2hBlock } from './h2h-avg.js';
 import { olderTotals, renderScoreboxSide, listenOlder, OLDER_CSS } from './older-side.js';
-import { isViewer, askMatchesPageToShow } from '../../../features/match-browser/viewer.js';
+import { isViewer, askMatchesPageToShow } from '../../../match-browser/ui/viewer.js';
 
 const CSS = `
 #fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid #ccc;border-radius:6px;background:#fafafa;color:#222;padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}

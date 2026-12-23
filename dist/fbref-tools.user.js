@@ -164,7 +164,7 @@
     }
   }
 
-  // src/services/match-browser.js
+  // src/match-browser/match-browser.js
   var CHANNEL = "fbref-tools-match-browser";
   var TAG = "#match-browser";
   var TAB_NAME = "fbref-match-browser";
@@ -192,7 +192,7 @@
     return selfVisible && other.visible ? "split" : "hidden";
   }
 
-  // src/features/match-browser/viewer.js
+  // src/match-browser/ui/viewer.js
   var FLAG = "fbref_match_browser_tab";
   function flagged() {
     try {
@@ -2141,7 +2141,7 @@
     })).filter((r) => isFinite(r.lat) && isFinite(r.lon)).sort((a, b) => Number(b.stadium) - Number(a.stadium));
   }
 
-  // src/services/geo.js
+  // src/astro/geo.js
   var TEAM_TTL = 90 * 864e5;
   var MISS_TTL = 7 * 864e5;
   var NAME_OK = 0.8;
@@ -2305,7 +2305,7 @@
     return { level: "none", note: `"${venue}" was not found. Click to enter it yourself.` };
   }
 
-  // src/features/astro/places-settings.js
+  // src/astro/panel/places-settings.js
   function placesSection(rerender) {
     const g = geoSettings();
     const fixes = Object.keys(manualPlaces());
@@ -3204,7 +3204,7 @@ ${XG_ORIGIN}${g.path}`;
     return { render, load, apply };
   }
 
-  // src/features/match-browser/opener.js
+  // src/match-browser/ui/opener.js
   var H2H2 = 'a[href*="/en/stathead/matchup/teams/"]';
   var DAY_URL = /^https:\/\/fbref\.com\/en\/matches\/\d{4}-\d{2}-\d{2}$/;
   var BEAT = 1500;
@@ -4929,7 +4929,7 @@ ${XG_ORIGIN}${g.path}`;
   var utcClock = (ms) => new Date(ms).toISOString().slice(11, 16) + " UTC";
   var utcStamp = (ms) => `${new Date(ms).toISOString().slice(0, 10)} ${utcClock(ms)}`;
 
-  // src/features/astro/styles.js
+  // src/astro/panel/styles.js
   function injectAstroStyles(t) {
     let st = document.getElementById("fa-style");
     if (!st) {
@@ -4991,7 +4991,7 @@ ${XG_ORIGIN}${g.path}`;
     `;
   }
 
-  // src/core/zodiac.js
+  // src/astro/zodiac.js
   var SIGNS = [
     "Aries",
     "Taurus",
@@ -5037,7 +5037,7 @@ ${XG_ORIGIN}${g.path}`;
     return null;
   }
 
-  // src/services/ephemeris.js
+  // src/astro/ephemeris.js
   var SWE_VERSION = "1.6.0";
   var SWE_BASE = `https://cdn.jsdelivr.net/npm/@swisseph/browser@${SWE_VERSION}/dist/`;
   var BODIES = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"];
@@ -5100,7 +5100,7 @@ ${XG_ORIGIN}${g.path}`;
     return { jd, asc: h.ascendant, mc: h.mc, cusps: h.cusps, ephemeris, planets };
   }
 
-  // src/services/significators.js
+  // src/astro/significators.js
   var TRADITIONAL = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"];
   var SIG_SORT = ["Moon", "Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"];
   var HOUSE_ORDER = [1, 7, 2, 8, 10, 4];
@@ -5188,7 +5188,7 @@ ${XG_ORIGIN}${g.path}`;
     return { labels: charts.map((c) => c.label), rows: table2 };
   }
 
-  // src/services/sripati.js
+  // src/astro/sripati.js
   var SANDHI = 0.05;
   var dist = (from, to) => norm360(to - from);
   function madhyas(asc, mc) {
@@ -5276,7 +5276,7 @@ ${XG_ORIGIN}${g.path}`;
     return { frame, rows };
   }
 
-  // src/features/astro/board.js
+  // src/astro/panel/board.js
   var num2 = (x, d = 4) => typeof x === "number" && isFinite(x) ? x.toFixed(d) : "—";
   var teamNames = (game) => ({
     teamA: game.homeNames && game.homeNames[1] || game.home,
@@ -5484,7 +5484,7 @@ ${XG_ORIGIN}${g.path}`;
     );
   }
 
-  // src/features/astro/panel.js
+  // src/astro/panel/panel.js
   var LEVEL = { high: "sure", medium: "likely", low: "uncertain", none: "not found" };
   var yourTime = (ms) => new Date(ms).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
   var mapLink = (lat, lon) => `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`;

@@ -3,7 +3,7 @@
 // (loadStandardEphemeris, ~2 MB from jsDelivr, JPL-based) and calculates with them; if they can't be
 // loaded, the package's built-in Moshier ephemeris is used. Each chart says which one was used.
 // Licence: @swisseph/browser is AGPL-3.0; the Swiss Ephemeris is dual-licensed by Astrodienst.
-import { signOf, houseFromCusps } from '../core/zodiac.js';
+import { signOf, houseFromCusps } from './zodiac.js';
 
 export const SWE_VERSION = '1.6.0';
 const SWE_BASE = `https://cdn.jsdelivr.net/npm/@swisseph/browser@${SWE_VERSION}/dist/`;

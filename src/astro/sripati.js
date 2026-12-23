@@ -3,7 +3,7 @@
 //   bhava madhya (house midpoint): M10 = MC, M1 = ASC, M4 = MC + 180, M7 = ASC + 180, the quadrants split in thirds;
 //   bhava sandhi (house junction): halfway between neighbouring midpoints.
 //   House n runs from S(n−1) (arambha sandhi, opening junction) up to S(n) (virama sandhi, closing junction).
-import { norm360, SIGNS } from '../core/zodiac.js';
+import { norm360, SIGNS } from './zodiac.js';
 import { RULER, HOUSE_ORDER, TRADITIONAL, isStationary, ordinal } from './significators.js';
 
 const SANDHI = 0.05; // under 5% strength a planet is at the junction and gives no effect

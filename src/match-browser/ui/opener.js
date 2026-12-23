@@ -6,7 +6,7 @@
 // both report "visible". So the second tab is pinged over the channel and the answer is compared.
 import { el } from '../../infrastructure/dom/dom.js';
 import { Power } from '../../shared/power.js';
-import { CHANNEL, matchBrowser, splitState, withTag } from '../../services/match-browser.js';
+import { CHANNEL, matchBrowser, splitState, withTag } from '../match-browser.js';
 
 const H2H = 'a[href*="/en/stathead/matchup/teams/"]';
 const DAY_URL = /^https:\/\/fbref\.com\/en\/matches\/\d{4}-\d{2}-\d{2}$/;

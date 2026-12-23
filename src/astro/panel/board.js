@@ -3,10 +3,10 @@
 //   page 3: Sripati Tables of Significators + Significator Aspects, positions (house frames) folded below.
 import { el } from '../../infrastructure/dom/dom.js';
 import { utcClock, utcStamp } from '../../infrastructure/dom/time.js';
-import { signOf, houseFromCusps } from '../../core/zodiac.js';
-import { wholeSignChart, SWE_VERSION } from '../../services/ephemeris.js';
-import { significatorTable, mergeAspects, MAX_ORB } from '../../services/significators.js';
-import { sripatiTable, signDegree } from '../../services/sripati.js';
+import { signOf, houseFromCusps } from '../zodiac.js';
+import { wholeSignChart, SWE_VERSION } from '../ephemeris.js';
+import { significatorTable, mergeAspects, MAX_ORB } from '../significators.js';
+import { sripatiTable, signDegree } from '../sripati.js';
 import { womenBadge } from '../../adapters/fbref/women.js';
 
 const num = (x, d = 4) => (typeof x === 'number' && isFinite(x) ? x.toFixed(d) : '—');

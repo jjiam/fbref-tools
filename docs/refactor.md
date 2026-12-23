@@ -28,7 +28,7 @@ Every step: `npm run check` green and `dist/` rebuilt in the same commit. From s
 - [x] **2** Adapters. Script identical
 - [x] **3** Odds and watchlist. Script identical
 - [x] **4** Form, history, power dates. Script identical
-- [ ] **5** Astro and match browser. Script identical
+- [x] **5** Astro and match browser. Script identical
 - [ ] **6a** Backup → `infrastructure/storage/`. Script identical
 - [ ] **6b** `index.js` files, boundary checks in `npm run lint`, README layout, decision notes. All tests pass, no
       import loops (the built script's order changes here, so it can't be compared exactly)

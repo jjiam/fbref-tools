@@ -3,7 +3,7 @@
 import { registerTab, mountTabs, refreshTabs } from './tabs.js';
 import { openDDPanel } from '../domain/power-dates/panel.js';
 import { RETURN_HASH } from '../domain/power-dates/wf-history.js';
-import { openAstroPanel } from '../features/astro/panel.js';
+import { openAstroPanel } from '../astro/panel/panel.js';
 import { showForm } from '../domain/form/form-ui/box.js';
 
 export { MATCHUP_PAGES } from '../adapters/fbref/matchup-page.js';

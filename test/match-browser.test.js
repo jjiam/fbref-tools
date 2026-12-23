@@ -3,7 +3,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, fbrefContext, open, runScript, gmGet } from './helpers/browser.js';
-import { splitState, isAllowedTarget, withTag } from '../src/services/match-browser.js';
+import { splitState, isAllowedTarget, withTag } from '../src/match-browser/match-browser.js';
 
 const MATCHUP = '/en/stathead/matchup/teams/69d84c29/3ae11b52/Braga-vs-FK-Egnatia-History';
 const ROUTES = {

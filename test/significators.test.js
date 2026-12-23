@@ -9,8 +9,8 @@ import {
     formatOrb,
     ordinal,
     isStationary,
-} from '../src/services/significators.js';
-import { houseFromCusps } from '../src/core/zodiac.js';
+} from '../src/astro/significators.js';
+import { houseFromCusps } from '../src/astro/zodiac.js';
 
 // A chart like the ephemeris service returns: whole-sign cusps (as calculateHouses gives them) from the Ascendant.
 const wholeSignCusps = asc => [0, ...Array.from({ length: 12 }, (_, i) => (Math.floor(asc / 30) * 30 + i * 30) % 360)];
@@ -104,7 +104,7 @@ test('Significator Aspects — Longitudinal (T, T60): merged, status change give
 });
 
 test('an aspect between two non-significators is left out', async () => {
-    const { significatorAspects } = await import('../src/services/significators.js');
+    const { significatorAspects } = await import('../src/astro/significators.js');
     // Only the Sun rules a used house here (all houses' rulers forced): Moon–Venus has no significator.
     const rows = [{ ruler: { name: 'Sun' } }];
     assert.deepEqual(

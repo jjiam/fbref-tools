@@ -1,7 +1,7 @@
 // The second tab of the match browser. It answers pings, loads the head-to-head link it is sent, and tells the
 // matches page which page it now shows. The matches page opened it with #match-browser; the mark is kept in
 // window.name so it survives the pages loaded after.
-import { CHANNEL, TAG, TAB_NAME, isAllowedTarget, withTag } from '../../services/match-browser.js';
+import { CHANNEL, TAG, TAB_NAME, isAllowedTarget, withTag } from '../match-browser.js';
 
 // The tab keeps its role in three ways, because a trip to another site (the worldfootball.net h2h list and back)
 // drops the first two: the mark in the address, window.name (Firefox clears it on leaving the site), and a flag in

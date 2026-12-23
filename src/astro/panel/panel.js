@@ -6,7 +6,7 @@ import { el } from '../../infrastructure/dom/dom.js';
 import { todayISO, longDate } from '../../infrastructure/dom/dates.js';
 import { utcOffsetMinutes, formatOffset, utcClock, utcStamp } from '../../infrastructure/dom/time.js';
 import { historyTable, readUpcoming, nextGame } from '../../adapters/fbref/matchup-page.js';
-import { resolvePlace, setManualPlace, parseCoordinates } from '../../services/geo.js';
+import { resolvePlace, setManualPlace, parseCoordinates } from '../geo.js';
 import { readTheme } from '../../infrastructure/dom/theme.js';
 import { injectAstroStyles } from './styles.js';
 import { showWholeSignBoard, showSripatiBoard } from './board.js';

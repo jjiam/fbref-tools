@@ -17,8 +17,8 @@ import { renderHeadingRefresh, ago } from '../domain/odds/odds-ui/heading.js';
 import { askEnableLeague } from '../domain/odds/odds-ui/enable-dialog.js';
 import { captureFormLinks } from '../domain/form/form-ui/capture.js';
 import { createXgColumns } from '../domain/form/xg-ui/columns.js';
-import { isViewer } from '../features/match-browser/viewer.js';
-import { createMatchBrowser, MATCH_BROWSER_CSS } from '../features/match-browser/opener.js';
+import { isViewer } from '../match-browser/ui/viewer.js';
+import { createMatchBrowser, MATCH_BROWSER_CSS } from '../match-browser/ui/opener.js';
 
 const LOG = '[FBref Watchlist]';
 

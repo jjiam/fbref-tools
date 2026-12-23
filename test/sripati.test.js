@@ -1,7 +1,7 @@
 // Sripati houses: midpoints and junctions from ASC and MC, planet placement and strength, the table.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sripatiFrame, placeIn, signDegree, sripatiTable } from '../src/services/sripati.js';
+import { sripatiFrame, placeIn, signDegree, sripatiTable } from '../src/astro/sripati.js';
 
 const ASC = 120 + 13 + 7 / 60; // Leo 13°07′
 const MC = 20 + 20 / 60; //       Aries 20°20′

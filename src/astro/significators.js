@@ -5,7 +5,7 @@
 //   • longitudinal aspects computed from the positions: conjunction, sextile, square, trine,
 //     opposition, orb ≤ 5°, applying (A) / separating (S) from the planets' speeds
 //   • aspects merged across charts (T, T60) by pair + type + (A)/(S); sorted Moon, Sun, Mercury …
-import { norm360 } from '../core/zodiac.js';
+import { norm360 } from './zodiac.js';
 
 export const TRADITIONAL = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
 const SIG_SORT = ['Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];

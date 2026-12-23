@@ -270,7 +270,7 @@ test('worldfootball lookup: Benfica v Braga, same-kick-off rule, learned names',
 });
 
 test('zodiac helpers: sign and degree, whole-sign house from the cusps', async () => {
-    const { signOf, houseFromCusps } = await import('../src/core/zodiac.js');
+    const { signOf, houseFromCusps } = await import('../src/astro/zodiac.js');
     assert.equal(signOf(262.84).text, '22°50′ Sagittarius');
     assert.equal(signOf(0).text, '0°00′ Aries');
     assert.equal(signOf(359.9999).text, '0°00′ Aries', 'rounds up into the next sign');

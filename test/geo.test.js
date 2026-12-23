@@ -140,7 +140,7 @@ test('place look-up order: your fix, team ground by name, venue search, ground a
         ],
         [/nominatim/, []],
     ]);
-    const { resolvePlace, setManualPlace } = await import('../src/services/geo.js');
+    const { resolvePlace, setManualPlace } = await import('../src/astro/geo.js');
 
     // Emmen's ground has that name in Wikidata: sure, and no venue search needed.
     const emmen = await resolvePlace({ venue: 'De Oude Meerdijk', homeSquad: '01888db1', date: '2025-12-12' });
@@ -184,7 +184,7 @@ test('place look-up order: your fix, team ground by name, venue search, ground a
 test('a failed look-up is not remembered as "not found"', async () => {
     const { store } = fakeGM([]);
     globalThis.GM_xmlhttpRequest = o => setTimeout(() => o.onerror(), 1);
-    const geo = await import('../src/services/geo.js?fail');
+    const geo = await import('../src/astro/geo.js?fail');
     const r = await geo.resolvePlace({ venue: 'Somewhere Arena', homeSquad: 'cccccccc', date: '2020-01-01' });
     assert.equal(r.level, 'none');
     assert.match(r.note, /Look-up failed/);
@@ -192,7 +192,7 @@ test('a failed look-up is not remembered as "not found"', async () => {
 });
 
 test('coordinates typed or pasted when fixing a place', async () => {
-    const { parseCoordinates } = await import('../src/services/geo.js');
+    const { parseCoordinates } = await import('../src/astro/geo.js');
     assert.deepEqual(parseCoordinates('52.7783, 6.9051'), { lat: 52.7783, lon: 6.9051 });
     assert.deepEqual(parseCoordinates('https://www.openstreetmap.org/?mlat=51.4756&mlon=5.6676#map=17'), { lat: 51.4756, lon: 5.6676 });
     assert.deepEqual(parseCoordinates('https://www.google.com/maps/@51.4756,5.6676,17z'), { lat: 51.4756, lon: 5.6676 });
