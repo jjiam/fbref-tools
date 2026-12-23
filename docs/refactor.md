@@ -1,0 +1,106 @@
+# Refactor tracker
+
+Pass 1 changes where code lives and how modules import each other. Pass 2 changes the code itself.
+Each step's commit ticks its own box, so this list matches the code.
+
+## Rules
+
+- Pass 1 only moves files, rewrites imports and adds `index.js` files (re-exports only). No function edits, no renames
+  of functions or files, no storage key or schema changes.
+- One commit per step. A step is ticked only when its checks pass.
+- If a check fails: stop and fix it, or revert that step. To undo finished steps, revert the latest first.
+- An urgent FBref fix goes first; the refactor waits.
+- New ideas go under "Later", not into the current step.
+- The version stays at 2.26.0 until step 8, so installed scripts don't update midway.
+
+## Pass 1: task list (target: 25 Dec 2026)
+
+Every step: `npm run check` green and `dist/` rebuilt in the same commit. From step 1 on: no import cycles between modules.
+"Script identical" = `dist/fbref-tools.user.js` is unchanged apart from the `// src/...` path comments.
+
+- [ ] **0a** Rollback tag, lockfile, baseline (bundle size, test times, graph numbers)
+- [ ] **0b** Missing safety tests, passing on today's code: 3 s between FBref team-page requests, the 1 h pause after a
+      refusal, a full backup comparison
+- [ ] **0c** `test:unit` / `test:browser` scripts (`npm test` still runs both); `tools/mdg.js` reports cycles, boundary
+      breaks, `fd-` names shared between modules, and MQ (information only)
+- [ ] *Pause: go-ahead before anything moves*
+- [ ] **1** `core/` → `infrastructure/`; create `shared/`. Script identical
+- [ ] **2** Adapters. Script identical
+- [ ] **3** Odds and watchlist. Script identical
+- [ ] **4** Form, history, power dates. Script identical
+- [ ] **5** Astro and match browser. Script identical
+- [ ] **6a** Backup → `infrastructure/storage/`. Script identical
+- [ ] **6b** `index.js` files, boundary checks in `npm run lint`, README layout, decision notes. All tests pass, no
+      import loops (the built script's order changes here, so it can't be compared exactly)
+- [ ] *Pause: go-ahead before live testing*
+- [ ] **7** Live check by the owner (below)
+- [ ] **8** Version 2.27.0, merge to `main` (owner approves)
+
+### Live check (step 7)
+
+- [ ] Export a backup first (⚙️ → Export)
+- [ ] Day's matches: stars, watchlist, odds and xG columns
+- [ ] Head-to-head page: Analyze, Astro, Recent form, xGaura card
+- [ ] worldfootball: one full round trip
+- [ ] Match browser: opens and follows clicks
+- [ ] Watchlist, picks and settings are still there
+
+## Move map
+
+| Step | From | To |
+|---|---|---|
+| 1 | `core/storage.js` | `infrastructure/storage/` |
+| 1 | `core/http.js` | `infrastructure/http/` |
+| 1 | `core/{dom,dates,time}.js`, `features/dd/theme.js` | `infrastructure/dom/` |
+| 1 | `services/{power,team-match}.js`, `features/dd/dd-math.js` | `shared/` |
+| 2 | `fbref/{daily-page,matchup-page,team-links,women}.js` | `adapters/fbref/` |
+| 2 | `sources/{wikidata,nominatim}.js` | `adapters/sources/` |
+| 3 | `services/{odds,odds-leagues,odds-summary,picks,watchlist-store}.js` | `domain/odds/` |
+| 3 | `features/odds/` | `domain/odds/odds-ui/` |
+| 3 | `features/watchlist/{panel,styles}.js` | `domain/odds/watchlist/` |
+| 3 | `features/watchlist/settings-view.js` | `pages/` |
+| 4 | `services/{form,xg}.js`, `sources/xgaura.js`, `fbref/team-page.js` | `domain/form/` |
+| 4 | `features/form/`, `features/xg/` | `domain/form/form-ui/`, `domain/form/xg-ui/` |
+| 4 | `services/{history-merge,older-meetings,h2h-tally,wf-store}.js`, `sources/worldfootball.js` | `domain/history/` |
+| 4 | `features/dd/{panel,styles,wf-history,wf-review}.js` | `domain/power-dates/` |
+| 5 | `core/zodiac.js`, `services/{ephemeris,geo,significators,sripati}.js` | `astro/` |
+| 5 | `features/astro/` | `astro/panel/` |
+| 5 | `services/match-browser.js` | `match-browser/` |
+| 5 | `features/match-browser/` | `match-browser/ui/` |
+| 6a | `features/backup.js` | `infrastructure/storage/` |
+
+`main.js` and the other files in `pages/` stay where they are. `core/zodiac.js` is the one file left in `core/` until step 5.
+
+## Pass 2: roadmap (from January 2027)
+
+Each part gets its own task list when it starts, and its own release.
+
+1. Constants in one place, then split `odds.js` (settings, store, matching, two providers)
+2. FBref selectors in one place
+3. Storage split with a backup manifest; build and test a migration step first
+4. Injectable clock and request spacing
+5. Separate decisions from display; thin `daily.js`
+6. Astro and match browser tidy-up, then renames
+
+## Links that imports don't show
+
+- `fd-` class names and element IDs used by more than one module.
+- The `fbref-tools:wf-changed` event: sent by the DD panel, name defined separately in `older-side.js`.
+- Click order: `captureFormLinks` must be set up before the match browser, so team links are saved first.
+
+## Decisions
+
+- MQ and the count of disconnected modules are reported, not used as gates. Sets of related services (such as
+  `infrastructure/dom`) are fine as modules.
+- Boundaries are checked on resolved paths in `tools/mdg.js`; ESLint patterns miss `../sibling/` imports.
+- `index.js` files are added last, so every move can be compared exactly.
+- `astro` imports nothing from `domain`.
+- Astro stays a folder, not a separate package.
+- Each odds provider keeps its own bookmaker fallback: The Odds API asks for both in one request, OddsPapi makes a second
+  request only for gaps. One generic fallback could cost extra credits.
+- No nightly tests against live sites (odds quota, FBref blocks).
+- Checks on stored data must accept records saved by older versions.
+
+## Later
+
+- (new ideas go here)
