@@ -94,16 +94,64 @@ Each part gets its own task list when it starts, and its own release.
 Done before the list below:
 
 - [x] 2.27.1: FBref team-page requests from several tabs take turns
-- [x] 2.28.0: match history as plain data; `domain/dd` and `domain/h2h-summary` (done once this is on `main`)
+- [x] 2.28.0: match history as plain data; `domain/dd` and `domain/h2h-summary`
 
-Then:
+Order and contents follow the Leiden, Clean Architecture and Clean Code audits (Dec 2026).
 
-1. Constants in one place, then split `odds.js` (settings, store, matching, two providers)
-2. FBref selectors in one place
-3. Storage split with a backup manifest; build and test a migration step first
-4. Injectable clock and request spacing
-5. Separate decisions from display; thin `daily.js`
-6. Astro and match browser tidy-up, then renames
+### 0. Version 2.28.1: protect paid odds
+
+- [ ] Save odds after each request (closing the page during a fetch lost everything bought so far)
+- [ ] Tests for odds errors and for running out of credits
+- [ ] Check whether two tabs can buy the same odds twice
+
+### 1. One "same match" rule
+
+- [ ] One rule instead of three (odds, worldfootball, xG); learned team names count for odds too
+- [ ] Show every game that would match differently before release
+
+### 2. Split `odds.js`
+
+- [ ] Settings, kept odds, costs, and the two providers, each with its own bookmaker fallback
+- [ ] One request function; an error type instead of searching the message; `fetchMissing` / `refreshAll` / `refreshLeague`
+      instead of `runFetch(auto, force)`; dead code removed ("average of bookmakers", unused `Odds` members)
+- [ ] Reading kept odds no longer writes to storage
+- [ ] Matching errors are no longer hidden (`oddsForInfo` returns null for them)
+- [ ] Shared constants in one place, Astro's 60-minute offset too
+- [ ] Clock and request delays replaceable in tests
+
+### 3. Slim down `daily.js`
+
+- [ ] Split `runDaily`; its rules (updating saved matches, what a star buys) move out
+- [ ] Tests: un-star, the "today" page, "Refresh all", "Clear all", settings switches, syncing between tabs, tables FBref
+      adds later
+- [ ] A coverage command in the repo (Dec 2026: 91.6% of statements by any test, 22.4% by the fast ones; aim: 50% fast)
+
+### 4. FBref details in one place
+
+- [ ] Page details from `match-browser/ui/opener`, `form/team-page`, `form-ui/box`, `form-ui/capture`,
+      `h2h-summary/scorebox`, `odds-ui/heading`
+- [ ] The list of women's competitions moves out of the FBref reader; the reader no longer decides the saved watchlist format
+- [ ] Each source reader tested against its saved pages
+
+### 5. Display code
+
+- [ ] Split `openDDPanel`, `createMatchBrowser`, the watchlist panel, the Astro panel and the odds settings
+- [ ] The worldfootball line draws only; saving the link moves out
+
+### 6. Storage and names
+
+- [ ] Build and test a migration step, then split `storage.js`
+- [ ] `wf` → worldfootball, `picks` → selected odds; storage keys unchanged
+- [ ] Decide whether `backup.js` belongs with the settings view
+
+### To decide (owner)
+
+- Should the head-to-head average count meetings that went to penalties? "(4) 1–1 (3)" is left out today.
+
+### Decided against
+
+A separate Astro package, one generic odds provider, interfaces everywhere, nightly tests on live sites, renaming DD, a
+function-length limit. Splitting `geo.js` only if it becomes hard to change.
 
 See `docs/architecture.md` for the modules, the links that imports don't show, and the decisions behind the layout.
 
