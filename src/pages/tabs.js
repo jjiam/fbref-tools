@@ -5,7 +5,7 @@
 //      would be (FBref leaves its own out when a head-to-head has only a few games);
 //   3. only when there is no table at all: floating buttons.
 // The tab links keep their ids, so everything that looks for them keeps working.
-import { SWITCHER, fbrefSwitcher, historyTable, switcherSpot } from '../adapters/fbref/matchup-page.js';
+import { SWITCHER, fbrefSwitcher, historyTable, switcherSpot } from '../adapters/fbref/index.js';
 
 const tabs = []; // { id, wrapId, label, panelId, open }
 

@@ -2,15 +2,11 @@
 //   When:  FBref's venue time (local kick-off) and the UTC moment → UTC offset at the venue that day.
 //   Where: the venue looked up (your fix → Wikidata → OpenStreetMap), with fields to correct it.
 // Display only for now; the calculations come later.
-import { el } from '../../infrastructure/dom/dom.js';
-import { todayISO, longDate } from '../../infrastructure/dom/dates.js';
-import { utcOffsetMinutes, formatOffset, utcClock, utcStamp } from '../../infrastructure/dom/time.js';
-import { historyTable, readUpcoming, nextGame } from '../../adapters/fbref/matchup-page.js';
+import { el, todayISO, longDate, utcOffsetMinutes, formatOffset, utcClock, utcStamp, readTheme } from '../../infrastructure/dom/index.js';
+import { historyTable, readUpcoming, nextGame, isWomenMatchup, womenBadge } from '../../adapters/fbref/index.js';
 import { resolvePlace, setManualPlace, parseCoordinates } from '../geo.js';
-import { readTheme } from '../../infrastructure/dom/theme.js';
 import { injectAstroStyles } from './styles.js';
 import { showWholeSignBoard, showSripatiBoard } from './board.js';
-import { isWomenMatchup, womenBadge } from '../../adapters/fbref/women.js';
 
 const LEVEL = { high: 'sure', medium: 'likely', low: 'uncertain', none: 'not found' };
 // "Tue 15 Dec 2026"

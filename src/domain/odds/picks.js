@@ -1,5 +1,5 @@
 // Selected odds: one per match ("1", "X", "2", "1X", "12" or "X2"), keyed by match id.
-import { KEYS, readMap, write } from '../../infrastructure/storage/storage.js';
+import { KEYS, readMap, write } from '../../infrastructure/storage/index.js';
 
 const KEEP_DAYS = 30;
 

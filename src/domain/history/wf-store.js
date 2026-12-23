@@ -1,6 +1,6 @@
 // What we keep from worldfootball.net: day lists, head-to-head lists, and the trip in progress.
-import { KEYS, readMap, write } from '../../infrastructure/storage/storage.js';
-import { bestSimilarity } from '../../shared/team-match.js';
+import { KEYS, readMap, write } from '../../infrastructure/storage/index.js';
+import { bestSimilarity } from '../../shared/index.js';
 
 const KEEP_DAYS = 7; // day lists kept
 const KEEP_HISTORIES = 300; // head-to-head lists kept (most recent)

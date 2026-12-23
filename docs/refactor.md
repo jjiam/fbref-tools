@@ -23,14 +23,14 @@ Every step: `npm run check` green and `dist/` rebuilt in the same commit. From s
       refusal, a full backup comparison (`test/safety.test.js`)
 - [x] **0c** `test:unit` / `test:browser` scripts (`npm test` still runs both); `tools/mdg.js` reports cycles, boundary
       breaks, `fd-` names shared between modules, and MQ (information only)
-- [ ] *Pause: go-ahead before anything moves*
+- [x] *Pause: go-ahead before anything moves*
 - [x] **1** `core/` → `infrastructure/`; create `shared/`. Script identical
 - [x] **2** Adapters. Script identical
 - [x] **3** Odds and watchlist. Script identical
 - [x] **4** Form, history, power dates. Script identical
 - [x] **5** Astro and match browser. Script identical
 - [x] **6a** Backup → `infrastructure/storage/`. Script identical
-- [ ] **6b** `index.js` files, boundary checks in `npm run lint`, README layout, decision notes. All tests pass, no
+- [x] **6b** `index.js` files, boundary checks in `npm run lint`, README layout, decision notes. All tests pass, no
       import loops (the built script's order changes here, so it can't be compared exactly)
 - [ ] *Pause: go-ahead before live testing*
 - [ ] **7** Live check by the owner (below)
@@ -53,6 +53,13 @@ Every step: `npm run check` green and `dist/` rebuilt in the same commit. From s
 - `node tools/mdg.js`: 68 files, 191 imports (33 inside a module), 13 modules, largest 18 files, MQ +0.024,
   1 cycle between modules (`fbref`, `features/dd`, `services`), 33 of 186 `fd-` names shared between modules.
 - Dry run of the final layout: 55 imports inside a module, largest 14 files, MQ +0.066, no cycles.
+
+### Result (after step 6b)
+
+- `node tools/mdg.js`: 68 files plus 12 `index.js`, 55 imports inside a module, 13 modules, largest 14 files, MQ +0.066,
+  no cycles, no broken boundaries, 20 shared `fd-` names.
+- Steps 1–6a: built script identical. Step 6b: its 68 files are in another order; each one's code is the same apart from
+  the numbers the bundler adds to repeated names.
 
 ## Move map
 
@@ -91,11 +98,7 @@ Each part gets its own task list when it starts, and its own release.
 5. Separate decisions from display; thin `daily.js`
 6. Astro and match browser tidy-up, then renames
 
-## Links that imports don't show
-
-- `fd-` class names and element IDs used by more than one module.
-- The `fbref-tools:wf-changed` event: sent by the DD panel, name defined separately in `older-side.js`.
-- Click order: `captureFormLinks` must be set up before the match browser, so team links are saved first.
+See `docs/architecture.md` for the modules, the links that imports don't show, and the decisions behind the layout.
 
 ## Decisions
 

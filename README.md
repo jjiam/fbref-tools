@@ -139,8 +139,8 @@ used; the houses are rebuilt from the Ascendant and MC:
 
 What comes from the package: the Julian day (`dateToJulianDay`, UTC), planet positions and speeds (`calculatePosition`),
 Ascendant, MC and the twelve cusps (`calculateHouses`, whole signs). The package has no aspects, house placement,
-sign text, significator rules or Sripati houses, so those are ours (`src/services/significators.js`,
-`src/services/sripati.js`, `src/core/zodiac.js`).
+sign text, significator rules or Sripati houses, so those are ours (`src/astro/significators.js`,
+`src/astro/sripati.js`, `src/astro/zodiac.js`).
 
 The Swiss Ephemeris runs in your browser: `@swisseph/browser` 1.6.0 (WebAssembly) is loaded from cdn.jsdelivr.net the first time
 you click Continue; it is not bundled into the userscript. It then loads the Swiss Ephemeris data files (`loadStandardEphemeris`,
@@ -187,53 +187,66 @@ Edit the files in `src/`, never `dist/`. Commit `dist/fbref-tools.user.js` toget
 
 ### Layout
 
+Modules, what each may import, and why: `docs/architecture.md`. `npm run lint` checks the import rules.
+
 ```
 src/
   header.txt            userscript header (version comes from package.json)
   main.js               starts the module for the current page
-  core/                 storage (all keys, schema version, backup), DOM, dates, kick-off times, zodiac, requests to other sites
-  fbref/                everything that reads FBref's markup
-    daily-page.js         daily fixtures pages: date, tables, rows, competition IDs
-    matchup-page.js       head-to-head pages: history table, upcoming fixtures, next game, tab row
-    team-links.js         squad ID and full team name from a team link (both pages)
-    team-page.js          team pages: Scores & Fixtures (played results, next game)
-  sources/
-    worldfootball.js      everything that reads worldfootball.net (day lists, head-to-head)
-    wikidata.js           team by FBref squad ID with home grounds; venue search
-    nominatim.js          OpenStreetMap search (fallback)
-    xgaura.js             xGaura day lists: each game's model xG; xGaura's day of a kick-off; list addresses
-  services/             data, no page drawing
-    odds.js               The Odds API and OddsPapi: settings, requests, kept odds, fixture matching
-    odds-leagues.js       FBref competition ID → The Odds API league or OddsPapi tournament (edit to add/remove)
-    odds-summary.js       average/best prices, double chance
-    team-match.js         team-name matching
-    power.js              power dates (shared by both pages)
-    xg.js                 xGaura lists read and kept, paired with FBref rows
-    form.js               recent form: saved team links, team pages read and kept, request spacing
-    history-merge.js      merging worldfootball meetings into FBref's (with the safety checks)
-    wf-store.js           saved worldfootball day lists, head-to-head lists, the trip in progress
-    geo.js                where a match was played: look-up order, caches, your fixes
-    ephemeris.js          loads @swisseph/browser from jsDelivr; whole-sign chart for 7 planets
-    significators.js      Tables of Significators and Significator Aspects (rulers, aspects, merge, sort)
-    match-browser.js      match browser: channel name, allowed pages, split check
-    picks.js              selected odds
-    watchlist-store.js    saved matches
-  features/             what you see
-    watchlist/            📋 button, panel, styles, ⚙️ settings view (Odds, xG, Places, Backup sections)
-    odds/                 columns, odds line, Odds settings section
-    dd/                   DD panel, theme, styles, digit-sum maths, worldfootball line (wf-history.js),
-                          review of a list that fails the check (wf-review.js)
-    xg/                   HxG · AxG · xGdiff columns and the ⚙️ xG section (daily pages); xGaura card (head-to-head)
-    match-browser/        ⇆ Match browser: the matches page side (click → second tab, split check) and the second tab
-    form/                 Head-to-Head link capture (daily pages), Recent form box and head-to-head average
-                          (head-to-head pages)
-    astro/                Astro tab panel: next game, kick-off, UTC offset, location and its fix; the board;
-                          Places settings section
-    backup.js             Export / Import
-  pages/
+  pages/                what runs on each page
     daily.js              wires the watchlist features together on daily pages
     matchup.js            adds the Analyze and Astro tabs and the Recent form + xGaura box on head-to-head pages
+    tabs.js               the tab row on head-to-head pages, and its replacement when FBref draws none
     worldfootball.js      saves lists on worldfootball.net and shows the small bar there
+    settings-view.js      ⚙️ settings: puts together the Odds, xG, Places and Backup sections
+  domain/
+    odds/                 odds, picks and the watchlist
+      odds.js               The Odds API and OddsPapi: settings, requests, kept odds, fixture matching
+      odds-leagues.js       FBref competition ID → The Odds API league or OddsPapi tournament (edit to add/remove)
+      odds-summary.js       the chosen bookmaker's prices, double chance
+      picks.js              selected odds
+      watchlist-store.js    saved matches
+      odds-ui/              columns, odds line, heading buttons, "Enable <league>?", Odds settings section
+      watchlist/            📋 button, panel, styles
+    form/                 recent form and xG
+      form.js               saved team links, team pages read and kept, request spacing
+      team-page.js          reads FBref team pages: Scores & Fixtures (played results, next game)
+      xg.js                 xGaura lists read and kept, paired with FBref rows
+      xgaura.js             reads xGaura day lists: each game's model xG; xGaura's day of a kick-off; list addresses
+      form-ui/              Head-to-Head link capture (daily pages); Recent form box, head-to-head average and the
+                            older meetings beside the scorebox (head-to-head pages)
+      xg-ui/                HxG · AxG · xGdiff columns and the ⚙️ xG section (daily pages); xGaura card (head-to-head)
+    history/              older meetings from worldfootball.net
+      worldfootball.js      everything that reads worldfootball.net (day lists, head-to-head)
+      wf-store.js           saved day lists, head-to-head lists, learned team names, the trip in progress
+      history-merge.js      merging worldfootball meetings into FBref's (with the safety checks)
+      older-meetings.js     the saved meetings for one head-to-head page
+      h2h-tally.js          totals over the meetings
+    power-dates/          DD panel, its styles, the worldfootball line (wf-history.js), review of a list that fails
+                          the check (wf-review.js)
+  astro/
+    ephemeris.js          loads @swisseph/browser from jsDelivr; whole-sign chart for 7 planets
+    significators.js      Tables of Significators and Significator Aspects (rulers, aspects, merge, sort)
+    sripati.js            Sripati houses
+    zodiac.js             signs, degrees, houses
+    geo.js                where a match was played: look-up order, caches, your fixes
+    panel/                Astro tab: next game, kick-off, UTC offset, location and its fix; the board; Places settings
+  match-browser/        ⇆ Match browser: channel name, allowed pages, split check
+    ui/                   the matches page side (click → second tab) and the second tab
+  adapters/
+    fbref/                everything that reads FBref's daily and head-to-head pages
+      daily-page.js         daily fixtures pages: date, tables, rows, competition IDs
+      matchup-page.js       head-to-head pages: history table, upcoming fixtures, next game, tab row
+      team-links.js         squad ID and full team name from a team link (both pages)
+      women.js              women's competitions and their W badge
+    sources/              wikidata.js: team by FBref squad ID with home grounds, venue search;
+                          nominatim.js: OpenStreetMap search (fallback)
+  shared/               power.js: power dates and head-to-head page keys; dd-math.js: digit sums;
+                        team-match.js: team-name matching
+  infrastructure/
+    storage/              storage.js: all keys, schema version, backup data; backup.js: Export / Import
+    http/                 requests to other sites
+    dom/                  page helpers, dates, kick-off times, the panels' theme
 test/
   unit.test.js          pure functions (no browser)
   daily.test.js         stars, watchlist, odds, picks, settings
@@ -309,7 +322,7 @@ Locally, `CHROME_PATH` can point at an installed Chrome; otherwise Playwright's 
 | `fbref_xg_days` | xGaura predictions lists per day (7 days) |
 | `fbref_tools_meta` | storage schema version |
 
-`src/core/storage.js` is the only file that lists them. Future changes to stored data get a migration step there.
+`src/infrastructure/storage/storage.js` is the only file that lists them. Future changes to stored data get a migration step there.
 
 ## Licence
 

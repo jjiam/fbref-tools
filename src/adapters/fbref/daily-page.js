@@ -1,8 +1,7 @@
 // Reading FBref daily fixtures pages (/en/matches/YYYY-MM-DD).
 // Everything that depends on FBref's markup for these pages lives here.
-import { clean, cellText } from '../../infrastructure/dom/dom.js';
-import { MONTHS, isoFromParts, todayISO, addDays } from '../../infrastructure/dom/dates.js';
-import { Power } from '../../shared/power.js';
+import { clean, cellText, MONTHS, isoFromParts, todayISO, addDays } from '../../infrastructure/dom/index.js';
+import { Power } from '../../shared/index.js';
 import { squadIdOf, fullNameOf } from './team-links.js';
 import { isWomenTable, womenBadge } from './women.js';
 

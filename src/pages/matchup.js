@@ -1,12 +1,11 @@
 // Head-to-head page (/en/stathead/matchup/teams/<id>/<id>/...): adds the "Analyze" and "Astro" tabs
 // and the recent-form box.
 import { registerTab, mountTabs, refreshTabs } from './tabs.js';
-import { openDDPanel } from '../domain/power-dates/panel.js';
-import { RETURN_HASH } from '../domain/power-dates/wf-history.js';
-import { openAstroPanel } from '../astro/panel/panel.js';
-import { showForm } from '../domain/form/form-ui/box.js';
+import { openDDPanel, RETURN_HASH } from '../domain/power-dates/index.js';
+import { openAstroPanel } from '../astro/index.js';
+import { showForm } from '../domain/form/index.js';
 
-export { MATCHUP_PAGES } from '../adapters/fbref/matchup-page.js';
+export { MATCHUP_PAGES } from '../adapters/fbref/index.js';
 
 // Analyze and Astro are tabs (see tabs.js): in FBref's tab row, or in a replacement switcher when FBref has none.
 function registerTabs() {

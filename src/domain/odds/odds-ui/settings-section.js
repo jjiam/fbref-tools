@@ -1,9 +1,9 @@
 // ⚙️ settings — Odds: show/auto-fetch; The Odds API key + credits; OddsPapi key + credits; one bookmaker for both
 // (1xBet or Marathonbet, the other as fallback); "All leagues on the page" and exceptions.
-import { el } from '../../../infrastructure/dom/dom.js';
+import { el } from '../../../infrastructure/dom/index.js';
 import { Odds } from '../odds.js';
 import { pageLeagues } from './targets.js';
-import { womenBadge } from '../../../adapters/fbref/women.js';
+import { womenBadge } from '../../../adapters/fbref/index.js';
 
 // "The Odds API · Credits left: 408 (used 92) · 16/12/2026, 00:15"
 const creditsLine = (who, c, none) =>

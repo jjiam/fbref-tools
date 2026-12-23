@@ -1,7 +1,7 @@
 // Match browser (R42): the day's matches page sends a clicked Head-to-Head link to a second tab over a
 // BroadcastChannel (both are fbref.com), so the two can sit side by side in Firefox's Split View.
 // Nothing is requested from any site here; the messages never leave the browser.
-import { KEYS, readMap, write } from '../infrastructure/storage/storage.js';
+import { KEYS, readMap, write } from '../infrastructure/storage/index.js';
 
 export const CHANNEL = 'fbref-tools-match-browser';
 export const TAG = '#match-browser'; // marks the second tab (also kept in window.name once it has loaded)

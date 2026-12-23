@@ -1,4 +1,4 @@
-import { grainURL } from '../../infrastructure/dom/theme.js';
+import { grainURL } from '../../infrastructure/dom/index.js';
 
 // All rules are scoped to the panel (plus the date badge), so nothing else on the page changes.
 export function injectStyles(t) {

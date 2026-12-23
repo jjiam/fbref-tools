@@ -32,6 +32,184 @@
 // BUILT FILE — do not edit here. Edit src/ and run `npm run build` (see README).
 'use strict';
 (() => {
+  // src/infrastructure/dom/dates.js
+  var MONTHS = [
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december"
+  ];
+  var pad = (n2) => String(n2).padStart(2, "0");
+  var isoFromParts = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+  function todayISO() {
+    const d = /* @__PURE__ */ new Date();
+    return isoFromParts(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  }
+  function addDays(iso, n2) {
+    const d = /* @__PURE__ */ new Date(iso + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + n2);
+    return d.toISOString().slice(0, 10);
+  }
+  var DAY_ABBR = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function longDate(iso) {
+    const d = /* @__PURE__ */ new Date(iso + "T12:00:00Z");
+    return `${DAY_ABBR[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH_ABBR[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  }
+  var dottedDate = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+
+  // src/infrastructure/dom/dom.js
+  function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "class") node.className = v;
+      else if (k === "on") for (const [ev, fn] of Object.entries(v)) node.addEventListener(ev, fn);
+      else if (k in node) node[k] = v;
+      else node.setAttribute(k, v);
+    }
+    for (const c of children.flat()) {
+      if (c !== null && c !== void 0 && c !== false && c !== "") node.append(c);
+    }
+    return node;
+  }
+  var esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  var clean = (s) => (s || "").replace(/\s+/g, " ").trim();
+  var cellText = (cell) => cell ? clean(cell.textContent) : "";
+
+  // src/infrastructure/dom/theme.js
+  function parseRGB(c) {
+    const m = c && c.match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+  }
+  var rgb = (p) => `rgb(${Math.round(p.r)}, ${Math.round(p.g)}, ${Math.round(p.b)})`;
+  var rgba = (p, a) => `rgba(${Math.round(p.r)}, ${Math.round(p.g)}, ${Math.round(p.b)}, ${a})`;
+  var opaque = (c) => {
+    const p = parseRGB(c);
+    return p && p.a > 0.5 ? p : null;
+  };
+  var mix = (a, b, t) => ({ r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t, a: 1 });
+  function lum({ r, g, b }) {
+    const f = (v) => {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  }
+  function contrast(a, b) {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  }
+  function bgOf(el2) {
+    for (let n2 = el2; n2 && n2.nodeType === 1; n2 = n2.parentElement) {
+      const p = opaque(getComputedStyle(n2).backgroundColor);
+      if (p) return p;
+    }
+    return { r: 255, g: 255, b: 255, a: 1 };
+  }
+  function readTheme(table2) {
+    const fb = (s) => parseRGB(s);
+    try {
+      const bg = bgOf(table2);
+      const dark = lum(bg) < 0.35;
+      const legible = (p, fallback) => p && contrast(p, bg) >= 4.5 ? p : fb(fallback);
+      const tcs = getComputedStyle(table2);
+      const text2 = legible(parseRGB(tcs.color), dark ? "rgb(235, 235, 235)" : "rgb(34, 34, 34)");
+      const linkEl = table2.querySelector("a[href]") || document.querySelector("a[href]");
+      const accent = legible(linkEl && parseRGB(getComputedStyle(linkEl).color), dark ? "rgb(138, 180, 255)" : "rgb(0, 87, 184)");
+      const th = table2.querySelector("thead th");
+      let headBg = th && opaque(getComputedStyle(th).backgroundColor);
+      if (!headBg || contrast(headBg, bg) < 1.04 || contrast(text2, headBg) < 4.5) {
+        headBg = fb(dark ? "rgb(48, 48, 48)" : "rgb(236, 236, 236)");
+      }
+      let border = null;
+      const td = table2.querySelector("tbody td");
+      if (td) {
+        const s = getComputedStyle(td);
+        if (parseFloat(s.borderBottomWidth) > 0) border = opaque(s.borderBottomColor);
+      }
+      if (!border || contrast(border, bg) < 1.2) border = fb(dark ? "rgb(80, 80, 80)" : "rgb(204, 204, 204)");
+      const white = fb("rgb(255, 255, 255)");
+      const res = dark ? { win: fb("rgb(111, 220, 140)"), draw: fb("rgb(242, 193, 78)"), loss: fb("rgb(255, 138, 128)") } : { win: fb("rgb(26, 127, 55)"), draw: fb("rgb(138, 90, 0)"), loss: fb("rgb(180, 35, 24)") };
+      const teams = dark ? [fb("rgb(138, 180, 255)"), fb("rgb(215, 166, 240)")] : [fb("rgb(31, 78, 154)"), fb("rgb(123, 50, 148)")];
+      return {
+        dark,
+        font: tcs.fontFamily || "inherit",
+        bg: rgb(bg),
+        text: rgb(text2),
+        muted: rgb(mix(text2, bg, 0.35)),
+        accent: rgb(accent),
+        onAccent: contrast(white, accent) >= 4.5 ? "#fff" : "#000",
+        headBg: rgb(headBg),
+        subtle: rgb(mix(bg, headBg, 0.5)),
+        stripe: rgb(mix(bg, headBg, 0.35)),
+        border: rgb(border),
+        win: rgb(res.win),
+        winBg: rgba(res.win, dark ? 0.18 : 0.12),
+        draw: rgb(res.draw),
+        drawBg: rgba(res.draw, dark ? 0.18 : 0.14),
+        loss: rgb(res.loss),
+        lossBg: rgba(res.loss, dark ? 0.18 : 0.1),
+        teamA: rgb(teams[0]),
+        teamB: rgb(teams[1])
+      };
+    } catch (e) {
+      return {
+        dark: false,
+        font: "inherit",
+        bg: "#fff",
+        text: "#222",
+        muted: "#5c5c5c",
+        accent: "#0057b8",
+        onAccent: "#fff",
+        headBg: "#ececec",
+        subtle: "#f6f6f6",
+        stripe: "#f8f8f8",
+        border: "#ccc",
+        win: "#1a7f37",
+        winBg: "rgba(26,127,55,.12)",
+        draw: "#8a5a00",
+        drawBg: "rgba(138,90,0,.14)",
+        loss: "#b42318",
+        lossBg: "rgba(180,35,24,.1)",
+        teamA: "#1f4e9a",
+        teamB: "#7b3294"
+      };
+    }
+  }
+  function grainURL(shade, alpha) {
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 ${shade} 0 0 0 0 ${shade} 0 0 0 0 ${shade} 0 0 0 ${alpha} 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  }
+
+  // src/infrastructure/dom/time.js
+  function utcOffsetMinutes(utcMs, localHHMM) {
+    const m = String(localHHMM || "").match(/^(\d{1,2}):(\d{2})/);
+    if (!utcMs || !m) return null;
+    const d = new Date(utcMs);
+    let diff = +m[1] * 60 + +m[2] - (d.getUTCHours() * 60 + d.getUTCMinutes());
+    if (diff > 14 * 60) diff -= 1440;
+    if (diff < -12 * 60) diff += 1440;
+    return Math.round(diff / 15) * 15;
+  }
+  function formatOffset(min) {
+    if (min === null || min === void 0) return "";
+    if (min === 0) return "UTC±0";
+    const a = Math.abs(min);
+    return `UTC${min > 0 ? "+" : "−"}${Math.floor(a / 60)}${a % 60 ? ":" + String(a % 60).padStart(2, "0") : ""}`;
+  }
+  var utcClock = (ms) => new Date(ms).toISOString().slice(11, 16) + " UTC";
+  var utcStamp = (ms) => `${new Date(ms).toISOString().slice(0, 10)} ${utcClock(ms)}`;
+
   // src/infrastructure/storage/storage.js
   var SCHEMA_VERSION = 1;
   var KEYS = {
@@ -164,6 +342,227 @@
     }
   }
 
+  // src/infrastructure/storage/backup.js
+  function backupSection({ version, onImported }) {
+    const status = el(
+      "p",
+      { class: "fd-hint" },
+      "Saves your watchlist, power dates, selected odds and settings (including your API key) to a file."
+    );
+    function download() {
+      const blob = new Blob([JSON.stringify(exportData(version), null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = el("a", { href: url, download: `fbref-tools-backup-${todayISO()}.json` });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1e3);
+      status.className = "fd-ok";
+      status.textContent = "Backup downloaded. It contains your API key: keep it private.";
+    }
+    const file = el("input", {
+      type: "file",
+      accept: "application/json,.json",
+      style: "display:none",
+      on: {
+        change: async (e) => {
+          const f = e.target.files && e.target.files[0];
+          e.target.value = "";
+          if (!f) return;
+          try {
+            const backup = JSON.parse(await f.text());
+            const s = checkBackup(backup);
+            const when = s.exportedAt ? ` from ${s.exportedAt.slice(0, 10)}` : "";
+            if (!confirm(
+              `Restore this backup${when}?
+
+${s.matches} saved match(es), ${s.powerDates} power date(s), ${s.picks} selected odd(s)${s.hasSettings ? ", settings" : ""}.
+
+This replaces what is saved now.`
+            ))
+              return;
+            importData(backup);
+            onImported();
+          } catch (err) {
+            status.className = "fd-err";
+            status.textContent = `⚠️ ${err instanceof SyntaxError ? "That file is not valid JSON." : err.message}`;
+          }
+        }
+      }
+    });
+    return [
+      el("h4", {}, "Backup"),
+      el(
+        "div",
+        { class: "fd-row" },
+        el("button", { class: "fd-small-btn", type: "button", on: { click: download } }, "Export"),
+        el("button", { class: "fd-small-btn", type: "button", on: { click: () => file.click() } }, "Import"),
+        file
+      ),
+      status
+    ];
+  }
+
+  // src/shared/dd-math.js
+  function reduceToRoot(n2) {
+    while (n2 > 9) {
+      n2 = String(n2).split("").reduce((a, b) => a + parseInt(b, 10), 0);
+    }
+    return n2;
+  }
+  function getDDDigitSum(ddStr) {
+    const digits = String(ddStr).replace(/\D/g, "");
+    if (digits.length === 0) return null;
+    return digits.split("").reduce((a, b) => a + parseInt(b, 10), 0);
+  }
+  function getMatchingDDs(targetRoot) {
+    const matches = [];
+    for (let i = 1; i <= 31; i++) {
+      const raw = getDDDigitSum(String(i));
+      if (reduceToRoot(raw) === targetRoot) matches.push(i);
+    }
+    return matches;
+  }
+  var powerLabel = (monthIndex, dd) => `${String(monthIndex + 1).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+
+  // src/shared/power.js
+  var TTL_MS = 7 * 24 * 60 * 60 * 1e3;
+  var Power = {
+    KEY: KEYS.power,
+    pairKey(a, b) {
+      return a && b ? [a, b].sort().join("/") : null;
+    },
+    keyFromHref(href) {
+      const m = String(href || "").match(/\/en\/stathead\/matchup\/teams\/([A-Za-z0-9]{8})\/([A-Za-z0-9]{8})/);
+      return m ? Power.pairKey(m[1], m[2]) : null;
+    },
+    // All unexpired entries.
+    all() {
+      const v = readMap(KEYS.power);
+      const now = Date.now();
+      const out = {};
+      for (const [k, r] of Object.entries(v)) {
+        if (r && typeof r === "object" && now - (r.savedAt || 0) < TTL_MS) out[k] = r;
+      }
+      return out;
+    },
+    get(key) {
+      return key ? Power.all()[key] || null : null;
+    },
+    set(key, rec) {
+      const map = Power.all();
+      map[key] = rec;
+      write(KEYS.power, map);
+    }
+  };
+
+  // src/shared/team-match.js
+  var STOP = /* @__PURE__ */ new Set([
+    // Women's-team suffixes: FBref writes "Manchester City", odds feeds "Manchester City Women".
+    "women",
+    "womens",
+    "ladies",
+    "femenino",
+    "feminino",
+    "frauen",
+    "fc",
+    "afc",
+    "cf",
+    "sc",
+    "ac",
+    "ssc",
+    "as",
+    "cd",
+    "ud",
+    "rcd",
+    "sv",
+    "vfl",
+    "vfb",
+    "tsg",
+    "fk",
+    "sk",
+    "bk",
+    "sl",
+    "gd",
+    "ss",
+    "us",
+    "nk",
+    "hnk",
+    "gnk",
+    "kv",
+    "krc",
+    "kaa",
+    "rsc",
+    "bsc",
+    "pfc",
+    "ofk",
+    "rc",
+    "sd",
+    "ks",
+    "cs",
+    "ca",
+    "se",
+    "ec",
+    "cr",
+    "ad",
+    "rb",
+    "spvgg",
+    "club",
+    "clube",
+    "de",
+    "del",
+    "da",
+    "do",
+    "the",
+    "and",
+    "calcio",
+    "1"
+  ]);
+  var TOKEN_ALIASES = { utd: "united", munchen: "munich", st: "saint", dep: "deportivo" };
+  var NAME_ALIASES = {
+    "nott ham forest": "nottingham forest",
+    wolves: "wolverhampton wanderers",
+    spurs: "tottenham hotspur",
+    "paris s g": "paris saint germain",
+    psg: "paris saint germain",
+    internazionale: "inter milan",
+    qpr: "queens park rangers",
+    "sporting cp": "sporting lisbon",
+    "athletic club": "athletic bilbao",
+    "mk dons": "milton keynes dons"
+  };
+  var FOLD = { ø: "o", æ: "ae", œ: "oe", ß: "ss", đ: "d", ł: "l", ı: "i", þ: "th", ð: "d" };
+  var normCache = /* @__PURE__ */ new Map();
+  function norm(name) {
+    if (normCache.has(name)) return normCache.get(name);
+    let s = String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[øæœßđłıþð]/g, (c) => FOLD[c]).replace(/\b[a-z](?:\.[a-z])+\.?(?![a-z])/g, (m) => m.replace(/\./g, "")).replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+    s = s.replace(/\b[a-z](?: [a-z]\b)+/g, (m) => m.replace(/ /g, ""));
+    s = NAME_ALIASES[s] || s;
+    const toks = s.split(" ").map((t) => TOKEN_ALIASES[t] || t).filter((t) => t && !STOP.has(t));
+    normCache.set(name, toks);
+    return toks;
+  }
+  var sameWord = (x, y) => x === y || x.length >= 4 && y.length >= 4 && (x.startsWith(y) || y.startsWith(x) || x.endsWith(y) || y.endsWith(x));
+  function similarity(a, b) {
+    const A = norm(a), B = norm(b);
+    if (!A.length || !B.length) return 0;
+    if (A.join("") === B.join("")) return 1;
+    const used = /* @__PURE__ */ new Set();
+    let hit = 0;
+    for (const x of A) {
+      const j = B.findIndex((y, idx) => !used.has(idx) && sameWord(x, y));
+      if (j >= 0) {
+        used.add(j);
+        hit++;
+      }
+    }
+    const dice = 2 * hit / (A.length + B.length);
+    const shorter = A.length <= B.length ? A : B;
+    const contained = hit === shorter.length && shorter.some((t) => t.length >= 3);
+    return contained ? Math.max(dice, 0.8) : dice;
+  }
+  var bestSimilarity = (names, other) => Math.max(0, ...names.filter(Boolean).map((n2) => similarity(n2, other)));
+
   // src/match-browser/match-browser.js
   var CHANNEL = "fbref-tools-match-browser";
   var TAG = "#match-browser";
@@ -190,6 +589,281 @@
   function splitState(selfVisible, other) {
     if (!other) return "none";
     return selfVisible && other.visible ? "split" : "hidden";
+  }
+
+  // src/match-browser/ui/opener.js
+  var H2H = 'a[href*="/en/stathead/matchup/teams/"]';
+  var DAY_URL = /^https:\/\/fbref\.com\/en\/matches\/\d{4}-\d{2}-\d{2}$/;
+  var BEAT = 1500;
+  var ACK_WAIT = 700;
+  var STALE = 4e3;
+  var MATCH_BROWSER_CSS = `
+    #fd-saved-list-panel .fd-panel-header button.fd-mb-on { background: #d4af37; color: #01371a; border-radius: 4px; }
+    tr.fd-mb-row td, tr.fd-mb-row th { box-shadow: inset 0 -2px 0 #1565c0; background-color: #e3f0ff !important; }
+    /* Room for the split: the columns that matter least while games are opened beside the table. */
+    body.fd-mb-compact table [data-stat="score"], body.fd-mb-compact table [data-stat="attendance"],
+    body.fd-mb-compact table [data-stat="referee"], body.fd-mb-compact table [data-stat="gameweek"],
+    body.fd-mb-compact table [data-stat="round"] { display: none !important; }
+    #fd-mb { position: fixed; left: 20px; bottom: 20px; z-index: 99997; font: 13px sans-serif; color: #01371a;
+        background: #fff; border: 2px solid #01371a; border-radius: 8px; box-shadow: 0 6px 14px rgba(0,0,0,.25);
+        max-width: 340px; padding: 10px 12px; }
+    #fd-mb .fd-mb-h { font-weight: bold; margin-bottom: 4px; }
+    #fd-mb .fd-mb-diag { color: #666; font-size: 11px; margin-top: 4px; }
+    #fd-mb .fd-mb-btns { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+    #fd-mb button { cursor: pointer; border: 1px solid #01371a; background: #fff; color: #01371a; border-radius: 4px; padding: 3px 8px; font-size: 12px; }
+    #fd-mb button.fd-mb-main { background: #01371a; color: #fff; }
+    #fd-mb[data-mode="chip"] { padding: 5px 10px; border-radius: 16px; display: flex; gap: 8px; align-items: center; }
+    #fd-mb[data-mode="chip"] .fd-mb-h { margin: 0; }
+    #fd-mb[data-mode="chip"] .fd-mb-diag { margin: 0; }
+    #fd-mb[hidden] { display: none !important; }
+`;
+  function createMatchBrowser() {
+    const ch = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL);
+    let on = matchBrowser.isOn();
+    let other = null;
+    let promptOpen = on;
+    let dismissed = false;
+    let wasSplit = false;
+    let beat = 0;
+    let n2 = 0;
+    const waiting = /* @__PURE__ */ new Map();
+    let box2 = null;
+    let sig = "";
+    let settled = false;
+    let openedAt = 0;
+    let awayAt = 0;
+    let loadedAt = 0;
+    let notice = "";
+    let onState = () => {
+    };
+    const present = () => !!other && Date.now() - other.at < STALE;
+    const state2 = () => splitState(document.visibilityState === "visible", present() ? other : null);
+    const send2 = (m) => ch && ch.postMessage({ from: "opener", ...m });
+    function openTab(url) {
+      openedAt = Date.now();
+      awayAt = 0;
+      try {
+        GM_openInTab(withTag(url || `${location.origin}/en/matches/`), { active: false, insert: true });
+      } catch (err) {
+        console.warn("[FBref Tools] Could not open the match browser tab:", err);
+      }
+    }
+    function highlight(href) {
+      const key = Power.keyFromHref(href);
+      document.querySelectorAll("tr.fd-mb-row").forEach((r) => r.classList.remove("fd-mb-row"));
+      if (!key) return;
+      for (const a of document.querySelectorAll(H2H)) {
+        if (Power.keyFromHref(a.getAttribute("href")) !== key) continue;
+        const row = a.closest("tr");
+        if (row) row.classList.add("fd-mb-row");
+        return;
+      }
+    }
+    if (ch)
+      ch.onmessage = (e) => {
+        const m = e.data || {};
+        if (m.from !== "viewer") return;
+        if (m.type === "pong") {
+          other = { visible: !!m.visible, w: m.w, ow: m.ow, at: Date.now() };
+          update();
+        } else if (m.type === "ack") {
+          clearTimeout(waiting.get(m.n));
+          waiting.delete(m.n);
+        } else if (m.type === "day" && DAY_URL.test(m.url)) {
+          send2({ type: "dayack" });
+          if (location.href.split("#")[0] !== m.url) location.assign(m.url);
+        } else if (m.type === "away") {
+          awayAt = Date.now();
+          update();
+        } else if (m.type === "loaded") {
+          loadedAt = Date.now();
+          other = { ...other || { visible: false }, at: Date.now() };
+          highlight(m.href);
+          update();
+        }
+      };
+    function onClick(e) {
+      if (!on) return;
+      if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      const a = e.target instanceof Element ? e.target.closest(H2H) : null;
+      if (!a) return;
+      e.preventDefault();
+      go(
+        /** @type {HTMLAnchorElement} */
+        a.href
+      );
+      highlight(a.getAttribute("href"));
+    }
+    const away = () => !present() && awayAt > loadedAt && Date.now() - awayAt < 30 * 60 * 1e3;
+    function go(url) {
+      if (away()) {
+        notice = "The second tab is on another site: use ← Back to FBref there first.";
+        setTimeout(() => {
+          notice = "";
+          update();
+        }, 5e3);
+        update();
+        return;
+      }
+      n2++;
+      const mine = n2;
+      if (state2() !== "split" && !dismissed) promptOpen = true;
+      send2({ type: "go", url, n: mine });
+      waiting.set(
+        mine,
+        setTimeout(() => {
+          waiting.delete(mine);
+          other = null;
+          openTab(url);
+          update();
+        }, ACK_WAIT)
+      );
+      update();
+    }
+    function diag() {
+      if (notice) return notice;
+      if (away()) return "second tab: away on another site (← Back to FBref returns it)";
+      if (!present()) return Date.now() - openedAt < 8e3 ? "second tab: opening…" : "second tab: not found";
+      const w = other.w ? `, ${other.w} px` : "";
+      return `second tab: ${other.visible ? "visible" : "hidden"}${w}`;
+    }
+    function update() {
+      const s = state2();
+      if (s === "split") {
+        promptOpen = false;
+        wasSplit = true;
+      } else if (wasSplit) {
+        wasSplit = false;
+        dismissed = false;
+      }
+      onState(s);
+      if (settled) draw(s);
+    }
+    function draw(s) {
+      if (!on) {
+        if (box2) box2.hidden = true;
+        sig = "";
+        return;
+      }
+      const next = [s, promptOpen, diag()].join("|");
+      if (box2 && !box2.hidden && next === sig) return;
+      sig = next;
+      if (!box2) {
+        box2 = el("div", { id: "fd-mb" });
+        document.body.appendChild(box2);
+      }
+      box2.hidden = false;
+      const show = (...nodes) => box2.replaceChildren(...nodes.filter(Boolean));
+      const off = el("button", { type: "button", title: "Turn the match browser off", on: { click: () => set(false) } }, "Turn off");
+      if (promptOpen && s !== "split") {
+        box2.dataset.mode = "prompt";
+        show(
+          el("div", { class: "fd-mb-h" }, "⇆ Match browser: open Split View"),
+          el(
+            "div",
+            {},
+            "In the tab bar, hold Alt and click the “⇆ Match browser” tab (or right-click it → Open in Split View). This message goes away when the two sides are on screen."
+          ),
+          el("div", { class: "fd-mb-diag" }, diag()),
+          el(
+            "div",
+            { class: "fd-mb-btns" },
+            s === "none" && (away() || Date.now() - openedAt >= 8e3) ? el("button", { type: "button", class: "fd-mb-main", on: { click: () => openTab() } }, "Open the tab again") : null,
+            el(
+              "button",
+              {
+                type: "button",
+                on: {
+                  click: () => {
+                    dismissed = true;
+                    promptOpen = false;
+                    draw(state2());
+                  }
+                }
+              },
+              "Continue without split"
+            ),
+            off
+          )
+        );
+      } else {
+        box2.dataset.mode = "chip";
+        show(
+          el("span", { class: "fd-mb-h" }, `⇆ Match browser · ${s === "split" ? "split" : "not split"}`),
+          el("span", { class: "fd-mb-diag" }, diag()),
+          s === "none" ? el("button", { type: "button", on: { click: () => openTab() } }, "Open tab") : null,
+          s === "split" ? null : el(
+            "button",
+            {
+              type: "button",
+              on: {
+                click: () => {
+                  dismissed = false;
+                  promptOpen = true;
+                  draw(state2());
+                }
+              }
+            },
+            "Steps"
+          ),
+          el("button", { type: "button", title: "Turn the match browser off", on: { click: () => set(false) } }, "✕")
+        );
+      }
+    }
+    function ping() {
+      send2({ type: "ping", n: ++n2 });
+      if (other && !present()) other = null;
+      update();
+    }
+    function startBeat() {
+      if (beat) return;
+      document.addEventListener("click", onClick, false);
+      beat = setInterval(ping, BEAT);
+      setTimeout(() => {
+        settled = true;
+        update();
+      }, 800);
+      ping();
+    }
+    function set(next) {
+      on = next;
+      document.body.classList.toggle("fd-mb-compact", on);
+      matchBrowser.setOn(next);
+      if (next) {
+        dismissed = false;
+        promptOpen = true;
+        settled = true;
+        if (!present()) openTab();
+        startBeat();
+      } else {
+        send2({ type: "close" });
+        clearInterval(beat);
+        beat = 0;
+        document.removeEventListener("click", onClick, false);
+        for (const t of waiting.values()) clearTimeout(t);
+        waiting.clear();
+        other = null;
+        settled = false;
+        sig = "";
+        if (box2) box2.hidden = true;
+        document.querySelectorAll("tr.fd-mb-row").forEach((r) => r.classList.remove("fd-mb-row"));
+      }
+      update();
+    }
+    return {
+      isOn: () => on,
+      toggle: () => set(!on),
+      // the page just opened: carry on if it was left on
+      start() {
+        document.body.classList.toggle("fd-mb-compact", on);
+        if (on) startBeat();
+      },
+      // for the panel button
+      onState: (fn) => {
+        onState = fn;
+      },
+      state: state2
+    };
   }
 
   // src/match-browser/ui/viewer.js
@@ -270,54 +944,18 @@
     return true;
   }
 
-  // src/infrastructure/dom/dom.js
-  function el(tag, props = {}, ...children) {
-    const node = document.createElement(tag);
-    for (const [k, v] of Object.entries(props)) {
-      if (k === "class") node.className = v;
-      else if (k === "on") for (const [ev, fn] of Object.entries(v)) node.addEventListener(ev, fn);
-      else if (k in node) node[k] = v;
-      else node.setAttribute(k, v);
-    }
-    for (const c of children.flat()) {
-      if (c !== null && c !== void 0 && c !== false && c !== "") node.append(c);
-    }
-    return node;
+  // src/adapters/fbref/team-links.js
+  var teamLink = (cell) => cell && cell.querySelector('a[href*="/en/squads/"]');
+  function squadIdOf(cell) {
+    const a = teamLink(cell);
+    const m = a && a.getAttribute("href").match(/\/en\/squads\/([A-Za-z0-9]{8})\//);
+    return m ? m[1] : null;
   }
-  var esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  var clean = (s) => (s || "").replace(/\s+/g, " ").trim();
-  var cellText = (cell) => cell ? clean(cell.textContent) : "";
-
-  // src/shared/power.js
-  var TTL_MS = 7 * 24 * 60 * 60 * 1e3;
-  var Power = {
-    KEY: KEYS.power,
-    pairKey(a, b) {
-      return a && b ? [a, b].sort().join("/") : null;
-    },
-    keyFromHref(href) {
-      const m = String(href || "").match(/\/en\/stathead\/matchup\/teams\/([A-Za-z0-9]{8})\/([A-Za-z0-9]{8})/);
-      return m ? Power.pairKey(m[1], m[2]) : null;
-    },
-    // All unexpired entries.
-    all() {
-      const v = readMap(KEYS.power);
-      const now = Date.now();
-      const out = {};
-      for (const [k, r] of Object.entries(v)) {
-        if (r && typeof r === "object" && now - (r.savedAt || 0) < TTL_MS) out[k] = r;
-      }
-      return out;
-    },
-    get(key) {
-      return key ? Power.all()[key] || null : null;
-    },
-    set(key, rec) {
-      const map = Power.all();
-      map[key] = rec;
-      write(KEYS.power, map);
-    }
-  };
+  function fullNameOf(cell) {
+    const a = teamLink(cell);
+    const m = a && a.getAttribute("href").match(/\/([^/]+)-Stats(?:$|[?#])/);
+    return m ? decodeURIComponent(m[1]).replace(/-/g, " ") : "";
+  }
 
   // src/adapters/fbref/women.js
   var WOMEN_COMPS = new Set(
@@ -376,6 +1014,252 @@
     "W"
   );
   var womenLabel = (name) => [womenName(name), womenBadge()];
+
+  // src/adapters/fbref/daily-page.js
+  var LOG = "[FBref Watchlist]";
+  var UNPLAYABLE = /postponed|cancel|abandon|suspend|awarded/i;
+  function dateFromHref(a) {
+    const m = a && a.getAttribute("href") && a.getAttribute("href").match(/\/en\/matches\/(\d{4}-\d{2}-\d{2})\/?$/);
+    return m ? m[1] : null;
+  }
+  function getPageDate() {
+    const path = location.pathname;
+    const direct = path.match(/^\/en\/matches\/(\d{4}-\d{2}-\d{2})\/?$/);
+    if (direct) return direct[1];
+    if (!/^\/en\/matches\/?$/.test(path)) return null;
+    const h1 = document.querySelector("h1");
+    const hm = h1 && h1.textContent.match(/([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
+    if (hm) {
+      const mi = MONTHS.indexOf(hm[1].toLowerCase());
+      if (mi >= 0) return isoFromParts(hm[3], mi + 1, Number(hm[2]));
+    }
+    const prev2 = dateFromHref(document.querySelector(".prevnext a.prev"));
+    if (prev2) return addDays(prev2, 1);
+    const next = dateFromHref(document.querySelector(".prevnext a.next"));
+    if (next) return addDays(next, -1);
+    console.warn(`${LOG} Could not read the page date; using your local date.`);
+    return todayISO();
+  }
+  var scheduleTables = () => [...document.querySelectorAll("table.stats_table")];
+  function compIdOf(table2) {
+    const m = (table2.id || "").match(/^sched_.+_(\d+)$/);
+    return m ? m[1] : null;
+  }
+  function compNames(table2) {
+    const caption = table2.querySelector("caption");
+    const rawCaption = caption ? caption.textContent.trim() : "";
+    const capLink = caption && caption.querySelector("a");
+    const comp = clean(capLink ? capLink.textContent : rawCaption.replace(/\s*Table$/i, "")) || "Unknown Competition";
+    const legacyComp = caption ? rawCaption.replace(" Table", "") : "Unknown Competition";
+    return { comp, legacyComp };
+  }
+  function pageCompetitions() {
+    const out = [];
+    scheduleTables().forEach((t) => {
+      const compId = compIdOf(t);
+      if (!compId) return;
+      const cap = t.querySelector("caption a") || t.querySelector("caption");
+      const name = clean(cap ? cap.textContent.replace(/\s*Table$/, "") : t.id);
+      let games = 0;
+      t.querySelectorAll("tbody tr").forEach((r) => {
+        if (!r.querySelector('[data-stat="home_team"]')) return;
+        const score = cellText(r.querySelector('[data-stat="score"]'));
+        const notes = cellText(r.querySelector('[data-stat="notes"]'));
+        if (!score && !UNPLAYABLE.test(notes)) games++;
+      });
+      out.push({ compId, name, games, women: isWomenTable(t, compId) });
+    });
+    return out;
+  }
+  var teamName = (cell) => cellText(cell.querySelector("a") || cell);
+  function readRow(row, { pageDate, comp, legacyComp, compId, women = false }) {
+    const homeCell = row.querySelector('[data-stat="home_team"]');
+    const awayCell = row.querySelector('[data-stat="away_team"]');
+    if (!homeCell || !awayCell) return null;
+    const home = teamName(homeCell);
+    const away = teamName(awayCell);
+    if (!home || !away) return null;
+    const timeCell = row.querySelector('[data-stat="start_time"]');
+    const reportLink = row.querySelector('[data-stat="match_report"] a[href]');
+    const h2hLink = row.querySelector('a[href*="/en/stathead/matchup/teams/"]');
+    const h2hKey = h2hLink && Power.keyFromHref(h2hLink.getAttribute("href")) || Power.pairKey(squadIdOf(homeCell), squadIdOf(awayCell));
+    const epoch = timeCell && Number((timeCell.querySelector("[data-venue-epoch]") || {}).getAttribute?.("data-venue-epoch"));
+    return {
+      h2hKey,
+      compId,
+      utc: epoch ? epoch * 1e3 : null,
+      homeNames: [home, fullNameOf(homeCell)],
+      awayNames: [away, fullNameOf(awayCell)],
+      id: `${pageDate}|${comp}|${home}|${away}`,
+      // The ID v4 would have built, so earlier saves are still recognised.
+      legacyId: `${pageDate}|${legacyComp}|${homeCell.textContent.trim()}|${awayCell.textContent.trim()}`,
+      record: {
+        date: pageDate,
+        comp,
+        home,
+        away,
+        time: timeCell ? cellText(timeCell.querySelector(".venuetime") || timeCell) : "",
+        score: cellText(row.querySelector('[data-stat="score"]')),
+        notes: cellText(row.querySelector('[data-stat="notes"]')),
+        url: reportLink ? reportLink.href : "",
+        // Shown as "(Women)" + W; not part of the id, so saved entries keep matching.
+        ...women ? { women: true } : {}
+      }
+    };
+  }
+  function markWomenHeading(table2) {
+    const wrap = document.getElementById(`all_${table2.id}`) || table2.closest(".table_wrapper");
+    const h2 = wrap && wrap.querySelector(".section_heading h2");
+    if (h2 && !h2.querySelector(".fbt-women")) h2.append(womenBadge());
+  }
+  var starCell = (row) => row.querySelector('[data-stat="notes"]') || row.querySelector('[data-stat="match_report"]') || row.lastElementChild;
+
+  // src/adapters/fbref/matchup-page.js
+  var MATCHUP_PAGES = /^\/en\/stathead\/matchup\/teams\/[A-Za-z0-9]{8}\/[A-Za-z0-9]{8}(\/|$)/;
+  var historyTable = () => document.querySelector("table.stats_table") || document.querySelector("table");
+  var SWITCHER = '.filter.switcher[data-controls="#switcher_games_history"]';
+  function fbrefSwitcher() {
+    const el2 = document.querySelector(SWITCHER);
+    return el2 && el2.getClientRects().length > 0 ? el2 : null;
+  }
+  function switcherSpot(table2) {
+    const before = document.getElementById("switcher_games_history") || document.getElementById("div_games_history_all") || table2 && table2.closest(".table_container");
+    return before && before.parentElement ? { parent: before.parentElement, before } : null;
+  }
+  function historyEntry({
+    dateStr,
+    score: scoreText,
+    home: homeName,
+    away: awayName,
+    venue = "",
+    dateCell = null,
+    source = "fbref",
+    comp = "",
+    utc = null,
+    localTime = "",
+    homeSquad = null
+  }) {
+    const dateMatch = dateStr.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    const recordDD = dateMatch ? dateMatch[3] : dateStr.split(/[-/]/).pop();
+    const recordRawSum = getDDDigitSum(recordDD);
+    if (recordRawSum === null) return null;
+    let parsedDate = new Date(dateStr);
+    if (dateMatch) {
+      parsedDate = new Date(parseInt(dateMatch[1]), parseInt(dateMatch[2]) - 1, parseInt(dateMatch[3]));
+    } else {
+      const fallback = new Date(dateStr);
+      if (!isNaN(fallback.getTime())) parsedDate = fallback;
+    }
+    const scores = scoreText.replace("–", "-").split("-").map((s) => parseInt(s.trim(), 10));
+    let winner = "Draw";
+    if (scores[0] > scores[1]) winner = homeName;
+    else if (scores[1] > scores[0]) winner = awayName;
+    return {
+      dateCell,
+      dateStr,
+      recordDD,
+      ddNum: parseInt(recordDD, 10),
+      ddSum: recordRawSum,
+      ddRoot: reduceToRoot(recordRawSum),
+      score: scoreText,
+      home: homeName,
+      away: awayName,
+      winner,
+      dateObj: parsedDate,
+      venue,
+      source,
+      comp,
+      utc,
+      localTime,
+      homeSquad
+    };
+  }
+  var cells = (row) => ({
+    dateCell: row.querySelector('td[data-stat="date"]') || row.querySelector('th[data-stat="date"]') || row.querySelector("td"),
+    scoreCell: row.querySelector('td[data-stat="score"]'),
+    homeCell: row.querySelector('td[data-stat="home_team"]') || row.querySelector('td[data-stat="home"]'),
+    awayCell: row.querySelector('td[data-stat="away_team"]') || row.querySelector('td[data-stat="away"]')
+  });
+  function namesWithoutMeetings(table2) {
+    const two = (list) => {
+      const names = [...new Set(list.map((s) => s.trim()).filter(Boolean))];
+      return names.length === 2 ? names : null;
+    };
+    const fixtures = [...table2.querySelectorAll("tbody tr")].map(cells).filter((c) => c.dateCell && c.homeCell && c.awayCell);
+    const heading = document.querySelector("h1");
+    const m = heading && heading.textContent.match(/^\s*(.+?)\s+vs\.?\s+(.+?)\s+(?:Historical|Head-to-Head)/i);
+    return two(fixtures.flatMap((c) => [c.homeCell.textContent, c.awayCell.textContent])) || two([...document.querySelectorAll("#sb_h2h .scorebox_team strong a")].map((a) => a.textContent)) || two(m ? [m[1], m[2]] : []) || [];
+  }
+  function readHistory(table2) {
+    const out = [];
+    const teams = /* @__PURE__ */ new Set();
+    table2.querySelectorAll("tbody tr").forEach((row) => {
+      const { dateCell, scoreCell, homeCell, awayCell } = cells(row);
+      if (!dateCell || !scoreCell || !homeCell || !awayCell) return;
+      const dateStr = dateCell.textContent.trim();
+      const scoreText = scoreCell.textContent.trim();
+      const homeName = homeCell.textContent.trim();
+      const awayName = awayCell.textContent.trim();
+      if (!scoreText.includes("–") && !scoreText.includes("-")) return;
+      teams.add(homeName);
+      teams.add(awayName);
+      const venueCell = row.querySelector('[data-stat="venue"]');
+      const vt = row.querySelector(".venuetime[data-venue-epoch]");
+      const epoch = vt ? Number(vt.getAttribute("data-venue-epoch")) : NaN;
+      const entry = historyEntry({
+        dateStr,
+        score: scoreText,
+        home: homeName,
+        away: awayName,
+        dateCell,
+        venue: venueCell ? venueCell.textContent.trim() : "",
+        utc: epoch > 0 ? epoch * 1e3 : null,
+        localTime: vt ? vt.getAttribute("data-venue-time") || "" : "",
+        homeSquad: squadIdOf(homeCell)
+      });
+      if (entry) out.push(entry);
+    });
+    const t = teams.size ? [...teams] : namesWithoutMeetings(table2);
+    return { matches: out, teams: [t[0] || "Home Team", t[1] || "Away Team"] };
+  }
+  function readUpcoming(table2) {
+    const out = [];
+    const txt = (row, stat) => {
+      const c = row.querySelector(`[data-stat="${stat}"]`);
+      return c ? c.textContent.trim() : "";
+    };
+    table2.querySelectorAll("tbody tr").forEach((row) => {
+      const { dateCell, scoreCell, homeCell, awayCell } = cells(row);
+      if (!dateCell || !homeCell || !awayCell) return;
+      const date = (dateCell.textContent.match(/\d{4}-\d{2}-\d{2}/) || [])[0];
+      const home = homeCell.textContent.trim(), away = awayCell.textContent.trim();
+      if (!date || !home || !away || scoreCell && /\d/.test(scoreCell.textContent)) return;
+      const vt = row.querySelector(".venuetime[data-venue-epoch]");
+      const epoch = vt ? Number(vt.getAttribute("data-venue-epoch")) : NaN;
+      out.push({
+        date,
+        utc: epoch > 0 ? epoch * 1e3 : null,
+        localTime: vt ? vt.getAttribute("data-venue-time") || "" : "",
+        home,
+        away,
+        homeNames: [home, fullNameOf(homeCell)].filter(Boolean),
+        awayNames: [away, fullNameOf(awayCell)].filter(Boolean),
+        homeSquad: squadIdOf(homeCell),
+        awaySquad: squadIdOf(awayCell),
+        comp: txt(row, "comp"),
+        compId: ((row.querySelector('[data-stat="comp"] a[href*="/en/comps/"]') || {}).getAttribute?.("href") || "").match(
+          /\/en\/comps\/(\d+)\//
+        )?.[1] || null,
+        round: txt(row, "round"),
+        day: txt(row, "dayofweek"),
+        venue: txt(row, "venue")
+      });
+    });
+    return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  }
+  function nextGame(upcoming, today) {
+    return upcoming.find((u) => u.date >= today) || upcoming[upcoming.length - 1] || null;
+  }
 
   // src/domain/odds/odds-leagues.js
   var LEAGUES = [
@@ -582,113 +1466,6 @@
     }
     return out;
   }
-
-  // src/shared/team-match.js
-  var STOP = /* @__PURE__ */ new Set([
-    // Women's-team suffixes: FBref writes "Manchester City", odds feeds "Manchester City Women".
-    "women",
-    "womens",
-    "ladies",
-    "femenino",
-    "feminino",
-    "frauen",
-    "fc",
-    "afc",
-    "cf",
-    "sc",
-    "ac",
-    "ssc",
-    "as",
-    "cd",
-    "ud",
-    "rcd",
-    "sv",
-    "vfl",
-    "vfb",
-    "tsg",
-    "fk",
-    "sk",
-    "bk",
-    "sl",
-    "gd",
-    "ss",
-    "us",
-    "nk",
-    "hnk",
-    "gnk",
-    "kv",
-    "krc",
-    "kaa",
-    "rsc",
-    "bsc",
-    "pfc",
-    "ofk",
-    "rc",
-    "sd",
-    "ks",
-    "cs",
-    "ca",
-    "se",
-    "ec",
-    "cr",
-    "ad",
-    "rb",
-    "spvgg",
-    "club",
-    "clube",
-    "de",
-    "del",
-    "da",
-    "do",
-    "the",
-    "and",
-    "calcio",
-    "1"
-  ]);
-  var TOKEN_ALIASES = { utd: "united", munchen: "munich", st: "saint", dep: "deportivo" };
-  var NAME_ALIASES = {
-    "nott ham forest": "nottingham forest",
-    wolves: "wolverhampton wanderers",
-    spurs: "tottenham hotspur",
-    "paris s g": "paris saint germain",
-    psg: "paris saint germain",
-    internazionale: "inter milan",
-    qpr: "queens park rangers",
-    "sporting cp": "sporting lisbon",
-    "athletic club": "athletic bilbao",
-    "mk dons": "milton keynes dons"
-  };
-  var FOLD = { ø: "o", æ: "ae", œ: "oe", ß: "ss", đ: "d", ł: "l", ı: "i", þ: "th", ð: "d" };
-  var normCache = /* @__PURE__ */ new Map();
-  function norm(name) {
-    if (normCache.has(name)) return normCache.get(name);
-    let s = String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[øæœßđłıþð]/g, (c) => FOLD[c]).replace(/\b[a-z](?:\.[a-z])+\.?(?![a-z])/g, (m) => m.replace(/\./g, "")).replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
-    s = s.replace(/\b[a-z](?: [a-z]\b)+/g, (m) => m.replace(/ /g, ""));
-    s = NAME_ALIASES[s] || s;
-    const toks = s.split(" ").map((t) => TOKEN_ALIASES[t] || t).filter((t) => t && !STOP.has(t));
-    normCache.set(name, toks);
-    return toks;
-  }
-  var sameWord = (x, y) => x === y || x.length >= 4 && y.length >= 4 && (x.startsWith(y) || y.startsWith(x) || x.endsWith(y) || y.endsWith(x));
-  function similarity(a, b) {
-    const A = norm(a), B = norm(b);
-    if (!A.length || !B.length) return 0;
-    if (A.join("") === B.join("")) return 1;
-    const used = /* @__PURE__ */ new Set();
-    let hit = 0;
-    for (const x of A) {
-      const j = B.findIndex((y, idx) => !used.has(idx) && sameWord(x, y));
-      if (j >= 0) {
-        used.add(j);
-        hit++;
-      }
-    }
-    const dice = 2 * hit / (A.length + B.length);
-    const shorter = A.length <= B.length ? A : B;
-    const contained = hit === shorter.length && shorter.some((t) => t.length >= 3);
-    return contained ? Math.max(dice, 0.8) : dice;
-  }
-  var bestSimilarity = (names, other) => Math.max(0, ...names.filter(Boolean).map((n2) => similarity(n2, other)));
 
   // src/domain/odds/odds.js
   var API = "https://api.the-odds-api.com";
@@ -1116,300 +1893,6 @@
     return p;
   }
 
-  // src/domain/odds/watchlist-store.js
-  var WATCHLIST_KEY = KEYS.watchlist;
-  function loadWatchlist() {
-    const seen = /* @__PURE__ */ new Set();
-    return readList(KEYS.watchlist).filter(
-      (m) => m && typeof m === "object" && typeof m.id === "string" && !seen.has(m.id) && seen.add(m.id)
-    );
-  }
-  function saveWatchlist(list) {
-    write(KEYS.watchlist, list);
-  }
-
-  // src/infrastructure/dom/dates.js
-  var MONTHS = [
-    "january",
-    "february",
-    "march",
-    "april",
-    "may",
-    "june",
-    "july",
-    "august",
-    "september",
-    "october",
-    "november",
-    "december"
-  ];
-  var pad = (n2) => String(n2).padStart(2, "0");
-  var isoFromParts = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
-  function todayISO() {
-    const d = /* @__PURE__ */ new Date();
-    return isoFromParts(d.getFullYear(), d.getMonth() + 1, d.getDate());
-  }
-  function addDays(iso, n2) {
-    const d = /* @__PURE__ */ new Date(iso + "T00:00:00Z");
-    d.setUTCDate(d.getUTCDate() + n2);
-    return d.toISOString().slice(0, 10);
-  }
-  var DAY_ABBR = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  var MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  function longDate(iso) {
-    const d = /* @__PURE__ */ new Date(iso + "T12:00:00Z");
-    return `${DAY_ABBR[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH_ABBR[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-  }
-  var dottedDate = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
-
-  // src/adapters/fbref/team-links.js
-  var teamLink = (cell) => cell && cell.querySelector('a[href*="/en/squads/"]');
-  function squadIdOf(cell) {
-    const a = teamLink(cell);
-    const m = a && a.getAttribute("href").match(/\/en\/squads\/([A-Za-z0-9]{8})\//);
-    return m ? m[1] : null;
-  }
-  function fullNameOf(cell) {
-    const a = teamLink(cell);
-    const m = a && a.getAttribute("href").match(/\/([^/]+)-Stats(?:$|[?#])/);
-    return m ? decodeURIComponent(m[1]).replace(/-/g, " ") : "";
-  }
-
-  // src/adapters/fbref/daily-page.js
-  var LOG = "[FBref Watchlist]";
-  var UNPLAYABLE = /postponed|cancel|abandon|suspend|awarded/i;
-  function dateFromHref(a) {
-    const m = a && a.getAttribute("href") && a.getAttribute("href").match(/\/en\/matches\/(\d{4}-\d{2}-\d{2})\/?$/);
-    return m ? m[1] : null;
-  }
-  function getPageDate() {
-    const path = location.pathname;
-    const direct = path.match(/^\/en\/matches\/(\d{4}-\d{2}-\d{2})\/?$/);
-    if (direct) return direct[1];
-    if (!/^\/en\/matches\/?$/.test(path)) return null;
-    const h1 = document.querySelector("h1");
-    const hm = h1 && h1.textContent.match(/([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
-    if (hm) {
-      const mi = MONTHS.indexOf(hm[1].toLowerCase());
-      if (mi >= 0) return isoFromParts(hm[3], mi + 1, Number(hm[2]));
-    }
-    const prev2 = dateFromHref(document.querySelector(".prevnext a.prev"));
-    if (prev2) return addDays(prev2, 1);
-    const next = dateFromHref(document.querySelector(".prevnext a.next"));
-    if (next) return addDays(next, -1);
-    console.warn(`${LOG} Could not read the page date; using your local date.`);
-    return todayISO();
-  }
-  var scheduleTables = () => [...document.querySelectorAll("table.stats_table")];
-  function compIdOf(table2) {
-    const m = (table2.id || "").match(/^sched_.+_(\d+)$/);
-    return m ? m[1] : null;
-  }
-  function compNames(table2) {
-    const caption = table2.querySelector("caption");
-    const rawCaption = caption ? caption.textContent.trim() : "";
-    const capLink = caption && caption.querySelector("a");
-    const comp = clean(capLink ? capLink.textContent : rawCaption.replace(/\s*Table$/i, "")) || "Unknown Competition";
-    const legacyComp = caption ? rawCaption.replace(" Table", "") : "Unknown Competition";
-    return { comp, legacyComp };
-  }
-  function pageCompetitions() {
-    const out = [];
-    scheduleTables().forEach((t) => {
-      const compId = compIdOf(t);
-      if (!compId) return;
-      const cap = t.querySelector("caption a") || t.querySelector("caption");
-      const name = clean(cap ? cap.textContent.replace(/\s*Table$/, "") : t.id);
-      let games = 0;
-      t.querySelectorAll("tbody tr").forEach((r) => {
-        if (!r.querySelector('[data-stat="home_team"]')) return;
-        const score = cellText(r.querySelector('[data-stat="score"]'));
-        const notes = cellText(r.querySelector('[data-stat="notes"]'));
-        if (!score && !UNPLAYABLE.test(notes)) games++;
-      });
-      out.push({ compId, name, games, women: isWomenTable(t, compId) });
-    });
-    return out;
-  }
-  var teamName = (cell) => cellText(cell.querySelector("a") || cell);
-  function readRow(row, { pageDate, comp, legacyComp, compId, women = false }) {
-    const homeCell = row.querySelector('[data-stat="home_team"]');
-    const awayCell = row.querySelector('[data-stat="away_team"]');
-    if (!homeCell || !awayCell) return null;
-    const home = teamName(homeCell);
-    const away = teamName(awayCell);
-    if (!home || !away) return null;
-    const timeCell = row.querySelector('[data-stat="start_time"]');
-    const reportLink = row.querySelector('[data-stat="match_report"] a[href]');
-    const h2hLink = row.querySelector('a[href*="/en/stathead/matchup/teams/"]');
-    const h2hKey = h2hLink && Power.keyFromHref(h2hLink.getAttribute("href")) || Power.pairKey(squadIdOf(homeCell), squadIdOf(awayCell));
-    const epoch = timeCell && Number((timeCell.querySelector("[data-venue-epoch]") || {}).getAttribute?.("data-venue-epoch"));
-    return {
-      h2hKey,
-      compId,
-      utc: epoch ? epoch * 1e3 : null,
-      homeNames: [home, fullNameOf(homeCell)],
-      awayNames: [away, fullNameOf(awayCell)],
-      id: `${pageDate}|${comp}|${home}|${away}`,
-      // The ID v4 would have built, so earlier saves are still recognised.
-      legacyId: `${pageDate}|${legacyComp}|${homeCell.textContent.trim()}|${awayCell.textContent.trim()}`,
-      record: {
-        date: pageDate,
-        comp,
-        home,
-        away,
-        time: timeCell ? cellText(timeCell.querySelector(".venuetime") || timeCell) : "",
-        score: cellText(row.querySelector('[data-stat="score"]')),
-        notes: cellText(row.querySelector('[data-stat="notes"]')),
-        url: reportLink ? reportLink.href : "",
-        // Shown as "(Women)" + W; not part of the id, so saved entries keep matching.
-        ...women ? { women: true } : {}
-      }
-    };
-  }
-  function markWomenHeading(table2) {
-    const wrap = document.getElementById(`all_${table2.id}`) || table2.closest(".table_wrapper");
-    const h2 = wrap && wrap.querySelector(".section_heading h2");
-    if (h2 && !h2.querySelector(".fbt-women")) h2.append(womenBadge());
-  }
-  var starCell = (row) => row.querySelector('[data-stat="notes"]') || row.querySelector('[data-stat="match_report"]') || row.lastElementChild;
-
-  // src/domain/odds/watchlist/styles.js
-  var WATCHLIST_CSS = `
-    .fd-save-btn {
-        cursor: pointer; background: transparent; border: none; font-size: 18px;
-        color: #01371a; margin-left: 8px; padding: 0 4px; line-height: 1;
-        transition: transform 0.1s, color 0.2s; vertical-align: middle;
-    }
-    /* Star drawn with CSS so it adds no text to the cell (keeps FBref's CSV export clean). */
-    .fd-save-btn::before { content: '☆'; }
-    .fd-save-btn.saved::before { content: '★'; }
-    .fd-save-btn:hover { transform: scale(1.3); color: #d4af37; }
-    .fd-save-btn.saved { color: #d4af37; }
-    .fd-saved-row td, .fd-saved-row th { background-color: #fff9c4 !important; }
-
-    #fd-watchlist-trigger {
-        position: fixed; bottom: 20px; right: 20px; z-index: 99998;
-        background: #01371a; color: #fff; border: none; border-radius: 50%;
-        width: 60px; height: 60px; font-size: 24px; cursor: pointer;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.3); display: flex;
-        align-items: center; justify-content: center;
-    }
-    #fd-watchlist-trigger:hover { background: #026937; }
-    #fd-watchlist-trigger .fd-badge {
-        position: absolute; top: -2px; right: -2px; min-width: 20px; height: 20px;
-        padding: 0 5px; box-sizing: border-box; border-radius: 10px;
-        background: #d4af37; color: #01371a; font: bold 11px/20px sans-serif; text-align: center;
-    }
-    #fd-watchlist-trigger .fd-badge[hidden] { display: none; }
-
-    #fd-saved-list-panel {
-        position: fixed; bottom: 90px; right: 20px; width: 360px; max-height: 60vh;
-        background: #fff; border: 2px solid #01371a; border-radius: 8px;
-        box-shadow: 0 8px 16px rgba(0,0,0,0.2); z-index: 99999;
-        display: none; flex-direction: column; font-family: sans-serif;
-        font-size: 13px; overflow: hidden;
-    }
-    #fd-saved-list-panel.open { display: flex; }
-
-    .fd-panel-header {
-        background: #01371a; color: #fff; padding: 12px 15px; font-weight: bold;
-        display: flex; justify-content: space-between; align-items: center;
-    }
-    .fd-panel-header button {
-        background: transparent; border: none; color: #fff; cursor: pointer; font-size: 16px;
-    }
-    .fd-panel-header button:disabled { opacity: 0.35; cursor: default; }
-    .fd-panel-body { overflow-y: auto; flex: 1; background: #f9f9f9; }
-
-    .fd-watch-item {
-        padding: 10px 15px; border-bottom: 1px solid #e0e0e0; display: flex;
-        justify-content: space-between; align-items: flex-start; gap: 10px; background: #fff;
-    }
-    .fd-match-info { flex: 1; line-height: 1.4; }
-    .fd-match-title { color: #000; font-size: 13px; font-weight: bold; }
-    .fd-power { margin-left: 4px; cursor: help; }
-    a.fd-match-title { text-decoration: none; }
-    a.fd-match-title:hover { text-decoration: underline; }
-    .fd-match-meta { color: #666; font-size: 11px; margin-top: 2px; }
-    .fd-match-meta a { color: inherit; }
-
-    .fd-remove-btn {
-        background: #fff; color: #c00; border: 1px solid #c00; border-radius: 4px;
-        padding: 2px 6px; cursor: pointer; font-size: 11px; font-weight: bold;
-    }
-    .fd-remove-btn:hover { background: #c00; color: #fff; }
-
-    .fd-empty { text-align: center; color: #747678; padding: 30px 15px; font-style: italic; }
-    /* Odds in watchlist entries: one compact row of small bordered boxes */
-    .fd-odds-grid { display: flex; flex-wrap: nowrap; gap: 3px; margin-top: 5px; cursor: help; }
-    .fd-pill { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; align-items: baseline; gap: 3px;
-        padding: 1px 2px; border: 1px solid #c9dccf; border-radius: 2px; background: #f4f8f5;
-        font-size: 10px; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .fd-pill-k { color: #4a5a50; font-size: 9px; }
-    .fd-pill-v { color: #01371a; font-weight: bold; }
-    .fd-pill.fd-pill-dc { background: #fff; }
-    .fd-pill.fd-pickable { cursor: pointer; }
-    .fd-pill.fd-pickable:hover { border-color: #1d6b40; }
-    /* Selected odd (style D: solid green fill) */
-    .fd-pill.fd-picked { background: #1d6b40; border-color: #1d6b40; }
-    .fd-pill.fd-picked .fd-pill-k, .fd-pill.fd-picked .fd-pill-v { color: #fff; }
-
-    /* Odds columns appended to FBref tables. Values are drawn from data attributes,
-       so FBref's own cell text (and its CSV export) is unchanged. */
-    th.fd-odds-col, td.fd-odds-col { min-width: 2.8em; padding-left: .45em !important; padding-right: .45em !important; }
-    th.fd-odds-col { text-align: center !important; white-space: nowrap; cursor: default; }
-    th.fd-odds-col::after { content: attr(data-label); }
-    td.fd-odds-col { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; }
-    td.fd-odds-col.fd-pickable { cursor: pointer; }
-    th.fd-xg-col, td.fd-xg-col { min-width: 2.6em; padding-left: .45em !important; padding-right: .45em !important; }
-    th.fd-xg-col { text-align: center !important; white-space: nowrap; cursor: default; }
-    th.fd-xg-col::after { content: attr(data-label); }
-    td.fd-xg-col { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; color: #4a3fb5; }
-    td.fd-xg-col::after { content: attr(data-v); }
-    td.fd-xg-col[data-sign="home"] { color: #1e6b3a; font-weight: 600; }
-    td.fd-xg-col[data-sign="away"] { color: #a8431a; font-weight: 600; }
-    td.fd-odds-col.fd-pickable:hover { box-shadow: inset 0 0 0 1px #1d6b40; }
-    td.fd-odds-col.fd-picked { background: #1d6b40 !important; color: #fff !important; font-weight: bold; }
-    td.fd-odds-col::after { content: attr(data-v); }
-
-    /* Odds strip (top of watchlist) + settings view */
-    .fd-odds-strip { padding: 8px 15px; background: #eef6f1; border-bottom: 1px solid #cfe3d6; font-size: 12px;
-        display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: #223; }
-    .fd-odds-strip .fd-strip-text { flex: 1 1 100%; cursor: default; }
-    .fd-small-btn { font: inherit; font-size: 11px; font-weight: bold; padding: 0 8px; border-radius: 4px; cursor: pointer;
-        border: 1px solid #1d6b40; background: #fff; color: #1d6b40; height: 24px; line-height: 22px; box-sizing: border-box; margin: 0; }
-    .fd-small-btn.fd-solid { background: #1d6b40; color: #fff; }
-    .fd-small-btn:disabled { opacity: .45; cursor: default; }
-    .fd-settings { padding: 10px 15px; background: #fff; }
-    .fd-settings h4 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: #555; }
-    .fd-settings h4:first-child { margin-top: 0; }
-    .fd-settings label { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 3px 0; color: #222; cursor: pointer; }
-    /* One compact height for keys, dropdowns and buttons; !important so a host page's select/input styles can't win. */
-    #fd-saved-list-panel .fd-settings input[type="password"], #fd-saved-list-panel .fd-settings input[type="text"],
-    #fd-saved-list-panel .fd-settings select, #fd-saved-list-panel .fd-small-btn {
-        height: 24px !important; min-height: 0 !important; line-height: 22px !important; margin: 0 !important;
-        box-sizing: border-box !important; font-size: 12px !important; vertical-align: middle; }
-    #fd-saved-list-panel .fd-settings input[type="password"], #fd-saved-list-panel .fd-settings input[type="text"],
-    #fd-saved-list-panel .fd-settings select {
-        font-family: inherit; padding: 0 6px !important; border: 1px solid #bbb; border-radius: 4px; background: #fff; color: #222; }
-    #fd-saved-list-panel .fd-settings input[type="password"] { min-width: 0 !important; }
-    #fd-saved-list-panel .fd-settings select { width: auto !important; min-width: 0 !important; max-width: 170px !important; padding-right: 2px !important; }
-    #fd-saved-list-panel .fd-small-btn { padding: 0 8px !important; font-size: 11px !important; }
-    #fd-saved-list-panel input[type="checkbox"] { width: 14px !important; height: 14px !important; min-width: 0 !important;
-        min-height: 0 !important; padding: 0 !important; margin: 0 !important; flex: none; }
-    .fd-settings .fd-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 3px 0; }
-    .fd-settings .fd-label { width: 72px; font-size: 12px; color: #222; }
-    .fd-settings .fd-hint { color: #666; font-size: 11px; margin: 2px 0 0; }
-    .fd-league-list { border: 1px solid #e0e0e0; border-radius: 4px; max-height: 230px; overflow-y: auto; padding: 4px 8px; }
-    .fd-league-list .fd-games { margin-left: auto; color: #1d6b40; font-weight: bold; font-size: 11px; white-space: nowrap; }
-    .fd-err { color: #b42318; font-size: 11px; cursor: help; }
-    .fd-league-list .fd-provider { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: #e3ecf7; color: #1f4a7a; font-size: 10px; font-weight: bold; }
-    .fd-league-list .fd-exception { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: #fde2e2; color: #8a1c1c; font-size: 10px; font-weight: bold; }
-    .fd-settings label.fd-master { font-weight: bold; margin-bottom: 6px; }
-    .fd-settings .fd-ok { color: #1d6b40; font-size: 11px; margin: 4px 0 0; }
-`;
-
   // src/domain/odds/odds-ui/format.js
   var OUTCOMES = [
     { label: "1", get: (o) => o.h2h && o.h2h.home, tip: "Home win" },
@@ -1459,6 +1942,487 @@
     if (o.h2h) cells3.push(box2("1", o.h2h.home), box2("X", o.h2h.draw), box2("2", o.h2h.away));
     if (o.dc) cells3.push(box2("1X", o.dc.homeDraw, true), box2("12", o.dc.homeAway, true), box2("X2", o.dc.drawAway, true));
     return cells3.length ? el("div", { class: "fd-odds-grid", title: oddsTitle(o) }, cells3) : null;
+  }
+
+  // src/domain/odds/odds-ui/targets.js
+  var pageLeagues = () => pageCompetitions().map((p) => ({ ...p, league: Odds.leagueForComp(p.compId) }));
+  function oddsTargets(pageDate) {
+    const all = Odds.settings().allLeagues;
+    const byKey = /* @__PURE__ */ new Map();
+    pageLeagues().forEach((p) => {
+      if (!p.league || !p.games || Odds.isException(p.league.key)) return;
+      if (!all && !(pageDate && Odds.isHeld(p.league.key, pageDate))) return;
+      const t = byKey.get(p.league.key) || { key: p.league.key, name: p.league.name, games: 0 };
+      t.games += p.games;
+      byKey.set(p.league.key, t);
+    });
+    return [...byKey.values()];
+  }
+  var isPastDate = (date) => date < todayISO();
+  function oddsForInfo(info) {
+    if (!info || !info.leagueKey || !Odds.settings().enabled || Odds.isException(info.leagueKey)) return null;
+    try {
+      return Odds.matchFixture(info.record.date, info.leagueKey, info.homeNames, info.awayNames, info.utc);
+    } catch (err) {
+      return null;
+    }
+  }
+
+  // src/domain/odds/odds-ui/columns.js
+  function createOddsColumns({ infoOf, onPick }) {
+    function ensureCells(tr, header) {
+      const cells3 = tr.querySelectorAll(":scope > .fd-odds-col");
+      if (cells3.length === OUTCOMES.length) return cells3;
+      cells3.forEach((c) => c.remove());
+      const tag = header || tr.classList.contains("thead") ? "th" : "td";
+      OUTCOMES.forEach(({ label, tip }, i) => {
+        const c = document.createElement(tag);
+        c.className = "fd-odds-col";
+        if (!header && tag === "td") {
+          c.addEventListener("click", () => {
+            const info = infoOf(tr);
+            if (info && c.getAttribute("data-v")) onPick(info, label);
+          });
+        }
+        if (header) {
+          c.setAttribute("scope", "col");
+          c.setAttribute("data-label", label);
+          c.title = tip + (i >= 3 ? " — calculated from the 1X2 prices" : "");
+          c.addEventListener(
+            "click",
+            (e) => {
+              e.stopPropagation();
+              e.preventDefault();
+            },
+            true
+          );
+        }
+        tr.appendChild(c);
+      });
+      return tr.querySelectorAll(":scope > .fd-odds-col");
+    }
+    function render() {
+      const on = Odds.settings().enabled;
+      const pk = picks();
+      scheduleTables().forEach((t) => {
+        const compId = compIdOf(t);
+        const lg = compId && Odds.leagueForComp(compId);
+        if (!on || !lg || !Odds.isEnabled(lg.key)) {
+          t.querySelectorAll(".fd-odds-col").forEach((c) => c.remove());
+          return;
+        }
+        t.querySelectorAll("thead tr").forEach((tr) => ensureCells(tr, true));
+        t.querySelectorAll("tbody tr").forEach((tr) => {
+          const cells3 = ensureCells(tr, false);
+          const info = infoOf(tr);
+          const odds = info ? oddsForInfo(info) : null;
+          cells3.forEach((c, i) => {
+            const v = odds ? OUTCOMES[i].get(odds) : null;
+            const has = !!(v && v.avg);
+            c.setAttribute("data-v", has ? v.avg.toFixed(2) : "");
+            c.classList.toggle("fd-pickable", !!info && has);
+            c.classList.toggle("fd-picked", !!info && has && pk[info.id] === OUTCOMES[i].label);
+            c.title = !info ? "" : has ? `${OUTCOMES[i].label} · ${odds.source ? odds.source : `average of ${v.n || odds.books} bookmaker(s)`}` + (v.best && !odds.source ? ` · best ${v.best.price.toFixed(2)} (${v.best.book})` : "") + " · click to select" : odds ? "No price" : 'No odds yet — use "Fetch odds" in the 📋 watchlist';
+          });
+        });
+      });
+    }
+    return { render };
+  }
+
+  // src/domain/odds/odds-ui/enable-dialog.js
+  var BTN = "padding:6px 14px;border-radius:6px;font:bold 13px system-ui,sans-serif;cursor:pointer;";
+  function askEnableLeague({ league: league2, keptAgo, cost, canFetch, womenOff }) {
+    return new Promise((resolve) => {
+      const done = (yes2) => {
+        document.removeEventListener("keydown", onKey, true);
+        overlay.remove();
+        resolve(yes2);
+      };
+      const onKey = (e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          done(false);
+        }
+      };
+      const what = keptAgo ? `Its odds are already kept (fetched ${keptAgo} ago) and will fill the table. No credits.` : canFetch ? cost === "1 req" ? "Its odds will be fetched: 1 OddsPapi request." : `Its odds will be fetched: ${cost === "1 cr" ? "1 credit" : cost} (free if it has no games).` : "No odds are kept for it yet. Add its provider key in ⚙️ to fetch them.";
+      const yes = el(
+        "button",
+        {
+          type: "button",
+          class: "fd-enable-yes",
+          style: `${BTN}border:1px solid #1d6b40;background:#1d6b40;color:#fff`,
+          on: { click: () => done(true) }
+        },
+        "Enable"
+      );
+      const box2 = el(
+        "div",
+        {
+          class: "fd-enable-dialog",
+          role: "dialog",
+          "aria-modal": "true",
+          style: "max-width:380px;margin:18vh auto 0;padding:18px 20px;border-radius:10px;background:#fff;color:#1a1a1a;box-shadow:0 10px 40px rgba(0,0,0,.35);font:14px/1.45 system-ui,sans-serif"
+        },
+        el("h3", { style: "margin:0 0 8px;font-size:16px" }, `Enable ${league2.name}?`, league2.women ? womenBadge() : null),
+        el("p", { style: "margin:0 0 6px" }, `${league2.name} is one of your exceptions, so its odds aren't fetched or shown.`),
+        el("p", { style: "margin:0 0 6px" }, what),
+        womenOff ? el("p", { style: "margin:0 0 6px" }, "This also turns on Include women's competitions.") : null,
+        el("p", { style: "margin:0 0 14px;color:#555;font-size:12px" }, "The game stays in your watchlist either way."),
+        el(
+          "div",
+          { style: "display:flex;gap:8px;justify-content:flex-end" },
+          el(
+            "button",
+            {
+              type: "button",
+              class: "fd-enable-no",
+              style: `${BTN}border:1px solid #9aa;background:#fff;color:#234`,
+              on: { click: () => done(false) }
+            },
+            "Not now"
+          ),
+          yes
+        )
+      );
+      const overlay = el(
+        "div",
+        {
+          class: "fd-enable-overlay",
+          style: "position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.35)",
+          on: { click: (e) => e.target === overlay && done(false) }
+        },
+        box2
+      );
+      document.addEventListener("keydown", onKey, true);
+      document.body.append(overlay);
+      yes.focus();
+    });
+  }
+
+  // src/domain/odds/odds-ui/heading.js
+  var ago = (ms) => {
+    const m = Math.round((Date.now() - ms) / 6e4);
+    return m < 60 ? `${m} min` : m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`;
+  };
+  var STYLE = "margin-left:8px;padding:0 7px;border:1px solid #9aa;border-radius:4px;background:#fff;cursor:pointer;font:12px/18px system-ui,sans-serif;vertical-align:middle;color:#234";
+  function renderHeadingRefresh({ pageDate, refresh, buy, busy, past }) {
+    const s = Odds.settings();
+    scheduleTables().forEach((table2) => {
+      const wrap = document.getElementById(`all_${table2.id}`) || table2.closest(".table_wrapper");
+      const h2 = wrap && wrap.querySelector(".section_heading h2");
+      if (!h2) return;
+      const old = h2.querySelector(".fd-league-refresh, .fd-league-buy");
+      const league2 = Odds.leagueForComp(compIdOf(table2));
+      const usable = league2 && s.enabled && Odds.hasKey(league2) && !past && !Odds.isException(league2.key);
+      const kept = usable && Odds.isHeld(league2.key, pageDate) ? Odds.league(league2.key) : null;
+      const cost = Odds.costText(Odds.costOf([league2 ? league2.key : ""]));
+      const unplayed = [...table2.querySelectorAll("tbody tr")].some(
+        (r) => r.querySelector('[data-stat="home_team"]') && !r.querySelector('[data-stat="score"]')?.textContent.trim()
+      );
+      let btn = null;
+      if (kept) btn = refreshButton(league2, kept, cost, busy, refresh);
+      else if (usable && !s.allLeagues && unplayed) btn = buyButton(league2, cost, busy, buy);
+      if (!btn) {
+        if (old) old.remove();
+        return;
+      }
+      if (old) old.replaceWith(btn);
+      else h2.append(btn);
+    });
+  }
+  function buyButton(league2, cost, busy, buy) {
+    return el(
+      "button",
+      {
+        type: "button",
+        class: "fd-league-buy",
+        disabled: !!busy,
+        title: `Fetch ${league2.name} odds: all its upcoming games, kept until played (${cost}${league2.provider === "oddspapi" ? ", OddsPapi" : "; free if it has no games"}).`,
+        style: STYLE,
+        on: {
+          click: (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            buy(league2.key);
+          }
+        }
+      },
+      `Odds · ${cost}`
+    );
+  }
+  function refreshButton(league2, kept, cost, busy, refresh) {
+    return el(
+      "button",
+      {
+        type: "button",
+        class: "fd-league-refresh",
+        disabled: !!busy,
+        title: `${league2.name}: odds fetched ${ago(kept.at)} ago. ↻ buys them again (${cost === "1 cr" ? "1 credit" : cost === "1 req" ? "1 OddsPapi request" : cost}).`,
+        style: STYLE,
+        on: {
+          click: (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            refresh(league2.key);
+          }
+        }
+      },
+      "↻"
+    );
+  }
+
+  // src/domain/odds/odds-ui/settings-section.js
+  var creditsLine = (who, c, none) => `${who} · ` + (c ? `Credits left: ${c.remaining} (used ${c.used}) · ${new Date(c.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : none);
+  function oddsSection({ rerender, applyOdds }) {
+    const s = Odds.settings();
+    const cr = Odds.credits();
+    const onPage = /* @__PURE__ */ new Map();
+    pageLeagues().forEach((p) => {
+      if (p.league) onPage.set(p.league.key, (onPage.get(p.league.key) || 0) + p.games);
+    });
+    const save = (patch) => {
+      Odds.saveSettings(patch);
+      rerender();
+      applyOdds();
+    };
+    const keyInput = el("input", {
+      type: "password",
+      value: s.apiKey,
+      placeholder: "The Odds API key",
+      title: "Kept in Violentmonkey only, never in the code",
+      style: "flex:1; min-width:150px"
+    });
+    const opKeyInput = el("input", {
+      type: "password",
+      value: s.oddspapiKey,
+      placeholder: "OddsPapi key",
+      title: "Kept in Violentmonkey only, never in the code",
+      style: "flex:1; min-width:150px"
+    });
+    const op = Odds.opCredits();
+    const opLine = el(
+      "p",
+      { class: "fd-hint fd-op-credits" },
+      creditsLine("OddsPapi", op && { remaining: op.limit - op.used, used: op.used, at: op.at }, "Credits left: shown after Save.")
+    );
+    const def = Odds.bookOrder()[0];
+    const other = Odds.bookOrder()[1];
+    const bookSelect = el(
+      "select",
+      {
+        class: "fd-book",
+        title: `${Odds.BOOK_NAMES[other]} is used where ${Odds.BOOK_NAMES[def]} has no price`,
+        on: { change: (e) => save({ book: e.target.value }) }
+      },
+      el("option", { value: def, selected: true }, `${Odds.BOOK_NAMES[def]} (default)`),
+      el("option", { value: other }, Odds.BOOK_NAMES[other])
+    );
+    const saveOpKey = () => {
+      Odds.saveSettings({ oddspapiKey: opKeyInput.value.trim() });
+      if (!opKeyInput.value.trim()) return save({});
+      opLine.textContent = "Checking…";
+      Odds.checkOddspapi().then(
+        () => save({}),
+        (err) => opLine.textContent = `Check failed: ${err.message}`
+      );
+    };
+    const all = s.allLeagues;
+    const noWomen = !s.includeWomen;
+    const leagueRows = Odds.leagues().map(
+      (l) => el(
+        "label",
+        { title: `${l.key} · FBref competition ${l.fb}` },
+        el("input", {
+          type: "checkbox",
+          checked: Odds.isTicked(l.key) && !(l.women && noWomen),
+          disabled: l.women && noWomen,
+          on: {
+            change: (e) => {
+              Odds.setEnabled(l.key, e.target.checked);
+              rerender();
+              applyOdds();
+            }
+          }
+        }),
+        l.name,
+        l.provider === "oddspapi" ? el("span", { class: "fd-provider", title: s.oddspapiKey ? "Odds from OddsPapi" : "Needs an OddsPapi key" }, "OddsPapi") : null,
+        Odds.isException(l.key) ? el("span", { class: "fd-exception" }, "exception") : null,
+        l.women ? womenBadge() : null,
+        onPage.has(l.key) ? el("span", { class: "fd-games" }, `${onPage.get(l.key)} on this page`) : null
+      )
+    );
+    return [
+      el("h4", {}, "Odds"),
+      el(
+        "label",
+        {},
+        el("input", { type: "checkbox", checked: s.enabled, on: { change: (e) => save({ enabled: e.target.checked }) } }),
+        "Show leagues with games and odds"
+      ),
+      el(
+        "label",
+        {},
+        el("input", { type: "checkbox", checked: s.autoFetch, on: { change: (e) => save({ autoFetch: e.target.checked }) } }),
+        "Fetch odds automatically when a daily page opens (uses credits)"
+      ),
+      el(
+        "div",
+        { class: "fd-row" },
+        keyInput,
+        el(
+          "button",
+          { class: "fd-small-btn fd-solid", type: "button", on: { click: () => save({ apiKey: keyInput.value.trim() }) } },
+          "Save"
+        )
+      ),
+      el("p", { class: "fd-hint" }, creditsLine("The Odds API", cr, "Credits left: shown after the first request.")),
+      el(
+        "div",
+        { class: "fd-row" },
+        opKeyInput,
+        el("button", { class: "fd-small-btn fd-solid", type: "button", on: { click: saveOpKey } }, "Save")
+      ),
+      opLine,
+      el("div", { class: "fd-row", style: "margin-top:8px" }, el("span", { class: "fd-label" }, "Bookmaker:"), bookSelect),
+      el("h4", {}, "Leagues"),
+      el(
+        "label",
+        { class: "fd-master" },
+        el("input", { type: "checkbox", checked: all, on: { change: (e) => save({ allLeagues: e.target.checked }) } }),
+        "All leagues on the page"
+      ),
+      el(
+        "p",
+        { class: "fd-hint", style: "margin:0 0 6px" },
+        all ? '"Fetch odds" covers every league with odds coverage on the page you are on, except the exceptions below.' : 'Off: buy leagues one at a time with "Odds · 1 cr" on their headings. Exceptions below never get that button.'
+      ),
+      el("p", { class: "fd-hint", style: "margin:0 0 6px" }, "Exceptions (unticked) are never fetched, whichever way the switch is set."),
+      el(
+        "div",
+        { class: "fd-row", style: "margin-bottom:6px" },
+        el(
+          "button",
+          {
+            class: "fd-small-btn",
+            type: "button",
+            on: {
+              click: () => {
+                Odds.setAll(true);
+                rerender();
+                applyOdds();
+              }
+            }
+          },
+          "Clear exceptions"
+        ),
+        el(
+          "button",
+          {
+            class: "fd-small-btn",
+            type: "button",
+            on: {
+              click: () => {
+                Odds.setAll(false);
+                rerender();
+                applyOdds();
+              }
+            }
+          },
+          "Make all exceptions"
+        )
+      ),
+      el(
+        "label",
+        { class: "fd-women-switch" },
+        el("input", { type: "checkbox", checked: s.includeWomen, on: { change: (e) => save({ includeWomen: e.target.checked }) } }),
+        "Include women's competitions",
+        womenBadge()
+      ),
+      el("div", { class: "fd-league-list" }, leagueRows)
+    ];
+  }
+
+  // src/domain/odds/odds-ui/strip.js
+  function oddsStrip({ pageDate, state: state2, runFetch }) {
+    const s = Odds.settings();
+    if (!s.enabled) return null;
+    if (!s.apiKey && !s.oddspapiKey) {
+      return el(
+        "div",
+        { class: "fd-odds-strip" },
+        el("span", { class: "fd-strip-text" }, "⚽ Odds: add your The Odds API key (and/or OddsPapi key) in ⚙️ settings.")
+      );
+    }
+    const busy = state2.busy;
+    const all = pageLeagues();
+    const covered = all.filter((p) => p.league && p.games);
+    const targets = oddsTargets(pageDate);
+    const held = new Set(targets.filter((t) => Odds.isHeld(t.key, pageDate)).map((t) => t.key));
+    const missing = targets.filter((t) => !held.has(t.key));
+    const cost = Odds.costText(Odds.costOf(missing.map((t) => t.key)));
+    const op = Odds.opCredits();
+    const games = targets.reduce((n2, t) => n2 + t.games, 0);
+    const past = isPastDate(pageDate);
+    const text2 = busy || `⚽ ${pageDate}: ${covered.length} of ${all.length} competitions have odds coverage · ${targets.length} enabled (${games} game${games === 1 ? "" : "s"}) · odds for ${targets.length - missing.length}/${targets.length}` + (past ? " · past date, nothing to fetch" : "") + (!s.allLeagues && !past ? ' · "All leagues on the page" is off: use Odds on a competition heading' : "") + (s.oddspapiKey && op ? ` · OddsPapi: ${op.limit - op.used} left` : "");
+    const tip = [
+      "Enabled leagues with games:",
+      ...targets.map((t) => `  ${t.name}: ${t.games}${held.has(t.key) ? " ✓ kept" : ""}`),
+      "",
+      "No odds coverage:",
+      ...all.filter((p) => !p.league).map((p) => `  ${p.name}`)
+    ].join("\n");
+    return el(
+      "div",
+      { class: "fd-odds-strip" },
+      el("span", { class: "fd-strip-text", title: tip }, text2),
+      el(
+        "button",
+        {
+          class: "fd-small-btn fd-solid",
+          type: "button",
+          disabled: !!busy || past || !missing.length,
+          title: `The Odds API: one request per league not held yet, ${Odds.costPerLeague()} credit(s) each, free when a league has no games. OddsPapi: one request per 5 leagues ("req"), counted even when empty. Odds are kept until the games are played, so other days reuse them.`,
+          on: { click: () => runFetch(false, false) }
+        },
+        `Fetch odds (${cost})`
+      ),
+      el(
+        "button",
+        {
+          class: "fd-small-btn",
+          type: "button",
+          disabled: !!busy || past || !targets.length,
+          title: `Fetch again for all ${targets.length} enabled leagues`,
+          on: {
+            click: () => {
+              if (confirm(
+                `Refresh odds for ${targets.length} league(s)? Uses ${Odds.costText(Odds.costOf(targets.map((t) => t.key)))}.`
+              ))
+                runFetch(false, true);
+            }
+          }
+        },
+        "Refresh all"
+      ),
+      state2.lastErrors.length ? el(
+        "div",
+        { class: "fd-err", title: state2.lastErrors.join("\n") },
+        `⚠️ ${state2.lastErrors.length} error(s) — hover for details`
+      ) : null
+    );
+  }
+
+  // src/domain/odds/watchlist-store.js
+  var WATCHLIST_KEY = KEYS.watchlist;
+  function loadWatchlist() {
+    const seen = /* @__PURE__ */ new Set();
+    return readList(KEYS.watchlist).filter(
+      (m) => m && typeof m === "object" && typeof m.id === "string" && !seen.has(m.id) && seen.add(m.id)
+    );
+  }
+  function saveWatchlist(list) {
+    write(KEYS.watchlist, list);
   }
 
   // src/domain/odds/watchlist/panel.js
@@ -1664,332 +2628,141 @@
     };
   }
 
-  // src/domain/odds/odds-ui/targets.js
-  var pageLeagues = () => pageCompetitions().map((p) => ({ ...p, league: Odds.leagueForComp(p.compId) }));
-  function oddsTargets(pageDate) {
-    const all = Odds.settings().allLeagues;
-    const byKey = /* @__PURE__ */ new Map();
-    pageLeagues().forEach((p) => {
-      if (!p.league || !p.games || Odds.isException(p.league.key)) return;
-      if (!all && !(pageDate && Odds.isHeld(p.league.key, pageDate))) return;
-      const t = byKey.get(p.league.key) || { key: p.league.key, name: p.league.name, games: 0 };
-      t.games += p.games;
-      byKey.set(p.league.key, t);
-    });
-    return [...byKey.values()];
-  }
-  var isPastDate = (date) => date < todayISO();
-  function oddsForInfo(info) {
-    if (!info || !info.leagueKey || !Odds.settings().enabled || Odds.isException(info.leagueKey)) return null;
-    try {
-      return Odds.matchFixture(info.record.date, info.leagueKey, info.homeNames, info.awayNames, info.utc);
-    } catch (err) {
-      return null;
+  // src/domain/odds/watchlist/styles.js
+  var WATCHLIST_CSS = `
+    .fd-save-btn {
+        cursor: pointer; background: transparent; border: none; font-size: 18px;
+        color: #01371a; margin-left: 8px; padding: 0 4px; line-height: 1;
+        transition: transform 0.1s, color 0.2s; vertical-align: middle;
     }
-  }
+    /* Star drawn with CSS so it adds no text to the cell (keeps FBref's CSV export clean). */
+    .fd-save-btn::before { content: '☆'; }
+    .fd-save-btn.saved::before { content: '★'; }
+    .fd-save-btn:hover { transform: scale(1.3); color: #d4af37; }
+    .fd-save-btn.saved { color: #d4af37; }
+    .fd-saved-row td, .fd-saved-row th { background-color: #fff9c4 !important; }
 
-  // src/domain/odds/odds-ui/columns.js
-  function createOddsColumns({ infoOf, onPick }) {
-    function ensureCells(tr, header) {
-      const cells3 = tr.querySelectorAll(":scope > .fd-odds-col");
-      if (cells3.length === OUTCOMES.length) return cells3;
-      cells3.forEach((c) => c.remove());
-      const tag = header || tr.classList.contains("thead") ? "th" : "td";
-      OUTCOMES.forEach(({ label, tip }, i) => {
-        const c = document.createElement(tag);
-        c.className = "fd-odds-col";
-        if (!header && tag === "td") {
-          c.addEventListener("click", () => {
-            const info = infoOf(tr);
-            if (info && c.getAttribute("data-v")) onPick(info, label);
-          });
-        }
-        if (header) {
-          c.setAttribute("scope", "col");
-          c.setAttribute("data-label", label);
-          c.title = tip + (i >= 3 ? " — calculated from the 1X2 prices" : "");
-          c.addEventListener(
-            "click",
-            (e) => {
-              e.stopPropagation();
-              e.preventDefault();
-            },
-            true
-          );
-        }
-        tr.appendChild(c);
-      });
-      return tr.querySelectorAll(":scope > .fd-odds-col");
+    #fd-watchlist-trigger {
+        position: fixed; bottom: 20px; right: 20px; z-index: 99998;
+        background: #01371a; color: #fff; border: none; border-radius: 50%;
+        width: 60px; height: 60px; font-size: 24px; cursor: pointer;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.3); display: flex;
+        align-items: center; justify-content: center;
     }
-    function render() {
-      const on = Odds.settings().enabled;
-      const pk = picks();
-      scheduleTables().forEach((t) => {
-        const compId = compIdOf(t);
-        const lg = compId && Odds.leagueForComp(compId);
-        if (!on || !lg || !Odds.isEnabled(lg.key)) {
-          t.querySelectorAll(".fd-odds-col").forEach((c) => c.remove());
-          return;
-        }
-        t.querySelectorAll("thead tr").forEach((tr) => ensureCells(tr, true));
-        t.querySelectorAll("tbody tr").forEach((tr) => {
-          const cells3 = ensureCells(tr, false);
-          const info = infoOf(tr);
-          const odds = info ? oddsForInfo(info) : null;
-          cells3.forEach((c, i) => {
-            const v = odds ? OUTCOMES[i].get(odds) : null;
-            const has = !!(v && v.avg);
-            c.setAttribute("data-v", has ? v.avg.toFixed(2) : "");
-            c.classList.toggle("fd-pickable", !!info && has);
-            c.classList.toggle("fd-picked", !!info && has && pk[info.id] === OUTCOMES[i].label);
-            c.title = !info ? "" : has ? `${OUTCOMES[i].label} · ${odds.source ? odds.source : `average of ${v.n || odds.books} bookmaker(s)`}` + (v.best && !odds.source ? ` · best ${v.best.price.toFixed(2)} (${v.best.book})` : "") + " · click to select" : odds ? "No price" : 'No odds yet — use "Fetch odds" in the 📋 watchlist';
-          });
-        });
-      });
+    #fd-watchlist-trigger:hover { background: #026937; }
+    #fd-watchlist-trigger .fd-badge {
+        position: absolute; top: -2px; right: -2px; min-width: 20px; height: 20px;
+        padding: 0 5px; box-sizing: border-box; border-radius: 10px;
+        background: #d4af37; color: #01371a; font: bold 11px/20px sans-serif; text-align: center;
     }
-    return { render };
-  }
+    #fd-watchlist-trigger .fd-badge[hidden] { display: none; }
 
-  // src/domain/odds/odds-ui/strip.js
-  function oddsStrip({ pageDate, state: state2, runFetch }) {
-    const s = Odds.settings();
-    if (!s.enabled) return null;
-    if (!s.apiKey && !s.oddspapiKey) {
-      return el(
-        "div",
-        { class: "fd-odds-strip" },
-        el("span", { class: "fd-strip-text" }, "⚽ Odds: add your The Odds API key (and/or OddsPapi key) in ⚙️ settings.")
-      );
+    #fd-saved-list-panel {
+        position: fixed; bottom: 90px; right: 20px; width: 360px; max-height: 60vh;
+        background: #fff; border: 2px solid #01371a; border-radius: 8px;
+        box-shadow: 0 8px 16px rgba(0,0,0,0.2); z-index: 99999;
+        display: none; flex-direction: column; font-family: sans-serif;
+        font-size: 13px; overflow: hidden;
     }
-    const busy = state2.busy;
-    const all = pageLeagues();
-    const covered = all.filter((p) => p.league && p.games);
-    const targets = oddsTargets(pageDate);
-    const held = new Set(targets.filter((t) => Odds.isHeld(t.key, pageDate)).map((t) => t.key));
-    const missing = targets.filter((t) => !held.has(t.key));
-    const cost = Odds.costText(Odds.costOf(missing.map((t) => t.key)));
-    const op = Odds.opCredits();
-    const games = targets.reduce((n2, t) => n2 + t.games, 0);
-    const past = isPastDate(pageDate);
-    const text2 = busy || `⚽ ${pageDate}: ${covered.length} of ${all.length} competitions have odds coverage · ${targets.length} enabled (${games} game${games === 1 ? "" : "s"}) · odds for ${targets.length - missing.length}/${targets.length}` + (past ? " · past date, nothing to fetch" : "") + (!s.allLeagues && !past ? ' · "All leagues on the page" is off: use Odds on a competition heading' : "") + (s.oddspapiKey && op ? ` · OddsPapi: ${op.limit - op.used} left` : "");
-    const tip = [
-      "Enabled leagues with games:",
-      ...targets.map((t) => `  ${t.name}: ${t.games}${held.has(t.key) ? " ✓ kept" : ""}`),
-      "",
-      "No odds coverage:",
-      ...all.filter((p) => !p.league).map((p) => `  ${p.name}`)
-    ].join("\n");
-    return el(
-      "div",
-      { class: "fd-odds-strip" },
-      el("span", { class: "fd-strip-text", title: tip }, text2),
-      el(
-        "button",
-        {
-          class: "fd-small-btn fd-solid",
-          type: "button",
-          disabled: !!busy || past || !missing.length,
-          title: `The Odds API: one request per league not held yet, ${Odds.costPerLeague()} credit(s) each, free when a league has no games. OddsPapi: one request per 5 leagues ("req"), counted even when empty. Odds are kept until the games are played, so other days reuse them.`,
-          on: { click: () => runFetch(false, false) }
-        },
-        `Fetch odds (${cost})`
-      ),
-      el(
-        "button",
-        {
-          class: "fd-small-btn",
-          type: "button",
-          disabled: !!busy || past || !targets.length,
-          title: `Fetch again for all ${targets.length} enabled leagues`,
-          on: {
-            click: () => {
-              if (confirm(
-                `Refresh odds for ${targets.length} league(s)? Uses ${Odds.costText(Odds.costOf(targets.map((t) => t.key)))}.`
-              ))
-                runFetch(false, true);
-            }
-          }
-        },
-        "Refresh all"
-      ),
-      state2.lastErrors.length ? el(
-        "div",
-        { class: "fd-err", title: state2.lastErrors.join("\n") },
-        `⚠️ ${state2.lastErrors.length} error(s) — hover for details`
-      ) : null
-    );
-  }
+    #fd-saved-list-panel.open { display: flex; }
 
-  // src/domain/odds/odds-ui/settings-section.js
-  var creditsLine = (who, c, none) => `${who} · ` + (c ? `Credits left: ${c.remaining} (used ${c.used}) · ${new Date(c.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : none);
-  function oddsSection({ rerender, applyOdds }) {
-    const s = Odds.settings();
-    const cr = Odds.credits();
-    const onPage = /* @__PURE__ */ new Map();
-    pageLeagues().forEach((p) => {
-      if (p.league) onPage.set(p.league.key, (onPage.get(p.league.key) || 0) + p.games);
-    });
-    const save = (patch) => {
-      Odds.saveSettings(patch);
-      rerender();
-      applyOdds();
-    };
-    const keyInput = el("input", {
-      type: "password",
-      value: s.apiKey,
-      placeholder: "The Odds API key",
-      title: "Kept in Violentmonkey only, never in the code",
-      style: "flex:1; min-width:150px"
-    });
-    const opKeyInput = el("input", {
-      type: "password",
-      value: s.oddspapiKey,
-      placeholder: "OddsPapi key",
-      title: "Kept in Violentmonkey only, never in the code",
-      style: "flex:1; min-width:150px"
-    });
-    const op = Odds.opCredits();
-    const opLine = el(
-      "p",
-      { class: "fd-hint fd-op-credits" },
-      creditsLine("OddsPapi", op && { remaining: op.limit - op.used, used: op.used, at: op.at }, "Credits left: shown after Save.")
-    );
-    const def = Odds.bookOrder()[0];
-    const other = Odds.bookOrder()[1];
-    const bookSelect = el(
-      "select",
-      {
-        class: "fd-book",
-        title: `${Odds.BOOK_NAMES[other]} is used where ${Odds.BOOK_NAMES[def]} has no price`,
-        on: { change: (e) => save({ book: e.target.value }) }
-      },
-      el("option", { value: def, selected: true }, `${Odds.BOOK_NAMES[def]} (default)`),
-      el("option", { value: other }, Odds.BOOK_NAMES[other])
-    );
-    const saveOpKey = () => {
-      Odds.saveSettings({ oddspapiKey: opKeyInput.value.trim() });
-      if (!opKeyInput.value.trim()) return save({});
-      opLine.textContent = "Checking…";
-      Odds.checkOddspapi().then(
-        () => save({}),
-        (err) => opLine.textContent = `Check failed: ${err.message}`
-      );
-    };
-    const all = s.allLeagues;
-    const noWomen = !s.includeWomen;
-    const leagueRows = Odds.leagues().map(
-      (l) => el(
-        "label",
-        { title: `${l.key} · FBref competition ${l.fb}` },
-        el("input", {
-          type: "checkbox",
-          checked: Odds.isTicked(l.key) && !(l.women && noWomen),
-          disabled: l.women && noWomen,
-          on: {
-            change: (e) => {
-              Odds.setEnabled(l.key, e.target.checked);
-              rerender();
-              applyOdds();
-            }
-          }
-        }),
-        l.name,
-        l.provider === "oddspapi" ? el("span", { class: "fd-provider", title: s.oddspapiKey ? "Odds from OddsPapi" : "Needs an OddsPapi key" }, "OddsPapi") : null,
-        Odds.isException(l.key) ? el("span", { class: "fd-exception" }, "exception") : null,
-        l.women ? womenBadge() : null,
-        onPage.has(l.key) ? el("span", { class: "fd-games" }, `${onPage.get(l.key)} on this page`) : null
-      )
-    );
-    return [
-      el("h4", {}, "Odds"),
-      el(
-        "label",
-        {},
-        el("input", { type: "checkbox", checked: s.enabled, on: { change: (e) => save({ enabled: e.target.checked }) } }),
-        "Show leagues with games and odds"
-      ),
-      el(
-        "label",
-        {},
-        el("input", { type: "checkbox", checked: s.autoFetch, on: { change: (e) => save({ autoFetch: e.target.checked }) } }),
-        "Fetch odds automatically when a daily page opens (uses credits)"
-      ),
-      el(
-        "div",
-        { class: "fd-row" },
-        keyInput,
-        el(
-          "button",
-          { class: "fd-small-btn fd-solid", type: "button", on: { click: () => save({ apiKey: keyInput.value.trim() }) } },
-          "Save"
-        )
-      ),
-      el("p", { class: "fd-hint" }, creditsLine("The Odds API", cr, "Credits left: shown after the first request.")),
-      el(
-        "div",
-        { class: "fd-row" },
-        opKeyInput,
-        el("button", { class: "fd-small-btn fd-solid", type: "button", on: { click: saveOpKey } }, "Save")
-      ),
-      opLine,
-      el("div", { class: "fd-row", style: "margin-top:8px" }, el("span", { class: "fd-label" }, "Bookmaker:"), bookSelect),
-      el("h4", {}, "Leagues"),
-      el(
-        "label",
-        { class: "fd-master" },
-        el("input", { type: "checkbox", checked: all, on: { change: (e) => save({ allLeagues: e.target.checked }) } }),
-        "All leagues on the page"
-      ),
-      el(
-        "p",
-        { class: "fd-hint", style: "margin:0 0 6px" },
-        all ? '"Fetch odds" covers every league with odds coverage on the page you are on, except the exceptions below.' : 'Off: buy leagues one at a time with "Odds · 1 cr" on their headings. Exceptions below never get that button.'
-      ),
-      el("p", { class: "fd-hint", style: "margin:0 0 6px" }, "Exceptions (unticked) are never fetched, whichever way the switch is set."),
-      el(
-        "div",
-        { class: "fd-row", style: "margin-bottom:6px" },
-        el(
-          "button",
-          {
-            class: "fd-small-btn",
-            type: "button",
-            on: {
-              click: () => {
-                Odds.setAll(true);
-                rerender();
-                applyOdds();
-              }
-            }
-          },
-          "Clear exceptions"
-        ),
-        el(
-          "button",
-          {
-            class: "fd-small-btn",
-            type: "button",
-            on: {
-              click: () => {
-                Odds.setAll(false);
-                rerender();
-                applyOdds();
-              }
-            }
-          },
-          "Make all exceptions"
-        )
-      ),
-      el(
-        "label",
-        { class: "fd-women-switch" },
-        el("input", { type: "checkbox", checked: s.includeWomen, on: { change: (e) => save({ includeWomen: e.target.checked }) } }),
-        "Include women's competitions",
-        womenBadge()
-      ),
-      el("div", { class: "fd-league-list" }, leagueRows)
-    ];
-  }
+    .fd-panel-header {
+        background: #01371a; color: #fff; padding: 12px 15px; font-weight: bold;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    .fd-panel-header button {
+        background: transparent; border: none; color: #fff; cursor: pointer; font-size: 16px;
+    }
+    .fd-panel-header button:disabled { opacity: 0.35; cursor: default; }
+    .fd-panel-body { overflow-y: auto; flex: 1; background: #f9f9f9; }
+
+    .fd-watch-item {
+        padding: 10px 15px; border-bottom: 1px solid #e0e0e0; display: flex;
+        justify-content: space-between; align-items: flex-start; gap: 10px; background: #fff;
+    }
+    .fd-match-info { flex: 1; line-height: 1.4; }
+    .fd-match-title { color: #000; font-size: 13px; font-weight: bold; }
+    .fd-power { margin-left: 4px; cursor: help; }
+    a.fd-match-title { text-decoration: none; }
+    a.fd-match-title:hover { text-decoration: underline; }
+    .fd-match-meta { color: #666; font-size: 11px; margin-top: 2px; }
+    .fd-match-meta a { color: inherit; }
+
+    .fd-remove-btn {
+        background: #fff; color: #c00; border: 1px solid #c00; border-radius: 4px;
+        padding: 2px 6px; cursor: pointer; font-size: 11px; font-weight: bold;
+    }
+    .fd-remove-btn:hover { background: #c00; color: #fff; }
+
+    .fd-empty { text-align: center; color: #747678; padding: 30px 15px; font-style: italic; }
+    /* Odds in watchlist entries: one compact row of small bordered boxes */
+    .fd-odds-grid { display: flex; flex-wrap: nowrap; gap: 3px; margin-top: 5px; cursor: help; }
+    .fd-pill { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; align-items: baseline; gap: 3px;
+        padding: 1px 2px; border: 1px solid #c9dccf; border-radius: 2px; background: #f4f8f5;
+        font-size: 10px; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .fd-pill-k { color: #4a5a50; font-size: 9px; }
+    .fd-pill-v { color: #01371a; font-weight: bold; }
+    .fd-pill.fd-pill-dc { background: #fff; }
+    .fd-pill.fd-pickable { cursor: pointer; }
+    .fd-pill.fd-pickable:hover { border-color: #1d6b40; }
+    /* Selected odd (style D: solid green fill) */
+    .fd-pill.fd-picked { background: #1d6b40; border-color: #1d6b40; }
+    .fd-pill.fd-picked .fd-pill-k, .fd-pill.fd-picked .fd-pill-v { color: #fff; }
+
+    /* Odds columns appended to FBref tables. Values are drawn from data attributes,
+       so FBref's own cell text (and its CSV export) is unchanged. */
+    th.fd-odds-col, td.fd-odds-col { min-width: 2.8em; padding-left: .45em !important; padding-right: .45em !important; }
+    th.fd-odds-col { text-align: center !important; white-space: nowrap; cursor: default; }
+    th.fd-odds-col::after { content: attr(data-label); }
+    td.fd-odds-col { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; }
+    td.fd-odds-col.fd-pickable { cursor: pointer; }
+    th.fd-xg-col, td.fd-xg-col { min-width: 2.6em; padding-left: .45em !important; padding-right: .45em !important; }
+    th.fd-xg-col { text-align: center !important; white-space: nowrap; cursor: default; }
+    th.fd-xg-col::after { content: attr(data-label); }
+    td.fd-xg-col { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; color: #4a3fb5; }
+    td.fd-xg-col::after { content: attr(data-v); }
+    td.fd-xg-col[data-sign="home"] { color: #1e6b3a; font-weight: 600; }
+    td.fd-xg-col[data-sign="away"] { color: #a8431a; font-weight: 600; }
+    td.fd-odds-col.fd-pickable:hover { box-shadow: inset 0 0 0 1px #1d6b40; }
+    td.fd-odds-col.fd-picked { background: #1d6b40 !important; color: #fff !important; font-weight: bold; }
+    td.fd-odds-col::after { content: attr(data-v); }
+
+    /* Odds strip (top of watchlist) + settings view */
+    .fd-odds-strip { padding: 8px 15px; background: #eef6f1; border-bottom: 1px solid #cfe3d6; font-size: 12px;
+        display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: #223; }
+    .fd-odds-strip .fd-strip-text { flex: 1 1 100%; cursor: default; }
+    .fd-small-btn { font: inherit; font-size: 11px; font-weight: bold; padding: 0 8px; border-radius: 4px; cursor: pointer;
+        border: 1px solid #1d6b40; background: #fff; color: #1d6b40; height: 24px; line-height: 22px; box-sizing: border-box; margin: 0; }
+    .fd-small-btn.fd-solid { background: #1d6b40; color: #fff; }
+    .fd-small-btn:disabled { opacity: .45; cursor: default; }
+    .fd-settings { padding: 10px 15px; background: #fff; }
+    .fd-settings h4 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: #555; }
+    .fd-settings h4:first-child { margin-top: 0; }
+    .fd-settings label { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 3px 0; color: #222; cursor: pointer; }
+    /* One compact height for keys, dropdowns and buttons; !important so a host page's select/input styles can't win. */
+    #fd-saved-list-panel .fd-settings input[type="password"], #fd-saved-list-panel .fd-settings input[type="text"],
+    #fd-saved-list-panel .fd-settings select, #fd-saved-list-panel .fd-small-btn {
+        height: 24px !important; min-height: 0 !important; line-height: 22px !important; margin: 0 !important;
+        box-sizing: border-box !important; font-size: 12px !important; vertical-align: middle; }
+    #fd-saved-list-panel .fd-settings input[type="password"], #fd-saved-list-panel .fd-settings input[type="text"],
+    #fd-saved-list-panel .fd-settings select {
+        font-family: inherit; padding: 0 6px !important; border: 1px solid #bbb; border-radius: 4px; background: #fff; color: #222; }
+    #fd-saved-list-panel .fd-settings input[type="password"] { min-width: 0 !important; }
+    #fd-saved-list-panel .fd-settings select { width: auto !important; min-width: 0 !important; max-width: 170px !important; padding-right: 2px !important; }
+    #fd-saved-list-panel .fd-small-btn { padding: 0 8px !important; font-size: 11px !important; }
+    #fd-saved-list-panel input[type="checkbox"] { width: 14px !important; height: 14px !important; min-width: 0 !important;
+        min-height: 0 !important; padding: 0 !important; margin: 0 !important; flex: none; }
+    .fd-settings .fd-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 3px 0; }
+    .fd-settings .fd-label { width: 72px; font-size: 12px; color: #222; }
+    .fd-settings .fd-hint { color: #666; font-size: 11px; margin: 2px 0 0; }
+    .fd-league-list { border: 1px solid #e0e0e0; border-radius: 4px; max-height: 230px; overflow-y: auto; padding: 4px 8px; }
+    .fd-league-list .fd-games { margin-left: auto; color: #1d6b40; font-weight: bold; font-size: 11px; white-space: nowrap; }
+    .fd-err { color: #b42318; font-size: 11px; cursor: help; }
+    .fd-league-list .fd-provider { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: #e3ecf7; color: #1f4a7a; font-size: 10px; font-weight: bold; }
+    .fd-league-list .fd-exception { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: #fde2e2; color: #8a1c1c; font-size: 10px; font-weight: bold; }
+    .fd-settings label.fd-master { font-weight: bold; margin-bottom: 6px; }
+    .fd-settings .fd-ok { color: #1d6b40; font-size: 11px; margin: 4px 0 0; }
+`;
 
   // src/infrastructure/http/http.js
   var lastAt = /* @__PURE__ */ new Map();
@@ -2039,10 +2812,27 @@
     return p;
   }
 
+  // src/adapters/sources/nominatim.js
+  var URL_ = "https://nominatim.openstreetmap.org/search";
+  var HEADERS = { "User-Agent": "FBref-Tools-userscript/1 (personal use; Violentmonkey)" };
+  var OSM_CREDIT = "© OpenStreetMap contributors";
+  async function searchPlace(q) {
+    const res = await getJSON(`${URL_}?format=jsonv2&limit=5&q=${encodeURIComponent(q)}`, { headers: HEADERS, gapMs: 1100 });
+    return parsePlaces(res);
+  }
+  function parsePlaces(res) {
+    return (Array.isArray(res) ? res : []).map((r) => ({
+      lat: +r.lat,
+      lon: +r.lon,
+      name: r.display_name || r.name || "",
+      stadium: (r.category || r.class) === "leisure" && /stadium|sports_centre|pitch/.test(r.type || "")
+    })).filter((r) => isFinite(r.lat) && isFinite(r.lon)).sort((a, b) => Number(b.stadium) - Number(a.stadium));
+  }
+
   // src/adapters/sources/wikidata.js
   var SPARQL = "https://query.wikidata.org/sparql";
   var API2 = "https://www.wikidata.org/w/api.php";
-  var HEADERS = { "Api-User-Agent": "FBref-Tools-userscript/1 (personal use)" };
+  var HEADERS2 = { "Api-User-Agent": "FBref-Tools-userscript/1 (personal use)" };
   var GAP = 300;
   var VENUE_TYPES = /* @__PURE__ */ new Set(["Q483110", "Q1154710", "Q1076486", "Q641226", "Q17350442", "Q13033698", "Q19827218"]);
   var VENUE_WORDS = /stadium|stadion|stade|estadio|est[aá]dio|stadio|arena|ground|park|field|sportpark|venue/i;
@@ -2089,19 +2879,19 @@
     return { qid: qid(v(rows[0], "team")), name: v(rows[0], "teamLabel"), grounds: [...grounds.values()] };
   }
   async function teamByFbrefId(squadId) {
-    const json = await getJSON(`${SPARQL}?format=json&query=${encodeURIComponent(teamQuery(squadId))}`, { headers: HEADERS, gapMs: GAP });
+    const json = await getJSON(`${SPARQL}?format=json&query=${encodeURIComponent(teamQuery(squadId))}`, { headers: HEADERS2, gapMs: GAP });
     return parseTeam(json);
   }
   async function searchVenue(name) {
     const s = await getJSON(
       `${API2}?action=wbsearchentities&format=json&origin=*&type=item&limit=7&language=en&uselang=en&search=${encodeURIComponent(name)}`,
-      { headers: HEADERS, gapMs: GAP }
+      { headers: HEADERS2, gapMs: GAP }
     );
     const ids = (s && s.search || []).map((x) => x.id).filter(Boolean);
     if (!ids.length) return [];
     const e = await getJSON(
       `${API2}?action=wbgetentities&format=json&origin=*&props=claims|labels|aliases|descriptions&ids=${ids.join("|")}`,
-      { headers: HEADERS, gapMs: GAP }
+      { headers: HEADERS2, gapMs: GAP }
     );
     return parseVenues(e, ids);
   }
@@ -2122,23 +2912,6 @@
       out.push({ qid: id, label, names: [.../* @__PURE__ */ new Set([label, ...labels, ...aliases])], lat: c.value.latitude, lon: c.value.longitude });
     }
     return out;
-  }
-
-  // src/adapters/sources/nominatim.js
-  var URL_ = "https://nominatim.openstreetmap.org/search";
-  var HEADERS2 = { "User-Agent": "FBref-Tools-userscript/1 (personal use; Violentmonkey)" };
-  var OSM_CREDIT = "© OpenStreetMap contributors";
-  async function searchPlace(q) {
-    const res = await getJSON(`${URL_}?format=jsonv2&limit=5&q=${encodeURIComponent(q)}`, { headers: HEADERS2, gapMs: 1100 });
-    return parsePlaces(res);
-  }
-  function parsePlaces(res) {
-    return (Array.isArray(res) ? res : []).map((r) => ({
-      lat: +r.lat,
-      lon: +r.lon,
-      name: r.display_name || r.name || "",
-      stadium: (r.category || r.class) === "leisure" && /stadium|sports_centre|pitch/.test(r.type || "")
-    })).filter((r) => isFinite(r.lat) && isFinite(r.lon)).sort((a, b) => Number(b.stadium) - Number(a.stadium));
   }
 
   // src/astro/geo.js
@@ -2305,6 +3078,736 @@
     return { level: "none", note: `"${venue}" was not found. Click to enter it yourself.` };
   }
 
+  // src/astro/panel/styles.js
+  function injectAstroStyles(t) {
+    let st = document.getElementById("fa-style");
+    if (!st) {
+      st = document.createElement("style");
+      st.id = "fa-style";
+      document.head.appendChild(st);
+    }
+    const A = "#fd-astro";
+    const paper = t.dark ? t.subtle : "#f6f3ec";
+    const g = t.dark ? { title: "#7ad19b", fill: "#2a7a4b", fillHover: "#33905a", soft: "#203a2b", softText: "#9be0b5", warn: "#f0b35a" } : { title: "#1d6b40", fill: "#1d6b40", fillHover: "#15532f", soft: "#e6f2ea", softText: "#1d6b40", warn: "#8a5a00" };
+    st.textContent = `
+        ${A} { position: relative; background-color: ${paper}; background-image: ${grainURL(t.dark ? 1 : 0, t.dark ? 0.06 : 0.1)};
+               color: ${t.text}; font-family: ${t.font}; font-size: 13px; line-height: 1.5; text-align: left;
+               border: 1px solid ${t.border}; border-top: 3px solid ${t.accent}; border-radius: 4px; padding: 16px 18px; margin: 0 0 20px; }
+        ${A} * { box-sizing: border-box; }
+        ${A} .fa-title { margin: 0 0 12px; padding: 0; font-size: 16px; font-weight: bold; color: ${g.title}; border: 0; background: none; }
+        ${A} .fa-close { position: absolute; top: 8px; right: 10px; border: 0; background: none; color: ${t.muted}; font-size: 15px; cursor: pointer; }
+        ${A} .fa-grid { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 6px 16px; margin: 0 0 14px; }
+        ${A} .fa-grid dt { color: ${t.muted}; font-weight: normal; margin: 0; }
+        ${A} .fa-grid dd { margin: 0; }
+        ${A} .fa-grid a { color: ${g.title}; }
+        ${A} .fa-note, ${A} .fa-muted { color: ${t.muted}; font-size: 12px; }
+        ${A} .fa-level { display: inline-block; padding: 0 6px; border-radius: 3px; font-size: 11px; font-weight: bold; }
+        ${A} .fa-high { background: ${g.soft}; color: ${g.softText}; }
+        ${A} .fa-medium, ${A} .fa-low { background: ${t.drawBg}; color: ${g.warn}; }
+        ${A} .fa-none { background: ${t.lossBg}; color: ${t.loss}; }
+        ${A} .fa-warn, ${A} .fa-err { color: ${t.loss}; }
+        ${A} .fa-ok { color: ${g.title}; }
+        ${A} .fa-fix { border-top: 1px solid ${t.border}; padding-top: 12px; }
+        ${A} .fa-fix-title { font-size: 12px; color: ${t.muted}; margin-bottom: 6px; }
+        ${A} .fa-fix-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
+        ${A} .fa-fix-row label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: ${t.muted}; margin: 0; }
+        ${A} .fa-fix-row input { width: 140px; padding: 6px 8px; font: inherit; font-size: 13px; color: ${t.text}; background: ${t.bg};
+               border: 1px solid ${t.border}; border-radius: 4px; }
+        ${A} .fa-btn { padding: 6px 12px; font: inherit; font-size: 12px; font-weight: bold; border-radius: 4px; cursor: pointer;
+               border: 1px solid ${g.fill}; background: ${g.soft}; color: ${g.softText}; }
+        ${A} .fa-btn.fa-solid { background: ${g.fill}; color: #fff; }
+        ${A} .fa-btn.fa-solid:hover { background: ${g.fillHover}; }
+        ${A} .fa-msg { display: block; margin-top: 6px; font-size: 12px; min-height: 1em; }
+        ${A} .fa-next { margin-left: auto; padding: 8px 22px; font-size: 13px; }
+        ${A} .fa-page[hidden] { display: none; }
+        ${A} .fa-status { margin: 10px 0; }
+        ${A} .fa-actions { margin-top: 14px; display: flex; gap: 8px; align-items: center; }
+        ${A} .fa-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin: 6px 0 12px; align-items: start; }
+        ${A} .fa-box { min-width: 0; overflow-x: auto; }
+        ${A} .fa-box-title { margin: 0 0 2px; padding: 0; font-size: 13px; font-weight: bold; color: ${g.title}; border: 0; background: none; }
+        ${A} .fa-box-sub { font-size: 11px; color: ${t.muted}; margin: 0 0 8px; }
+        ${A} .fa-box-title { margin-bottom: 6px; }
+        ${A} .fa-box-foot { font-size: 11px; color: ${t.muted}; margin: 6px 0 0; }
+        ${A} .fa-box .fa-table { width: 100%; }
+        ${A} .fa-nowrap { white-space: nowrap; }
+        ${A} .fa-details { margin: 4px 0 0; }
+        ${A} .fa-details summary { cursor: pointer; color: ${g.title}; font-weight: bold; font-size: 12px; }
+        ${A} .fa-details .fa-table { margin-bottom: 10px; }
+        ${A} .fa-table { border-collapse: collapse; margin: 4px 0 0; font-size: 13px; background: ${t.bg}; }
+        ${A} .fa-table th, ${A} .fa-table td { border: 1px solid ${t.border}; padding: 4px 10px; text-align: left; }
+        ${A} .fa-table th { background: ${t.headBg}; font-weight: bold; }
+        ${A} .fa-table .fa-num { text-align: right; font-variant-numeric: tabular-nums; }
+    `;
+  }
+
+  // src/astro/zodiac.js
+  var SIGNS = [
+    "Aries",
+    "Taurus",
+    "Gemini",
+    "Cancer",
+    "Leo",
+    "Virgo",
+    "Libra",
+    "Scorpio",
+    "Sagittarius",
+    "Capricorn",
+    "Aquarius",
+    "Pisces"
+  ];
+  var SIGN_GLYPHS = ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"].map((g) => g + String.fromCharCode(65038));
+  var norm360 = (x) => (x % 360 + 360) % 360;
+  function signOf(lon) {
+    const l = norm360(lon);
+    let index = Math.floor(l / 30);
+    const inSign = l - index * 30;
+    let deg = Math.floor(inSign);
+    let min = Math.round((inSign - deg) * 60);
+    if (min === 60) {
+      min = 0;
+      deg += 1;
+    }
+    if (deg === 30) {
+      deg = 0;
+      index = (index + 1) % 12;
+    }
+    return {
+      index,
+      name: SIGNS[index],
+      glyph: SIGN_GLYPHS[index],
+      deg,
+      min,
+      text: `${deg}°${String(min).padStart(2, "0")}′ ${SIGNS[index]}`
+    };
+  }
+  function houseFromCusps(lon, cusps) {
+    const sign = Math.floor(norm360(lon) / 30);
+    for (let n2 = 1; n2 <= 12; n2++) if (Math.floor(norm360(cusps[n2]) / 30) === sign) return n2;
+    return null;
+  }
+
+  // src/astro/ephemeris.js
+  var SWE_VERSION = "1.6.0";
+  var SWE_BASE = `https://cdn.jsdelivr.net/npm/@swisseph/browser@${SWE_VERSION}/dist/`;
+  var BODIES = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"];
+  var loading = null;
+  function loadEphemeris(importer = (url) => import(
+    /* webpackIgnore: true */
+    url
+  )) {
+    if (!loading) {
+      loading = (async () => {
+        const mod = await importer(SWE_BASE + "swisseph-browser.js");
+        const Swe = mod.SwissEphemeris || mod.default && mod.default.SwissEphemeris;
+        if (!Swe) throw new Error("SwissEphemeris not found in the module");
+        const swe = new Swe();
+        await swe.init(SWE_BASE + "swisseph.wasm");
+        let files = true;
+        try {
+          await swe.loadStandardEphemeris();
+        } catch (e) {
+          files = false;
+          console.warn("[FBref Tools] Swiss Ephemeris files not loaded, using Moshier:", e);
+        }
+        window.addEventListener("pagehide", () => {
+          try {
+            swe.close();
+          } catch (e) {
+          }
+        });
+        return { swe, mod, files };
+      })();
+      loading.catch(() => {
+        loading = null;
+      });
+    }
+    return loading;
+  }
+  async function wholeSignChart({ utc, lat, lon }, importer) {
+    const { swe, mod, files } = await loadEphemeris(importer);
+    const F = mod.CalculationFlag;
+    const flags = files ? F.SwissEphemeris | F.Speed : F.MoshierEphemeris | F.Speed;
+    const jd = swe.dateToJulianDay(new Date(utc));
+    const h = swe.calculateHouses(jd, lat, lon, mod.HouseSystem.WholeSign);
+    const planetsFlags = [];
+    const planets = BODIES.map((name) => {
+      const p = swe.calculatePosition(jd, mod.Planet[name], flags);
+      planetsFlags.push(p.flags);
+      return {
+        name,
+        lon: p.longitude,
+        lat: p.latitude,
+        dist: p.distance,
+        speed: p.longitudeSpeed,
+        retro: p.longitudeSpeed < 0,
+        sign: signOf(p.longitude),
+        house: houseFromCusps(p.longitude, h.cusps)
+      };
+    });
+    const used = planets.length ? planetsFlags[0] : 0;
+    const ephemeris = used & F.SwissEphemeris ? "Swiss Ephemeris files (JPL-based)" : used & F.JPLEphemeris ? "JPL" : "Moshier";
+    return { jd, asc: h.ascendant, mc: h.mc, cusps: h.cusps, ephemeris, planets };
+  }
+
+  // src/astro/significators.js
+  var TRADITIONAL = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"];
+  var SIG_SORT = ["Moon", "Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"];
+  var HOUSE_ORDER = [1, 7, 2, 8, 10, 4];
+  var RULER = ["Mars", "Venus", "Mercury", "Moon", "Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Saturn", "Jupiter"];
+  var ASPECTS = [
+    { type: "Conjunction", angle: 0 },
+    { type: "Sextile", angle: 60 },
+    { type: "Square", angle: 90 },
+    { type: "Trine", angle: 120 },
+    { type: "Opposition", angle: 180 }
+  ];
+  var MAX_ORB = 5;
+  var MEAN_SPEED = { Mercury: 0.9856, Venus: 0.9856, Mars: 0.524, Jupiter: 0.0831, Saturn: 0.0335 };
+  var isStationary = (p) => MEAN_SPEED[p.name] !== void 0 && Math.abs(p.speed) < MEAN_SPEED[p.name] * 0.05;
+  var ordinal = (n2) => `${n2}${n2 % 100 >= 11 && n2 % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n2 % 10] || "th"}`;
+  function formatOrb(deg) {
+    let d = Math.floor(deg);
+    let m = Math.round((deg - d) * 60);
+    if (m === 60) {
+      d += 1;
+      m = 0;
+    }
+    return `${d}.${String(m).padStart(2, "0")}`;
+  }
+  var houseSign = (chart, house) => Math.floor(norm360(chart.cusps[house]) / 30);
+  function significatorTable(chart, { teamA = "TeamA", teamB = "TeamB" } = {}) {
+    const DESIGNATE = { 1: teamA, 7: teamB, 2: `${teamA} resources`, 8: `${teamB} resources`, 10: "Referee", 4: "Pitch", 5: "Book" };
+    const byName = Object.fromEntries(chart.planets.map((p) => [p.name, p]));
+    return HOUSE_ORDER.map((house) => {
+      const name = RULER[houseSign(chart, house)];
+      const p = byName[name];
+      const retro = !!(p && p.retro), station = !!(p && isStationary(p));
+      const mark = retro ? "ᴿ" : station ? "ˢ" : "";
+      return {
+        house,
+        designate: DESIGNATE[house],
+        planets: chart.planets.filter((q) => TRADITIONAL.includes(q.name) && q.house === house).map((q) => q.name),
+        ruler: { name, retro, station, house: p ? p.house : null, text: p ? `${name}${mark}, ${ordinal(p.house)}` : name }
+      };
+    });
+  }
+  var significatorOrder = (rows) => [...new Set(rows.map((r) => r.ruler.name))];
+  var separation = (a, b) => Math.abs(norm360(a - b + 180) - 180);
+  function aspectsOf(chart) {
+    const ps = TRADITIONAL.map((n2) => chart.planets.find((p) => p.name === n2)).filter(Boolean);
+    const out = [];
+    const dt = 1e-3;
+    for (let i = 0; i < ps.length; i++) {
+      for (let j = i + 1; j < ps.length; j++) {
+        const A = ps[i], B = ps[j];
+        const sep = separation(A.lon, B.lon);
+        const later = separation(A.lon + A.speed * dt, B.lon + B.speed * dt);
+        for (const { type, angle } of ASPECTS) {
+          const orb = Math.abs(sep - angle);
+          if (orb > MAX_ORB) continue;
+          const applying = Math.abs(later - angle) < orb;
+          out.push({ a: A.name, b: B.name, type, orb, applying, text: `${A.name} ${type} ${B.name} (${applying ? "A" : "S"})` });
+        }
+      }
+    }
+    return out;
+  }
+  function significatorAspects(chart, rows) {
+    const order = significatorOrder(rows);
+    return aspectsOf(chart).map((x) => {
+      const ia = order.indexOf(x.a), ib = order.indexOf(x.b);
+      if (ia < 0 && ib < 0) return null;
+      const sig = ia < 0 ? x.b : ib < 0 ? x.a : ia <= ib ? x.a : x.b;
+      return { ...x, sig, key: `${[x.a, x.b].sort().join("|")}|${x.type}|${x.applying ? "A" : "S"}` };
+    }).filter(Boolean);
+  }
+  function mergeAspects(charts) {
+    const table2 = [];
+    for (const { label, chart, rows } of charts) {
+      for (const x of significatorAspects(chart, rows)) {
+        let row = table2.find((r) => r.key === x.key);
+        if (!row) {
+          row = { key: x.key, sig: x.sig, text: x.text, orbs: {} };
+          table2.push(row);
+        }
+        row.orbs[label] = formatOrb(x.orb);
+      }
+    }
+    table2.sort((p, q) => SIG_SORT.indexOf(p.sig) - SIG_SORT.indexOf(q.sig) || (p.text < q.text ? -1 : p.text > q.text ? 1 : 0));
+    return { labels: charts.map((c) => c.label), rows: table2 };
+  }
+
+  // src/astro/sripati.js
+  var SANDHI = 0.05;
+  var dist = (from, to) => norm360(to - from);
+  function madhyas(asc, mc) {
+    const M = [];
+    M[10] = norm360(mc);
+    M[1] = norm360(asc);
+    M[4] = norm360(mc + 180);
+    M[7] = norm360(asc + 180);
+    const Q = dist(M[10], M[1]);
+    M[11] = norm360(M[10] + Q / 3);
+    M[12] = norm360(M[10] + 2 * Q / 3);
+    const R = dist(M[1], M[4]);
+    M[2] = norm360(M[1] + R / 3);
+    M[3] = norm360(M[1] + 2 * R / 3);
+    M[5] = norm360(M[11] + 180);
+    M[6] = norm360(M[12] + 180);
+    M[8] = norm360(M[2] + 180);
+    M[9] = norm360(M[3] + 180);
+    return M;
+  }
+  function sandhis(M) {
+    const S = [];
+    for (let n2 = 1; n2 <= 12; n2++) S[n2] = norm360(M[n2] + dist(M[n2], M[n2 % 12 + 1]) / 2);
+    return S;
+  }
+  var prev = (n2) => (n2 + 10) % 12 + 1;
+  function sripatiFrame(asc, mc) {
+    const M = madhyas(asc, mc);
+    const S = sandhis(M);
+    return Array.from({ length: 12 }, (_, i) => ({ house: i + 1, start: S[prev(i + 1)], mid: M[i + 1], end: S[i + 1] }));
+  }
+  function placeIn(frame, lon) {
+    for (const h of frame) {
+      const span = dist(h.start, h.end);
+      const along = dist(h.start, lon);
+      if (along >= span) continue;
+      const toMid = dist(h.start, h.mid);
+      const strength = along < toMid ? along / toMid : dist(lon, h.end) / dist(h.mid, h.end);
+      return { house: h.house, strength, sandhi: strength < SANDHI };
+    }
+    return null;
+  }
+  function signDegree(lon) {
+    let i = Math.floor(norm360(lon) / 30);
+    let d = Math.floor(norm360(lon) - i * 30);
+    let m = Math.round((norm360(lon) - i * 30 - d) * 60);
+    if (m === 60) {
+      m = 0;
+      d += 1;
+    }
+    if (d === 30) {
+      d = 0;
+      i = (i + 1) % 12;
+    }
+    return `${SIGNS[i]} ${d}°${String(m).padStart(2, "0")}′`;
+  }
+  var pct = (s) => `${Math.round(s * 100)}%`;
+  function sripatiTable(chart, { teamA = "TeamA", teamB = "TeamB" } = {}) {
+    const DESIGNATE = { 1: teamA, 7: teamB, 2: `${teamA} resources`, 8: `${teamB} resources`, 10: "Referee", 4: "Pitch" };
+    const frame = sripatiFrame(chart.asc, chart.mc);
+    const placed = chart.planets.filter((p) => TRADITIONAL.includes(p.name)).map((p) => ({ p, at: placeIn(frame, p.lon) })).filter((x) => x.at);
+    const byName = Object.fromEntries(placed.map((x) => [x.p.name, x]));
+    const rows = HOUSE_ORDER.map((house) => {
+      const mid = frame[house - 1].mid;
+      const name = RULER[Math.floor(mid / 30)];
+      const r = byName[name];
+      const retro = !!(r && r.p.retro);
+      const station = !!(r && isStationary(r.p));
+      const mark = retro ? "ᴿ" : station ? "ˢ" : "";
+      return {
+        house,
+        designate: DESIGNATE[house],
+        midpoint: signDegree(mid),
+        planets: placed.filter((x) => x.at.house === house).map((x) => ({ name: x.p.name, text: `${x.p.name} (${pct(x.at.strength)}${x.at.sandhi ? ", sandhi" : ""})` })),
+        ruler: {
+          name,
+          retro,
+          station,
+          house: r ? r.at.house : null,
+          strength: r ? r.at.strength : null,
+          text: r ? `${name}${mark}, ${ordinal(r.at.house)} (${pct(r.at.strength)})` : name
+        }
+      };
+    });
+    return { frame, rows };
+  }
+
+  // src/astro/panel/board.js
+  var num = (x, d = 4) => typeof x === "number" && isFinite(x) ? x.toFixed(d) : "—";
+  var teamNames = (game) => ({
+    teamA: game.homeNames && game.homeNames[1] || game.home,
+    teamB: game.awayNames && game.awayNames[1] || game.away
+  });
+  function table(headers, rows) {
+    const cell = (c) => c && typeof c === "object" ? el("td", { class: c.cls || "", title: c.title || "" }, c.text) : el("td", {}, c);
+    return el(
+      "table",
+      { class: "fa-table" },
+      el(
+        "thead",
+        {},
+        el(
+          "tr",
+          {},
+          headers.map((h) => el("th", {}, h))
+        )
+      ),
+      el(
+        "tbody",
+        {},
+        rows.map((r) => el("tr", {}, r.map(cell)))
+      )
+    );
+  }
+  var box = (title, content, foot, titleTip = "") => el(
+    "section",
+    { class: "fa-box" },
+    el("h4", { class: "fa-box-title", title: titleTip }, title),
+    content,
+    foot ? el("div", { class: "fa-box-foot" }, foot) : null
+  );
+  var rulerCell = (r) => ({
+    text: r.ruler.text,
+    cls: "fa-nowrap",
+    title: r.ruler.retro ? "ᴿ retrograde" : r.ruler.station ? "ˢ stationary" : ""
+  });
+  var n = (text2) => ({ text: text2, cls: "fa-num" });
+  function aspectsBox(merged) {
+    const content = merged.rows.length ? table(
+      ["Significator", "Aspect", ...merged.labels.map((l) => `Orb ${l}`)],
+      merged.rows.map((r) => [r.sig, r.text, ...merged.labels.map((l) => n(r.orbs[l] || "—"))])
+    ) : el("p", { class: "fa-muted" }, "No aspects within 5° involving a significator.");
+    return box(
+      `Significator Aspects — Longitudinal (${merged.labels.join(", ")})`,
+      content,
+      null,
+      `Conjunction, sextile, square, trine, opposition · orb ≤ ${MAX_ORB}° · (A) applying, (S) separating`
+    );
+  }
+  var actions = (...buttons) => el("div", { class: "fa-actions" }, ...buttons);
+  var button = (label, onClick, cls = "fa-btn") => el("button", { class: cls, type: "button", on: { click: onClick } }, label);
+  function positionsBox(charts) {
+    const angle = (name, lon, chart) => [
+      name,
+      n(`${num(lon)}°`),
+      `${signOf(lon).glyph} ${signOf(lon).text}`,
+      "—",
+      "—",
+      n(String(houseFromCusps(lon, chart.cusps)))
+    ];
+    return el(
+      "details",
+      { class: "fa-details" },
+      el("summary", {}, "Positions"),
+      ...charts.map(
+        ({ label, chart }) => el(
+          "div",
+          {},
+          el("div", { class: "fa-box-sub" }, `${label}: Julian day ${num(chart.jd, 6)}`),
+          table(
+            ["Point", "Longitude", "Sign", "Latitude", "Speed (°/day)", "House"],
+            [
+              ...chart.planets.map((p) => [
+                p.name,
+                n(`${num(p.lon)}°`),
+                `${p.sign.glyph} ${p.sign.text}${p.retro ? " ℞" : ""}`,
+                n(`${num(p.lat)}°`),
+                n(num(p.speed)),
+                n(String(p.house))
+              ]),
+              angle("ASC", chart.asc, chart),
+              angle("MC", chart.mc, chart),
+              angle("DSC", chart.asc + 180, chart),
+              angle("IC", chart.mc + 180, chart)
+            ]
+          )
+        )
+      )
+    );
+  }
+  function showWholeSignBoard(page, { game, utc, lat, lon, back, sripati }) {
+    const names = teamNames(game);
+    page.replaceChildren(
+      el("h3", { class: "fa-title" }, `🔭 Astro — ${names.teamA} v ${names.teamB}`, game.women ? womenBadge() : null),
+      el(
+        "p",
+        { class: "fa-muted" },
+        `T = ${utcStamp(utc)} (kick-off) · T60 = ${utcClock(utc + 36e5)} · ${lat.toFixed(4)}, ${lon.toFixed(4)} · whole-sign houses · @swisseph/browser ${SWE_VERSION}`,
+        el("span", { class: "fa-eph" })
+      ),
+      el("div", { class: "fa-status" }, "Loading the Swiss Ephemeris…"),
+      actions(button("← Back", back))
+    );
+    const status = page.querySelector(".fa-status");
+    const times = [
+      ["T", "Inception", utc],
+      ["T60", "Inception + 60 minutes", utc + 36e5]
+    ];
+    Promise.all(times.map(([, , t]) => wholeSignChart({ utc: t, lat, lon }))).then(
+      (results) => {
+        const charts = times.map(([label, desc, t], i) => ({
+          label,
+          desc,
+          utc: t,
+          chart: results[i],
+          rows: significatorTable(results[i], names)
+        }));
+        page.querySelector(".fa-eph").textContent = ` · ${results[0].ephemeris}`;
+        status.replaceWith(
+          el(
+            "div",
+            { class: "fa-board" },
+            ...charts.map(
+              (c) => box(
+                `Table of Significators — ${c.label} (${c.desc})`,
+                table(
+                  ["House", "Designate", "Planets", "Ruler"],
+                  c.rows.map((r) => [
+                    n(String(r.house)),
+                    r.designate,
+                    r.planets.length ? r.planets.join("; ") : "—",
+                    rulerCell(r)
+                  ])
+                ),
+                `${utcClock(c.utc)} · Ascendant ${signOf(c.chart.asc).glyph} ${signOf(c.chart.asc).text}`
+              )
+            ),
+            aspectsBox(mergeAspects(charts))
+          ),
+          positionsBox(charts)
+        );
+        page.querySelector(".fa-actions").replaceWith(
+          actions(
+            button("← Back", back),
+            button("Sripati →", () => sripati(charts), "fa-btn fa-solid fa-next")
+          )
+        );
+        page.append(page.querySelector(".fa-actions"));
+      },
+      (e) => {
+        status.className = "fa-status fa-err";
+        status.textContent = `⚠️ Couldn't load or run the Swiss Ephemeris: ${e && e.message ? e.message : e}. It is loaded from cdn.jsdelivr.net; the page or a blocker may be stopping it.`;
+      }
+    );
+  }
+  function showSripatiBoard(page, { game, charts, back }) {
+    const names = teamNames(game);
+    const sr = charts.map((c) => ({ ...c, ...sripatiTable(c.chart, names) }));
+    page.replaceChildren(
+      el("h3", { class: "fa-title" }, `🔭 Astro — Sripati — ${names.teamA} v ${names.teamB}`, game.women ? womenBadge() : null),
+      el(
+        "p",
+        { class: "fa-muted" },
+        `T = ${utcStamp(charts[0].utc)} (kick-off) · T60 = ${utcClock(charts[1].utc)} · Sripati houses, rebuilt from the Ascendant and MC · a planet under 5% strength is at the sandhi (house junction) and gives no effect`
+      ),
+      el(
+        "div",
+        { class: "fa-board" },
+        ...sr.map(
+          (c) => box(
+            `Sripati Table of Significators — ${c.label} (${c.desc})`,
+            table(
+              ["House", "Designate", "Planets", "Ruler"],
+              c.rows.map((r) => [
+                n(String(r.house)),
+                r.designate,
+                r.planets.length ? r.planets.map((p) => p.text).join("; ") : "—",
+                rulerCell(r)
+              ])
+            ),
+            `${utcClock(c.utc)} · Ascendant ${signDegree(c.chart.asc)} · MC ${signDegree(c.chart.mc)}`
+          )
+        ),
+        aspectsBox(mergeAspects(sr))
+      ),
+      el(
+        "details",
+        { class: "fa-details" },
+        el("summary", {}, "Positions"),
+        ...sr.map(
+          (c) => el(
+            "div",
+            {},
+            el("div", { class: "fa-box-sub" }, `${c.label} (${c.desc})`),
+            table(
+              ["House", "Arambha sandhi (opening junction)", "Bhava madhya (house midpoint)", "Virama sandhi (closing junction)"],
+              c.frame.map((h) => [n(String(h.house)), signDegree(h.start), signDegree(h.mid), signDegree(h.end)])
+            )
+          )
+        )
+      ),
+      actions(button("← Back", back))
+    );
+  }
+
+  // src/astro/panel/panel.js
+  var LEVEL = { high: "sure", medium: "likely", low: "uncertain", none: "not found" };
+  var yourTime = (ms) => new Date(ms).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
+  var mapLink = (lat, lon) => `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`;
+  function kickoffOf(game) {
+    const offset = game.utc ? utcOffsetMinutes(game.utc, game.localTime) : null;
+    return { localTime: game.localTime || null, utc: game.utc || null, offset };
+  }
+  function openAstroPanel() {
+    if (document.getElementById("fd-astro")) return;
+    const table2 = historyTable();
+    if (!table2) {
+      alert("⚠️ No match history table found on this page.");
+      return;
+    }
+    injectAstroStyles(readTheme(table2));
+    const game = nextGame(readUpcoming(table2), todayISO());
+    if (game) game.women = isWomenMatchup(table2);
+    const panel = el("div", { id: "fd-astro" });
+    const close = el("button", { class: "fa-close", type: "button", title: "Close", on: { click: () => panel.remove() } }, "✕");
+    const anchor = document.getElementById("fd-dashboard") || table2;
+    anchor.parentNode.insertBefore(panel, anchor);
+    if (!game) {
+      panel.append(
+        close,
+        el("h3", { class: "fa-title" }, "🔭 Astro"),
+        el("p", { class: "fa-muted" }, "No upcoming game on this page: every row in the history already has a score.")
+      );
+      return;
+    }
+    const k = kickoffOf(game);
+    const rows = [
+      ["Game", el("strong", {}, `${game.home} v ${game.away}`)],
+      ["Competition", [game.comp, game.round && game.round !== game.comp ? game.round : ""].filter(Boolean).join(" · ") || "—"],
+      ["Date", `${longDate(game.date)} (${game.date})`],
+      ["Venue", game.venue || "—"],
+      ["Local kick-off", k.localTime ? el("span", {}, el("strong", {}, k.localTime), " venue time") : "not on FBref yet"],
+      [
+        "UTC offset",
+        k.offset !== null ? el(
+          "span",
+          { title: `FBref: venue time ${k.localTime} = ${utcClock(k.utc)}` },
+          el("strong", {}, formatOffset(k.offset)),
+          " at the venue that day"
+        ) : "unknown (no kick-off time)"
+      ],
+      ["Kick-off (UTC)", k.utc ? el("strong", {}, utcStamp(k.utc)) : "—"],
+      ["Your time", k.utc ? yourTime(k.utc) : "—"]
+    ];
+    const place = el("dd", { class: "fa-place" }, "Looking up…");
+    const lat = el("input", { type: "text", inputMode: "decimal", placeholder: "e.g. 53.5096", "aria-label": "Latitude" });
+    const lon = el("input", { type: "text", inputMode: "decimal", placeholder: "e.g. -1.1139", "aria-label": "Longitude" });
+    const msg = el("span", { class: "fa-msg" });
+    [lat, lon].forEach(
+      (f) => f.addEventListener("paste", (e) => {
+        const c = parseCoordinates(e.clipboardData.getData("text"));
+        if (c) {
+          e.preventDefault();
+          lat.value = c.lat;
+          lon.value = c.lon;
+        }
+      })
+    );
+    const save = () => {
+      const la = Number(String(lat.value).replace(",", ".")), lo = Number(String(lon.value).replace(",", "."));
+      if (!lat.value.trim() || !lon.value.trim() || !isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) {
+        msg.className = "fa-msg fa-err";
+        msg.textContent = "Enter a latitude (−90 to 90) and a longitude (−180 to 180).";
+        return;
+      }
+      setManualPlace(game.venue || `${game.home} home`, { lat: la, lon: lo, label: game.venue || "" });
+      msg.className = "fa-msg fa-ok";
+      msg.textContent = "Saved for this venue.";
+      lookUp2();
+    };
+    const reset = () => {
+      setManualPlace(game.venue || `${game.home} home`, null);
+      msg.className = "fa-msg";
+      msg.textContent = "Your fix removed.";
+      lookUp2();
+    };
+    function showPlace(p) {
+      if (p.lat === void 0) {
+        place.replaceChildren(el("span", { class: "fa-warn" }, "⚠️ " + p.note), " Enter the coordinates below.");
+        return;
+      }
+      lat.value = p.lat;
+      lon.value = p.lon;
+      place.replaceChildren(
+        el("strong", {}, `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`),
+        " ",
+        el("span", { class: `fa-level fa-${p.level}` }, LEVEL[p.level]),
+        " ",
+        el("a", { href: mapLink(p.lat, p.lon), target: "_blank", rel: "noopener", title: "Check on the map" }, "map ↗"),
+        el("div", { class: "fa-note" }, p.note)
+      );
+    }
+    function lookUp2() {
+      place.textContent = "Looking up…";
+      resolvePlace({ venue: game.venue || `${game.home} home`, homeSquad: game.homeSquad, date: game.date }).then(
+        showPlace,
+        (e) => showPlace({ level: "none", note: `Look-up failed: ${e.message}` })
+      );
+    }
+    const page1 = el("div", { class: "fa-page" });
+    const page2 = el("div", { class: "fa-page", hidden: true });
+    const page3 = el("div", { class: "fa-page", hidden: true });
+    const show = (page) => [page1, page2, page3].forEach((p) => p.hidden = p !== page);
+    const goNext = () => {
+      const la = Number(String(lat.value).replace(",", ".")), lo = Number(String(lon.value).replace(",", "."));
+      if (!k.utc) {
+        msg.className = "fa-msg fa-err";
+        msg.textContent = "No kick-off time on FBref yet, so there is nothing to calculate.";
+        return;
+      }
+      if (!lat.value.trim() || !lon.value.trim() || !isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) {
+        msg.className = "fa-msg fa-err";
+        msg.textContent = "Enter a latitude and longitude first.";
+        return;
+      }
+      show(page2);
+      showWholeSignBoard(page2, {
+        game,
+        utc: k.utc,
+        lat: la,
+        lon: lo,
+        back: () => show(page1),
+        sripati: (charts) => {
+          show(page3);
+          showSripatiBoard(page3, { game, charts, back: () => show(page2) });
+        }
+      });
+    };
+    page1.append(
+      el("h3", { class: "fa-title" }, "🔭 Astro — next game", game.women ? womenBadge() : null),
+      el(
+        "dl",
+        { class: "fa-grid" },
+        rows.flatMap(([dt, dd]) => [el("dt", {}, dt), el("dd", {}, dd)]),
+        el("dt", {}, "Location"),
+        place
+      ),
+      el(
+        "div",
+        { class: "fa-fix" },
+        el("div", { class: "fa-fix-title" }, "Location wrong? Enter it here (kept for this venue):"),
+        el(
+          "div",
+          { class: "fa-fix-row" },
+          el("label", {}, "Latitude", lat),
+          el("label", {}, "Longitude", lon),
+          el("button", { class: "fa-btn fa-solid", type: "button", on: { click: save } }, "Save"),
+          el(
+            "button",
+            { class: "fa-btn", type: "button", title: "Forget your fix and look the venue up again", on: { click: reset } },
+            "Use looked-up"
+          ),
+          el(
+            "button",
+            {
+              class: "fa-btn fa-solid fa-next",
+              type: "button",
+              title: "Calculate the positions for this kick-off and place",
+              on: { click: goNext }
+            },
+            "Continue →"
+          )
+        ),
+        msg
+      )
+    );
+    panel.append(close, page1, page2, page3);
+    lookUp2();
+  }
+
   // src/astro/panel/places-settings.js
   function placesSection(rerender) {
     const g = geoSettings();
@@ -2356,6 +3859,130 @@
     ];
   }
 
+  // src/domain/form/team-page.js
+  var KEEP = 10;
+  function readTeamGames(doc) {
+    const table2 = doc.querySelector("table#matchlogs_for");
+    if (!table2) return null;
+    const games = [];
+    let next = null;
+    table2.querySelectorAll("tbody tr").forEach((row) => {
+      const txt = (stat) => cellText(row.querySelector(`[data-stat="${stat}"]`));
+      const date = (txt("date").match(/\d{4}-\d{2}-\d{2}/) || [])[0];
+      if (!date) return;
+      const vt = row.querySelector("[data-venue-epoch]");
+      const epoch = vt ? Number(vt.getAttribute("data-venue-epoch")) : NaN;
+      const utc = epoch > 0 ? epoch * 1e3 : null;
+      const result = txt("result").charAt(0);
+      if (!result || !"WDL".includes(result)) {
+        if (next === null) next = utc || Date.parse(date + "T12:00:00Z");
+        return;
+      }
+      const oppCell = row.querySelector('[data-stat="opponent"]');
+      const oppLink = oppCell && oppCell.querySelector("a");
+      games.push({
+        date,
+        utc,
+        comp: txt("comp"),
+        venue: { Home: "H", Away: "A", Neutral: "N" }[txt("venue")] || "",
+        result,
+        gf: txt("goals_for"),
+        ga: txt("goals_against"),
+        opp: cellText(oppLink || oppCell)
+      });
+    });
+    return { games: games.slice(-KEEP), next };
+  }
+
+  // src/domain/form/form.js
+  var FORM_GAMES = 5;
+  var LINKS_TTL = 7 * 24 * 36e5;
+  var AFTER_KICKOFF = 3 * 36e5;
+  var RECHECK = 6 * 36e5;
+  var GAP2 = 3e3;
+  var PAUSE = 36e5;
+  var KEEP_TEAMS = 200;
+  function saveLinks(key, rec) {
+    if (!key || !rec.home || !rec.away) return;
+    const all = readMap(KEYS.formLinks);
+    const now = Date.now();
+    for (const [k, r] of Object.entries(all)) if (!r || now - (r.at || 0) > LINKS_TTL) delete all[k];
+    all[key] = { ...rec, at: now };
+    write(KEYS.formLinks, all);
+  }
+  function linksFor(key) {
+    const r = key ? readMap(KEYS.formLinks)[key] : null;
+    return r && r.home && r.away && Date.now() - (r.at || 0) <= LINKS_TTL ? r : null;
+  }
+  function isFresh(rec, now = Date.now()) {
+    if (!rec || !rec.at) return false;
+    const done = rec.next ? rec.next + AFTER_KICKOFF : 0;
+    if (done > rec.at) return now < done;
+    return now - rec.at < RECHECK;
+  }
+  var keptTeam = (id) => readMap(KEYS.formTeams)[id] || null;
+  function keepTeam(id, rec) {
+    const all = readMap(KEYS.formTeams);
+    all[id] = rec;
+    Object.entries(all).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(KEEP_TEAMS).forEach(([k]) => delete all[k]);
+    write(KEYS.formTeams, all);
+  }
+  var FormError = class extends Error {
+    /** @param {'paused'|'refused'|'failed'} kind */
+    constructor(kind, message) {
+      super(message);
+      this.kind = kind;
+    }
+  };
+  var state = () => readMap(KEYS.formState);
+  var pausedUntil = () => Math.max(0, Number(state().pausedUntil) || 0);
+  var sleep3 = (ms) => new Promise((r) => setTimeout(r, ms));
+  var chain = Promise.resolve();
+  function queued2(fn) {
+    const run = chain.then(async () => {
+      const wait = (Number(state().lastAt) || 0) + GAP2 - Date.now();
+      if (wait > 0) await sleep3(Math.min(wait, GAP2));
+      if (pausedUntil() > Date.now()) throw new FormError("paused", "FBref asked us to slow down; trying again later.");
+      write(KEYS.formState, { ...state(), lastAt: Date.now() });
+      return fn();
+    });
+    chain = run.catch(() => {
+    });
+    return run;
+  }
+  var looksLikeChallenge = (html) => !html.includes("matchlogs_for") && /challenge-platform|cf-chl|Just a moment|rate limit/i.test(html);
+  async function readTeamPage(path) {
+    let res;
+    try {
+      res = await fetch(path, { credentials: "same-origin" });
+    } catch (err) {
+      throw new FormError("failed", "Could not reach FBref.");
+    }
+    const html = await res.text();
+    if (res.status === 403 || res.status === 429 || res.status === 503 || looksLikeChallenge(html)) {
+      write(KEYS.formState, { ...state(), pausedUntil: Date.now() + PAUSE });
+      throw new FormError("refused", "FBref refused the request (too many requests or a browser check). Paused for an hour.");
+    }
+    if (!res.ok) throw new FormError("failed", `FBref answered ${res.status}.`);
+    const read = readTeamGames(new DOMParser().parseFromString(html, "text/html"));
+    if (!read) throw new FormError("failed", "No Scores & Fixtures table on the team page.");
+    return read;
+  }
+  async function formOf(team) {
+    const kept = keptTeam(team.id);
+    if (isFresh(kept)) return { rec: kept, kept: true };
+    try {
+      const read = await queued2(() => readTeamPage(team.path));
+      const rec = { at: Date.now(), path: team.path, ...read };
+      keepTeam(team.id, rec);
+      return { rec, kept: false };
+    } catch (err) {
+      if (kept && kept.games) return { rec: kept, kept: true, stale: err };
+      throw err;
+    }
+  }
+  var pairKeyOfPage = () => Power.keyFromHref(location.pathname);
+
   // src/domain/form/xgaura.js
   var XG_ORIGIN = "https://www.xgaura.com";
   var WAT = 36e5;
@@ -2373,7 +4000,7 @@
     const mi = m ? MONTHS2.indexOf(m[2].toLowerCase()) : -1;
     return mi < 0 ? null : `${m[3]}-${String(mi + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
   }
-  var num = (s) => {
+  var num2 = (s) => {
     const n2 = parseFloat(String(s || "").replace(/[^\d.+-]/g, ""));
     return isNaN(n2) ? null : n2;
   };
@@ -2393,8 +4020,8 @@
       const ts = q("time[data-ts]");
       const sec = ts ? Number(ts.getAttribute("data-ts")) : NaN;
       const id = a.getAttribute("data-id");
-      const sc = all(".fm-fx-m .fm-fx-r em.sc").map(num);
-      const gl = all(".xgr-gl b").map(num);
+      const sc = all(".fm-fx-m .fm-fx-r em.sc").map(num2);
+      const gl = all(".xgr-gl b").map(num2);
       const pk = q(".xgr-pk");
       const section = a.closest("section");
       const lg = section && section.querySelector("h3 span");
@@ -2406,13 +4033,13 @@
         xh: xg[0],
         xa: xg[1],
         t: sec > 0 ? sec * 1e3 : null,
-        p: all(".xgr-1x2 b").map(num),
+        p: all(".xgr-1x2 b").map(num2),
         o25: gl[0] ?? null,
         btts: gl[1] ?? null,
         pick: pk ? {
           label: clean((pk.querySelector("b") || {}).textContent),
-          prob: num((pk.querySelector("em") || {}).textContent),
-          odds: num((pk.querySelector("u") || {}).textContent),
+          prob: num2((pk.querySelector("em") || {}).textContent),
+          odds: num2((pk.querySelector("u") || {}).textContent),
           ev: clean((pk.querySelector("i") || {}).textContent).replace(/^EV\s*/, ""),
           verdict: clean((pk.querySelector("small") || {}).textContent)
         } : null,
@@ -2424,6 +4051,107 @@
       });
     });
     return { date: titleDate(doc.title), games: [...games.values()], next: restOf(doc) };
+  }
+
+  // src/domain/history/h2h-tally.js
+  var parse = (s) => String(s || "").replace(/[–—]/g, "-").split("-").map((x) => parseInt(x, 10));
+  function tally(entries, names) {
+    const t = names.map((name) => ({ name, w: 0, d: 0, l: 0, goals: 0 }));
+    const by = new Map(t.map((x) => [x.name, x]));
+    let games = 0;
+    for (const e of entries) {
+      const [h, a] = parse(e.score);
+      const H = by.get(e.home);
+      const A = by.get(e.away);
+      if (isNaN(h) || isNaN(a) || !H || !A || H === A) continue;
+      games++;
+      H.goals += h;
+      A.goals += a;
+      if (h > a) {
+        H.w++;
+        A.l++;
+      } else if (h < a) {
+        A.w++;
+        H.l++;
+      } else {
+        H.d++;
+        A.d++;
+      }
+    }
+    return { games, teams: t };
+  }
+
+  // src/domain/history/history-merge.js
+  var MIN_NAME = 0.6;
+  var MIN_OVERLAP = 0.6;
+  var dayNum = (iso) => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5);
+  var near = (a, b) => Math.abs(dayNum(a) - dayNum(b)) <= 1;
+  function parseScore(s) {
+    const m = String(s || "").match(/(\d+)\s*[–-]\s*(\d+)/);
+    return m ? [+m[1], +m[2]] : null;
+  }
+  function mergeHistory(fb, wf, fbTeams, { variants = fbTeams.map((t) => [t]), accepted = null } = {}) {
+    const out = { ok: false, byHand: false, reason: "", names: null, added: [], overlap: { checked: 0, found: 0, disagree: 0 } };
+    if (!wf || !wf.teams || wf.teams.length !== 2 || !Array.isArray(wf.matches)) {
+      out.reason = "The saved worldfootball list is incomplete.";
+      return out;
+    }
+    const [x, y] = wf.teams;
+    const [A, B] = fbTeams;
+    const first = wf.matches.reduce((d, m) => !d || m.date < d ? m.date : d, null);
+    const inRange = first ? fb.filter((m) => m.dateStr >= first) : [];
+    const tryMap = (names) => {
+      let found = 0, disagree = 0;
+      for (const f of inRange) {
+        const s = parseScore(f.score);
+        const w = wf.matches.find(
+          (m) => near(m.date, f.dateStr) && (names[m.home] === f.home && names[m.away] === f.away || names[m.home] === f.away && names[m.away] === f.home)
+        );
+        if (!w) continue;
+        if (s && names[w.home] === f.home && w.hg === s[0] && w.ag === s[1]) found++;
+        else disagree++;
+      }
+      return { names, found, disagree };
+    };
+    const straight = tryMap({ [x.id]: A, [y.id]: B });
+    const swapped = tryMap({ [x.id]: B, [y.id]: A });
+    const nameScore = (a, b) => Math.min(bestSimilarity(variants[0], a.name), bestSimilarity(variants[1], b.name));
+    let best;
+    if (straight.found !== swapped.found) best = straight.found > swapped.found ? straight : swapped;
+    else best = nameScore(x, y) >= nameScore(y, x) ? straight : swapped;
+    out.names = best.names;
+    out.overlap = { checked: inRange.length, found: best.found, disagree: best.disagree };
+    if (inRange.length) {
+      if (best.found / inRange.length < MIN_OVERLAP) {
+        out.reason = `Only ${best.found} of FBref's ${inRange.length} meetings since ${first} are in the worldfootball list.`;
+      }
+    } else {
+      const score = Math.max(nameScore(x, y), nameScore(y, x));
+      if (score < MIN_NAME) {
+        out.reason = `Team names don't match: worldfootball has ${x.name} and ${y.name}, FBref has ${A} and ${B}.`;
+      }
+    }
+    if (out.reason) {
+      const yours = accepted ? [accepted[x.id], accepted[y.id]] : [];
+      if (!(yours.includes(A) && yours.includes(B))) return out;
+      out.names = accepted;
+      out.byHand = true;
+    }
+    for (const m of wf.matches) {
+      const dup = fb.some((f) => near(f.dateStr, m.date));
+      if (dup) continue;
+      out.added.push({
+        dateStr: m.date,
+        home: out.names[m.home],
+        away: out.names[m.away],
+        score: `${m.hg}–${m.ag}`,
+        venue: "",
+        comp: m.comp || "",
+        source: "wf"
+      });
+    }
+    out.ok = true;
+    return out;
   }
 
   // src/domain/history/wf-store.js
@@ -2573,6 +4301,124 @@
     write(KEYS.wfSettings, { ...wfSettings(), ...patch });
   }
 
+  // src/domain/history/older-meetings.js
+  function olderFor(fbData, teams, pairKey) {
+    const hit = pairKey ? historyFor(pairKey, teams) : null;
+    if (!hit) return { found: false, added: [], include: false };
+    const merge = mergeHistory(fbData, hit.rec, teams, {
+      variants: teams.map((t) => withAliases([t])),
+      accepted: (hit.rec.accepted || {})[pairKey] || null
+    });
+    const added = merge.ok ? merge.added.map(historyEntry).filter(Boolean) : [];
+    return { found: true, ok: merge.ok, merge, added, include: wfSettings().include, saved: hit.rec, key: hit.key, linked: hit.linked };
+  }
+
+  // src/domain/history/worldfootball.js
+  var WF_ORIGIN = "https://www.worldfootball.net";
+  var WF_DAY_PAGES = /^\/matches-today(\/.*)?$/;
+  var WF_H2H_PAGES = /^\/match-report\/[^/]+\/[^/]+\/ma\d+\/[^/]+\/head-to-head\/?$/;
+  var text = (root, sel) => {
+    const n2 = root.querySelector(sel);
+    return n2 ? clean(n2.textContent) : "";
+  };
+  var teamId = (a) => {
+    const m = a && (a.getAttribute("href") || "").match(/\/teams\/(te\d+)\//);
+    return m ? m[1] : null;
+  };
+  function isoFromDotted(s) {
+    const m = String(s || "").match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+    return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : null;
+  }
+  function reportPath(href) {
+    const m = String(href || "").match(/(\/match-report\/[^/]+\/[^/]+\/ma\d+\/[^/]+\/)/);
+    return m ? m[1] : null;
+  }
+  function dayPageDate(doc = document, path = location.pathname) {
+    const m = path.match(/\/dn(\d{4}-\d{2}-\d{2})\/?/);
+    if (m) return m[1];
+    const cur = doc.querySelector(".jSlider li.current");
+    if (cur) {
+      const d = text(cur, ".day"), mo = text(cur, ".month").replace(".", ""), y = text(cur, ".year");
+      if (d && mo && y) return `${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`;
+    }
+    return null;
+  }
+  function readDayPage(doc = document, path = location.pathname) {
+    const root = doc.querySelector("#hs-content") || doc;
+    const games = [];
+    let comp = "";
+    root.querySelectorAll(".competition-head, div.match[data-match_id]").forEach((n2) => {
+      if (n2.classList.contains("competition-head")) {
+        comp = text(n2, ":scope > a") || clean(n2.textContent);
+        return;
+      }
+      const link = n2.querySelector(".match-result a[href]") || n2.querySelector(".match-more a[href]");
+      const u = link && reportPath(link.getAttribute("href"));
+      const h = text(n2, ".team-name-home") || text(n2, ".team-shortname-home");
+      const a = text(n2, ".team-name-away") || text(n2, ".team-shortname-away");
+      const t = Date.parse(n2.getAttribute("data-datetime") || "");
+      if (!u || !h || !a) return;
+      games.push({
+        id: n2.getAttribute("data-match_id"),
+        t: isNaN(t) ? null : t,
+        tk: !n2.querySelector(".match-time-unknown") && !isNaN(t),
+        h,
+        a,
+        hs: text(n2, ".team-shortname-home"),
+        as: text(n2, ".team-shortname-away"),
+        c: comp,
+        g: n2.getAttribute("data-gender") || "",
+        u
+      });
+    });
+    return { date: dayPageDate(doc, path), games };
+  }
+  function readH2HPage(doc = document, path = location.pathname) {
+    const board = doc.querySelector(".hs-scoreboard [data-match_id]");
+    const side = (root, which) => {
+      const a = root && root.querySelector(`.team-shortname-${which} a[href*="/teams/"]`);
+      return a ? { id: teamId(a), name: clean(a.textContent) } : null;
+    };
+    let teams = board ? [side(board, "home"), side(board, "away")] : [null, null];
+    const seen = /* @__PURE__ */ new Set();
+    const rows = [];
+    (doc.querySelector("#hs-content") || doc).querySelectorAll("tr.match[data-match_id]").forEach((r) => {
+      const id = r.getAttribute("data-match_id");
+      if (seen.has(id)) return;
+      seen.add(id);
+      if (!r.classList.contains("finished")) return;
+      const score = text(r, ".match-result a").match(/^(\d+):(\d+)$/);
+      const home = side(r, "home"), away = side(r, "away");
+      const date = isoFromDotted(text(r, ".match-date"));
+      if (!score || !home || !away || !date) return;
+      const t = Date.parse(r.getAttribute("data-datetime") || "");
+      rows.push({
+        id,
+        date,
+        t: isNaN(t) ? null : t,
+        rec: r.hasAttribute("data-datetime_end"),
+        home: home.id,
+        away: away.id,
+        hg: +score[1],
+        ag: +score[2],
+        comp: text(r, ".season-name"),
+        _names: [home, away]
+      });
+    });
+    if ((!teams[0] || !teams[1]) && rows.length) teams = rows[0]._names;
+    const ids = new Set(teams.filter(Boolean).map((x) => x.id));
+    const matches = rows.filter((m2) => ids.has(m2.home) && ids.has(m2.away)).map(({ _names, ...m2 }) => m2);
+    matches.sort((x, y) => x.date < y.date ? 1 : x.date > y.date ? -1 : 0);
+    const m = path.match(/\/ma(\d+)\//);
+    return {
+      matchId: board ? board.getAttribute("data-match_id") : m ? m[1] : null,
+      utc: board ? Date.parse(board.getAttribute("data-datetime") || "") || null : null,
+      teams: teams.every(Boolean) ? teams : null,
+      matches,
+      url: path
+    };
+  }
+
   // src/domain/form/xg.js
   var KEEP_DAYS3 = 7;
   var DAY_V = 3;
@@ -2589,14 +4435,14 @@
   var fmtDiff = (d) => (d > 0 ? "+" : d < 0 ? "−" : "") + Math.abs(d).toFixed(2);
   var FRESH_OPEN = 30 * 6e4;
   var FRESH_DONE = 24 * 36e5;
-  var GAP2 = 1500;
+  var GAP3 = 1500;
   var dayOf = (info, pageDate) => info && info.utc ? xgDateOf(info.utc) : pageDate;
   function datesFor(infos, pageDate) {
     const set = new Set(infos.map((i) => dayOf(i, pageDate)));
     if (!set.size) set.add(pageDate);
     return [...set].sort();
   }
-  function isFresh(rec, date, now = Date.now()) {
+  function isFresh2(rec, date, now = Date.now()) {
     if (!rec || !rec.at || rec.v !== DAY_V || !Array.isArray(rec.games)) return false;
     if (rec.next && rec.from !== dayUrl(date, now)) return false;
     return now - rec.at < (date < xgDateOf(now) ? FRESH_DONE : FRESH_OPEN);
@@ -2607,10 +4453,10 @@
     Object.keys(all).sort().reverse().slice(KEEP_DAYS3).forEach((d) => delete all[d]);
     write(KEYS.xgDays, all);
   }
-  var readPage = async (url) => readDay(new DOMParser().parseFromString(await getText(url, { gapMs: GAP2 }), "text/html"));
+  var readPage = async (url) => readDay(new DOMParser().parseFromString(await getText(url, { gapMs: GAP3 }), "text/html"));
   async function firstPart(date) {
     const kept = readMap(KEYS.xgDays)[date];
-    if (isFresh(kept, date)) return kept;
+    if (isFresh2(kept, date)) return kept;
     try {
       const from = dayUrl(date);
       const read = await readPage(from);
@@ -2675,386 +4521,502 @@
     return swapped ? { home: g.xa, away: g.xh, game: g, swapped } : { home: g.xh, away: g.xa, game: g, swapped };
   }
 
-  // src/domain/form/xg-ui/settings-section.js
-  var CHOICES = [
-    ["full", "HxG · AxG · xGdiff"],
-    ["basic", "HxG · AxG"],
-    ["off", "Off"]
-  ];
-  function xgSection({ applyXg }) {
-    const cur = xgSettings().show;
-    return [
-      el("h4", {}, "xG (xGaura)"),
-      el(
-        "div",
-        { class: "fd-row" },
-        el("span", { class: "fd-label" }, "Columns:"),
-        el(
-          "select",
-          {
-            class: "fd-xg-show",
-            title: "Which xG columns the day’s matches page shows. Off asks nothing from xGaura.",
-            on: {
-              change: (e) => {
-                saveXgSettings({ show: e.target.value });
-                applyXg();
-              }
-            }
-          },
-          CHOICES.map(([v, label]) => el("option", { value: v, selected: v === cur }, label))
-        )
-      ),
-      el("p", { class: "fd-hint" }, "xGdiff = HxG − AxG: positive = home team better, negative = away team better.")
-    ];
-  }
-
-  // src/infrastructure/storage/backup.js
-  function backupSection({ version, onImported }) {
-    const status = el(
-      "p",
-      { class: "fd-hint" },
-      "Saves your watchlist, power dates, selected odds and settings (including your API key) to a file."
+  // src/domain/form/xg-ui/h2h-card.js
+  var XG_CARD_CSS = `
+#fd-xg{flex:1 1 360px;min-width:300px;padding:2px 0 2px 14px;border-left:1px solid #ddd}
+#fd-xg .fd-xg-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+#fd-xg .fd-xg-h{font-weight:bold}
+#fd-xg .fd-xg-odds{display:flex;align-items:flex-end;gap:6px}
+#fd-xg .fd-xg-odds .fd-xg-c b{background:#fff;border:1px solid #d5d5d5;min-width:34px}
+#fd-xg .fd-xg-odds .fd-xg-c.fd-pickable b{cursor:pointer}
+#fd-xg .fd-xg-odds .fd-xg-c.fd-pickable b:hover{border-color:#1d6b40}
+#fd-xg .fd-xg-odds .fd-xg-c.fd-picked b{background:#1d6b40;border-color:#1d6b40;color:#fff;font-weight:bold}
+#fd-xg .fd-xg-odds > small{font-size:10px;color:#777;padding-bottom:5px}
+#fd-xg .fd-xg-nodds{font-size:11px;color:#888;max-width:220px;text-align:right}
+#fd-xg .fd-xg-lg{color:#666;font-size:12px;margin-bottom:6px}
+#fd-xg .fd-xg-grid{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#fd-xg .fd-xg-teams{display:grid;grid-template-columns:auto auto;column-gap:8px;row-gap:2px;font-size:13px}
+#fd-xg .fd-xg-teams .fd-xg-n{font-weight:600}
+#fd-xg .fd-xg-teams .fd-xg-v{text-align:right;font-variant-numeric:tabular-nums}
+#fd-xg .fd-xg-sc{font-weight:bold}
+#fd-xg .fd-xg-cells{display:flex;gap:4px;align-items:flex-end}
+#fd-xg .fd-xg-c{display:flex;flex-direction:column;align-items:center;gap:1px}
+#fd-xg .fd-xg-c small{font-size:10px;color:#777}
+#fd-xg .fd-xg-c b{display:inline-block;min-width:30px;padding:4px 2px;text-align:center;border-radius:5px;background:#e6e3fb;color:#222;font-variant-numeric:tabular-nums}
+#fd-xg .fd-xg-goals .fd-xg-c b{background:#d6e2ec}
+#fd-xg .fd-xg-c.fd-top b{outline:2px solid #7c6ff7}
+#fd-xg .fd-xg-diff{font-size:12px;color:#444}
+#fd-xg .fd-xg-diff b[data-sign="home"]{color:#1e6b3a}#fd-xg .fd-xg-diff b[data-sign="away"]{color:#a8431a}
+#fd-xg .fd-xg-pick{border-left:3px solid #7c6ff7;border-radius:5px;background:#f6f5fe;padding:4px 8px;font-size:12px;line-height:1.35}
+#fd-xg .fd-xg-pick small{display:block;color:#666;text-transform:uppercase;letter-spacing:.04em;font-size:10px}
+#fd-xg .fd-xg-pick .fd-ev-up{color:#1e6b3a}#fd-xg .fd-xg-pick .fd-ev-dn{color:#b3261e}
+#fd-xg .fd-xg-foot{margin-top:6px;font-size:12px}
+#fd-xg .fd-xg-note{color:#666;font-size:12px}
+`;
+  var pct2 = (n2) => n2 === null || n2 === void 0 ? "–" : `${n2}`;
+  var kickoff = (utc) => utc ? new Date(utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+  function cells2(labels, values, cls, top2 = -1) {
+    return el(
+      "span",
+      { class: `fd-xg-cells ${cls}` },
+      labels.map(
+        (l, i) => el("span", { class: `fd-xg-c${i === top2 ? " fd-top" : ""}` }, el("small", {}, l), el("b", {}, pct2(values[i])))
+      )
     );
-    function download() {
-      const blob = new Blob([JSON.stringify(exportData(version), null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = el("a", { href: url, download: `fbref-tools-backup-${todayISO()}.json` });
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1e3);
-      status.className = "fd-ok";
-      status.textContent = "Backup downloaded. It contains your API key: keep it private.";
+  }
+  function view(x) {
+    const g = x.game;
+    const flip = (arr) => x.swapped && arr && arr.length === 3 ? [arr[2], arr[1], arr[0]] : arr || [];
+    const score = g.score ? x.swapped ? [g.score[1], g.score[0]] : g.score : null;
+    return { g, p: flip(g.p), score };
+  }
+  function oddsRow(match) {
+    if (!Odds.settings().enabled) return "";
+    let o = null;
+    try {
+      o = Odds.findKept(match.homeNames, match.awayNames, match.utc);
+    } catch (err) {
+      console.warn("[FBref Tools] Kept odds:", err);
     }
-    const file = el("input", {
-      type: "file",
-      accept: "application/json,.json",
-      style: "display:none",
-      on: {
-        change: async (e) => {
-          const f = e.target.files && e.target.files[0];
-          e.target.value = "";
-          if (!f) return;
-          try {
-            const backup = JSON.parse(await f.text());
-            const s = checkBackup(backup);
-            const when = s.exportedAt ? ` from ${s.exportedAt.slice(0, 10)}` : "";
-            if (!confirm(
-              `Restore this backup${when}?
-
-${s.matches} saved match(es), ${s.powerDates} power date(s), ${s.picks} selected odd(s)${s.hasSettings ? ", settings" : ""}.
-
-This replaces what is saved now.`
-            ))
-              return;
-            importData(backup);
-            onImported();
-          } catch (err) {
-            status.className = "fd-err";
-            status.textContent = `⚠️ ${err instanceof SyntaxError ? "That file is not valid JSON." : err.message}`;
-          }
-        }
-      }
+    if (!o) return el("span", { class: "fd-xg-nodds" }, "No odds kept for this game: fetch them on the day’s matches page.");
+    const vals = OUTCOMES.map((c) => {
+      const v = c.get(o);
+      return v && v.avg ? v.avg.toFixed(2) : null;
     });
-    return [
-      el("h4", {}, "Backup"),
+    const pickId = match.pickId || null;
+    const picked = pickId ? picks()[pickId] : null;
+    const at = o.at ? ` · fetched ${new Date(o.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : "";
+    return el(
+      "span",
+      { class: "fd-xg-odds", title: `${o.source || `Average of ${o.books} bookmakers`} · ${o.league}${at}` },
+      el(
+        "span",
+        { class: "fd-xg-cells" },
+        OUTCOMES.map((c, i) => {
+          const can = !!pickId && vals[i] !== null;
+          return el(
+            "span",
+            {
+              class: `fd-xg-c${can ? " fd-pickable" : ""}${can && picked === c.label ? " fd-picked" : ""}`,
+              on: {
+                click: () => {
+                  if (!can) return;
+                  togglePick(pickId, c.label);
+                  refreshOdds(match);
+                }
+              }
+            },
+            el("small", {}, c.label),
+            el("b", {}, pct2(vals[i]))
+          );
+        })
+      ),
+      el("small", {}, o.source || "avg"),
+      pickId ? "" : el("small", { title: NO_PICK }, " (not selectable)")
+    );
+  }
+  var NO_PICK = "Open this page from the day’s matches (its Head-to-Head link) to select an odd; then it counts as a pick everywhere.";
+  function refreshOdds(match) {
+    const old = document.querySelector("#fd-xg .fd-xg-top > .fd-xg-odds, #fd-xg .fd-xg-top > .fd-xg-nodds");
+    if (old && match) old.replaceWith(oddsRow(match) || "");
+  }
+  var top = (title, match) => el("div", { class: "fd-xg-top" }, el("div", { class: "fd-xg-h" }, title), match ? oddsRow(match) : "");
+  function card(box2, match, x) {
+    const { g, p, score } = view(x);
+    const d = xgDiff(x);
+    const fav = p.length === 3 ? p.indexOf(Math.max(...p)) : -1;
+    const when = g.status || kickoff(g.t || match.utc);
+    const pk = g.pick;
+    box2.replaceChildren(
+      top(`xG ${match.home} vs ${match.away}`, match),
       el(
         "div",
-        { class: "fd-row" },
-        el("button", { class: "fd-small-btn", type: "button", on: { click: download } }, "Export"),
-        el("button", { class: "fd-small-btn", type: "button", on: { click: () => file.click() } }, "Import"),
-        file
+        { class: "fd-xg-lg" },
+        [g.country, g.league].filter(Boolean).join(" · ") + (when ? ` · ${when}` : ""),
+        x.swapped ? " · listed the other way round on xGaura" : ""
       ),
-      status
-    ];
+      el(
+        "div",
+        { class: "fd-xg-grid" },
+        el(
+          "span",
+          { class: "fd-xg-teams" },
+          el("span", { class: "fd-xg-n", title: `xGaura: ${x.swapped ? g.a : g.h}` }, match.home),
+          el("span", { class: "fd-xg-v" }, x.home.toFixed(2), score ? el("span", { class: "fd-xg-sc" }, `  ${score[0]}`) : ""),
+          el("span", { class: "fd-xg-n", title: `xGaura: ${x.swapped ? g.h : g.a}` }, match.away),
+          el("span", { class: "fd-xg-v" }, x.away.toFixed(2), score ? el("span", { class: "fd-xg-sc" }, `  ${score[1]}`) : "")
+        ),
+        cells2(["1", "X", "2"], p, "fd-xg-1x2", fav),
+        cells2(["O2.5", "BTTS"], [g.o25, g.btts], "fd-xg-goals"),
+        pk && pk.label ? el(
+          "span",
+          { class: "fd-xg-pick" },
+          el("small", {}, pk.verdict || "Model pick"),
+          el("b", {}, pk.label),
+          el("br"),
+          pk.prob !== null ? `${pk.prob}%` : "",
+          pk.odds !== null ? ` @${pk.odds.toFixed(2)}` : "",
+          pk.ev ? el("span", { class: pk.ev.startsWith("-") || pk.ev.startsWith("−") ? "fd-ev-dn" : "fd-ev-up" }, ` EV ${pk.ev}`) : ""
+        ) : ""
+      ),
+      el(
+        "div",
+        { class: "fd-xg-diff" },
+        "xGdiff ",
+        el("b", { "data-sign": d > 0 ? "home" : d < 0 ? "away" : "level" }, fmtDiff(d)),
+        d ? ` · advantage ${d > 0 ? match.home : match.away}` : " · level",
+        g.note ? ` · ${g.note}` : ""
+      ),
+      el("div", { class: "fd-xg-foot" }, el("a", { href: XG_ORIGIN + g.path, target: "_blank", rel: "noopener" }, "Open on xGaura ↗"))
+    );
+  }
+  function showXgCard(wrap, match) {
+    if (xgSettings().show === "off") return null;
+    const box2 = el("div", { id: "fd-xg" });
+    wrap.append(box2);
+    onChange(PICKS_KEY, (v, remote) => {
+      if (remote) refreshOdds(match);
+    });
+    const note = (text2) => box2.replaceChildren(
+      top(match ? `xG ${match.home} vs ${match.away}` : "xG (xGaura)", match && match.utc ? match : null),
+      el("p", { class: "fd-xg-note" }, text2)
+    );
+    if (!match || !match.utc) {
+      note("No upcoming game found for this pair. Open the page from the day’s matches to see xGaura’s numbers.");
+      return null;
+    }
+    note("Loading…");
+    const date = xgDateOf(match.utc);
+    const info = { utc: match.utc, homeNames: match.homeNames, awayNames: match.awayNames };
+    return loadDay(date, [info]).then(
+      ({ games, short }) => {
+        const x = xgFor(info, date, games);
+        if (x) card(box2, match, x);
+        else if (short) note("Not found: part of xGaura’s list could not be read. Reload the page to try again.");
+        else note("This game is not on xGaura’s list.");
+      },
+      (err) => note(`Could not read xGaura’s list: ${err.message}`)
+    );
   }
 
-  // src/pages/settings-view.js
-  function settingsView({ version, rerender, applyOdds, applyXg = () => {
-  }, back, onImported }) {
+  // src/domain/form/form-ui/h2h-avg.js
+  function h2hAverages(table2) {
+    const goals = /* @__PURE__ */ new Map();
+    let games = 0;
+    for (const m of readHistory(table2).matches) {
+      const [h, a] = String(m.score).replace(/[–—]/g, "-").split("-").map((x) => parseInt(x, 10));
+      if (isNaN(h) || isNaN(a)) continue;
+      games++;
+      goals.set(m.home, (goals.get(m.home) || 0) + h);
+      goals.set(m.away, (goals.get(m.away) || 0) + a);
+    }
+    const teams = [...goals].map(([name, g]) => ({ name, goals: g, avg: games ? g / games : 0 }));
+    return { games, teams };
+  }
+  function inGameOrder(teams, game) {
+    if (!game || teams.length !== 2) return teams;
+    const homeFirst = bestSimilarity([game.home, ...game.homeNames || []], teams[0].name) >= bestSimilarity([game.home, ...game.homeNames || []], teams[1].name);
+    return homeFirst ? teams : [teams[1], teams[0]];
+  }
+  function h2hBlock(table2, game, older = null) {
+    const { games, teams } = h2hAverages(table2);
+    const head = el(
+      "div",
+      { class: "fd-form-h fd-h2h-h" },
+      "Head-to-head average",
+      el("small", {}, games ? `FBref table · ${games} meeting${games === 1 ? "" : "s"}` : "FBref table"),
+      older ? el("small", { class: "fd-h2h-newhead" }, `with worldfootball · ${games + older.extra.games} meetings`) : null
+    );
+    if (!games && !older)
+      return el(
+        "div",
+        { class: "fd-h2h-avg" },
+        head,
+        el("p", { class: "fd-form-note" }, "No past meetings in FBref’s head-to-head table.")
+      );
+    const shown2 = games ? teams : older.extra.teams.map((t) => ({ name: t.name, goals: 0, avg: 0 }));
+    const both = teams.reduce((s, t) => s + t.goals, 0);
+    const more = (name) => older ? older.extra.teams.find((x) => x.name === name) : null;
+    const allGames = older ? games + older.extra.games : games;
+    const allBoth = older ? both + older.extra.teams.reduce((s, t) => s + t.goals, 0) : both;
     return el(
       "div",
-      { class: "fd-settings" },
-      oddsSection({ rerender, applyOdds }),
-      xgSection({ applyXg }),
-      placesSection(rerender),
-      backupSection({ version, onImported }),
+      { class: "fd-h2h-avg" },
+      head,
+      inGameOrder(shown2, game).map(
+        (t) => el(
+          "div",
+          { class: "fd-form-row fd-h2h-row" },
+          el("span", { class: "fd-form-team" }, t.name),
+          el("b", { class: "fd-h2h-v", title: `${t.goals} goals in ${games} meetings` }, games ? t.avg.toFixed(2) : "–"),
+          el("span", { class: "fd-form-sum" }, games ? `goals per game (${t.goals} in ${games})` : "no meetings on FBref"),
+          more(t.name) ? el(
+            "span",
+            { class: "fd-h2h-new", title: `FBref's table plus ${older.added} older meetings from worldfootball` },
+            el("b", {}, ((t.goals + more(t.name).goals) / allGames).toFixed(2)),
+            `(${t.goals + more(t.name).goals} in ${allGames})`
+          ) : null
+        )
+      ),
       el(
         "div",
-        { class: "fd-row", style: "margin-top:10px" },
-        el("button", { class: "fd-small-btn", type: "button", on: { click: back } }, "← Back to watchlist")
+        { class: "fd-form-note" },
+        games ? `Both teams: ${(both / games).toFixed(2)} goals per game.` : "Both teams: no meetings on FBref",
+        older ? el("span", { class: "fd-h2h-newhead" }, ` · with worldfootball: ${(allBoth / allGames).toFixed(2)}`) : null
       )
     );
   }
 
-  // src/domain/odds/odds-ui/heading.js
-  var ago = (ms) => {
-    const m = Math.round((Date.now() - ms) / 6e4);
-    return m < 60 ? `${m} min` : m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`;
-  };
-  var STYLE = "margin-left:8px;padding:0 7px;border:1px solid #9aa;border-radius:4px;background:#fff;cursor:pointer;font:12px/18px system-ui,sans-serif;vertical-align:middle;color:#234";
-  function renderHeadingRefresh({ pageDate, refresh, buy, busy, past }) {
-    const s = Odds.settings();
-    scheduleTables().forEach((table2) => {
-      const wrap = document.getElementById(`all_${table2.id}`) || table2.closest(".table_wrapper");
-      const h2 = wrap && wrap.querySelector(".section_heading h2");
-      if (!h2) return;
-      const old = h2.querySelector(".fd-league-refresh, .fd-league-buy");
-      const league2 = Odds.leagueForComp(compIdOf(table2));
-      const usable = league2 && s.enabled && Odds.hasKey(league2) && !past && !Odds.isException(league2.key);
-      const kept = usable && Odds.isHeld(league2.key, pageDate) ? Odds.league(league2.key) : null;
-      const cost = Odds.costText(Odds.costOf([league2 ? league2.key : ""]));
-      const unplayed = [...table2.querySelectorAll("tbody tr")].some(
-        (r) => r.querySelector('[data-stat="home_team"]') && !r.querySelector('[data-stat="score"]')?.textContent.trim()
-      );
-      let btn = null;
-      if (kept) btn = refreshButton(league2, kept, cost, busy, refresh);
-      else if (usable && !s.allLeagues && unplayed) btn = buyButton(league2, cost, busy, buy);
-      if (!btn) {
-        if (old) old.remove();
-        return;
+  // src/domain/form/form-ui/older-side.js
+  var WF_CHANGED = "fbref-tools:wf-changed";
+  var OLDER_CSS = `
+.fd-sb-line{position:relative}
+.fd-sb-new{position:absolute;left:50%;margin-left:64px;white-space:nowrap;text-align:left;font-weight:bold;color:#01371a;border-left:3px solid #01371a;padding-left:8px}
+.fd-sb-note{font-size:12px;color:#01371a;margin-top:4px}
+#fd-form .fd-h2h-new{margin-left:auto;padding-left:10px;border-left:3px solid #01371a;color:#01371a;white-space:nowrap}
+#fd-form .fd-h2h-new b{margin-right:6px}
+#fd-form .fd-h2h-h .fd-h2h-newhead{color:#01371a;font-weight:bold}
+`;
+  var shortDate = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
+  function olderTotals(table2) {
+    const { matches, teams } = readHistory(table2);
+    const r = olderFor(matches, teams, Power.keyFromHref(location.pathname));
+    if (!r.found || !r.ok || !r.include || !r.added.length) return null;
+    return { teams, extra: tally(r.added, teams), added: r.added.length, savedAt: r.saved.at };
+  }
+  function sideOf(name, teams) {
+    const i = teams.indexOf(name);
+    if (i >= 0) return i;
+    return bestSimilarity([name], teams[0]) >= bestSimilarity([name], teams[1]) ? 0 : 1;
+  }
+  var KINDS = { win: "w", draw: "d", loss: "l", goal: "goals" };
+  var meetings = (n2) => `${n2} meeting${n2 === 1 ? "" : "s"}`;
+  var LABEL = { w: ["win", "wins"], d: ["draw", "draws"], l: ["loss", "losses"], goals: ["goal", "goals"] };
+  function renderScoreboxSide(totals) {
+    document.querySelectorAll(".fd-sb-new, .fd-sb-own, .fd-sb-note").forEach((n2) => n2.remove());
+    document.querySelectorAll(".fd-sb-line").forEach((n2) => n2.classList.remove("fd-sb-line"));
+    if (!totals) return;
+    const boxes = [...document.querySelectorAll("#sb_h2h .scorebox_team")];
+    if (!boxes.length) return;
+    let own = 0;
+    for (const box2 of boxes) {
+      const link = box2.querySelector("strong a");
+      if (!link) continue;
+      const extra = totals.extra.teams[sideOf(link.textContent.trim(), totals.teams)];
+      let counts = 0;
+      for (const line of box2.children) {
+        const m = line.tagName === "DIV" && line.textContent.trim().match(/^(\d+)\s+(win|draw|loss|goal)/);
+        if (!m) continue;
+        counts++;
+        const key = KINDS[m[2]];
+        const n2 = +m[1] + extra[key];
+        line.classList.add("fd-sb-line");
+        line.append(
+          el(
+            "span",
+            { class: "fd-sb-new", title: `FBref: ${m[1]} · with ${totals.added} older meetings from worldfootball: ${n2}` },
+            `${n2} ${LABEL[key][n2 === 1 ? 0 : 1]}`
+          )
+        );
       }
-      if (old) old.replaceWith(btn);
-      else h2.append(btn);
-    });
-  }
-  function buyButton(league2, cost, busy, buy) {
-    return el(
-      "button",
-      {
-        type: "button",
-        class: "fd-league-buy",
-        disabled: !!busy,
-        title: `Fetch ${league2.name} odds: all its upcoming games, kept until played (${cost}${league2.provider === "oddspapi" ? ", OddsPapi" : "; free if it has no games"}).`,
-        style: STYLE,
-        on: {
-          click: (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            buy(league2.key);
-          }
-        }
-      },
-      `Odds · ${cost}`
-    );
-  }
-  function refreshButton(league2, kept, cost, busy, refresh) {
-    return el(
-      "button",
-      {
-        type: "button",
-        class: "fd-league-refresh",
-        disabled: !!busy,
-        title: `${league2.name}: odds fetched ${ago(kept.at)} ago. ↻ buys them again (${cost === "1 cr" ? "1 credit" : cost === "1 req" ? "1 OddsPapi request" : cost}).`,
-        style: STYLE,
-        on: {
-          click: (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            refresh(league2.key);
-          }
-        }
-      },
-      "↻"
-    );
-  }
-
-  // src/domain/odds/odds-ui/enable-dialog.js
-  var BTN = "padding:6px 14px;border-radius:6px;font:bold 13px system-ui,sans-serif;cursor:pointer;";
-  function askEnableLeague({ league: league2, keptAgo, cost, canFetch, womenOff }) {
-    return new Promise((resolve) => {
-      const done = (yes2) => {
-        document.removeEventListener("keydown", onKey, true);
-        overlay.remove();
-        resolve(yes2);
-      };
-      const onKey = (e) => {
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          done(false);
-        }
-      };
-      const what = keptAgo ? `Its odds are already kept (fetched ${keptAgo} ago) and will fill the table. No credits.` : canFetch ? cost === "1 req" ? "Its odds will be fetched: 1 OddsPapi request." : `Its odds will be fetched: ${cost === "1 cr" ? "1 credit" : cost} (free if it has no games).` : "No odds are kept for it yet. Add its provider key in ⚙️ to fetch them.";
-      const yes = el(
-        "button",
-        {
-          type: "button",
-          class: "fd-enable-yes",
-          style: `${BTN}border:1px solid #1d6b40;background:#1d6b40;color:#fff`,
-          on: { click: () => done(true) }
-        },
-        "Enable"
-      );
-      const box2 = el(
-        "div",
-        {
-          class: "fd-enable-dialog",
-          role: "dialog",
-          "aria-modal": "true",
-          style: "max-width:380px;margin:18vh auto 0;padding:18px 20px;border-radius:10px;background:#fff;color:#1a1a1a;box-shadow:0 10px 40px rgba(0,0,0,.35);font:14px/1.45 system-ui,sans-serif"
-        },
-        el("h3", { style: "margin:0 0 8px;font-size:16px" }, `Enable ${league2.name}?`, league2.women ? womenBadge() : null),
-        el("p", { style: "margin:0 0 6px" }, `${league2.name} is one of your exceptions, so its odds aren't fetched or shown.`),
-        el("p", { style: "margin:0 0 6px" }, what),
-        womenOff ? el("p", { style: "margin:0 0 6px" }, "This also turns on Include women's competitions.") : null,
-        el("p", { style: "margin:0 0 14px;color:#555;font-size:12px" }, "The game stays in your watchlist either way."),
+      if (counts) continue;
+      own++;
+      const title = `From ${meetings(totals.added)} on worldfootball; FBref has none`;
+      for (const key of ["w", "d", "l", "goals"])
+        box2.append(
+          el(
+            "div",
+            { class: "fd-sb-line fd-sb-own" },
+            " ",
+            // FBref's column: empty, but as tall as a count
+            el("span", { class: "fd-sb-new", title }, `${extra[key]} ${LABEL[key][extra[key] === 1 ? 0 : 1]}`)
+          )
+        );
+    }
+    const meta = document.querySelector("#sb_h2h .scorebox_meta");
+    if (meta)
+      meta.append(
         el(
           "div",
-          { style: "display:flex;gap:8px;justify-content:flex-end" },
-          el(
-            "button",
-            {
-              type: "button",
-              class: "fd-enable-no",
-              style: `${BTN}border:1px solid #9aa;background:#fff;color:#234`,
-              on: { click: () => done(false) }
-            },
-            "Not now"
-          ),
-          yes
+          { class: "fd-sb-note" },
+          own ? `Green-bar figures: ${meetings(totals.added)} from worldfootball, FBref has none (saved ${shortDate(totals.savedAt)}).` : `Green-bar figures: FBref's totals plus ${totals.added} older meeting${totals.added === 1 ? "" : "s"} from worldfootball (saved ${shortDate(totals.savedAt)}).`
         )
       );
-      const overlay = el(
-        "div",
-        {
-          class: "fd-enable-overlay",
-          style: "position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.35)",
-          on: { click: (e) => e.target === overlay && done(false) }
-        },
-        box2
-      );
-      document.addEventListener("keydown", onKey, true);
-      document.body.append(overlay);
-      yes.focus();
-    });
+  }
+  function listenOlder(refresh) {
+    document.addEventListener(WF_CHANGED, refresh);
+    onChange(KEYS.wfSettings, () => refresh());
+    onChange(KEYS.wfHistory, () => refresh());
   }
 
-  // src/domain/form/team-page.js
-  var KEEP = 10;
-  function readTeamGames(doc) {
-    const table2 = doc.querySelector("table#matchlogs_for");
-    if (!table2) return null;
-    const games = [];
-    let next = null;
-    table2.querySelectorAll("tbody tr").forEach((row) => {
-      const txt = (stat) => cellText(row.querySelector(`[data-stat="${stat}"]`));
-      const date = (txt("date").match(/\d{4}-\d{2}-\d{2}/) || [])[0];
-      if (!date) return;
-      const vt = row.querySelector("[data-venue-epoch]");
-      const epoch = vt ? Number(vt.getAttribute("data-venue-epoch")) : NaN;
-      const utc = epoch > 0 ? epoch * 1e3 : null;
-      const result = txt("result").charAt(0);
-      if (!result || !"WDL".includes(result)) {
-        if (next === null) next = utc || Date.parse(date + "T12:00:00Z");
-        return;
-      }
-      const oppCell = row.querySelector('[data-stat="opponent"]');
-      const oppLink = oppCell && oppCell.querySelector("a");
-      games.push({
-        date,
-        utc,
-        comp: txt("comp"),
-        venue: { Home: "H", Away: "A", Neutral: "N" }[txt("venue")] || "",
-        result,
-        gf: txt("goals_for"),
-        ga: txt("goals_against"),
-        opp: cellText(oppLink || oppCell)
-      });
-    });
-    return { games: games.slice(-KEEP), next };
-  }
-
-  // src/domain/form/form.js
-  var FORM_GAMES = 5;
-  var LINKS_TTL = 7 * 24 * 36e5;
-  var AFTER_KICKOFF = 3 * 36e5;
-  var RECHECK = 6 * 36e5;
-  var GAP3 = 3e3;
-  var PAUSE = 36e5;
-  var KEEP_TEAMS = 200;
-  function saveLinks(key, rec) {
-    if (!key || !rec.home || !rec.away) return;
-    const all = readMap(KEYS.formLinks);
-    const now = Date.now();
-    for (const [k, r] of Object.entries(all)) if (!r || now - (r.at || 0) > LINKS_TTL) delete all[k];
-    all[key] = { ...rec, at: now };
-    write(KEYS.formLinks, all);
-  }
-  function linksFor(key) {
-    const r = key ? readMap(KEYS.formLinks)[key] : null;
-    return r && r.home && r.away && Date.now() - (r.at || 0) <= LINKS_TTL ? r : null;
-  }
-  function isFresh2(rec, now = Date.now()) {
-    if (!rec || !rec.at) return false;
-    const done = rec.next ? rec.next + AFTER_KICKOFF : 0;
-    if (done > rec.at) return now < done;
-    return now - rec.at < RECHECK;
-  }
-  var keptTeam = (id) => readMap(KEYS.formTeams)[id] || null;
-  function keepTeam(id, rec) {
-    const all = readMap(KEYS.formTeams);
-    all[id] = rec;
-    Object.entries(all).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(KEEP_TEAMS).forEach(([k]) => delete all[k]);
-    write(KEYS.formTeams, all);
-  }
-  var FormError = class extends Error {
-    /** @param {'paused'|'refused'|'failed'} kind */
-    constructor(kind, message) {
-      super(message);
-      this.kind = kind;
+  // src/domain/form/form-ui/box.js
+  var CSS = `
+#fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid #ccc;border-radius:6px;background:#fafafa;color:#222;padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
+#fd-form{flex:1 1 380px;min-width:300px}
+#fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
+#fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#666;text-decoration:none}
+#fd-form .fd-form-h a.fd-form-fixtures:hover{color:#01371a;text-decoration:underline}
+#fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid #e6e6e6}
+#fd-form .fd-form-team{min-width:190px;max-width:260px}
+#fd-form .fd-form-team a{font-weight:bold;text-decoration:none}
+#fd-form .fd-form-side{color:#666;font-size:11px;margin-left:4px}
+#fd-form .fd-form-chips{display:flex;gap:4px}
+#fd-form .fd-form-g{display:flex;flex-direction:column;align-items:center;gap:1px}
+#fd-form .fd-fm{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:4px;color:#fff;font-weight:bold;cursor:default}
+#fd-form .fd-fm-w{background:#1e8a3c}#fd-form .fd-fm-d{background:#8a8f98}#fd-form .fd-fm-l{background:#c62828}
+#fd-form .fd-form-v{font-size:10px;color:#777;line-height:1}
+#fd-form .fd-form-sum{color:#444;font-size:12px}
+#fd-form .fd-form-note{color:#666;font-size:12px;margin:2px 0}
+#fd-form .fd-form-err{color:#b3261e;font-size:12px}
+#fd-form .fd-h2h-avg{margin-top:10px}
+#fd-form .fd-h2h-v{min-width:42px;font-variant-numeric:tabular-nums}
+`;
+  var VENUE = { H: "Home", A: "Away", N: "Neutral" };
+  var nameOfPath = (path) => decodeURIComponent((String(path).match(/\/([^/]+)-Stats$/) || [])[1] || "").replace(/-/g, " ");
+  function gameOfPage(links, table2) {
+    if (links && links.utc) {
+      const side = (t) => [t.name, nameOfPath(t.path)].filter(Boolean);
+      return {
+        utc: links.utc,
+        home: links.home.name,
+        away: links.away.name,
+        homeNames: side(links.home),
+        awayNames: side(links.away),
+        compId: links.compId || null,
+        date: links.date || null,
+        pickId: links.pickId || null
+      };
     }
+    const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    const up = nextGame(readUpcoming(table2), today);
+    return up && up.utc ? { utc: up.utc, home: up.home, away: up.away, homeNames: up.homeNames, awayNames: up.awayNames, compId: up.compId, date: up.date } : null;
+  }
+  var fmtDate = (d) => {
+    const t = /* @__PURE__ */ new Date(d + "T12:00:00Z");
+    return isNaN(t.getTime()) ? d : t.toLocaleDateString(void 0, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   };
-  var state = () => readMap(KEYS.formState);
-  var pausedUntil = () => Math.max(0, Number(state().pausedUntil) || 0);
-  var sleep3 = (ms) => new Promise((r) => setTimeout(r, ms));
-  var chain = Promise.resolve();
-  function queued2(fn) {
-    const run = chain.then(async () => {
-      const wait = (Number(state().lastAt) || 0) + GAP3 - Date.now();
-      if (wait > 0) await sleep3(Math.min(wait, GAP3));
-      if (pausedUntil() > Date.now()) throw new FormError("paused", "FBref asked us to slow down; trying again later.");
-      write(KEYS.formState, { ...state(), lastAt: Date.now() });
-      return fn();
-    });
-    chain = run.catch(() => {
-    });
-    return run;
+  function chip(g) {
+    const where = VENUE[g.venue] ? `${VENUE[g.venue]} v ` : "v ";
+    const title = `${fmtDate(g.date)} · ${g.comp}
+${where}${g.opp} · ${g.gf}–${g.ga}`;
+    return el(
+      "span",
+      { class: "fd-form-g" },
+      el("span", { class: `fd-fm fd-fm-${g.result.toLowerCase()}`, title }, g.result),
+      el("span", { class: "fd-form-v" }, g.venue || "·")
+    );
   }
-  var looksLikeChallenge = (html) => !html.includes("matchlogs_for") && /challenge-platform|cf-chl|Just a moment|rate limit/i.test(html);
-  async function readTeamPage(path) {
-    let res;
+  function teamCell(team, side) {
+    return el(
+      "span",
+      { class: "fd-form-team" },
+      el("a", { href: team.path, title: "FBref team page" }, team.name),
+      el("span", { class: "fd-form-side" }, side)
+    );
+  }
+  function fill(row, team, side, result) {
+    const games = result.rec.games.slice(-FORM_GAMES);
+    const count = (r) => games.filter((g) => g.result === r).length;
+    row.replaceChildren(
+      teamCell(team, side),
+      games.length ? el("span", { class: "fd-form-chips" }, games.map(chip)) : el("span", { class: "fd-form-note" }, "No results this season yet."),
+      games.length ? el("span", { class: "fd-form-sum" }, `W${count("W")} D${count("D")} L${count("L")}`) : "",
+      result.stale ? el("span", { class: "fd-form-err", title: result.stale.message }, "(older copy)") : ""
+    );
+  }
+  function failed(row, team, side, err) {
+    const msg = err instanceof FormError ? err.message : "Could not read the team page.";
+    row.replaceChildren(teamCell(team, side), el("span", { class: "fd-form-err" }, msg));
+  }
+  function fixturesLink(game) {
+    const date = game && game.date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    const href = `https://fbref.com/en/matches/${date}`;
+    return el(
+      "a",
+      {
+        class: "fd-form-fixtures",
+        href,
+        title: `All matches on ${fmtDate(date)} · last ${FORM_GAMES} results, newest on the right, all competitions`,
+        on: {
+          click: (e) => {
+            if (!isViewer() || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            const to = (
+              /** @type {HTMLAnchorElement} */
+              e.currentTarget.href
+            );
+            askMatchesPageToShow(to).then((ok) => {
+              if (!ok) location.assign(to);
+            });
+          }
+        }
+      },
+      "Other fixtures"
+    );
+  }
+  function showForm() {
+    if (document.getElementById("fd-form")) return;
+    const table2 = historyTable();
+    if (!table2) return;
+    const anchor = table2.closest(".table_wrapper") || table2;
+    if (!document.getElementById("fd-form-css")) document.head.append(el("style", { id: "fd-form-css" }, CSS + XG_CARD_CSS + OLDER_CSS));
+    const box2 = el("div", { id: "fd-form" }, el("div", { class: "fd-form-h" }, "Recent form"));
+    const wrap = el("div", { id: "fd-h2h-boxes" }, box2);
+    anchor.parentNode.insertBefore(wrap, anchor);
+    const links = linksFor(pairKeyOfPage());
+    const game = gameOfPage(links, table2);
+    box2.firstChild.append(fixturesLink(game));
+    let avg2 = null;
+    const addAverages = () => {
+      const draw = () => {
+        try {
+          const older = olderTotals(table2);
+          const next = h2hBlock(table2, game, older);
+          if (avg2 && avg2.isConnected) avg2.replaceWith(next);
+          else box2.append(next);
+          avg2 = next;
+          renderScoreboxSide(older);
+        } catch (err) {
+          console.warn("[FBref Tools] Head-to-head average:", err);
+        }
+      };
+      draw();
+      listenOlder(draw);
+    };
     try {
-      res = await fetch(path, { credentials: "same-origin" });
+      const xg = showXgCard(wrap, game);
+      if (xg) xg.catch((err) => console.warn("[FBref Tools] xGaura card:", err));
     } catch (err) {
-      throw new FormError("failed", "Could not reach FBref.");
+      console.warn("[FBref Tools] xGaura card:", err);
     }
-    const html = await res.text();
-    if (res.status === 403 || res.status === 429 || res.status === 503 || looksLikeChallenge(html)) {
-      write(KEYS.formState, { ...state(), pausedUntil: Date.now() + PAUSE });
-      throw new FormError("refused", "FBref refused the request (too many requests or a browser check). Paused for an hour.");
+    if (!links) {
+      box2.append(
+        el(
+          "p",
+          { class: "fd-form-note" },
+          "Open this page from the day’s matches (its Head-to-Head link) to see each team’s recent form."
+        )
+      );
+      addAverages();
+      return;
     }
-    if (!res.ok) throw new FormError("failed", `FBref answered ${res.status}.`);
-    const read = readTeamGames(new DOMParser().parseFromString(html, "text/html"));
-    if (!read) throw new FormError("failed", "No Scores & Fixtures table on the team page.");
-    return read;
+    const sides = [
+      [links.home, "home"],
+      [links.away, "away"]
+    ];
+    for (const [team, side] of sides) {
+      const row = el("div", { class: "fd-form-row" }, teamCell(team, side), el("span", { class: "fd-form-note" }, "Loading…"));
+      box2.append(row);
+      formOf(team).then(
+        (result) => fill(row, team, side, result),
+        (err) => failed(row, team, side, err)
+      );
+    }
+    addAverages();
   }
-  async function formOf(team) {
-    const kept = keptTeam(team.id);
-    if (isFresh2(kept)) return { rec: kept, kept: true };
-    try {
-      const read = await queued2(() => readTeamPage(team.path));
-      const rec = { at: Date.now(), path: team.path, ...read };
-      keepTeam(team.id, rec);
-      return { rec, kept: false };
-    } catch (err) {
-      if (kept && kept.games) return { rec: kept, kept: true, stale: err };
-      throw err;
-    }
-  }
-  var pairKeyOfPage = () => Power.keyFromHref(location.pathname);
 
   // src/domain/form/form-ui/capture.js
-  var H2H = 'a[href*="/en/stathead/matchup/teams/"]';
+  var H2H2 = 'a[href*="/en/stathead/matchup/teams/"]';
   function teamOf(cell) {
     const link = cell && cell.querySelector('a[href*="/en/squads/"]');
     const id = squadIdOf(cell);
@@ -3063,7 +5025,7 @@ This replaces what is saved now.`
   }
   var idOf = () => null;
   function onActivate(e) {
-    const a = e.target instanceof Element ? e.target.closest(H2H) : null;
+    const a = e.target instanceof Element ? e.target.closest(H2H2) : null;
     const row = a && a.closest("tr");
     if (!row) return;
     const home = teamOf(row.querySelector('[data-stat="home_team"]'));
@@ -3204,279 +5166,55 @@ ${XG_ORIGIN}${g.path}`;
     return { render, load, apply };
   }
 
-  // src/match-browser/ui/opener.js
-  var H2H2 = 'a[href*="/en/stathead/matchup/teams/"]';
-  var DAY_URL = /^https:\/\/fbref\.com\/en\/matches\/\d{4}-\d{2}-\d{2}$/;
-  var BEAT = 1500;
-  var ACK_WAIT = 700;
-  var STALE = 4e3;
-  var MATCH_BROWSER_CSS = `
-    #fd-saved-list-panel .fd-panel-header button.fd-mb-on { background: #d4af37; color: #01371a; border-radius: 4px; }
-    tr.fd-mb-row td, tr.fd-mb-row th { box-shadow: inset 0 -2px 0 #1565c0; background-color: #e3f0ff !important; }
-    /* Room for the split: the columns that matter least while games are opened beside the table. */
-    body.fd-mb-compact table [data-stat="score"], body.fd-mb-compact table [data-stat="attendance"],
-    body.fd-mb-compact table [data-stat="referee"], body.fd-mb-compact table [data-stat="gameweek"],
-    body.fd-mb-compact table [data-stat="round"] { display: none !important; }
-    #fd-mb { position: fixed; left: 20px; bottom: 20px; z-index: 99997; font: 13px sans-serif; color: #01371a;
-        background: #fff; border: 2px solid #01371a; border-radius: 8px; box-shadow: 0 6px 14px rgba(0,0,0,.25);
-        max-width: 340px; padding: 10px 12px; }
-    #fd-mb .fd-mb-h { font-weight: bold; margin-bottom: 4px; }
-    #fd-mb .fd-mb-diag { color: #666; font-size: 11px; margin-top: 4px; }
-    #fd-mb .fd-mb-btns { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
-    #fd-mb button { cursor: pointer; border: 1px solid #01371a; background: #fff; color: #01371a; border-radius: 4px; padding: 3px 8px; font-size: 12px; }
-    #fd-mb button.fd-mb-main { background: #01371a; color: #fff; }
-    #fd-mb[data-mode="chip"] { padding: 5px 10px; border-radius: 16px; display: flex; gap: 8px; align-items: center; }
-    #fd-mb[data-mode="chip"] .fd-mb-h { margin: 0; }
-    #fd-mb[data-mode="chip"] .fd-mb-diag { margin: 0; }
-    #fd-mb[hidden] { display: none !important; }
-`;
-  function createMatchBrowser() {
-    const ch = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL);
-    let on = matchBrowser.isOn();
-    let other = null;
-    let promptOpen = on;
-    let dismissed = false;
-    let wasSplit = false;
-    let beat = 0;
-    let n2 = 0;
-    const waiting = /* @__PURE__ */ new Map();
-    let box2 = null;
-    let sig = "";
-    let settled = false;
-    let openedAt = 0;
-    let awayAt = 0;
-    let loadedAt = 0;
-    let notice = "";
-    let onState = () => {
-    };
-    const present = () => !!other && Date.now() - other.at < STALE;
-    const state2 = () => splitState(document.visibilityState === "visible", present() ? other : null);
-    const send2 = (m) => ch && ch.postMessage({ from: "opener", ...m });
-    function openTab(url) {
-      openedAt = Date.now();
-      awayAt = 0;
-      try {
-        GM_openInTab(withTag(url || `${location.origin}/en/matches/`), { active: false, insert: true });
-      } catch (err) {
-        console.warn("[FBref Tools] Could not open the match browser tab:", err);
-      }
-    }
-    function highlight(href) {
-      const key = Power.keyFromHref(href);
-      document.querySelectorAll("tr.fd-mb-row").forEach((r) => r.classList.remove("fd-mb-row"));
-      if (!key) return;
-      for (const a of document.querySelectorAll(H2H2)) {
-        if (Power.keyFromHref(a.getAttribute("href")) !== key) continue;
-        const row = a.closest("tr");
-        if (row) row.classList.add("fd-mb-row");
-        return;
-      }
-    }
-    if (ch)
-      ch.onmessage = (e) => {
-        const m = e.data || {};
-        if (m.from !== "viewer") return;
-        if (m.type === "pong") {
-          other = { visible: !!m.visible, w: m.w, ow: m.ow, at: Date.now() };
-          update();
-        } else if (m.type === "ack") {
-          clearTimeout(waiting.get(m.n));
-          waiting.delete(m.n);
-        } else if (m.type === "day" && DAY_URL.test(m.url)) {
-          send2({ type: "dayack" });
-          if (location.href.split("#")[0] !== m.url) location.assign(m.url);
-        } else if (m.type === "away") {
-          awayAt = Date.now();
-          update();
-        } else if (m.type === "loaded") {
-          loadedAt = Date.now();
-          other = { ...other || { visible: false }, at: Date.now() };
-          highlight(m.href);
-          update();
-        }
-      };
-    function onClick(e) {
-      if (!on) return;
-      if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-      const a = e.target instanceof Element ? e.target.closest(H2H2) : null;
-      if (!a) return;
-      e.preventDefault();
-      go(
-        /** @type {HTMLAnchorElement} */
-        a.href
-      );
-      highlight(a.getAttribute("href"));
-    }
-    const away = () => !present() && awayAt > loadedAt && Date.now() - awayAt < 30 * 60 * 1e3;
-    function go(url) {
-      if (away()) {
-        notice = "The second tab is on another site: use ← Back to FBref there first.";
-        setTimeout(() => {
-          notice = "";
-          update();
-        }, 5e3);
-        update();
-        return;
-      }
-      n2++;
-      const mine = n2;
-      if (state2() !== "split" && !dismissed) promptOpen = true;
-      send2({ type: "go", url, n: mine });
-      waiting.set(
-        mine,
-        setTimeout(() => {
-          waiting.delete(mine);
-          other = null;
-          openTab(url);
-          update();
-        }, ACK_WAIT)
-      );
-      update();
-    }
-    function diag() {
-      if (notice) return notice;
-      if (away()) return "second tab: away on another site (← Back to FBref returns it)";
-      if (!present()) return Date.now() - openedAt < 8e3 ? "second tab: opening…" : "second tab: not found";
-      const w = other.w ? `, ${other.w} px` : "";
-      return `second tab: ${other.visible ? "visible" : "hidden"}${w}`;
-    }
-    function update() {
-      const s = state2();
-      if (s === "split") {
-        promptOpen = false;
-        wasSplit = true;
-      } else if (wasSplit) {
-        wasSplit = false;
-        dismissed = false;
-      }
-      onState(s);
-      if (settled) draw(s);
-    }
-    function draw(s) {
-      if (!on) {
-        if (box2) box2.hidden = true;
-        sig = "";
-        return;
-      }
-      const next = [s, promptOpen, diag()].join("|");
-      if (box2 && !box2.hidden && next === sig) return;
-      sig = next;
-      if (!box2) {
-        box2 = el("div", { id: "fd-mb" });
-        document.body.appendChild(box2);
-      }
-      box2.hidden = false;
-      const show = (...nodes) => box2.replaceChildren(...nodes.filter(Boolean));
-      const off = el("button", { type: "button", title: "Turn the match browser off", on: { click: () => set(false) } }, "Turn off");
-      if (promptOpen && s !== "split") {
-        box2.dataset.mode = "prompt";
-        show(
-          el("div", { class: "fd-mb-h" }, "⇆ Match browser: open Split View"),
-          el(
-            "div",
-            {},
-            "In the tab bar, hold Alt and click the “⇆ Match browser” tab (or right-click it → Open in Split View). This message goes away when the two sides are on screen."
-          ),
-          el("div", { class: "fd-mb-diag" }, diag()),
-          el(
-            "div",
-            { class: "fd-mb-btns" },
-            s === "none" && (away() || Date.now() - openedAt >= 8e3) ? el("button", { type: "button", class: "fd-mb-main", on: { click: () => openTab() } }, "Open the tab again") : null,
-            el(
-              "button",
-              {
-                type: "button",
-                on: {
-                  click: () => {
-                    dismissed = true;
-                    promptOpen = false;
-                    draw(state2());
-                  }
-                }
-              },
-              "Continue without split"
-            ),
-            off
-          )
-        );
-      } else {
-        box2.dataset.mode = "chip";
-        show(
-          el("span", { class: "fd-mb-h" }, `⇆ Match browser · ${s === "split" ? "split" : "not split"}`),
-          el("span", { class: "fd-mb-diag" }, diag()),
-          s === "none" ? el("button", { type: "button", on: { click: () => openTab() } }, "Open tab") : null,
-          s === "split" ? null : el(
-            "button",
-            {
-              type: "button",
-              on: {
-                click: () => {
-                  dismissed = false;
-                  promptOpen = true;
-                  draw(state2());
-                }
+  // src/domain/form/xg-ui/settings-section.js
+  var CHOICES = [
+    ["full", "HxG · AxG · xGdiff"],
+    ["basic", "HxG · AxG"],
+    ["off", "Off"]
+  ];
+  function xgSection({ applyXg }) {
+    const cur = xgSettings().show;
+    return [
+      el("h4", {}, "xG (xGaura)"),
+      el(
+        "div",
+        { class: "fd-row" },
+        el("span", { class: "fd-label" }, "Columns:"),
+        el(
+          "select",
+          {
+            class: "fd-xg-show",
+            title: "Which xG columns the day’s matches page shows. Off asks nothing from xGaura.",
+            on: {
+              change: (e) => {
+                saveXgSettings({ show: e.target.value });
+                applyXg();
               }
-            },
-            "Steps"
-          ),
-          el("button", { type: "button", title: "Turn the match browser off", on: { click: () => set(false) } }, "✕")
-        );
-      }
-    }
-    function ping() {
-      send2({ type: "ping", n: ++n2 });
-      if (other && !present()) other = null;
-      update();
-    }
-    function startBeat() {
-      if (beat) return;
-      document.addEventListener("click", onClick, false);
-      beat = setInterval(ping, BEAT);
-      setTimeout(() => {
-        settled = true;
-        update();
-      }, 800);
-      ping();
-    }
-    function set(next) {
-      on = next;
-      document.body.classList.toggle("fd-mb-compact", on);
-      matchBrowser.setOn(next);
-      if (next) {
-        dismissed = false;
-        promptOpen = true;
-        settled = true;
-        if (!present()) openTab();
-        startBeat();
-      } else {
-        send2({ type: "close" });
-        clearInterval(beat);
-        beat = 0;
-        document.removeEventListener("click", onClick, false);
-        for (const t of waiting.values()) clearTimeout(t);
-        waiting.clear();
-        other = null;
-        settled = false;
-        sig = "";
-        if (box2) box2.hidden = true;
-        document.querySelectorAll("tr.fd-mb-row").forEach((r) => r.classList.remove("fd-mb-row"));
-      }
-      update();
-    }
-    return {
-      isOn: () => on,
-      toggle: () => set(!on),
-      // the page just opened: carry on if it was left on
-      start() {
-        document.body.classList.toggle("fd-mb-compact", on);
-        if (on) startBeat();
-      },
-      // for the panel button
-      onState: (fn) => {
-        onState = fn;
-      },
-      state: state2
-    };
+            }
+          },
+          CHOICES.map(([v, label]) => el("option", { value: v, selected: v === cur }, label))
+        )
+      ),
+      el("p", { class: "fd-hint" }, "xGdiff = HxG − AxG: positive = home team better, negative = away team better.")
+    ];
+  }
+
+  // src/pages/settings-view.js
+  function settingsView({ version, rerender, applyOdds, applyXg = () => {
+  }, back, onImported }) {
+    return el(
+      "div",
+      { class: "fd-settings" },
+      oddsSection({ rerender, applyOdds }),
+      xgSection({ applyXg }),
+      placesSection(rerender),
+      backupSection({ version, onImported }),
+      el(
+        "div",
+        { class: "fd-row", style: "margin-top:10px" },
+        el("button", { class: "fd-small-btn", type: "button", on: { click: back } }, "← Back to watchlist")
+      )
+    );
   }
 
   // src/pages/daily.js
@@ -3737,175 +5475,6 @@ ${XG_ORIGIN}${g.path}`;
     });
   }
 
-  // src/shared/dd-math.js
-  function reduceToRoot(n2) {
-    while (n2 > 9) {
-      n2 = String(n2).split("").reduce((a, b) => a + parseInt(b, 10), 0);
-    }
-    return n2;
-  }
-  function getDDDigitSum(ddStr) {
-    const digits = String(ddStr).replace(/\D/g, "");
-    if (digits.length === 0) return null;
-    return digits.split("").reduce((a, b) => a + parseInt(b, 10), 0);
-  }
-  function getMatchingDDs(targetRoot) {
-    const matches = [];
-    for (let i = 1; i <= 31; i++) {
-      const raw = getDDDigitSum(String(i));
-      if (reduceToRoot(raw) === targetRoot) matches.push(i);
-    }
-    return matches;
-  }
-  var powerLabel = (monthIndex, dd) => `${String(monthIndex + 1).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
-
-  // src/adapters/fbref/matchup-page.js
-  var MATCHUP_PAGES = /^\/en\/stathead\/matchup\/teams\/[A-Za-z0-9]{8}\/[A-Za-z0-9]{8}(\/|$)/;
-  var historyTable = () => document.querySelector("table.stats_table") || document.querySelector("table");
-  var SWITCHER = '.filter.switcher[data-controls="#switcher_games_history"]';
-  function fbrefSwitcher() {
-    const el2 = document.querySelector(SWITCHER);
-    return el2 && el2.getClientRects().length > 0 ? el2 : null;
-  }
-  function switcherSpot(table2) {
-    const before = document.getElementById("switcher_games_history") || document.getElementById("div_games_history_all") || table2 && table2.closest(".table_container");
-    return before && before.parentElement ? { parent: before.parentElement, before } : null;
-  }
-  function historyEntry({
-    dateStr,
-    score: scoreText,
-    home: homeName,
-    away: awayName,
-    venue = "",
-    dateCell = null,
-    source = "fbref",
-    comp = "",
-    utc = null,
-    localTime = "",
-    homeSquad = null
-  }) {
-    const dateMatch = dateStr.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-    const recordDD = dateMatch ? dateMatch[3] : dateStr.split(/[-/]/).pop();
-    const recordRawSum = getDDDigitSum(recordDD);
-    if (recordRawSum === null) return null;
-    let parsedDate = new Date(dateStr);
-    if (dateMatch) {
-      parsedDate = new Date(parseInt(dateMatch[1]), parseInt(dateMatch[2]) - 1, parseInt(dateMatch[3]));
-    } else {
-      const fallback = new Date(dateStr);
-      if (!isNaN(fallback.getTime())) parsedDate = fallback;
-    }
-    const scores = scoreText.replace("–", "-").split("-").map((s) => parseInt(s.trim(), 10));
-    let winner = "Draw";
-    if (scores[0] > scores[1]) winner = homeName;
-    else if (scores[1] > scores[0]) winner = awayName;
-    return {
-      dateCell,
-      dateStr,
-      recordDD,
-      ddNum: parseInt(recordDD, 10),
-      ddSum: recordRawSum,
-      ddRoot: reduceToRoot(recordRawSum),
-      score: scoreText,
-      home: homeName,
-      away: awayName,
-      winner,
-      dateObj: parsedDate,
-      venue,
-      source,
-      comp,
-      utc,
-      localTime,
-      homeSquad
-    };
-  }
-  var cells = (row) => ({
-    dateCell: row.querySelector('td[data-stat="date"]') || row.querySelector('th[data-stat="date"]') || row.querySelector("td"),
-    scoreCell: row.querySelector('td[data-stat="score"]'),
-    homeCell: row.querySelector('td[data-stat="home_team"]') || row.querySelector('td[data-stat="home"]'),
-    awayCell: row.querySelector('td[data-stat="away_team"]') || row.querySelector('td[data-stat="away"]')
-  });
-  function namesWithoutMeetings(table2) {
-    const two = (list) => {
-      const names = [...new Set(list.map((s) => s.trim()).filter(Boolean))];
-      return names.length === 2 ? names : null;
-    };
-    const fixtures = [...table2.querySelectorAll("tbody tr")].map(cells).filter((c) => c.dateCell && c.homeCell && c.awayCell);
-    const heading = document.querySelector("h1");
-    const m = heading && heading.textContent.match(/^\s*(.+?)\s+vs\.?\s+(.+?)\s+(?:Historical|Head-to-Head)/i);
-    return two(fixtures.flatMap((c) => [c.homeCell.textContent, c.awayCell.textContent])) || two([...document.querySelectorAll("#sb_h2h .scorebox_team strong a")].map((a) => a.textContent)) || two(m ? [m[1], m[2]] : []) || [];
-  }
-  function readHistory(table2) {
-    const out = [];
-    const teams = /* @__PURE__ */ new Set();
-    table2.querySelectorAll("tbody tr").forEach((row) => {
-      const { dateCell, scoreCell, homeCell, awayCell } = cells(row);
-      if (!dateCell || !scoreCell || !homeCell || !awayCell) return;
-      const dateStr = dateCell.textContent.trim();
-      const scoreText = scoreCell.textContent.trim();
-      const homeName = homeCell.textContent.trim();
-      const awayName = awayCell.textContent.trim();
-      if (!scoreText.includes("–") && !scoreText.includes("-")) return;
-      teams.add(homeName);
-      teams.add(awayName);
-      const venueCell = row.querySelector('[data-stat="venue"]');
-      const vt = row.querySelector(".venuetime[data-venue-epoch]");
-      const epoch = vt ? Number(vt.getAttribute("data-venue-epoch")) : NaN;
-      const entry = historyEntry({
-        dateStr,
-        score: scoreText,
-        home: homeName,
-        away: awayName,
-        dateCell,
-        venue: venueCell ? venueCell.textContent.trim() : "",
-        utc: epoch > 0 ? epoch * 1e3 : null,
-        localTime: vt ? vt.getAttribute("data-venue-time") || "" : "",
-        homeSquad: squadIdOf(homeCell)
-      });
-      if (entry) out.push(entry);
-    });
-    const t = teams.size ? [...teams] : namesWithoutMeetings(table2);
-    return { matches: out, teams: [t[0] || "Home Team", t[1] || "Away Team"] };
-  }
-  function readUpcoming(table2) {
-    const out = [];
-    const txt = (row, stat) => {
-      const c = row.querySelector(`[data-stat="${stat}"]`);
-      return c ? c.textContent.trim() : "";
-    };
-    table2.querySelectorAll("tbody tr").forEach((row) => {
-      const { dateCell, scoreCell, homeCell, awayCell } = cells(row);
-      if (!dateCell || !homeCell || !awayCell) return;
-      const date = (dateCell.textContent.match(/\d{4}-\d{2}-\d{2}/) || [])[0];
-      const home = homeCell.textContent.trim(), away = awayCell.textContent.trim();
-      if (!date || !home || !away || scoreCell && /\d/.test(scoreCell.textContent)) return;
-      const vt = row.querySelector(".venuetime[data-venue-epoch]");
-      const epoch = vt ? Number(vt.getAttribute("data-venue-epoch")) : NaN;
-      out.push({
-        date,
-        utc: epoch > 0 ? epoch * 1e3 : null,
-        localTime: vt ? vt.getAttribute("data-venue-time") || "" : "",
-        home,
-        away,
-        homeNames: [home, fullNameOf(homeCell)].filter(Boolean),
-        awayNames: [away, fullNameOf(awayCell)].filter(Boolean),
-        homeSquad: squadIdOf(homeCell),
-        awaySquad: squadIdOf(awayCell),
-        comp: txt(row, "comp"),
-        compId: ((row.querySelector('[data-stat="comp"] a[href*="/en/comps/"]') || {}).getAttribute?.("href") || "").match(
-          /\/en\/comps\/(\d+)\//
-        )?.[1] || null,
-        round: txt(row, "round"),
-        day: txt(row, "dayofweek"),
-        venue: txt(row, "venue")
-      });
-    });
-    return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
-  }
-  function nextGame(upcoming, today) {
-    return upcoming.find((u) => u.date >= today) || upcoming[upcoming.length - 1] || null;
-  }
-
   // src/pages/tabs.js
   var tabs = [];
   function registerTab(tab) {
@@ -3977,91 +5546,6 @@ ${XG_ORIGIN}${g.path}`;
       a.style.cssText = FLOAT + `bottom: ${100 + 50 * i}px !important;`;
       document.body.appendChild(a);
     });
-  }
-
-  // src/domain/history/history-merge.js
-  var MIN_NAME = 0.6;
-  var MIN_OVERLAP = 0.6;
-  var dayNum = (iso) => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5);
-  var near = (a, b) => Math.abs(dayNum(a) - dayNum(b)) <= 1;
-  function parseScore(s) {
-    const m = String(s || "").match(/(\d+)\s*[–-]\s*(\d+)/);
-    return m ? [+m[1], +m[2]] : null;
-  }
-  function mergeHistory(fb, wf, fbTeams, { variants = fbTeams.map((t) => [t]), accepted = null } = {}) {
-    const out = { ok: false, byHand: false, reason: "", names: null, added: [], overlap: { checked: 0, found: 0, disagree: 0 } };
-    if (!wf || !wf.teams || wf.teams.length !== 2 || !Array.isArray(wf.matches)) {
-      out.reason = "The saved worldfootball list is incomplete.";
-      return out;
-    }
-    const [x, y] = wf.teams;
-    const [A, B] = fbTeams;
-    const first = wf.matches.reduce((d, m) => !d || m.date < d ? m.date : d, null);
-    const inRange = first ? fb.filter((m) => m.dateStr >= first) : [];
-    const tryMap = (names) => {
-      let found = 0, disagree = 0;
-      for (const f of inRange) {
-        const s = parseScore(f.score);
-        const w = wf.matches.find(
-          (m) => near(m.date, f.dateStr) && (names[m.home] === f.home && names[m.away] === f.away || names[m.home] === f.away && names[m.away] === f.home)
-        );
-        if (!w) continue;
-        if (s && names[w.home] === f.home && w.hg === s[0] && w.ag === s[1]) found++;
-        else disagree++;
-      }
-      return { names, found, disagree };
-    };
-    const straight = tryMap({ [x.id]: A, [y.id]: B });
-    const swapped = tryMap({ [x.id]: B, [y.id]: A });
-    const nameScore = (a, b) => Math.min(bestSimilarity(variants[0], a.name), bestSimilarity(variants[1], b.name));
-    let best;
-    if (straight.found !== swapped.found) best = straight.found > swapped.found ? straight : swapped;
-    else best = nameScore(x, y) >= nameScore(y, x) ? straight : swapped;
-    out.names = best.names;
-    out.overlap = { checked: inRange.length, found: best.found, disagree: best.disagree };
-    if (inRange.length) {
-      if (best.found / inRange.length < MIN_OVERLAP) {
-        out.reason = `Only ${best.found} of FBref's ${inRange.length} meetings since ${first} are in the worldfootball list.`;
-      }
-    } else {
-      const score = Math.max(nameScore(x, y), nameScore(y, x));
-      if (score < MIN_NAME) {
-        out.reason = `Team names don't match: worldfootball has ${x.name} and ${y.name}, FBref has ${A} and ${B}.`;
-      }
-    }
-    if (out.reason) {
-      const yours = accepted ? [accepted[x.id], accepted[y.id]] : [];
-      if (!(yours.includes(A) && yours.includes(B))) return out;
-      out.names = accepted;
-      out.byHand = true;
-    }
-    for (const m of wf.matches) {
-      const dup = fb.some((f) => near(f.dateStr, m.date));
-      if (dup) continue;
-      out.added.push({
-        dateStr: m.date,
-        home: out.names[m.home],
-        away: out.names[m.away],
-        score: `${m.hg}–${m.ag}`,
-        venue: "",
-        comp: m.comp || "",
-        source: "wf"
-      });
-    }
-    out.ok = true;
-    return out;
-  }
-
-  // src/domain/history/older-meetings.js
-  function olderFor(fbData, teams, pairKey) {
-    const hit = pairKey ? historyFor(pairKey, teams) : null;
-    if (!hit) return { found: false, added: [], include: false };
-    const merge = mergeHistory(fbData, hit.rec, teams, {
-      variants: teams.map((t) => withAliases([t])),
-      accepted: (hit.rec.accepted || {})[pairKey] || null
-    });
-    const added = merge.ok ? merge.added.map(historyEntry).filter(Boolean) : [];
-    return { found: true, ok: merge.ok, merge, added, include: wfSettings().include, saved: hit.rec, key: hit.key, linked: hit.linked };
   }
 
   // src/domain/power-dates/wf-review.js
@@ -4138,115 +5622,9 @@ ${XG_ORIGIN}${g.path}`;
     );
   }
 
-  // src/domain/history/worldfootball.js
-  var WF_ORIGIN = "https://www.worldfootball.net";
-  var WF_DAY_PAGES = /^\/matches-today(\/.*)?$/;
-  var WF_H2H_PAGES = /^\/match-report\/[^/]+\/[^/]+\/ma\d+\/[^/]+\/head-to-head\/?$/;
-  var text = (root, sel) => {
-    const n2 = root.querySelector(sel);
-    return n2 ? clean(n2.textContent) : "";
-  };
-  var teamId = (a) => {
-    const m = a && (a.getAttribute("href") || "").match(/\/teams\/(te\d+)\//);
-    return m ? m[1] : null;
-  };
-  function isoFromDotted(s) {
-    const m = String(s || "").match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
-    return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : null;
-  }
-  function reportPath(href) {
-    const m = String(href || "").match(/(\/match-report\/[^/]+\/[^/]+\/ma\d+\/[^/]+\/)/);
-    return m ? m[1] : null;
-  }
-  function dayPageDate(doc = document, path = location.pathname) {
-    const m = path.match(/\/dn(\d{4}-\d{2}-\d{2})\/?/);
-    if (m) return m[1];
-    const cur = doc.querySelector(".jSlider li.current");
-    if (cur) {
-      const d = text(cur, ".day"), mo = text(cur, ".month").replace(".", ""), y = text(cur, ".year");
-      if (d && mo && y) return `${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`;
-    }
-    return null;
-  }
-  function readDayPage(doc = document, path = location.pathname) {
-    const root = doc.querySelector("#hs-content") || doc;
-    const games = [];
-    let comp = "";
-    root.querySelectorAll(".competition-head, div.match[data-match_id]").forEach((n2) => {
-      if (n2.classList.contains("competition-head")) {
-        comp = text(n2, ":scope > a") || clean(n2.textContent);
-        return;
-      }
-      const link = n2.querySelector(".match-result a[href]") || n2.querySelector(".match-more a[href]");
-      const u = link && reportPath(link.getAttribute("href"));
-      const h = text(n2, ".team-name-home") || text(n2, ".team-shortname-home");
-      const a = text(n2, ".team-name-away") || text(n2, ".team-shortname-away");
-      const t = Date.parse(n2.getAttribute("data-datetime") || "");
-      if (!u || !h || !a) return;
-      games.push({
-        id: n2.getAttribute("data-match_id"),
-        t: isNaN(t) ? null : t,
-        tk: !n2.querySelector(".match-time-unknown") && !isNaN(t),
-        h,
-        a,
-        hs: text(n2, ".team-shortname-home"),
-        as: text(n2, ".team-shortname-away"),
-        c: comp,
-        g: n2.getAttribute("data-gender") || "",
-        u
-      });
-    });
-    return { date: dayPageDate(doc, path), games };
-  }
-  function readH2HPage(doc = document, path = location.pathname) {
-    const board = doc.querySelector(".hs-scoreboard [data-match_id]");
-    const side = (root, which) => {
-      const a = root && root.querySelector(`.team-shortname-${which} a[href*="/teams/"]`);
-      return a ? { id: teamId(a), name: clean(a.textContent) } : null;
-    };
-    let teams = board ? [side(board, "home"), side(board, "away")] : [null, null];
-    const seen = /* @__PURE__ */ new Set();
-    const rows = [];
-    (doc.querySelector("#hs-content") || doc).querySelectorAll("tr.match[data-match_id]").forEach((r) => {
-      const id = r.getAttribute("data-match_id");
-      if (seen.has(id)) return;
-      seen.add(id);
-      if (!r.classList.contains("finished")) return;
-      const score = text(r, ".match-result a").match(/^(\d+):(\d+)$/);
-      const home = side(r, "home"), away = side(r, "away");
-      const date = isoFromDotted(text(r, ".match-date"));
-      if (!score || !home || !away || !date) return;
-      const t = Date.parse(r.getAttribute("data-datetime") || "");
-      rows.push({
-        id,
-        date,
-        t: isNaN(t) ? null : t,
-        rec: r.hasAttribute("data-datetime_end"),
-        home: home.id,
-        away: away.id,
-        hg: +score[1],
-        ag: +score[2],
-        comp: text(r, ".season-name"),
-        _names: [home, away]
-      });
-    });
-    if ((!teams[0] || !teams[1]) && rows.length) teams = rows[0]._names;
-    const ids = new Set(teams.filter(Boolean).map((x) => x.id));
-    const matches = rows.filter((m2) => ids.has(m2.home) && ids.has(m2.away)).map(({ _names, ...m2 }) => m2);
-    matches.sort((x, y) => x.date < y.date ? 1 : x.date > y.date ? -1 : 0);
-    const m = path.match(/\/ma(\d+)\//);
-    return {
-      matchId: board ? board.getAttribute("data-match_id") : m ? m[1] : null,
-      utc: board ? Date.parse(board.getAttribute("data-datetime") || "") || null : null,
-      teams: teams.every(Boolean) ? teams : null,
-      matches,
-      url: path
-    };
-  }
-
   // src/domain/power-dates/wf-history.js
   var RETURN_HASH = "#fbref-tools-dd";
-  var shortDate = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
+  var shortDate2 = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
   function olderMatches(fbData, teams) {
     const pairKey = Power.keyFromHref(location.pathname);
     const r = olderFor(fbData, teams, pairKey);
@@ -4304,7 +5682,7 @@ ${XG_ORIGIN}${g.path}`;
         el(
           "span",
           {},
-          `saved ${shortDate(wf.saved.at)} · `,
+          `saved ${shortDate2(wf.saved.at)} · `,
           tripLink(
             "refresh ↗",
             WF_ORIGIN + wf.saved.url,
@@ -4370,113 +5748,6 @@ ${XG_ORIGIN}${g.path}`;
       );
     }
     return parts;
-  }
-
-  // src/infrastructure/dom/theme.js
-  function parseRGB(c) {
-    const m = c && c.match(/rgba?\(([^)]+)\)/);
-    if (!m) return null;
-    const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
-    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
-  }
-  var rgb = (p) => `rgb(${Math.round(p.r)}, ${Math.round(p.g)}, ${Math.round(p.b)})`;
-  var rgba = (p, a) => `rgba(${Math.round(p.r)}, ${Math.round(p.g)}, ${Math.round(p.b)}, ${a})`;
-  var opaque = (c) => {
-    const p = parseRGB(c);
-    return p && p.a > 0.5 ? p : null;
-  };
-  var mix = (a, b, t) => ({ r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t, a: 1 });
-  function lum({ r, g, b }) {
-    const f = (v) => {
-      v /= 255;
-      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    };
-    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-  }
-  function contrast(a, b) {
-    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-    return (x + 0.05) / (y + 0.05);
-  }
-  function bgOf(el2) {
-    for (let n2 = el2; n2 && n2.nodeType === 1; n2 = n2.parentElement) {
-      const p = opaque(getComputedStyle(n2).backgroundColor);
-      if (p) return p;
-    }
-    return { r: 255, g: 255, b: 255, a: 1 };
-  }
-  function readTheme(table2) {
-    const fb = (s) => parseRGB(s);
-    try {
-      const bg = bgOf(table2);
-      const dark = lum(bg) < 0.35;
-      const legible = (p, fallback) => p && contrast(p, bg) >= 4.5 ? p : fb(fallback);
-      const tcs = getComputedStyle(table2);
-      const text2 = legible(parseRGB(tcs.color), dark ? "rgb(235, 235, 235)" : "rgb(34, 34, 34)");
-      const linkEl = table2.querySelector("a[href]") || document.querySelector("a[href]");
-      const accent = legible(linkEl && parseRGB(getComputedStyle(linkEl).color), dark ? "rgb(138, 180, 255)" : "rgb(0, 87, 184)");
-      const th = table2.querySelector("thead th");
-      let headBg = th && opaque(getComputedStyle(th).backgroundColor);
-      if (!headBg || contrast(headBg, bg) < 1.04 || contrast(text2, headBg) < 4.5) {
-        headBg = fb(dark ? "rgb(48, 48, 48)" : "rgb(236, 236, 236)");
-      }
-      let border = null;
-      const td = table2.querySelector("tbody td");
-      if (td) {
-        const s = getComputedStyle(td);
-        if (parseFloat(s.borderBottomWidth) > 0) border = opaque(s.borderBottomColor);
-      }
-      if (!border || contrast(border, bg) < 1.2) border = fb(dark ? "rgb(80, 80, 80)" : "rgb(204, 204, 204)");
-      const white = fb("rgb(255, 255, 255)");
-      const res = dark ? { win: fb("rgb(111, 220, 140)"), draw: fb("rgb(242, 193, 78)"), loss: fb("rgb(255, 138, 128)") } : { win: fb("rgb(26, 127, 55)"), draw: fb("rgb(138, 90, 0)"), loss: fb("rgb(180, 35, 24)") };
-      const teams = dark ? [fb("rgb(138, 180, 255)"), fb("rgb(215, 166, 240)")] : [fb("rgb(31, 78, 154)"), fb("rgb(123, 50, 148)")];
-      return {
-        dark,
-        font: tcs.fontFamily || "inherit",
-        bg: rgb(bg),
-        text: rgb(text2),
-        muted: rgb(mix(text2, bg, 0.35)),
-        accent: rgb(accent),
-        onAccent: contrast(white, accent) >= 4.5 ? "#fff" : "#000",
-        headBg: rgb(headBg),
-        subtle: rgb(mix(bg, headBg, 0.5)),
-        stripe: rgb(mix(bg, headBg, 0.35)),
-        border: rgb(border),
-        win: rgb(res.win),
-        winBg: rgba(res.win, dark ? 0.18 : 0.12),
-        draw: rgb(res.draw),
-        drawBg: rgba(res.draw, dark ? 0.18 : 0.14),
-        loss: rgb(res.loss),
-        lossBg: rgba(res.loss, dark ? 0.18 : 0.1),
-        teamA: rgb(teams[0]),
-        teamB: rgb(teams[1])
-      };
-    } catch (e) {
-      return {
-        dark: false,
-        font: "inherit",
-        bg: "#fff",
-        text: "#222",
-        muted: "#5c5c5c",
-        accent: "#0057b8",
-        onAccent: "#fff",
-        headBg: "#ececec",
-        subtle: "#f6f6f6",
-        stripe: "#f8f8f8",
-        border: "#ccc",
-        win: "#1a7f37",
-        winBg: "rgba(26,127,55,.12)",
-        draw: "#8a5a00",
-        drawBg: "rgba(138,90,0,.14)",
-        loss: "#b42318",
-        lossBg: "rgba(180,35,24,.1)",
-        teamA: "#1f4e9a",
-        teamB: "#7b3294"
-      };
-    }
-  }
-  function grainURL(shade, alpha) {
-    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 ${shade} 0 0 0 0 ${shade} 0 0 0 0 ${shade} 0 0 0 ${alpha} 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`;
-    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   }
 
   // src/domain/power-dates/styles.js
@@ -4908,1277 +6179,6 @@ ${XG_ORIGIN}${g.path}`;
     }
     document.getElementById("fd-analyze-exact-btn").addEventListener("click", () => performAnalysis(true));
     document.getElementById("fd-analyze-btn").addEventListener("click", () => performAnalysis(false));
-  }
-
-  // src/infrastructure/dom/time.js
-  function utcOffsetMinutes(utcMs, localHHMM) {
-    const m = String(localHHMM || "").match(/^(\d{1,2}):(\d{2})/);
-    if (!utcMs || !m) return null;
-    const d = new Date(utcMs);
-    let diff = +m[1] * 60 + +m[2] - (d.getUTCHours() * 60 + d.getUTCMinutes());
-    if (diff > 14 * 60) diff -= 1440;
-    if (diff < -12 * 60) diff += 1440;
-    return Math.round(diff / 15) * 15;
-  }
-  function formatOffset(min) {
-    if (min === null || min === void 0) return "";
-    if (min === 0) return "UTC±0";
-    const a = Math.abs(min);
-    return `UTC${min > 0 ? "+" : "−"}${Math.floor(a / 60)}${a % 60 ? ":" + String(a % 60).padStart(2, "0") : ""}`;
-  }
-  var utcClock = (ms) => new Date(ms).toISOString().slice(11, 16) + " UTC";
-  var utcStamp = (ms) => `${new Date(ms).toISOString().slice(0, 10)} ${utcClock(ms)}`;
-
-  // src/astro/panel/styles.js
-  function injectAstroStyles(t) {
-    let st = document.getElementById("fa-style");
-    if (!st) {
-      st = document.createElement("style");
-      st.id = "fa-style";
-      document.head.appendChild(st);
-    }
-    const A = "#fd-astro";
-    const paper = t.dark ? t.subtle : "#f6f3ec";
-    const g = t.dark ? { title: "#7ad19b", fill: "#2a7a4b", fillHover: "#33905a", soft: "#203a2b", softText: "#9be0b5", warn: "#f0b35a" } : { title: "#1d6b40", fill: "#1d6b40", fillHover: "#15532f", soft: "#e6f2ea", softText: "#1d6b40", warn: "#8a5a00" };
-    st.textContent = `
-        ${A} { position: relative; background-color: ${paper}; background-image: ${grainURL(t.dark ? 1 : 0, t.dark ? 0.06 : 0.1)};
-               color: ${t.text}; font-family: ${t.font}; font-size: 13px; line-height: 1.5; text-align: left;
-               border: 1px solid ${t.border}; border-top: 3px solid ${t.accent}; border-radius: 4px; padding: 16px 18px; margin: 0 0 20px; }
-        ${A} * { box-sizing: border-box; }
-        ${A} .fa-title { margin: 0 0 12px; padding: 0; font-size: 16px; font-weight: bold; color: ${g.title}; border: 0; background: none; }
-        ${A} .fa-close { position: absolute; top: 8px; right: 10px; border: 0; background: none; color: ${t.muted}; font-size: 15px; cursor: pointer; }
-        ${A} .fa-grid { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 6px 16px; margin: 0 0 14px; }
-        ${A} .fa-grid dt { color: ${t.muted}; font-weight: normal; margin: 0; }
-        ${A} .fa-grid dd { margin: 0; }
-        ${A} .fa-grid a { color: ${g.title}; }
-        ${A} .fa-note, ${A} .fa-muted { color: ${t.muted}; font-size: 12px; }
-        ${A} .fa-level { display: inline-block; padding: 0 6px; border-radius: 3px; font-size: 11px; font-weight: bold; }
-        ${A} .fa-high { background: ${g.soft}; color: ${g.softText}; }
-        ${A} .fa-medium, ${A} .fa-low { background: ${t.drawBg}; color: ${g.warn}; }
-        ${A} .fa-none { background: ${t.lossBg}; color: ${t.loss}; }
-        ${A} .fa-warn, ${A} .fa-err { color: ${t.loss}; }
-        ${A} .fa-ok { color: ${g.title}; }
-        ${A} .fa-fix { border-top: 1px solid ${t.border}; padding-top: 12px; }
-        ${A} .fa-fix-title { font-size: 12px; color: ${t.muted}; margin-bottom: 6px; }
-        ${A} .fa-fix-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
-        ${A} .fa-fix-row label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: ${t.muted}; margin: 0; }
-        ${A} .fa-fix-row input { width: 140px; padding: 6px 8px; font: inherit; font-size: 13px; color: ${t.text}; background: ${t.bg};
-               border: 1px solid ${t.border}; border-radius: 4px; }
-        ${A} .fa-btn { padding: 6px 12px; font: inherit; font-size: 12px; font-weight: bold; border-radius: 4px; cursor: pointer;
-               border: 1px solid ${g.fill}; background: ${g.soft}; color: ${g.softText}; }
-        ${A} .fa-btn.fa-solid { background: ${g.fill}; color: #fff; }
-        ${A} .fa-btn.fa-solid:hover { background: ${g.fillHover}; }
-        ${A} .fa-msg { display: block; margin-top: 6px; font-size: 12px; min-height: 1em; }
-        ${A} .fa-next { margin-left: auto; padding: 8px 22px; font-size: 13px; }
-        ${A} .fa-page[hidden] { display: none; }
-        ${A} .fa-status { margin: 10px 0; }
-        ${A} .fa-actions { margin-top: 14px; display: flex; gap: 8px; align-items: center; }
-        ${A} .fa-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin: 6px 0 12px; align-items: start; }
-        ${A} .fa-box { min-width: 0; overflow-x: auto; }
-        ${A} .fa-box-title { margin: 0 0 2px; padding: 0; font-size: 13px; font-weight: bold; color: ${g.title}; border: 0; background: none; }
-        ${A} .fa-box-sub { font-size: 11px; color: ${t.muted}; margin: 0 0 8px; }
-        ${A} .fa-box-title { margin-bottom: 6px; }
-        ${A} .fa-box-foot { font-size: 11px; color: ${t.muted}; margin: 6px 0 0; }
-        ${A} .fa-box .fa-table { width: 100%; }
-        ${A} .fa-nowrap { white-space: nowrap; }
-        ${A} .fa-details { margin: 4px 0 0; }
-        ${A} .fa-details summary { cursor: pointer; color: ${g.title}; font-weight: bold; font-size: 12px; }
-        ${A} .fa-details .fa-table { margin-bottom: 10px; }
-        ${A} .fa-table { border-collapse: collapse; margin: 4px 0 0; font-size: 13px; background: ${t.bg}; }
-        ${A} .fa-table th, ${A} .fa-table td { border: 1px solid ${t.border}; padding: 4px 10px; text-align: left; }
-        ${A} .fa-table th { background: ${t.headBg}; font-weight: bold; }
-        ${A} .fa-table .fa-num { text-align: right; font-variant-numeric: tabular-nums; }
-    `;
-  }
-
-  // src/astro/zodiac.js
-  var SIGNS = [
-    "Aries",
-    "Taurus",
-    "Gemini",
-    "Cancer",
-    "Leo",
-    "Virgo",
-    "Libra",
-    "Scorpio",
-    "Sagittarius",
-    "Capricorn",
-    "Aquarius",
-    "Pisces"
-  ];
-  var SIGN_GLYPHS = ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"].map((g) => g + String.fromCharCode(65038));
-  var norm360 = (x) => (x % 360 + 360) % 360;
-  function signOf(lon) {
-    const l = norm360(lon);
-    let index = Math.floor(l / 30);
-    const inSign = l - index * 30;
-    let deg = Math.floor(inSign);
-    let min = Math.round((inSign - deg) * 60);
-    if (min === 60) {
-      min = 0;
-      deg += 1;
-    }
-    if (deg === 30) {
-      deg = 0;
-      index = (index + 1) % 12;
-    }
-    return {
-      index,
-      name: SIGNS[index],
-      glyph: SIGN_GLYPHS[index],
-      deg,
-      min,
-      text: `${deg}°${String(min).padStart(2, "0")}′ ${SIGNS[index]}`
-    };
-  }
-  function houseFromCusps(lon, cusps) {
-    const sign = Math.floor(norm360(lon) / 30);
-    for (let n2 = 1; n2 <= 12; n2++) if (Math.floor(norm360(cusps[n2]) / 30) === sign) return n2;
-    return null;
-  }
-
-  // src/astro/ephemeris.js
-  var SWE_VERSION = "1.6.0";
-  var SWE_BASE = `https://cdn.jsdelivr.net/npm/@swisseph/browser@${SWE_VERSION}/dist/`;
-  var BODIES = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"];
-  var loading = null;
-  function loadEphemeris(importer = (url) => import(
-    /* webpackIgnore: true */
-    url
-  )) {
-    if (!loading) {
-      loading = (async () => {
-        const mod = await importer(SWE_BASE + "swisseph-browser.js");
-        const Swe = mod.SwissEphemeris || mod.default && mod.default.SwissEphemeris;
-        if (!Swe) throw new Error("SwissEphemeris not found in the module");
-        const swe = new Swe();
-        await swe.init(SWE_BASE + "swisseph.wasm");
-        let files = true;
-        try {
-          await swe.loadStandardEphemeris();
-        } catch (e) {
-          files = false;
-          console.warn("[FBref Tools] Swiss Ephemeris files not loaded, using Moshier:", e);
-        }
-        window.addEventListener("pagehide", () => {
-          try {
-            swe.close();
-          } catch (e) {
-          }
-        });
-        return { swe, mod, files };
-      })();
-      loading.catch(() => {
-        loading = null;
-      });
-    }
-    return loading;
-  }
-  async function wholeSignChart({ utc, lat, lon }, importer) {
-    const { swe, mod, files } = await loadEphemeris(importer);
-    const F = mod.CalculationFlag;
-    const flags = files ? F.SwissEphemeris | F.Speed : F.MoshierEphemeris | F.Speed;
-    const jd = swe.dateToJulianDay(new Date(utc));
-    const h = swe.calculateHouses(jd, lat, lon, mod.HouseSystem.WholeSign);
-    const planetsFlags = [];
-    const planets = BODIES.map((name) => {
-      const p = swe.calculatePosition(jd, mod.Planet[name], flags);
-      planetsFlags.push(p.flags);
-      return {
-        name,
-        lon: p.longitude,
-        lat: p.latitude,
-        dist: p.distance,
-        speed: p.longitudeSpeed,
-        retro: p.longitudeSpeed < 0,
-        sign: signOf(p.longitude),
-        house: houseFromCusps(p.longitude, h.cusps)
-      };
-    });
-    const used = planets.length ? planetsFlags[0] : 0;
-    const ephemeris = used & F.SwissEphemeris ? "Swiss Ephemeris files (JPL-based)" : used & F.JPLEphemeris ? "JPL" : "Moshier";
-    return { jd, asc: h.ascendant, mc: h.mc, cusps: h.cusps, ephemeris, planets };
-  }
-
-  // src/astro/significators.js
-  var TRADITIONAL = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"];
-  var SIG_SORT = ["Moon", "Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"];
-  var HOUSE_ORDER = [1, 7, 2, 8, 10, 4];
-  var RULER = ["Mars", "Venus", "Mercury", "Moon", "Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Saturn", "Jupiter"];
-  var ASPECTS = [
-    { type: "Conjunction", angle: 0 },
-    { type: "Sextile", angle: 60 },
-    { type: "Square", angle: 90 },
-    { type: "Trine", angle: 120 },
-    { type: "Opposition", angle: 180 }
-  ];
-  var MAX_ORB = 5;
-  var MEAN_SPEED = { Mercury: 0.9856, Venus: 0.9856, Mars: 0.524, Jupiter: 0.0831, Saturn: 0.0335 };
-  var isStationary = (p) => MEAN_SPEED[p.name] !== void 0 && Math.abs(p.speed) < MEAN_SPEED[p.name] * 0.05;
-  var ordinal = (n2) => `${n2}${n2 % 100 >= 11 && n2 % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n2 % 10] || "th"}`;
-  function formatOrb(deg) {
-    let d = Math.floor(deg);
-    let m = Math.round((deg - d) * 60);
-    if (m === 60) {
-      d += 1;
-      m = 0;
-    }
-    return `${d}.${String(m).padStart(2, "0")}`;
-  }
-  var houseSign = (chart, house) => Math.floor(norm360(chart.cusps[house]) / 30);
-  function significatorTable(chart, { teamA = "TeamA", teamB = "TeamB" } = {}) {
-    const DESIGNATE = { 1: teamA, 7: teamB, 2: `${teamA} resources`, 8: `${teamB} resources`, 10: "Referee", 4: "Pitch", 5: "Book" };
-    const byName = Object.fromEntries(chart.planets.map((p) => [p.name, p]));
-    return HOUSE_ORDER.map((house) => {
-      const name = RULER[houseSign(chart, house)];
-      const p = byName[name];
-      const retro = !!(p && p.retro), station = !!(p && isStationary(p));
-      const mark = retro ? "ᴿ" : station ? "ˢ" : "";
-      return {
-        house,
-        designate: DESIGNATE[house],
-        planets: chart.planets.filter((q) => TRADITIONAL.includes(q.name) && q.house === house).map((q) => q.name),
-        ruler: { name, retro, station, house: p ? p.house : null, text: p ? `${name}${mark}, ${ordinal(p.house)}` : name }
-      };
-    });
-  }
-  var significatorOrder = (rows) => [...new Set(rows.map((r) => r.ruler.name))];
-  var separation = (a, b) => Math.abs(norm360(a - b + 180) - 180);
-  function aspectsOf(chart) {
-    const ps = TRADITIONAL.map((n2) => chart.planets.find((p) => p.name === n2)).filter(Boolean);
-    const out = [];
-    const dt = 1e-3;
-    for (let i = 0; i < ps.length; i++) {
-      for (let j = i + 1; j < ps.length; j++) {
-        const A = ps[i], B = ps[j];
-        const sep = separation(A.lon, B.lon);
-        const later = separation(A.lon + A.speed * dt, B.lon + B.speed * dt);
-        for (const { type, angle } of ASPECTS) {
-          const orb = Math.abs(sep - angle);
-          if (orb > MAX_ORB) continue;
-          const applying = Math.abs(later - angle) < orb;
-          out.push({ a: A.name, b: B.name, type, orb, applying, text: `${A.name} ${type} ${B.name} (${applying ? "A" : "S"})` });
-        }
-      }
-    }
-    return out;
-  }
-  function significatorAspects(chart, rows) {
-    const order = significatorOrder(rows);
-    return aspectsOf(chart).map((x) => {
-      const ia = order.indexOf(x.a), ib = order.indexOf(x.b);
-      if (ia < 0 && ib < 0) return null;
-      const sig = ia < 0 ? x.b : ib < 0 ? x.a : ia <= ib ? x.a : x.b;
-      return { ...x, sig, key: `${[x.a, x.b].sort().join("|")}|${x.type}|${x.applying ? "A" : "S"}` };
-    }).filter(Boolean);
-  }
-  function mergeAspects(charts) {
-    const table2 = [];
-    for (const { label, chart, rows } of charts) {
-      for (const x of significatorAspects(chart, rows)) {
-        let row = table2.find((r) => r.key === x.key);
-        if (!row) {
-          row = { key: x.key, sig: x.sig, text: x.text, orbs: {} };
-          table2.push(row);
-        }
-        row.orbs[label] = formatOrb(x.orb);
-      }
-    }
-    table2.sort((p, q) => SIG_SORT.indexOf(p.sig) - SIG_SORT.indexOf(q.sig) || (p.text < q.text ? -1 : p.text > q.text ? 1 : 0));
-    return { labels: charts.map((c) => c.label), rows: table2 };
-  }
-
-  // src/astro/sripati.js
-  var SANDHI = 0.05;
-  var dist = (from, to) => norm360(to - from);
-  function madhyas(asc, mc) {
-    const M = [];
-    M[10] = norm360(mc);
-    M[1] = norm360(asc);
-    M[4] = norm360(mc + 180);
-    M[7] = norm360(asc + 180);
-    const Q = dist(M[10], M[1]);
-    M[11] = norm360(M[10] + Q / 3);
-    M[12] = norm360(M[10] + 2 * Q / 3);
-    const R = dist(M[1], M[4]);
-    M[2] = norm360(M[1] + R / 3);
-    M[3] = norm360(M[1] + 2 * R / 3);
-    M[5] = norm360(M[11] + 180);
-    M[6] = norm360(M[12] + 180);
-    M[8] = norm360(M[2] + 180);
-    M[9] = norm360(M[3] + 180);
-    return M;
-  }
-  function sandhis(M) {
-    const S = [];
-    for (let n2 = 1; n2 <= 12; n2++) S[n2] = norm360(M[n2] + dist(M[n2], M[n2 % 12 + 1]) / 2);
-    return S;
-  }
-  var prev = (n2) => (n2 + 10) % 12 + 1;
-  function sripatiFrame(asc, mc) {
-    const M = madhyas(asc, mc);
-    const S = sandhis(M);
-    return Array.from({ length: 12 }, (_, i) => ({ house: i + 1, start: S[prev(i + 1)], mid: M[i + 1], end: S[i + 1] }));
-  }
-  function placeIn(frame, lon) {
-    for (const h of frame) {
-      const span = dist(h.start, h.end);
-      const along = dist(h.start, lon);
-      if (along >= span) continue;
-      const toMid = dist(h.start, h.mid);
-      const strength = along < toMid ? along / toMid : dist(lon, h.end) / dist(h.mid, h.end);
-      return { house: h.house, strength, sandhi: strength < SANDHI };
-    }
-    return null;
-  }
-  function signDegree(lon) {
-    let i = Math.floor(norm360(lon) / 30);
-    let d = Math.floor(norm360(lon) - i * 30);
-    let m = Math.round((norm360(lon) - i * 30 - d) * 60);
-    if (m === 60) {
-      m = 0;
-      d += 1;
-    }
-    if (d === 30) {
-      d = 0;
-      i = (i + 1) % 12;
-    }
-    return `${SIGNS[i]} ${d}°${String(m).padStart(2, "0")}′`;
-  }
-  var pct = (s) => `${Math.round(s * 100)}%`;
-  function sripatiTable(chart, { teamA = "TeamA", teamB = "TeamB" } = {}) {
-    const DESIGNATE = { 1: teamA, 7: teamB, 2: `${teamA} resources`, 8: `${teamB} resources`, 10: "Referee", 4: "Pitch" };
-    const frame = sripatiFrame(chart.asc, chart.mc);
-    const placed = chart.planets.filter((p) => TRADITIONAL.includes(p.name)).map((p) => ({ p, at: placeIn(frame, p.lon) })).filter((x) => x.at);
-    const byName = Object.fromEntries(placed.map((x) => [x.p.name, x]));
-    const rows = HOUSE_ORDER.map((house) => {
-      const mid = frame[house - 1].mid;
-      const name = RULER[Math.floor(mid / 30)];
-      const r = byName[name];
-      const retro = !!(r && r.p.retro);
-      const station = !!(r && isStationary(r.p));
-      const mark = retro ? "ᴿ" : station ? "ˢ" : "";
-      return {
-        house,
-        designate: DESIGNATE[house],
-        midpoint: signDegree(mid),
-        planets: placed.filter((x) => x.at.house === house).map((x) => ({ name: x.p.name, text: `${x.p.name} (${pct(x.at.strength)}${x.at.sandhi ? ", sandhi" : ""})` })),
-        ruler: {
-          name,
-          retro,
-          station,
-          house: r ? r.at.house : null,
-          strength: r ? r.at.strength : null,
-          text: r ? `${name}${mark}, ${ordinal(r.at.house)} (${pct(r.at.strength)})` : name
-        }
-      };
-    });
-    return { frame, rows };
-  }
-
-  // src/astro/panel/board.js
-  var num2 = (x, d = 4) => typeof x === "number" && isFinite(x) ? x.toFixed(d) : "—";
-  var teamNames = (game) => ({
-    teamA: game.homeNames && game.homeNames[1] || game.home,
-    teamB: game.awayNames && game.awayNames[1] || game.away
-  });
-  function table(headers, rows) {
-    const cell = (c) => c && typeof c === "object" ? el("td", { class: c.cls || "", title: c.title || "" }, c.text) : el("td", {}, c);
-    return el(
-      "table",
-      { class: "fa-table" },
-      el(
-        "thead",
-        {},
-        el(
-          "tr",
-          {},
-          headers.map((h) => el("th", {}, h))
-        )
-      ),
-      el(
-        "tbody",
-        {},
-        rows.map((r) => el("tr", {}, r.map(cell)))
-      )
-    );
-  }
-  var box = (title, content, foot, titleTip = "") => el(
-    "section",
-    { class: "fa-box" },
-    el("h4", { class: "fa-box-title", title: titleTip }, title),
-    content,
-    foot ? el("div", { class: "fa-box-foot" }, foot) : null
-  );
-  var rulerCell = (r) => ({
-    text: r.ruler.text,
-    cls: "fa-nowrap",
-    title: r.ruler.retro ? "ᴿ retrograde" : r.ruler.station ? "ˢ stationary" : ""
-  });
-  var n = (text2) => ({ text: text2, cls: "fa-num" });
-  function aspectsBox(merged) {
-    const content = merged.rows.length ? table(
-      ["Significator", "Aspect", ...merged.labels.map((l) => `Orb ${l}`)],
-      merged.rows.map((r) => [r.sig, r.text, ...merged.labels.map((l) => n(r.orbs[l] || "—"))])
-    ) : el("p", { class: "fa-muted" }, "No aspects within 5° involving a significator.");
-    return box(
-      `Significator Aspects — Longitudinal (${merged.labels.join(", ")})`,
-      content,
-      null,
-      `Conjunction, sextile, square, trine, opposition · orb ≤ ${MAX_ORB}° · (A) applying, (S) separating`
-    );
-  }
-  var actions = (...buttons) => el("div", { class: "fa-actions" }, ...buttons);
-  var button = (label, onClick, cls = "fa-btn") => el("button", { class: cls, type: "button", on: { click: onClick } }, label);
-  function positionsBox(charts) {
-    const angle = (name, lon, chart) => [
-      name,
-      n(`${num2(lon)}°`),
-      `${signOf(lon).glyph} ${signOf(lon).text}`,
-      "—",
-      "—",
-      n(String(houseFromCusps(lon, chart.cusps)))
-    ];
-    return el(
-      "details",
-      { class: "fa-details" },
-      el("summary", {}, "Positions"),
-      ...charts.map(
-        ({ label, chart }) => el(
-          "div",
-          {},
-          el("div", { class: "fa-box-sub" }, `${label}: Julian day ${num2(chart.jd, 6)}`),
-          table(
-            ["Point", "Longitude", "Sign", "Latitude", "Speed (°/day)", "House"],
-            [
-              ...chart.planets.map((p) => [
-                p.name,
-                n(`${num2(p.lon)}°`),
-                `${p.sign.glyph} ${p.sign.text}${p.retro ? " ℞" : ""}`,
-                n(`${num2(p.lat)}°`),
-                n(num2(p.speed)),
-                n(String(p.house))
-              ]),
-              angle("ASC", chart.asc, chart),
-              angle("MC", chart.mc, chart),
-              angle("DSC", chart.asc + 180, chart),
-              angle("IC", chart.mc + 180, chart)
-            ]
-          )
-        )
-      )
-    );
-  }
-  function showWholeSignBoard(page, { game, utc, lat, lon, back, sripati }) {
-    const names = teamNames(game);
-    page.replaceChildren(
-      el("h3", { class: "fa-title" }, `🔭 Astro — ${names.teamA} v ${names.teamB}`, game.women ? womenBadge() : null),
-      el(
-        "p",
-        { class: "fa-muted" },
-        `T = ${utcStamp(utc)} (kick-off) · T60 = ${utcClock(utc + 36e5)} · ${lat.toFixed(4)}, ${lon.toFixed(4)} · whole-sign houses · @swisseph/browser ${SWE_VERSION}`,
-        el("span", { class: "fa-eph" })
-      ),
-      el("div", { class: "fa-status" }, "Loading the Swiss Ephemeris…"),
-      actions(button("← Back", back))
-    );
-    const status = page.querySelector(".fa-status");
-    const times = [
-      ["T", "Inception", utc],
-      ["T60", "Inception + 60 minutes", utc + 36e5]
-    ];
-    Promise.all(times.map(([, , t]) => wholeSignChart({ utc: t, lat, lon }))).then(
-      (results) => {
-        const charts = times.map(([label, desc, t], i) => ({
-          label,
-          desc,
-          utc: t,
-          chart: results[i],
-          rows: significatorTable(results[i], names)
-        }));
-        page.querySelector(".fa-eph").textContent = ` · ${results[0].ephemeris}`;
-        status.replaceWith(
-          el(
-            "div",
-            { class: "fa-board" },
-            ...charts.map(
-              (c) => box(
-                `Table of Significators — ${c.label} (${c.desc})`,
-                table(
-                  ["House", "Designate", "Planets", "Ruler"],
-                  c.rows.map((r) => [
-                    n(String(r.house)),
-                    r.designate,
-                    r.planets.length ? r.planets.join("; ") : "—",
-                    rulerCell(r)
-                  ])
-                ),
-                `${utcClock(c.utc)} · Ascendant ${signOf(c.chart.asc).glyph} ${signOf(c.chart.asc).text}`
-              )
-            ),
-            aspectsBox(mergeAspects(charts))
-          ),
-          positionsBox(charts)
-        );
-        page.querySelector(".fa-actions").replaceWith(
-          actions(
-            button("← Back", back),
-            button("Sripati →", () => sripati(charts), "fa-btn fa-solid fa-next")
-          )
-        );
-        page.append(page.querySelector(".fa-actions"));
-      },
-      (e) => {
-        status.className = "fa-status fa-err";
-        status.textContent = `⚠️ Couldn't load or run the Swiss Ephemeris: ${e && e.message ? e.message : e}. It is loaded from cdn.jsdelivr.net; the page or a blocker may be stopping it.`;
-      }
-    );
-  }
-  function showSripatiBoard(page, { game, charts, back }) {
-    const names = teamNames(game);
-    const sr = charts.map((c) => ({ ...c, ...sripatiTable(c.chart, names) }));
-    page.replaceChildren(
-      el("h3", { class: "fa-title" }, `🔭 Astro — Sripati — ${names.teamA} v ${names.teamB}`, game.women ? womenBadge() : null),
-      el(
-        "p",
-        { class: "fa-muted" },
-        `T = ${utcStamp(charts[0].utc)} (kick-off) · T60 = ${utcClock(charts[1].utc)} · Sripati houses, rebuilt from the Ascendant and MC · a planet under 5% strength is at the sandhi (house junction) and gives no effect`
-      ),
-      el(
-        "div",
-        { class: "fa-board" },
-        ...sr.map(
-          (c) => box(
-            `Sripati Table of Significators — ${c.label} (${c.desc})`,
-            table(
-              ["House", "Designate", "Planets", "Ruler"],
-              c.rows.map((r) => [
-                n(String(r.house)),
-                r.designate,
-                r.planets.length ? r.planets.map((p) => p.text).join("; ") : "—",
-                rulerCell(r)
-              ])
-            ),
-            `${utcClock(c.utc)} · Ascendant ${signDegree(c.chart.asc)} · MC ${signDegree(c.chart.mc)}`
-          )
-        ),
-        aspectsBox(mergeAspects(sr))
-      ),
-      el(
-        "details",
-        { class: "fa-details" },
-        el("summary", {}, "Positions"),
-        ...sr.map(
-          (c) => el(
-            "div",
-            {},
-            el("div", { class: "fa-box-sub" }, `${c.label} (${c.desc})`),
-            table(
-              ["House", "Arambha sandhi (opening junction)", "Bhava madhya (house midpoint)", "Virama sandhi (closing junction)"],
-              c.frame.map((h) => [n(String(h.house)), signDegree(h.start), signDegree(h.mid), signDegree(h.end)])
-            )
-          )
-        )
-      ),
-      actions(button("← Back", back))
-    );
-  }
-
-  // src/astro/panel/panel.js
-  var LEVEL = { high: "sure", medium: "likely", low: "uncertain", none: "not found" };
-  var yourTime = (ms) => new Date(ms).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
-  var mapLink = (lat, lon) => `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`;
-  function kickoffOf(game) {
-    const offset = game.utc ? utcOffsetMinutes(game.utc, game.localTime) : null;
-    return { localTime: game.localTime || null, utc: game.utc || null, offset };
-  }
-  function openAstroPanel() {
-    if (document.getElementById("fd-astro")) return;
-    const table2 = historyTable();
-    if (!table2) {
-      alert("⚠️ No match history table found on this page.");
-      return;
-    }
-    injectAstroStyles(readTheme(table2));
-    const game = nextGame(readUpcoming(table2), todayISO());
-    if (game) game.women = isWomenMatchup(table2);
-    const panel = el("div", { id: "fd-astro" });
-    const close = el("button", { class: "fa-close", type: "button", title: "Close", on: { click: () => panel.remove() } }, "✕");
-    const anchor = document.getElementById("fd-dashboard") || table2;
-    anchor.parentNode.insertBefore(panel, anchor);
-    if (!game) {
-      panel.append(
-        close,
-        el("h3", { class: "fa-title" }, "🔭 Astro"),
-        el("p", { class: "fa-muted" }, "No upcoming game on this page: every row in the history already has a score.")
-      );
-      return;
-    }
-    const k = kickoffOf(game);
-    const rows = [
-      ["Game", el("strong", {}, `${game.home} v ${game.away}`)],
-      ["Competition", [game.comp, game.round && game.round !== game.comp ? game.round : ""].filter(Boolean).join(" · ") || "—"],
-      ["Date", `${longDate(game.date)} (${game.date})`],
-      ["Venue", game.venue || "—"],
-      ["Local kick-off", k.localTime ? el("span", {}, el("strong", {}, k.localTime), " venue time") : "not on FBref yet"],
-      [
-        "UTC offset",
-        k.offset !== null ? el(
-          "span",
-          { title: `FBref: venue time ${k.localTime} = ${utcClock(k.utc)}` },
-          el("strong", {}, formatOffset(k.offset)),
-          " at the venue that day"
-        ) : "unknown (no kick-off time)"
-      ],
-      ["Kick-off (UTC)", k.utc ? el("strong", {}, utcStamp(k.utc)) : "—"],
-      ["Your time", k.utc ? yourTime(k.utc) : "—"]
-    ];
-    const place = el("dd", { class: "fa-place" }, "Looking up…");
-    const lat = el("input", { type: "text", inputMode: "decimal", placeholder: "e.g. 53.5096", "aria-label": "Latitude" });
-    const lon = el("input", { type: "text", inputMode: "decimal", placeholder: "e.g. -1.1139", "aria-label": "Longitude" });
-    const msg = el("span", { class: "fa-msg" });
-    [lat, lon].forEach(
-      (f) => f.addEventListener("paste", (e) => {
-        const c = parseCoordinates(e.clipboardData.getData("text"));
-        if (c) {
-          e.preventDefault();
-          lat.value = c.lat;
-          lon.value = c.lon;
-        }
-      })
-    );
-    const save = () => {
-      const la = Number(String(lat.value).replace(",", ".")), lo = Number(String(lon.value).replace(",", "."));
-      if (!lat.value.trim() || !lon.value.trim() || !isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) {
-        msg.className = "fa-msg fa-err";
-        msg.textContent = "Enter a latitude (−90 to 90) and a longitude (−180 to 180).";
-        return;
-      }
-      setManualPlace(game.venue || `${game.home} home`, { lat: la, lon: lo, label: game.venue || "" });
-      msg.className = "fa-msg fa-ok";
-      msg.textContent = "Saved for this venue.";
-      lookUp2();
-    };
-    const reset = () => {
-      setManualPlace(game.venue || `${game.home} home`, null);
-      msg.className = "fa-msg";
-      msg.textContent = "Your fix removed.";
-      lookUp2();
-    };
-    function showPlace(p) {
-      if (p.lat === void 0) {
-        place.replaceChildren(el("span", { class: "fa-warn" }, "⚠️ " + p.note), " Enter the coordinates below.");
-        return;
-      }
-      lat.value = p.lat;
-      lon.value = p.lon;
-      place.replaceChildren(
-        el("strong", {}, `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`),
-        " ",
-        el("span", { class: `fa-level fa-${p.level}` }, LEVEL[p.level]),
-        " ",
-        el("a", { href: mapLink(p.lat, p.lon), target: "_blank", rel: "noopener", title: "Check on the map" }, "map ↗"),
-        el("div", { class: "fa-note" }, p.note)
-      );
-    }
-    function lookUp2() {
-      place.textContent = "Looking up…";
-      resolvePlace({ venue: game.venue || `${game.home} home`, homeSquad: game.homeSquad, date: game.date }).then(
-        showPlace,
-        (e) => showPlace({ level: "none", note: `Look-up failed: ${e.message}` })
-      );
-    }
-    const page1 = el("div", { class: "fa-page" });
-    const page2 = el("div", { class: "fa-page", hidden: true });
-    const page3 = el("div", { class: "fa-page", hidden: true });
-    const show = (page) => [page1, page2, page3].forEach((p) => p.hidden = p !== page);
-    const goNext = () => {
-      const la = Number(String(lat.value).replace(",", ".")), lo = Number(String(lon.value).replace(",", "."));
-      if (!k.utc) {
-        msg.className = "fa-msg fa-err";
-        msg.textContent = "No kick-off time on FBref yet, so there is nothing to calculate.";
-        return;
-      }
-      if (!lat.value.trim() || !lon.value.trim() || !isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) {
-        msg.className = "fa-msg fa-err";
-        msg.textContent = "Enter a latitude and longitude first.";
-        return;
-      }
-      show(page2);
-      showWholeSignBoard(page2, {
-        game,
-        utc: k.utc,
-        lat: la,
-        lon: lo,
-        back: () => show(page1),
-        sripati: (charts) => {
-          show(page3);
-          showSripatiBoard(page3, { game, charts, back: () => show(page2) });
-        }
-      });
-    };
-    page1.append(
-      el("h3", { class: "fa-title" }, "🔭 Astro — next game", game.women ? womenBadge() : null),
-      el(
-        "dl",
-        { class: "fa-grid" },
-        rows.flatMap(([dt, dd]) => [el("dt", {}, dt), el("dd", {}, dd)]),
-        el("dt", {}, "Location"),
-        place
-      ),
-      el(
-        "div",
-        { class: "fa-fix" },
-        el("div", { class: "fa-fix-title" }, "Location wrong? Enter it here (kept for this venue):"),
-        el(
-          "div",
-          { class: "fa-fix-row" },
-          el("label", {}, "Latitude", lat),
-          el("label", {}, "Longitude", lon),
-          el("button", { class: "fa-btn fa-solid", type: "button", on: { click: save } }, "Save"),
-          el(
-            "button",
-            { class: "fa-btn", type: "button", title: "Forget your fix and look the venue up again", on: { click: reset } },
-            "Use looked-up"
-          ),
-          el(
-            "button",
-            {
-              class: "fa-btn fa-solid fa-next",
-              type: "button",
-              title: "Calculate the positions for this kick-off and place",
-              on: { click: goNext }
-            },
-            "Continue →"
-          )
-        ),
-        msg
-      )
-    );
-    panel.append(close, page1, page2, page3);
-    lookUp2();
-  }
-
-  // src/domain/form/xg-ui/h2h-card.js
-  var XG_CARD_CSS = `
-#fd-xg{flex:1 1 360px;min-width:300px;padding:2px 0 2px 14px;border-left:1px solid #ddd}
-#fd-xg .fd-xg-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:4px}
-#fd-xg .fd-xg-h{font-weight:bold}
-#fd-xg .fd-xg-odds{display:flex;align-items:flex-end;gap:6px}
-#fd-xg .fd-xg-odds .fd-xg-c b{background:#fff;border:1px solid #d5d5d5;min-width:34px}
-#fd-xg .fd-xg-odds .fd-xg-c.fd-pickable b{cursor:pointer}
-#fd-xg .fd-xg-odds .fd-xg-c.fd-pickable b:hover{border-color:#1d6b40}
-#fd-xg .fd-xg-odds .fd-xg-c.fd-picked b{background:#1d6b40;border-color:#1d6b40;color:#fff;font-weight:bold}
-#fd-xg .fd-xg-odds > small{font-size:10px;color:#777;padding-bottom:5px}
-#fd-xg .fd-xg-nodds{font-size:11px;color:#888;max-width:220px;text-align:right}
-#fd-xg .fd-xg-lg{color:#666;font-size:12px;margin-bottom:6px}
-#fd-xg .fd-xg-grid{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-#fd-xg .fd-xg-teams{display:grid;grid-template-columns:auto auto;column-gap:8px;row-gap:2px;font-size:13px}
-#fd-xg .fd-xg-teams .fd-xg-n{font-weight:600}
-#fd-xg .fd-xg-teams .fd-xg-v{text-align:right;font-variant-numeric:tabular-nums}
-#fd-xg .fd-xg-sc{font-weight:bold}
-#fd-xg .fd-xg-cells{display:flex;gap:4px;align-items:flex-end}
-#fd-xg .fd-xg-c{display:flex;flex-direction:column;align-items:center;gap:1px}
-#fd-xg .fd-xg-c small{font-size:10px;color:#777}
-#fd-xg .fd-xg-c b{display:inline-block;min-width:30px;padding:4px 2px;text-align:center;border-radius:5px;background:#e6e3fb;color:#222;font-variant-numeric:tabular-nums}
-#fd-xg .fd-xg-goals .fd-xg-c b{background:#d6e2ec}
-#fd-xg .fd-xg-c.fd-top b{outline:2px solid #7c6ff7}
-#fd-xg .fd-xg-diff{font-size:12px;color:#444}
-#fd-xg .fd-xg-diff b[data-sign="home"]{color:#1e6b3a}#fd-xg .fd-xg-diff b[data-sign="away"]{color:#a8431a}
-#fd-xg .fd-xg-pick{border-left:3px solid #7c6ff7;border-radius:5px;background:#f6f5fe;padding:4px 8px;font-size:12px;line-height:1.35}
-#fd-xg .fd-xg-pick small{display:block;color:#666;text-transform:uppercase;letter-spacing:.04em;font-size:10px}
-#fd-xg .fd-xg-pick .fd-ev-up{color:#1e6b3a}#fd-xg .fd-xg-pick .fd-ev-dn{color:#b3261e}
-#fd-xg .fd-xg-foot{margin-top:6px;font-size:12px}
-#fd-xg .fd-xg-note{color:#666;font-size:12px}
-`;
-  var pct2 = (n2) => n2 === null || n2 === void 0 ? "–" : `${n2}`;
-  var kickoff = (utc) => utc ? new Date(utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
-  function cells2(labels, values, cls, top2 = -1) {
-    return el(
-      "span",
-      { class: `fd-xg-cells ${cls}` },
-      labels.map(
-        (l, i) => el("span", { class: `fd-xg-c${i === top2 ? " fd-top" : ""}` }, el("small", {}, l), el("b", {}, pct2(values[i])))
-      )
-    );
-  }
-  function view(x) {
-    const g = x.game;
-    const flip = (arr) => x.swapped && arr && arr.length === 3 ? [arr[2], arr[1], arr[0]] : arr || [];
-    const score = g.score ? x.swapped ? [g.score[1], g.score[0]] : g.score : null;
-    return { g, p: flip(g.p), score };
-  }
-  function oddsRow(match) {
-    if (!Odds.settings().enabled) return "";
-    let o = null;
-    try {
-      o = Odds.findKept(match.homeNames, match.awayNames, match.utc);
-    } catch (err) {
-      console.warn("[FBref Tools] Kept odds:", err);
-    }
-    if (!o) return el("span", { class: "fd-xg-nodds" }, "No odds kept for this game: fetch them on the day’s matches page.");
-    const vals = OUTCOMES.map((c) => {
-      const v = c.get(o);
-      return v && v.avg ? v.avg.toFixed(2) : null;
-    });
-    const pickId = match.pickId || null;
-    const picked = pickId ? picks()[pickId] : null;
-    const at = o.at ? ` · fetched ${new Date(o.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : "";
-    return el(
-      "span",
-      { class: "fd-xg-odds", title: `${o.source || `Average of ${o.books} bookmakers`} · ${o.league}${at}` },
-      el(
-        "span",
-        { class: "fd-xg-cells" },
-        OUTCOMES.map((c, i) => {
-          const can = !!pickId && vals[i] !== null;
-          return el(
-            "span",
-            {
-              class: `fd-xg-c${can ? " fd-pickable" : ""}${can && picked === c.label ? " fd-picked" : ""}`,
-              on: {
-                click: () => {
-                  if (!can) return;
-                  togglePick(pickId, c.label);
-                  refreshOdds(match);
-                }
-              }
-            },
-            el("small", {}, c.label),
-            el("b", {}, pct2(vals[i]))
-          );
-        })
-      ),
-      el("small", {}, o.source || "avg"),
-      pickId ? "" : el("small", { title: NO_PICK }, " (not selectable)")
-    );
-  }
-  var NO_PICK = "Open this page from the day’s matches (its Head-to-Head link) to select an odd; then it counts as a pick everywhere.";
-  function refreshOdds(match) {
-    const old = document.querySelector("#fd-xg .fd-xg-top > .fd-xg-odds, #fd-xg .fd-xg-top > .fd-xg-nodds");
-    if (old && match) old.replaceWith(oddsRow(match) || "");
-  }
-  var top = (title, match) => el("div", { class: "fd-xg-top" }, el("div", { class: "fd-xg-h" }, title), match ? oddsRow(match) : "");
-  function card(box2, match, x) {
-    const { g, p, score } = view(x);
-    const d = xgDiff(x);
-    const fav = p.length === 3 ? p.indexOf(Math.max(...p)) : -1;
-    const when = g.status || kickoff(g.t || match.utc);
-    const pk = g.pick;
-    box2.replaceChildren(
-      top(`xG ${match.home} vs ${match.away}`, match),
-      el(
-        "div",
-        { class: "fd-xg-lg" },
-        [g.country, g.league].filter(Boolean).join(" · ") + (when ? ` · ${when}` : ""),
-        x.swapped ? " · listed the other way round on xGaura" : ""
-      ),
-      el(
-        "div",
-        { class: "fd-xg-grid" },
-        el(
-          "span",
-          { class: "fd-xg-teams" },
-          el("span", { class: "fd-xg-n", title: `xGaura: ${x.swapped ? g.a : g.h}` }, match.home),
-          el("span", { class: "fd-xg-v" }, x.home.toFixed(2), score ? el("span", { class: "fd-xg-sc" }, `  ${score[0]}`) : ""),
-          el("span", { class: "fd-xg-n", title: `xGaura: ${x.swapped ? g.h : g.a}` }, match.away),
-          el("span", { class: "fd-xg-v" }, x.away.toFixed(2), score ? el("span", { class: "fd-xg-sc" }, `  ${score[1]}`) : "")
-        ),
-        cells2(["1", "X", "2"], p, "fd-xg-1x2", fav),
-        cells2(["O2.5", "BTTS"], [g.o25, g.btts], "fd-xg-goals"),
-        pk && pk.label ? el(
-          "span",
-          { class: "fd-xg-pick" },
-          el("small", {}, pk.verdict || "Model pick"),
-          el("b", {}, pk.label),
-          el("br"),
-          pk.prob !== null ? `${pk.prob}%` : "",
-          pk.odds !== null ? ` @${pk.odds.toFixed(2)}` : "",
-          pk.ev ? el("span", { class: pk.ev.startsWith("-") || pk.ev.startsWith("−") ? "fd-ev-dn" : "fd-ev-up" }, ` EV ${pk.ev}`) : ""
-        ) : ""
-      ),
-      el(
-        "div",
-        { class: "fd-xg-diff" },
-        "xGdiff ",
-        el("b", { "data-sign": d > 0 ? "home" : d < 0 ? "away" : "level" }, fmtDiff(d)),
-        d ? ` · advantage ${d > 0 ? match.home : match.away}` : " · level",
-        g.note ? ` · ${g.note}` : ""
-      ),
-      el("div", { class: "fd-xg-foot" }, el("a", { href: XG_ORIGIN + g.path, target: "_blank", rel: "noopener" }, "Open on xGaura ↗"))
-    );
-  }
-  function showXgCard(wrap, match) {
-    if (xgSettings().show === "off") return null;
-    const box2 = el("div", { id: "fd-xg" });
-    wrap.append(box2);
-    onChange(PICKS_KEY, (v, remote) => {
-      if (remote) refreshOdds(match);
-    });
-    const note = (text2) => box2.replaceChildren(
-      top(match ? `xG ${match.home} vs ${match.away}` : "xG (xGaura)", match && match.utc ? match : null),
-      el("p", { class: "fd-xg-note" }, text2)
-    );
-    if (!match || !match.utc) {
-      note("No upcoming game found for this pair. Open the page from the day’s matches to see xGaura’s numbers.");
-      return null;
-    }
-    note("Loading…");
-    const date = xgDateOf(match.utc);
-    const info = { utc: match.utc, homeNames: match.homeNames, awayNames: match.awayNames };
-    return loadDay(date, [info]).then(
-      ({ games, short }) => {
-        const x = xgFor(info, date, games);
-        if (x) card(box2, match, x);
-        else if (short) note("Not found: part of xGaura’s list could not be read. Reload the page to try again.");
-        else note("This game is not on xGaura’s list.");
-      },
-      (err) => note(`Could not read xGaura’s list: ${err.message}`)
-    );
-  }
-
-  // src/domain/form/form-ui/h2h-avg.js
-  function h2hAverages(table2) {
-    const goals = /* @__PURE__ */ new Map();
-    let games = 0;
-    for (const m of readHistory(table2).matches) {
-      const [h, a] = String(m.score).replace(/[–—]/g, "-").split("-").map((x) => parseInt(x, 10));
-      if (isNaN(h) || isNaN(a)) continue;
-      games++;
-      goals.set(m.home, (goals.get(m.home) || 0) + h);
-      goals.set(m.away, (goals.get(m.away) || 0) + a);
-    }
-    const teams = [...goals].map(([name, g]) => ({ name, goals: g, avg: games ? g / games : 0 }));
-    return { games, teams };
-  }
-  function inGameOrder(teams, game) {
-    if (!game || teams.length !== 2) return teams;
-    const homeFirst = bestSimilarity([game.home, ...game.homeNames || []], teams[0].name) >= bestSimilarity([game.home, ...game.homeNames || []], teams[1].name);
-    return homeFirst ? teams : [teams[1], teams[0]];
-  }
-  function h2hBlock(table2, game, older = null) {
-    const { games, teams } = h2hAverages(table2);
-    const head = el(
-      "div",
-      { class: "fd-form-h fd-h2h-h" },
-      "Head-to-head average",
-      el("small", {}, games ? `FBref table · ${games} meeting${games === 1 ? "" : "s"}` : "FBref table"),
-      older ? el("small", { class: "fd-h2h-newhead" }, `with worldfootball · ${games + older.extra.games} meetings`) : null
-    );
-    if (!games && !older)
-      return el(
-        "div",
-        { class: "fd-h2h-avg" },
-        head,
-        el("p", { class: "fd-form-note" }, "No past meetings in FBref’s head-to-head table.")
-      );
-    const shown2 = games ? teams : older.extra.teams.map((t) => ({ name: t.name, goals: 0, avg: 0 }));
-    const both = teams.reduce((s, t) => s + t.goals, 0);
-    const more = (name) => older ? older.extra.teams.find((x) => x.name === name) : null;
-    const allGames = older ? games + older.extra.games : games;
-    const allBoth = older ? both + older.extra.teams.reduce((s, t) => s + t.goals, 0) : both;
-    return el(
-      "div",
-      { class: "fd-h2h-avg" },
-      head,
-      inGameOrder(shown2, game).map(
-        (t) => el(
-          "div",
-          { class: "fd-form-row fd-h2h-row" },
-          el("span", { class: "fd-form-team" }, t.name),
-          el("b", { class: "fd-h2h-v", title: `${t.goals} goals in ${games} meetings` }, games ? t.avg.toFixed(2) : "–"),
-          el("span", { class: "fd-form-sum" }, games ? `goals per game (${t.goals} in ${games})` : "no meetings on FBref"),
-          more(t.name) ? el(
-            "span",
-            { class: "fd-h2h-new", title: `FBref's table plus ${older.added} older meetings from worldfootball` },
-            el("b", {}, ((t.goals + more(t.name).goals) / allGames).toFixed(2)),
-            `(${t.goals + more(t.name).goals} in ${allGames})`
-          ) : null
-        )
-      ),
-      el(
-        "div",
-        { class: "fd-form-note" },
-        games ? `Both teams: ${(both / games).toFixed(2)} goals per game.` : "Both teams: no meetings on FBref",
-        older ? el("span", { class: "fd-h2h-newhead" }, ` · with worldfootball: ${(allBoth / allGames).toFixed(2)}`) : null
-      )
-    );
-  }
-
-  // src/domain/history/h2h-tally.js
-  var parse = (s) => String(s || "").replace(/[–—]/g, "-").split("-").map((x) => parseInt(x, 10));
-  function tally(entries, names) {
-    const t = names.map((name) => ({ name, w: 0, d: 0, l: 0, goals: 0 }));
-    const by = new Map(t.map((x) => [x.name, x]));
-    let games = 0;
-    for (const e of entries) {
-      const [h, a] = parse(e.score);
-      const H = by.get(e.home);
-      const A = by.get(e.away);
-      if (isNaN(h) || isNaN(a) || !H || !A || H === A) continue;
-      games++;
-      H.goals += h;
-      A.goals += a;
-      if (h > a) {
-        H.w++;
-        A.l++;
-      } else if (h < a) {
-        A.w++;
-        H.l++;
-      } else {
-        H.d++;
-        A.d++;
-      }
-    }
-    return { games, teams: t };
-  }
-
-  // src/domain/form/form-ui/older-side.js
-  var WF_CHANGED = "fbref-tools:wf-changed";
-  var OLDER_CSS = `
-.fd-sb-line{position:relative}
-.fd-sb-new{position:absolute;left:50%;margin-left:64px;white-space:nowrap;text-align:left;font-weight:bold;color:#01371a;border-left:3px solid #01371a;padding-left:8px}
-.fd-sb-note{font-size:12px;color:#01371a;margin-top:4px}
-#fd-form .fd-h2h-new{margin-left:auto;padding-left:10px;border-left:3px solid #01371a;color:#01371a;white-space:nowrap}
-#fd-form .fd-h2h-new b{margin-right:6px}
-#fd-form .fd-h2h-h .fd-h2h-newhead{color:#01371a;font-weight:bold}
-`;
-  var shortDate2 = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
-  function olderTotals(table2) {
-    const { matches, teams } = readHistory(table2);
-    const r = olderFor(matches, teams, Power.keyFromHref(location.pathname));
-    if (!r.found || !r.ok || !r.include || !r.added.length) return null;
-    return { teams, extra: tally(r.added, teams), added: r.added.length, savedAt: r.saved.at };
-  }
-  function sideOf(name, teams) {
-    const i = teams.indexOf(name);
-    if (i >= 0) return i;
-    return bestSimilarity([name], teams[0]) >= bestSimilarity([name], teams[1]) ? 0 : 1;
-  }
-  var KINDS = { win: "w", draw: "d", loss: "l", goal: "goals" };
-  var meetings = (n2) => `${n2} meeting${n2 === 1 ? "" : "s"}`;
-  var LABEL = { w: ["win", "wins"], d: ["draw", "draws"], l: ["loss", "losses"], goals: ["goal", "goals"] };
-  function renderScoreboxSide(totals) {
-    document.querySelectorAll(".fd-sb-new, .fd-sb-own, .fd-sb-note").forEach((n2) => n2.remove());
-    document.querySelectorAll(".fd-sb-line").forEach((n2) => n2.classList.remove("fd-sb-line"));
-    if (!totals) return;
-    const boxes = [...document.querySelectorAll("#sb_h2h .scorebox_team")];
-    if (!boxes.length) return;
-    let own = 0;
-    for (const box2 of boxes) {
-      const link = box2.querySelector("strong a");
-      if (!link) continue;
-      const extra = totals.extra.teams[sideOf(link.textContent.trim(), totals.teams)];
-      let counts = 0;
-      for (const line of box2.children) {
-        const m = line.tagName === "DIV" && line.textContent.trim().match(/^(\d+)\s+(win|draw|loss|goal)/);
-        if (!m) continue;
-        counts++;
-        const key = KINDS[m[2]];
-        const n2 = +m[1] + extra[key];
-        line.classList.add("fd-sb-line");
-        line.append(
-          el(
-            "span",
-            { class: "fd-sb-new", title: `FBref: ${m[1]} · with ${totals.added} older meetings from worldfootball: ${n2}` },
-            `${n2} ${LABEL[key][n2 === 1 ? 0 : 1]}`
-          )
-        );
-      }
-      if (counts) continue;
-      own++;
-      const title = `From ${meetings(totals.added)} on worldfootball; FBref has none`;
-      for (const key of ["w", "d", "l", "goals"])
-        box2.append(
-          el(
-            "div",
-            { class: "fd-sb-line fd-sb-own" },
-            " ",
-            // FBref's column: empty, but as tall as a count
-            el("span", { class: "fd-sb-new", title }, `${extra[key]} ${LABEL[key][extra[key] === 1 ? 0 : 1]}`)
-          )
-        );
-    }
-    const meta = document.querySelector("#sb_h2h .scorebox_meta");
-    if (meta)
-      meta.append(
-        el(
-          "div",
-          { class: "fd-sb-note" },
-          own ? `Green-bar figures: ${meetings(totals.added)} from worldfootball, FBref has none (saved ${shortDate2(totals.savedAt)}).` : `Green-bar figures: FBref's totals plus ${totals.added} older meeting${totals.added === 1 ? "" : "s"} from worldfootball (saved ${shortDate2(totals.savedAt)}).`
-        )
-      );
-  }
-  function listenOlder(refresh) {
-    document.addEventListener(WF_CHANGED, refresh);
-    onChange(KEYS.wfSettings, () => refresh());
-    onChange(KEYS.wfHistory, () => refresh());
-  }
-
-  // src/domain/form/form-ui/box.js
-  var CSS = `
-#fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid #ccc;border-radius:6px;background:#fafafa;color:#222;padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
-#fd-form{flex:1 1 380px;min-width:300px}
-#fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
-#fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#666;text-decoration:none}
-#fd-form .fd-form-h a.fd-form-fixtures:hover{color:#01371a;text-decoration:underline}
-#fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid #e6e6e6}
-#fd-form .fd-form-team{min-width:190px;max-width:260px}
-#fd-form .fd-form-team a{font-weight:bold;text-decoration:none}
-#fd-form .fd-form-side{color:#666;font-size:11px;margin-left:4px}
-#fd-form .fd-form-chips{display:flex;gap:4px}
-#fd-form .fd-form-g{display:flex;flex-direction:column;align-items:center;gap:1px}
-#fd-form .fd-fm{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:4px;color:#fff;font-weight:bold;cursor:default}
-#fd-form .fd-fm-w{background:#1e8a3c}#fd-form .fd-fm-d{background:#8a8f98}#fd-form .fd-fm-l{background:#c62828}
-#fd-form .fd-form-v{font-size:10px;color:#777;line-height:1}
-#fd-form .fd-form-sum{color:#444;font-size:12px}
-#fd-form .fd-form-note{color:#666;font-size:12px;margin:2px 0}
-#fd-form .fd-form-err{color:#b3261e;font-size:12px}
-#fd-form .fd-h2h-avg{margin-top:10px}
-#fd-form .fd-h2h-v{min-width:42px;font-variant-numeric:tabular-nums}
-`;
-  var VENUE = { H: "Home", A: "Away", N: "Neutral" };
-  var nameOfPath = (path) => decodeURIComponent((String(path).match(/\/([^/]+)-Stats$/) || [])[1] || "").replace(/-/g, " ");
-  function gameOfPage(links, table2) {
-    if (links && links.utc) {
-      const side = (t) => [t.name, nameOfPath(t.path)].filter(Boolean);
-      return {
-        utc: links.utc,
-        home: links.home.name,
-        away: links.away.name,
-        homeNames: side(links.home),
-        awayNames: side(links.away),
-        compId: links.compId || null,
-        date: links.date || null,
-        pickId: links.pickId || null
-      };
-    }
-    const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-    const up = nextGame(readUpcoming(table2), today);
-    return up && up.utc ? { utc: up.utc, home: up.home, away: up.away, homeNames: up.homeNames, awayNames: up.awayNames, compId: up.compId, date: up.date } : null;
-  }
-  var fmtDate = (d) => {
-    const t = /* @__PURE__ */ new Date(d + "T12:00:00Z");
-    return isNaN(t.getTime()) ? d : t.toLocaleDateString(void 0, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-  };
-  function chip(g) {
-    const where = VENUE[g.venue] ? `${VENUE[g.venue]} v ` : "v ";
-    const title = `${fmtDate(g.date)} · ${g.comp}
-${where}${g.opp} · ${g.gf}–${g.ga}`;
-    return el(
-      "span",
-      { class: "fd-form-g" },
-      el("span", { class: `fd-fm fd-fm-${g.result.toLowerCase()}`, title }, g.result),
-      el("span", { class: "fd-form-v" }, g.venue || "·")
-    );
-  }
-  function teamCell(team, side) {
-    return el(
-      "span",
-      { class: "fd-form-team" },
-      el("a", { href: team.path, title: "FBref team page" }, team.name),
-      el("span", { class: "fd-form-side" }, side)
-    );
-  }
-  function fill(row, team, side, result) {
-    const games = result.rec.games.slice(-FORM_GAMES);
-    const count = (r) => games.filter((g) => g.result === r).length;
-    row.replaceChildren(
-      teamCell(team, side),
-      games.length ? el("span", { class: "fd-form-chips" }, games.map(chip)) : el("span", { class: "fd-form-note" }, "No results this season yet."),
-      games.length ? el("span", { class: "fd-form-sum" }, `W${count("W")} D${count("D")} L${count("L")}`) : "",
-      result.stale ? el("span", { class: "fd-form-err", title: result.stale.message }, "(older copy)") : ""
-    );
-  }
-  function failed(row, team, side, err) {
-    const msg = err instanceof FormError ? err.message : "Could not read the team page.";
-    row.replaceChildren(teamCell(team, side), el("span", { class: "fd-form-err" }, msg));
-  }
-  function fixturesLink(game) {
-    const date = game && game.date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-    const href = `https://fbref.com/en/matches/${date}`;
-    return el(
-      "a",
-      {
-        class: "fd-form-fixtures",
-        href,
-        title: `All matches on ${fmtDate(date)} · last ${FORM_GAMES} results, newest on the right, all competitions`,
-        on: {
-          click: (e) => {
-            if (!isViewer() || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-            e.preventDefault();
-            const to = (
-              /** @type {HTMLAnchorElement} */
-              e.currentTarget.href
-            );
-            askMatchesPageToShow(to).then((ok) => {
-              if (!ok) location.assign(to);
-            });
-          }
-        }
-      },
-      "Other fixtures"
-    );
-  }
-  function showForm() {
-    if (document.getElementById("fd-form")) return;
-    const table2 = historyTable();
-    if (!table2) return;
-    const anchor = table2.closest(".table_wrapper") || table2;
-    if (!document.getElementById("fd-form-css")) document.head.append(el("style", { id: "fd-form-css" }, CSS + XG_CARD_CSS + OLDER_CSS));
-    const box2 = el("div", { id: "fd-form" }, el("div", { class: "fd-form-h" }, "Recent form"));
-    const wrap = el("div", { id: "fd-h2h-boxes" }, box2);
-    anchor.parentNode.insertBefore(wrap, anchor);
-    const links = linksFor(pairKeyOfPage());
-    const game = gameOfPage(links, table2);
-    box2.firstChild.append(fixturesLink(game));
-    let avg2 = null;
-    const addAverages = () => {
-      const draw = () => {
-        try {
-          const older = olderTotals(table2);
-          const next = h2hBlock(table2, game, older);
-          if (avg2 && avg2.isConnected) avg2.replaceWith(next);
-          else box2.append(next);
-          avg2 = next;
-          renderScoreboxSide(older);
-        } catch (err) {
-          console.warn("[FBref Tools] Head-to-head average:", err);
-        }
-      };
-      draw();
-      listenOlder(draw);
-    };
-    try {
-      const xg = showXgCard(wrap, game);
-      if (xg) xg.catch((err) => console.warn("[FBref Tools] xGaura card:", err));
-    } catch (err) {
-      console.warn("[FBref Tools] xGaura card:", err);
-    }
-    if (!links) {
-      box2.append(
-        el(
-          "p",
-          { class: "fd-form-note" },
-          "Open this page from the day’s matches (its Head-to-Head link) to see each team’s recent form."
-        )
-      );
-      addAverages();
-      return;
-    }
-    const sides = [
-      [links.home, "home"],
-      [links.away, "away"]
-    ];
-    for (const [team, side] of sides) {
-      const row = el("div", { class: "fd-form-row" }, teamCell(team, side), el("span", { class: "fd-form-note" }, "Loading…"));
-      box2.append(row);
-      formOf(team).then(
-        (result) => fill(row, team, side, result),
-        (err) => failed(row, team, side, err)
-      );
-    }
-    addAverages();
   }
 
   // src/pages/matchup.js

@@ -1,0 +1,13 @@
+// What other modules may import from domain/odds/ (re-exports only).
+export { createOddsColumns } from './odds-ui/columns.js';
+export { askEnableLeague } from './odds-ui/enable-dialog.js';
+export { OUTCOMES } from './odds-ui/format.js';
+export { ago, renderHeadingRefresh } from './odds-ui/heading.js';
+export { oddsSection } from './odds-ui/settings-section.js';
+export { oddsStrip } from './odds-ui/strip.js';
+export { isPastDate, oddsForInfo, oddsTargets } from './odds-ui/targets.js';
+export { Odds } from './odds.js';
+export { PICKS_KEY, picks, togglePick } from './picks.js';
+export { WATCHLIST_KEY, loadWatchlist, saveWatchlist } from './watchlist-store.js';
+export { createWatchlistPanel } from './watchlist/panel.js';
+export { WATCHLIST_CSS } from './watchlist/styles.js';

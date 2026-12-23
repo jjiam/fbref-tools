@@ -2,7 +2,7 @@
 //   • A team by its FBref squad ID (property P8642) with its home grounds (P115, with start/end
 //     dates where given) and their coordinates (P625).
 //   • A venue by name (search), keeping only items with coordinates that look like a sports venue.
-import { getJSON } from '../../infrastructure/http/http.js';
+import { getJSON } from '../../infrastructure/http/index.js';
 
 const SPARQL = 'https://query.wikidata.org/sparql';
 const API = 'https://www.wikidata.org/w/api.php';

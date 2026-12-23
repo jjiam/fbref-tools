@@ -5,10 +5,10 @@
 // Nothing is fetched again by itself: ↻ on a competition heading or "Refresh all" re-buys.
 // OddsPapi: 1 request (of 250 a month on the free plan) buys up to 5 leagues from one bookmaker; every call
 // counts, even an empty one. See docs/oddspapi.md.
-import { KEYS, readObj, write } from '../../infrastructure/storage/storage.js';
+import { KEYS, readObj, write } from '../../infrastructure/storage/index.js';
 import { LEAGUES, leagueForComp as anyLeagueForComp, leagueByKey } from './odds-leagues.js';
 import { summarize, singleBook, dutch, round2 } from './odds-summary.js';
-import { bestSimilarity, norm } from '../../shared/team-match.js';
+import { bestSimilarity, norm } from '../../shared/index.js';
 
 const API = 'https://api.the-odds-api.com';
 const OP_API = 'https://api.oddspapi.io';

@@ -11,7 +11,7 @@
     "test:unit": "node tools/run-tests.mjs unit",
     "test:browser": "node build/build.mjs && node tools/run-tests.mjs browser",
     "mdg": "node tools/mdg.js",
-    "lint": "eslint .",
+    "lint": "eslint . && node tools/mdg.js --check",
     "typecheck": "tsc -p tsconfig.json",
     "format": "prettier --write src test build tools eslint.config.js",
     "format:check": "prettier --check src test build tools eslint.config.js",

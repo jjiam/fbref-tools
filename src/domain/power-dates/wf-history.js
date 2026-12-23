@@ -5,13 +5,20 @@
 //      its worldfootball head-to-head page (or to the right day list if it isn't saved yet).
 //   3. worldfootball head-to-head page: the script saves every meeting and offers "← Back to FBref".
 //   4. Back here: the meetings FBref doesn't have are added to the DD analysis.
-import { el } from '../../infrastructure/dom/dom.js';
-import { Power } from '../../shared/power.js';
-import { olderFor } from '../history/older-meetings.js';
-import { findGame, linkHistory, setPending, getPending, clearPending, saveWfSettings, acceptHistory } from '../history/wf-store.js';
+import { el, todayISO, addDays, dottedDate } from '../../infrastructure/dom/index.js';
+import { Power } from '../../shared/index.js';
+import {
+    olderFor,
+    findGame,
+    linkHistory,
+    setPending,
+    getPending,
+    clearPending,
+    saveWfSettings,
+    acceptHistory,
+    WF_ORIGIN,
+} from '../history/index.js';
 import { wfReview } from './wf-review.js';
-import { WF_ORIGIN } from '../history/worldfootball.js';
-import { todayISO, addDays, dottedDate } from '../../infrastructure/dom/dates.js';
 
 export const RETURN_HASH = '#fbref-tools-dd';
 

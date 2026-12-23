@@ -1,12 +1,9 @@
 // The DD Sum Match Predictor panel, inserted above the history table when "Analyze" is clicked.
 // Layout and logic as in DD v15.6–v15.9; power dates added in FBref Tools v1.1.
-import { esc } from '../../infrastructure/dom/dom.js';
-import { Power } from '../../shared/power.js';
-import { historyTable, readHistory, readUpcoming } from '../../adapters/fbref/matchup-page.js';
+import { esc, readTheme } from '../../infrastructure/dom/index.js';
+import { Power, getDDDigitSum, reduceToRoot, getMatchingDDs, powerLabel } from '../../shared/index.js';
+import { historyTable, readHistory, readUpcoming, isWomenMatchup, womenBadge } from '../../adapters/fbref/index.js';
 import { olderMatches, wfLine } from './wf-history.js';
-import { getDDDigitSum, reduceToRoot, getMatchingDDs, powerLabel } from '../../shared/dd-math.js';
-import { readTheme } from '../../infrastructure/dom/theme.js';
-import { isWomenMatchup, womenBadge } from '../../adapters/fbref/women.js';
 import { injectStyles } from './styles.js';
 
 export function openDDPanel() {

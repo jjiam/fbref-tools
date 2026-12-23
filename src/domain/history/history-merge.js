@@ -6,7 +6,7 @@
 //   • Before anything is added, enough of FBref's own meetings must be found in the worldfootball
 //     list with the same home team and score, so a list for the wrong teams is never merged by itself.
 //   • A list that fails this check can still be accepted by hand (the DD panel shows it for review).
-import { bestSimilarity } from '../../shared/team-match.js';
+import { bestSimilarity } from '../../shared/index.js';
 
 const MIN_NAME = 0.6; // team-name similarity needed when there is nothing to compare
 const MIN_OVERLAP = 0.6; // share of FBref's meetings (in the period both cover) that must be found

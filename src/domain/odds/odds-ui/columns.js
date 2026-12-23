@@ -2,7 +2,7 @@
 // Values are drawn from data attributes, so FBref's cell text and CSV export stay unchanged.
 import { Odds } from '../odds.js';
 import { picks } from '../picks.js';
-import { scheduleTables, compIdOf } from '../../../adapters/fbref/daily-page.js';
+import { scheduleTables, compIdOf } from '../../../adapters/fbref/index.js';
 import { OUTCOMES } from './format.js';
 import { oddsForInfo } from './targets.js';
 

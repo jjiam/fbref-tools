@@ -1,24 +1,38 @@
 // Daily fixtures page (/en/matches/YYYY-MM-DD): ☆ stars, the 📋 watchlist, odds and xG columns, ⚡ marks.
-import { el } from '../infrastructure/dom/dom.js';
-import { onChange } from '../infrastructure/storage/storage.js';
-import { Power } from '../shared/power.js';
-import { Odds } from '../domain/odds/odds.js';
-import { PICKS_KEY, togglePick } from '../domain/odds/picks.js';
-import { WATCHLIST_KEY, loadWatchlist, saveWatchlist } from '../domain/odds/watchlist-store.js';
-import { getPageDate, scheduleTables, compIdOf, compNames, readRow, starCell, markWomenHeading } from '../adapters/fbref/daily-page.js';
-import { isWomenTable } from '../adapters/fbref/women.js';
-import { WATCHLIST_CSS } from '../domain/odds/watchlist/styles.js';
-import { createWatchlistPanel } from '../domain/odds/watchlist/panel.js';
-import { createOddsColumns } from '../domain/odds/odds-ui/columns.js';
-import { oddsStrip } from '../domain/odds/odds-ui/strip.js';
+import { el } from '../infrastructure/dom/index.js';
+import { onChange } from '../infrastructure/storage/index.js';
+import { Power } from '../shared/index.js';
+import {
+    Odds,
+    PICKS_KEY,
+    togglePick,
+    WATCHLIST_KEY,
+    loadWatchlist,
+    saveWatchlist,
+    WATCHLIST_CSS,
+    createWatchlistPanel,
+    createOddsColumns,
+    oddsStrip,
+    oddsTargets,
+    oddsForInfo,
+    isPastDate,
+    renderHeadingRefresh,
+    ago,
+    askEnableLeague,
+} from '../domain/odds/index.js';
+import {
+    getPageDate,
+    scheduleTables,
+    compIdOf,
+    compNames,
+    readRow,
+    starCell,
+    markWomenHeading,
+    isWomenTable,
+} from '../adapters/fbref/index.js';
 import { settingsView } from './settings-view.js';
-import { oddsTargets, oddsForInfo, isPastDate } from '../domain/odds/odds-ui/targets.js';
-import { renderHeadingRefresh, ago } from '../domain/odds/odds-ui/heading.js';
-import { askEnableLeague } from '../domain/odds/odds-ui/enable-dialog.js';
-import { captureFormLinks } from '../domain/form/form-ui/capture.js';
-import { createXgColumns } from '../domain/form/xg-ui/columns.js';
-import { isViewer } from '../match-browser/ui/viewer.js';
-import { createMatchBrowser, MATCH_BROWSER_CSS } from '../match-browser/ui/opener.js';
+import { captureFormLinks, createXgColumns } from '../domain/form/index.js';
+import { isViewer, createMatchBrowser, MATCH_BROWSER_CSS } from '../match-browser/index.js';
 
 const LOG = '[FBref Watchlist]';
 

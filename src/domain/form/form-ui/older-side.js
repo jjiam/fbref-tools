@@ -3,13 +3,11 @@
 // When FBref has no meeting of the two teams its scorebox holds no counts: FBref's column stays empty and
 // worldfootball's figures keep their place at the side.
 // Follows the DD panel's "Include older matches from worldfootball" setting.
-import { el } from '../../../infrastructure/dom/dom.js';
-import { KEYS, onChange } from '../../../infrastructure/storage/storage.js';
-import { Power } from '../../../shared/power.js';
-import { olderFor } from '../../history/older-meetings.js';
-import { tally } from '../../history/h2h-tally.js';
-import { bestSimilarity } from '../../../shared/team-match.js';
-import { readHistory } from '../../../adapters/fbref/matchup-page.js';
+import { el } from '../../../infrastructure/dom/index.js';
+import { KEYS, onChange } from '../../../infrastructure/storage/index.js';
+import { Power, bestSimilarity } from '../../../shared/index.js';
+import { olderFor, tally } from '../../history/index.js';
+import { readHistory } from '../../../adapters/fbref/index.js';
 
 export const WF_CHANGED = 'fbref-tools:wf-changed';
 

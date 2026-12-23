@@ -1,5 +1,5 @@
 // Telling women's competitions apart: FBref's daily page heads the Women's Champions League "Champions League".
-import { el } from '../../infrastructure/dom/dom.js';
+import { el } from '../../infrastructure/dom/index.js';
 
 // FBref competition IDs of women's competitions (FBref's competitions list marks them as women's).
 export const WOMEN_COMPS = new Set(
