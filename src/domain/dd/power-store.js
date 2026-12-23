@@ -1,8 +1,9 @@
 // Head-to-head pages where power numbers were found (kept 7 days). The DD panel saves them; the watchlist marks the
 // matching entries with ⚡. Pages are keyed by their two team IDs (shared/pair-key.js).
 import { KEYS, readMap, write } from '../../infrastructure/storage/index.js';
+import { DAY } from '../../shared/index.js';
 
-const TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const TTL_MS = 7 * DAY;
 
 export const Power = {
     KEY: KEYS.power,

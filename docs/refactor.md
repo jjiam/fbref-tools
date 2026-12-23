@@ -111,18 +111,19 @@ Order and contents follow the Leiden, Clean Architecture and Clean Code audits (
 
 ### 2. Split `odds.js`
 
-- [ ] Settings, kept odds, costs, and the two providers, each with its own bookmaker fallback
-- [ ] One request function; an error type instead of searching the message; `fetchMissing` / `refreshAll` / `refreshLeague`
-      instead of `runFetch(auto, force)`; dead code removed ("average of bookmakers", unused `Odds` members)
-- [ ] Reading kept odds no longer writes to storage
-- [ ] Matching errors are no longer hidden (`oddsForInfo` returns null for them)
-- [ ] Shared constants in one place, Astro's 60-minute offset too
-- [ ] Clock and request delays replaceable in tests
+- [x] Settings, kept odds, costs, and the two providers, each with its own bookmaker fallback
+- [x] One request function; an error type instead of searching the message; `fetchMissing` / `refreshAll` / `refreshLeague`
+      instead of `runFetch(auto, force)`; dead code removed (unused `Odds` members, averages in the
+      columns and the xGaura card; the watchlist keeps them for matches starred before 2.13.0)
+- [x] Reading kept odds no longer writes to storage
+- [x] Matching errors are no longer hidden (`oddsForInfo` returns null for them)
+- [x] Shared constants in one place, Astro's 60-minute offset too
+- [x] Clock and request delays replaceable in tests (they stop the clock: `test/helpers/tabs.js`)
 
 ### 3. Slim down `daily.js`
 
 - [ ] Split `runDaily`; its rules (updating saved matches, what a star buys) move out
-- [ ] Tests: un-star, the "today" page, "Refresh all", "Clear all", settings switches, syncing between tabs, tables FBref
+- [ ] Tests: un-star, the "today" page, "Clear all", settings switches, syncing between tabs, tables FBref
       adds later
 - [ ] A coverage command in the repo (Dec 2026: 91.6% of statements by any test, 22.4% by the fast ones; aim: 50% fast)
 

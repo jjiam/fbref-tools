@@ -6,12 +6,12 @@
 //   • Before anything is added, enough of FBref's own meetings must be found in the worldfootball
 //     list with the same home team and score, so a list for the wrong teams is never merged by itself.
 //   • A list that fails this check can still be accepted by hand (the DD panel shows it for review).
-import { bestSimilarity } from '../../shared/index.js';
+import { bestSimilarity, DAY } from '../../shared/index.js';
 
 const MIN_NAME = 0.6; // team-name similarity needed when there is nothing to compare
 const MIN_OVERLAP = 0.6; // share of FBref's meetings (in the period both cover) that must be found
 
-const dayNum = iso => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5);
+const dayNum = iso => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY);
 const near = (a, b) => Math.abs(dayNum(a) - dayNum(b)) <= 1;
 
 function parseScore(s) {

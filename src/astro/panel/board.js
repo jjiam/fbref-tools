@@ -7,6 +7,7 @@ import { wholeSignChart, SWE_VERSION } from '../ephemeris.js';
 import { significatorTable, mergeAspects, MAX_ORB } from '../significators.js';
 import { sripatiTable, signDegree } from '../sripati.js';
 import { womenBadge } from '../../adapters/fbref/index.js';
+import { HOUR } from '../../shared/index.js';
 
 const num = (x, d = 4) => (typeof x === 'number' && isFinite(x) ? x.toFixed(d) : '—');
 const teamNames = game => ({
@@ -122,7 +123,7 @@ export function showWholeSignBoard(page, { game, utc, lat, lon, back, sripati })
         el(
             'p',
             { class: 'fa-muted' },
-            `T = ${utcStamp(utc)} (kick-off) · T60 = ${utcClock(utc + 3600e3)} · ${lat.toFixed(4)}, ${lon.toFixed(4)} · ` +
+            `T = ${utcStamp(utc)} (kick-off) · T60 = ${utcClock(utc + HOUR)} · ${lat.toFixed(4)}, ${lon.toFixed(4)} · ` +
                 `whole-sign houses · @swisseph/browser ${SWE_VERSION}`,
             el('span', { class: 'fa-eph' }),
         ),
@@ -132,7 +133,7 @@ export function showWholeSignBoard(page, { game, utc, lat, lon, back, sripati })
     const status = page.querySelector('.fa-status');
     const times = [
         ['T', 'Inception', utc],
-        ['T60', 'Inception + 60 minutes', utc + 3600e3],
+        ['T60', 'Inception + 60 minutes', utc + HOUR],
     ];
     Promise.all(times.map(([, , t]) => wholeSignChart({ utc: t, lat, lon }))).then(
         results => {

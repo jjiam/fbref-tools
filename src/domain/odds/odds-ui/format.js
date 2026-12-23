@@ -13,7 +13,8 @@ export const OUTCOMES = [
 
 const fmt = o => (o && o.avg ? o.avg.toFixed(2) : '–');
 
-// Hover text: bookmaker count, league, best prices and when they were fetched.
+// Hover text: bookmaker, league and when they were fetched. (Matches starred before 2.13.0 keep an average over several
+// bookmakers, without a source: those show the count and the best prices.)
 function oddsTitle(o) {
     if (!o) return '';
     const top = (label, x) => (x && x.best ? `${label} ${x.best.price.toFixed(2)} (${x.best.book})` : null);

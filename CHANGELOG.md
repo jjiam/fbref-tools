@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.30.0 — 2026-12-23
+
+**`odds.js` split up; the same requests, costs and saved odds as before.**
+
+- Its own file for each job: settings, kept odds, finding a game's odds, buying, and one for each provider.
+- Every request to another site goes through one function (`infrastructure/http`).
+- Buying stops on the kind of error (key refused, credits used up) instead of searching the message's wording.
+- A failure while looking up kept odds is reported in the browser console; it looked like "no odds" before.
+- Reading kept odds never writes to storage. The conversion of odds kept before 2.9.0 is gone: those odds had no named
+  bookmaker and have not been shown since 2.13.0.
+- Tests: 162 → 187. 22 of them compare every request, its time and what is saved with what 2.29.0 did.
+
 ## 2.29.0 — 2026-12-23
 
 **One rule decides whether two listings are the same match**, for odds, worldfootball and xG (`src/shared/same-match.js`).

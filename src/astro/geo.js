@@ -9,11 +9,11 @@
 //   5. OpenStreetMap (Nominatim) search, if allowed in ⚙️                  → medium (a stadium) / low
 // Results are cached; a venue is looked up once.
 import { KEYS, readMap, write } from '../infrastructure/storage/index.js';
-import { similarity } from '../shared/index.js';
+import { DAY, similarity } from '../shared/index.js';
 import { teamByFbrefId, searchVenue, searchPlace, OSM_CREDIT } from '../adapters/sources/index.js';
 
-const TEAM_TTL = 90 * 864e5;
-const MISS_TTL = 7 * 864e5;
+const TEAM_TTL = 90 * DAY;
+const MISS_TTL = 7 * DAY;
 const NAME_OK = 0.8;
 
 // Venue names without generic words: "Stadion De Braak" → "Braak".

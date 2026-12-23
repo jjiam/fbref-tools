@@ -23,13 +23,18 @@ export function oddsTargets(pageDate) {
 
 export const isPastDate = date => date < todayISO();
 
-// Odds fetched for one row's fixture (its league, matched by team names), if any.
-// Kept odds for a row; none for an exception league (they come back when it is enabled again).
+let warned = false;
+
+// Kept odds for a row's fixture (its league, matched by team names), if any; none for an exception league (they come
+// back when it is enabled again).
 export function oddsForInfo(info) {
     if (!info || !info.leagueKey || !Odds.settings().enabled || Odds.isException(info.leagueKey)) return null;
     try {
         return Odds.matchFixture(info.record.date, info.leagueKey, info);
     } catch (err) {
+        // One bad row must not stop the page; one report is enough, as every row is looked up on every redraw.
+        if (!warned) console.warn('[FBref Tools] Could not look up kept odds:', err);
+        warned = true;
         return null;
     }
 }

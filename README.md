@@ -201,7 +201,14 @@ src/
     settings-view.js      ⚙️ settings: puts together the Odds, xG, Places and Backup sections
   domain/
     odds/                 odds, picks and the watchlist
-      odds.js               The Odds API and OddsPapi: settings, requests, kept odds, fixture matching
+      odds.js               what the rest of the script uses (puts the files below together)
+      odds-settings.js      keys, bookmaker, exceptions
+      buy-odds.js           which leagues need buying, what it costs, one tab at a time
+      the-odds-api.js       requests to The Odds API
+      oddspapi.js           requests to OddsPapi, with the fallback bookmaker
+      odds-error.js         a provider's refusal: stop buying, or go on with the next league
+      kept-odds.js          the odds bought so far
+      find-odds.js          the kept odds of one game
       odds-leagues.js       FBref competition ID → The Odds API league or OddsPapi tournament (edit to add/remove)
       odds-summary.js       the chosen bookmaker's prices, double chance
       picks.js              selected odds
@@ -269,6 +276,7 @@ test/
   backup.test.js        Export / Import
   history-dd.test.js    match history as data; exact, family and power numbers, verdict
   history-uses.test.js  DD panel, averages and scorebox against a record of 2.27.1: every day, six pages
+  odds-requests.test.js every request to both providers, and what is saved, as 2.29.0 did
   odds-spend.test.js    paid odds: saved after each request, bought once by several tabs, stop when credits run out
   same-match.test.js    the one rule for "is this the same match?"
   safety.test.js        what the refactor must keep: 3 s between FBref requests, the 1 h pause, storage keys, the backup file
@@ -309,7 +317,7 @@ Locally, `CHROME_PATH` can point at an installed Chrome; otherwise Playwright's 
 | `fbref_power_dates` | matchup pages with a power date (7 days) |
 | `fbref_odds_settings` | odds options, API key, leagues |
 | `fbref_odds_leagues` | fetched odds per league; played games kept 7 days with their pre-match prices |
-| `fbref_odds_cache` | fetched odds per date (before 2.9.0; moved into `fbref_odds_leagues`) |
+| `fbref_odds_cache` | fetched odds per date (before 2.9.0; no longer read) |
 | `fbref_odds_credits` | credits left, from the last request |
 | `fbref_oddspapi_credits` | OddsPapi requests used / allowed this month (from its free account check) |
 | `fbref_odds_picks` | selected odd per match (30 days) |

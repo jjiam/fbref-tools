@@ -34,7 +34,6 @@ test('summary: the first bookmaker in the order that prices 1·X·2; none of the
     assert.equal(summarize(noOnex, order).source, 'Marathon Bet');
     assert.equal(summarize(noOnex, order).h2h.home.avg, 2.05);
     assert.equal(summarize(onlyBooks(ev, ['betfair']), order).h2h, undefined);
-    assert.equal(summarize(ev).h2h.home.n, 3, 'without an order: the average, as before');
 });
 
 test('The Odds API: asks for 1xBet + Marathonbet by name (no region); Marathonbet fills games 1xBet lacks', async () => {

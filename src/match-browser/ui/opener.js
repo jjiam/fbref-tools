@@ -5,7 +5,7 @@
 // What a page can see is whether it is on screen: a tab in the background reports "hidden", the two sides of a split
 // both report "visible". So the second tab is pinged over the channel and the answer is compared.
 import { el } from '../../infrastructure/dom/index.js';
-import { keyFromHref } from '../../shared/index.js';
+import { keyFromHref, MINUTE } from '../../shared/index.js';
 import { CHANNEL, matchBrowser, splitState, withTag } from '../match-browser.js';
 
 const H2H = 'a[href*="/en/stathead/matchup/teams/"]';
@@ -121,7 +121,7 @@ export function createMatchBrowser() {
     }
 
     // The second tab is on another site (worldfootball.net) and comes back with its own ← Back to FBref link.
-    const away = () => !present() && awayAt > loadedAt && Date.now() - awayAt < 30 * 60 * 1000;
+    const away = () => !present() && awayAt > loadedAt && Date.now() - awayAt < 30 * MINUTE;
 
     function go(url) {
         if (away()) {

@@ -90,7 +90,7 @@ export function runDaily({ version }) {
         update,
         onPick: pick,
         matchBrowser,
-        strip: () => oddsStrip({ pageDate, state, runFetch }),
+        strip: () => oddsStrip({ pageDate, state, fetchMissing, refreshAll }),
         settings: () =>
             settingsView({
                 version,
@@ -161,18 +161,24 @@ export function runDaily({ version }) {
             pageDate,
             busy: state.busy,
             past: isPastDate(pageDate),
-            refresh: key => runFetch(false, true, [key]),
-            buy: key => runFetch(false, false, [key]),
+            refresh: refreshLeague,
+            buy: buyLeague,
         });
         const infos = pageInfos();
         if (infos.length) reconcile(infos);
     }
 
-    // keys: only these leagues (↻ on a heading); otherwise every enabled league with games.
-    async function runFetch(auto, force, keys = null) {
+    // The four ways to buy odds. Page: every enabled league with games; league: one competition heading.
+    const pageKeys = () => oddsTargets(pageDate).map(t => t.key);
+    const fetchMissing = () => buyOdds(pageKeys());
+    const refreshAll = () => buyOdds(pageKeys(), { force: true });
+    const buyLeague = key => buyOdds([key]);
+    const refreshLeague = key => buyOdds([key], { force: true });
+
+    // force: also leagues already held.
+    async function buyOdds(keys, { force = false } = {}) {
         if (state.busy || isPastDate(pageDate)) return;
-        const targets = keys ? keys.map(key => ({ key })) : oddsTargets(pageDate);
-        if (!targets.length) return;
+        if (!keys.length) return;
         state.lastErrors = [];
         const showBusy = text => {
             state.busy = text;
@@ -181,15 +187,11 @@ export function runDaily({ version }) {
         };
         showBusy('Fetching odds…');
         try {
-            const res = await Odds.fetchOdds(
-                pageDate,
-                targets.map(t => t.key),
-                {
-                    force,
-                    onProgress: (i, n, name) => showBusy(`Fetching odds ${i}/${n}: ${name}…`),
-                },
-            );
-            state.lastErrors = res.errors || [];
+            const res = await Odds.fetchOdds(pageDate, keys, {
+                force,
+                onProgress: (i, n, name) => showBusy(`Fetching odds ${i}/${n}: ${name}…`),
+            });
+            state.lastErrors = res.errors;
         } catch (err) {
             state.lastErrors = [err.message];
         }
@@ -239,7 +241,7 @@ export function runDaily({ version }) {
         Odds.setEnabled(key, true);
         if (womenOff) Odds.saveSettings({ includeWomen: true });
         panel.renderIfOpen();
-        if (!held && canFetch) await runFetch(false, false, [key]);
+        if (!held && canFetch) await buyLeague(key);
         else applyOdds();
     }
 
@@ -298,7 +300,7 @@ export function runDaily({ version }) {
     {
         const s = Odds.settings();
         applyOdds();
-        if (s.enabled && (s.apiKey || s.oddspapiKey) && s.autoFetch && !isPastDate(pageDate)) runFetch(true, false);
+        if (s.enabled && (s.apiKey || s.oddspapiKey) && s.autoFetch && !isPastDate(pageDate)) fetchMissing();
     }
 
     // FBref can add tables later, so keep watching for new tables/rows instead of polling.

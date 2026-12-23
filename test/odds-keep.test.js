@@ -20,6 +20,7 @@ test('kept odds: played games stay 7 days, then drop; a league is held for days 
     gmMemory();
     const { KEYS } = await import('../src/infrastructure/storage/storage.js');
     const { Odds } = await import('../src/domain/odds/odds.js');
+    const { mergeEvents } = await import('../src/domain/odds/kept-odds.js');
     const now = Date.now();
     const ev = (home, start) => ({ id: home, home, away: 'X', start: iso(start), books: 3, source: '1xBet' });
     GM_setValue(KEYS.oddsLeagues, {
@@ -43,18 +44,11 @@ test('kept odds: played games stay 7 days, then drop; a league is held for days 
         { ...ev('Later', now + 864e5), h2h: 'new' },
     ];
     assert.deepEqual(
-        Odds.mergeEvents(old, fresh, now).map(e => `${e.home}:${e.h2h}`),
+        mergeEvents(old, fresh, now).map(e => `${e.home}:${e.h2h}`),
         ['Started:pre', 'Later:new'],
     );
     assert.equal(Odds.isHeld('soccer_epl', localDate(now + 48 * 3600e3)), true, 'a day with kept games');
     assert.equal(Odds.isHeld('soccer_epl', localDate(now + 10 * 864e5)), false, 'a day beyond what was bought');
-
-    // Odds kept per date before 2.9.0 are moved into the per-league store.
-    const day = localDate(now + 72 * 3600e3);
-    GM_setValue(KEYS.oddsCache, { [day]: { soccer_spl: { at: 5, events: [ev('Celtic', now + 72 * 3600e3)] } } });
-    assert.deepEqual(Odds.league('soccer_spl').dates, [day]);
-    assert.equal(Odds.league('soccer_spl').events[0].home, 'Celtic');
-    assert.deepEqual(GM_getValue(KEYS.oddsCache), {});
 });
 
 const PAGES = { '/en/matches/2026-12-13': 'daily-2026-12-13.html', '/en/matches/2026-12-16': 'daily-2026-12-16.html' };
@@ -192,4 +186,38 @@ test('kept odds without a named source (averages kept before 2.13.0) are not use
     );
     assert.equal(Odds.findKept({ homeNames: ['Old average'], awayNames: ['X'], utc: now + 48 * 3600e3 }), null);
     assert.equal(Odds.findKept({ homeNames: ['Named'], awayNames: ['X'], utc: now + 48 * 3600e3 }).source, '1xBet');
+});
+
+test('"Refresh all" buys every enabled league again after asking; the exceptions buttons clear and tick them all', async () => {
+    const ctx = await fbrefContext(browser, PAGES, { now: '2026-12-15T12:00:00' });
+    const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', {
+        api: {},
+        before: p => gmSet(p, 'fbref_odds_settings', { apiKey: 'test-key' }),
+    });
+    const paths = async () => (await page.evaluate(() => window.__reqs.map(r => r.path))).sort();
+    const button = name => page.locator('#fd-saved-list-panel button', { hasText: name });
+    const idle = () => page.waitForFunction(() => !/Fetching/.test(document.querySelector('.fd-strip-text').textContent));
+    await page.click('#fd-watchlist-trigger');
+    await button('Fetch odds').click();
+    await idle();
+    const first = await paths();
+    assert.ok(first.length > 1);
+
+    let question = '';
+    page.once('dialog', d => ((question = d.message()), d.dismiss()));
+    await button('Refresh all').click();
+    assert.match(question, new RegExp(`Refresh odds for ${first.length} league\\(s\\)\\? Uses ${first.length} cr\\.`));
+    assert.equal((await paths()).length, first.length, 'dismissed: nothing bought');
+    page.once('dialog', d => d.accept());
+    await button('Refresh all').click();
+    await idle();
+    assert.deepEqual(await paths(), [...first, ...first].sort(), 'each league once more');
+
+    await page.click('[title="Settings (odds, leagues, backup)"]');
+    await button('Make all exceptions').click();
+    assert.equal((await gmGet(page, 'fbref_odds_settings')).disabled.length, LEAGUES.length);
+    await button('Clear exceptions').click();
+    assert.deepEqual((await gmGet(page, 'fbref_odds_settings')).disabled, []);
+    assert.deepEqual(errors, []);
+    await ctx.close();
 });

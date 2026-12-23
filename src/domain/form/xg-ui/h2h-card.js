@@ -81,7 +81,7 @@ function oddsRow(match) {
     const at = o.at ? ` · fetched ${new Date(o.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}` : '';
     return el(
         'span',
-        { class: 'fd-xg-odds', title: `${o.source || `Average of ${o.books} bookmakers`} · ${o.league}${at}` },
+        { class: 'fd-xg-odds', title: `${o.source} · ${o.league}${at}` },
         el(
             'span',
             { class: 'fd-xg-cells' },

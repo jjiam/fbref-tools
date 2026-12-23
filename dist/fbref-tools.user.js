@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.29.0
+// @version      2.30.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -220,7 +220,7 @@
     oddsSettings: "fbref_odds_settings",
     // { enabled, autoFetch, apiKey, book ('1xbet' | 'marathonbet', both providers), disabled (exceptions), allLeagues (all on the page), includeWomen, oddspapiKey }
     oddsCache: "fbref_odds_cache",
-    // before 2.9.0: { "YYYY-MM-DD": { "<league key>": { at, events } } } (moved into oddsLeagues)
+    // before 2.9.0: { "YYYY-MM-DD": { "<league key>": { at, events } } } (no longer read)
     oddspapiCredits: "fbref_oddspapi_credits",
     // { limit, used, at, books: [bookmaker slugs] } from OddsPapi's /v4/account
     oddsLeagues: "fbref_odds_leagues",
@@ -517,13 +517,18 @@ This replaces what is saved now.`
   }
   var bestSimilarity = (names, other) => Math.max(0, ...names.filter(Boolean).map((n2) => similarity(n2, other)));
 
+  // src/shared/time.js
+  var MINUTE = 6e4;
+  var HOUR = 60 * MINUTE;
+  var DAY = 24 * HOUR;
+
   // src/shared/same-match.js
   var BOTH_TEAMS = 0.6;
   var CLEAR = 0.9;
   var LOOSE = 0.4;
-  var SAME_KICKOFF = 5 * 6e4;
-  var SAME_GAME = 3 * 36e5;
-  var SAME_DAY = 36 * 36e5;
+  var SAME_KICKOFF = 5 * MINUTE;
+  var SAME_GAME = 3 * HOUR;
+  var SAME_DAY = 36 * HOUR;
   var words = (name) => norm(name).filter((w) => w.length >= 3);
   var shareWord = (names, others) => {
     const known = new Set(others.flatMap(words));
@@ -667,7 +672,7 @@ This replaces what is saved now.`
     };
     const present = () => !!other && Date.now() - other.at < STALE;
     const state2 = () => splitState(document.visibilityState === "visible", present() ? other : null);
-    const send2 = (m) => ch && ch.postMessage({ from: "opener", ...m });
+    const send = (m) => ch && ch.postMessage({ from: "opener", ...m });
     function openTab(url) {
       openedAt = Date.now();
       awayAt = 0;
@@ -699,7 +704,7 @@ This replaces what is saved now.`
           clearTimeout(waiting.get(m.n));
           waiting.delete(m.n);
         } else if (m.type === "day" && DAY_URL.test(m.url)) {
-          send2({ type: "dayack" });
+          send({ type: "dayack" });
           if (location.href.split("#")[0] !== m.url) location.assign(m.url);
         } else if (m.type === "away") {
           awayAt = Date.now();
@@ -723,7 +728,7 @@ This replaces what is saved now.`
       );
       highlight(a.getAttribute("href"));
     }
-    const away = () => !present() && awayAt > loadedAt && Date.now() - awayAt < 30 * 60 * 1e3;
+    const away = () => !present() && awayAt > loadedAt && Date.now() - awayAt < 30 * MINUTE;
     function go(url) {
       if (away()) {
         notice = "The second tab is on another site: use ← Back to FBref there first.";
@@ -737,7 +742,7 @@ This replaces what is saved now.`
       n2++;
       const mine = n2;
       if (state2() !== "split" && !dismissed) promptOpen = true;
-      send2({ type: "go", url, n: mine });
+      send({ type: "go", url, n: mine });
       waiting.set(
         mine,
         setTimeout(() => {
@@ -840,7 +845,7 @@ This replaces what is saved now.`
       }
     }
     function ping() {
-      send2({ type: "ping", n: ++n2 });
+      send({ type: "ping", n: ++n2 });
       if (other && !present()) other = null;
       update();
     }
@@ -865,7 +870,7 @@ This replaces what is saved now.`
         if (!present()) openTab();
         startBeat();
       } else {
-        send2({ type: "close" });
+        send({ type: "close" });
         clearInterval(beat);
         beat = 0;
         document.removeEventListener("click", onClick, false);
@@ -943,16 +948,16 @@ This replaces what is saved now.`
     }
     if (typeof BroadcastChannel === "undefined") return false;
     const ch = new BroadcastChannel(CHANNEL);
-    const send2 = (m) => ch.postMessage({ from: "viewer", ...m });
+    const send = (m) => ch.postMessage({ from: "viewer", ...m });
     let loading2 = false;
     window.addEventListener("pagehide", () => {
-      if (!loading2) send2({ type: "away" });
+      if (!loading2) send({ type: "away" });
     });
     ch.onmessage = (e) => {
       const m = e.data || {};
       if (m.from !== "opener") return;
       if (m.type === "ping") {
-        send2({
+        send({
           type: "pong",
           n: m.n,
           visible: document.visibilityState === "visible",
@@ -961,7 +966,7 @@ This replaces what is saved now.`
           href: location.href
         });
       } else if (m.type === "go" && isAllowedTarget(m.url)) {
-        send2({ type: "ack", n: m.n });
+        send({ type: "ack", n: m.n });
         loading2 = true;
         location.assign(withTag(m.url));
       } else if (m.type === "close") {
@@ -969,7 +974,7 @@ This replaces what is saved now.`
       }
     };
     if (isPlaceholder()) showPlaceholder();
-    send2({ type: "loaded", href: location.href });
+    send({ type: "loaded", href: location.href });
     return true;
   }
 
@@ -1226,14 +1231,14 @@ This replaces what is saved now.`
     });
     return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
   }
-  function nextGame(upcoming, today) {
-    return upcoming.find((u) => u.date >= today) || upcoming[upcoming.length - 1] || null;
+  function nextGame(upcoming2, today) {
+    return upcoming2.find((u) => u.date >= today) || upcoming2[upcoming2.length - 1] || null;
   }
 
   // src/domain/history/history-merge.js
   var MIN_NAME = 0.6;
   var MIN_OVERLAP = 0.6;
-  var dayNum = (iso) => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5);
+  var dayNum = (iso) => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY);
   var near = (a, b) => Math.abs(dayNum(a) - dayNum(b)) <= 1;
   function parseScore(s) {
     const m = String(s || "").match(/(\d+)\s*[–-]\s*(\d+)/);
@@ -1306,7 +1311,7 @@ This replaces what is saved now.`
   // src/domain/history/wf-store.js
   var KEEP_DAYS = 7;
   var KEEP_HISTORIES = 300;
-  var PENDING_TTL = 3 * 36e5;
+  var PENDING_TTL = 3 * HOUR;
   var wfPairKey = (a, b) => [a, b].sort().join("/");
   function saveDay(date, games) {
     if (!date || !games.length) return 0;
@@ -1337,7 +1342,7 @@ This replaces what is saved now.`
     const fixture = fixtureOf(fx);
     const scored = games.map((g) => ({ g, sc: pairTeams(fixture, candidateOf(g)) }));
     let pick;
-    if (fx.utc) pick = scored.filter((x) => x.g.t && Math.abs(x.g.t - fx.utc) <= 15 * 6e4);
+    if (fx.utc) pick = scored.filter((x) => x.g.t && Math.abs(x.g.t - fx.utc) <= 15 * MINUTE);
     if (!pick || !pick.length) pick = scored.filter((x) => x.sc.hi >= 0.5);
     return pick.sort((a, b) => b.sc.hi + b.sc.lo - a.sc.hi - a.sc.lo).slice(0, 8).map((x) => ({ ...x.g, swapped: x.sc.swapped }));
   }
@@ -1670,11 +1675,11 @@ This replaces what is saved now.`
       label
     );
   }
-  function worldfootballLine(history2, { upcoming, onToggle, onDecide }) {
+  function worldfootballLine(history2, { upcoming: upcoming2, onToggle, onDecide }) {
     const { pairKey: pairKey2, saved, older, include } = history2;
     const parts = [];
     const yesterday = addDays(todayISO(), -1);
-    const next = upcoming.find((u) => u.date >= yesterday) || null;
+    const next = upcoming2.find((u) => u.date >= yesterday) || null;
     const pending = {
       pairKey: pairKey2,
       teams: next ? [next.home, next.away] : [],
@@ -1864,7 +1869,7 @@ This replaces what is saved now.`
   }
 
   // src/domain/dd/power-store.js
-  var TTL_MS = 7 * 24 * 60 * 60 * 1e3;
+  var TTL_MS = 7 * DAY;
   var Power = {
     KEY: KEYS.power,
     // All unexpired entries.
@@ -2247,69 +2252,6 @@ ${worldfootballStyles(D, t, g)}
     document.getElementById("fd-analyze-btn").addEventListener("click", () => performAnalysis("family"));
   }
 
-  // src/infrastructure/http/http.js
-  var lastAt = /* @__PURE__ */ new Map();
-  var queues = /* @__PURE__ */ new Map();
-  var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  function send(url, headers, timeout, asText = false) {
-    return new Promise((resolve, reject) => {
-      GM_xmlhttpRequest({
-        method: "GET",
-        url,
-        headers: { Accept: asText ? "text/html" : "application/json", ...headers },
-        timeout,
-        onload: (r) => {
-          if (r.status < 200 || r.status >= 300) return reject(new Error(`HTTP ${r.status}`));
-          if (asText) return resolve(r.responseText || "");
-          try {
-            resolve(JSON.parse(r.responseText));
-          } catch (e) {
-            reject(new Error("Unreadable response"));
-          }
-        },
-        onerror: () => reject(new Error("Network error")),
-        ontimeout: () => reject(new Error("Request timed out"))
-      });
-    });
-  }
-  function getJSON(url, opts = {}) {
-    return queued(url, opts, false);
-  }
-  function getText(url, opts = {}) {
-    return queued(url, opts, true);
-  }
-  function queued(url, { headers = {}, gapMs = 0, timeout = 2e4 } = {}, asText) {
-    const host = new URL(url).host;
-    const run = async () => {
-      const wait = (lastAt.get(host) || 0) + gapMs - Date.now();
-      if (wait > 0) await sleep(wait);
-      lastAt.set(host, Date.now());
-      return send(url, headers, timeout, asText);
-    };
-    const p = (queues.get(host) || Promise.resolve()).then(run, run);
-    queues.set(
-      host,
-      p.catch(() => {
-      })
-    );
-    return p;
-  }
-
-  // src/infrastructure/http/in-turn.js
-  var HANDOVER = 500;
-  var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
-  function inTurn(name, fn) {
-    const locks = typeof navigator !== "undefined" && navigator.locks;
-    if (!locks) return Promise.resolve().then(fn);
-    return new Promise((resolve, reject) => {
-      const hold = async () => {
-        await Promise.resolve().then(fn).then(resolve, reject);
-        await sleep2(HANDOVER);
-      };
-      locks.request(name, hold).catch(reject);
-    });
-  }
-
   // src/domain/odds/odds-leagues.js
   var LEAGUES = [
     [9, "soccer_epl", "Premier League"],
@@ -2439,93 +2381,9 @@ ${worldfootballStyles(D, t, g)}
   var leagueForComp = (compId) => BY_FB.get(String(compId)) || null;
   var leagueByKey = (key) => LEAGUES.find((l) => l.key === key) || null;
 
-  // src/domain/odds/odds-summary.js
-  var avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-  var round2 = (x) => Math.round(x * 100) / 100;
-  var dutch = (a, b) => 1 / (1 / a + 1 / b);
-  function bookPrices(e, b) {
-    const m = (b.markets || []).find((x) => x.key === "h2h");
-    const price = (name) => {
-      const o = m && (m.outcomes || []).find((x) => x.name === name);
-      return o && o.price > 1 ? o.price : null;
-    };
-    const h = price(e.home_team), d = price("Draw"), a = price(e.away_team);
-    return h && d && a ? { h, d, a } : null;
-  }
-  function singleBook(base, { h, d, a }, book) {
-    const one = (p) => ({ avg: round2(p), best: { price: round2(p), book }, n: 1 });
-    return {
-      ...base,
-      books: 1,
-      source: book,
-      h2h: { home: one(h), draw: one(d), away: one(a) },
-      dc: { homeDraw: one(dutch(h, d)), homeAway: one(dutch(h, a)), drawAway: one(dutch(d, a)) }
-    };
-  }
-  function summarize(e, order = null, names = {}) {
-    const books = e.bookmakers || [];
-    if (order) {
-      const base = { id: e.id, home: e.home_team, away: e.away_team, start: e.commence_time, books: 0 };
-      for (const key of order) {
-        const b = books.find((x) => x.key === key);
-        const p = b && bookPrices(e, b);
-        if (p) return singleBook(base, p, names[key] || b.title);
-      }
-      return base;
-    }
-    const pick = (mkey, name, point) => {
-      const prices = [];
-      let best = null;
-      for (const b of books) {
-        const m = (b.markets || []).find((x) => x.key === mkey);
-        const o = m && (m.outcomes || []).find((x) => x.name === name && (point === void 0 || x.point === point));
-        if (o && o.price > 1) {
-          prices.push(o.price);
-          if (!best || o.price > best.price) best = { price: o.price, book: b.title };
-        }
-      }
-      return prices.length ? { avg: Math.round(avg(prices) * 100) / 100, best, n: prices.length } : null;
-    };
-    const out = { id: e.id, home: e.home_team, away: e.away_team, start: e.commence_time, books: books.length };
-    const home = pick("h2h", e.home_team);
-    const draw = pick("h2h", "Draw");
-    const away = pick("h2h", e.away_team);
-    if (home || draw || away) out.h2h = { home, draw, away };
-    const sets = { homeDraw: [], homeAway: [], drawAway: [] };
-    const bestOf = { homeDraw: null, homeAway: null, drawAway: null };
-    for (const b of books) {
-      const m = (b.markets || []).find((x) => x.key === "h2h");
-      const price = (name) => {
-        const o = m && (m.outcomes || []).find((x) => x.name === name);
-        return o && o.price > 1 ? o.price : null;
-      };
-      const h = price(e.home_team), d = price("Draw"), a = price(e.away_team);
-      if (!h || !d || !a) continue;
-      const add = (k, v) => {
-        sets[k].push(v);
-        if (!bestOf[k] || v > bestOf[k].price) bestOf[k] = { price: round2(v), book: b.title };
-      };
-      add("homeDraw", dutch(h, d));
-      add("homeAway", dutch(h, a));
-      add("drawAway", dutch(d, a));
-    }
-    if (sets.homeDraw.length) {
-      const one = (k) => ({ avg: round2(avg(sets[k])), best: bestOf[k], n: sets[k].length });
-      out.dc = { homeDraw: one("homeDraw"), homeAway: one("homeAway"), drawAway: one("drawAway") };
-    }
-    return out;
-  }
-
-  // src/domain/odds/odds.js
-  var API = "https://api.the-odds-api.com";
-  var OP_API = "https://api.oddspapi.io";
-  var OP_BATCH = 5;
-  var OP_GAP = 1100;
-  var PLAYED_AFTER = 7 * 24 * 36e5;
-  var sleep3 = (ms) => new Promise((r) => setTimeout(r, ms));
+  // src/domain/odds/odds-settings.js
   var BOOKS = ["1xbet", "marathonbet"];
   var BOOK_NAMES = { "1xbet": "1xBet", marathonbet: "Marathonbet" };
-  var TOA_KEY = { "1xbet": "onexbet", marathonbet: "marathonbet" };
   var bookOrder = () => {
     const def = BOOKS.includes(settings().book) ? settings().book : "1xbet";
     return [def, ...BOOKS.filter((b) => b !== def)];
@@ -2570,104 +2428,299 @@ ${worldfootballStyles(D, t, g)}
     const l = leagueByKey(key);
     return !isTicked(key) || !!(l && l.women && !settings().includeWomen);
   };
-  var isEnabled = (key) => !isException(key);
   function setEnabled(key, on) {
     const off = new Set(settings().disabled);
     if (on) off.delete(key);
     else off.add(key);
     saveSettings({ disabled: [...off] });
   }
-  var setAll = (on) => saveSettings({ disabled: on ? [] : LEAGUES.map((l) => l.key) });
-  function markets() {
-    return settings().enabled ? ["h2h"] : [];
+  var clearExceptions = () => saveSettings({ disabled: [] });
+  var exceptAll = () => saveSettings({ disabled: LEAGUES.map((l) => l.key) });
+
+  // src/domain/odds/kept-odds.js
+  var PLAYED_AFTER = 7 * DAY;
+  function dayWindow(date) {
+    const [y, m, d] = date.split("-").map(Number);
+    const iso = (t) => new Date(t).toISOString().replace(/\.\d{3}Z$/, "Z");
+    return {
+      from: iso(new Date(y, m - 1, d).getTime() - 3 * HOUR),
+      to: iso(new Date(y, m - 1, d + 1).getTime() + 3 * HOUR)
+    };
   }
-  var costPerLeague = () => markets().length;
-  var credits = () => readObj(KEYS.oddsCredits, null);
-  var opCredits = () => readObj(KEYS.oddspapiCredits, null);
-  var isOp = (key) => (leagueByKey(key) || {}).provider === "oddspapi";
-  function costOf(keys) {
-    const op = keys.filter(isOp).length;
-    return { credits: (keys.length - op) * costPerLeague(), requests: Math.ceil(op / OP_BATCH) };
+  var inWindow = (ev, { from, to }) => ev.start >= from && ev.start <= to;
+  var notPlayed = (now) => (ev) => !ev.start || Date.parse(ev.start) > now - PLAYED_AFTER;
+  function keptOdds(now = Date.now()) {
+    const raw = readObj(KEYS.oddsLeagues, {});
+    const today = new Date(now - PLAYED_AFTER).toISOString().slice(0, 10);
+    const out = {};
+    for (const [key, lg] of Object.entries(raw)) {
+      if (!lg) continue;
+      const events = (lg.events || []).filter((e) => e.source).filter(notPlayed(now));
+      const dates = (lg.dates || []).filter((d) => d >= today);
+      if (events.length || dates.length) out[key] = { at: lg.at || 0, events, dates };
+    }
+    return out;
   }
-  function costText({ credits: cr, requests: rq }) {
-    return rq ? cr ? `${cr} cr + ${rq} req` : `${rq} req` : `${cr} cr`;
+  var league = (key) => keptOdds()[key] || null;
+  function isHeld(key, date) {
+    const lg = league(key);
+    if (!lg) return false;
+    const win = dayWindow(date);
+    return lg.dates.includes(date) || lg.events.some((e) => inWindow(e, win));
   }
+  function oddsFor(date) {
+    const all = keptOdds();
+    const win = dayWindow(date);
+    const out = {};
+    for (const [key, lg] of Object.entries(all)) {
+      const events = lg.events.filter((e) => inWindow(e, win));
+      if (events.length || lg.dates.includes(date)) out[key] = { at: lg.at, events };
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  function keepLeague(key, { at, events }, date) {
+    const kept = keptOdds();
+    const old = kept[key] || { events: [], dates: [] };
+    kept[key] = { at, events: mergeEvents(old.events, events), dates: [.../* @__PURE__ */ new Set([...old.dates, date])] };
+    write(KEYS.oddsLeagues, kept);
+  }
+  function mergeEvents(old, fresh, now = Date.now()) {
+    const started = (e) => e.start && Date.parse(e.start) <= now;
+    const keep = old.filter(started);
+    const ids = new Set(keep.map((e) => e.id));
+    return [...keep, ...fresh.filter((e) => !ids.has(e.id) && !(started(e) && keep.some((k) => k.home === e.home && k.away === e.away)))];
+  }
+
+  // src/domain/odds/find-odds.js
+  var fixtureOf2 = ({ homeNames, awayNames, utc, women }) => ({ utc, women, home: withAliases(homeNames), away: withAliases(awayNames) });
+  var candidatesOf = (events, leagueKey) => (events || []).map((ev) => ({
+    utc: ev.start ? Date.parse(ev.start) : null,
+    home: [ev.home],
+    away: [ev.away],
+    women: !!(leagueByKey(leagueKey) || {}).women,
+    ev,
+    leagueKey
+  }));
+  function oddsOf(ev, swapped, leagueKey, at) {
+    const h2h = ev.h2h && (swapped ? { home: ev.h2h.away, draw: ev.h2h.draw, away: ev.h2h.home } : ev.h2h);
+    const lgInfo = leagueByKey(leagueKey);
+    let dc = ev.dc || null;
+    if (dc && swapped) dc = { homeDraw: dc.drawAway, homeAway: dc.homeAway, drawAway: dc.homeDraw };
+    return { league: lgInfo ? lgInfo.name : leagueKey, leagueKey, books: ev.books, source: ev.source || null, h2h, dc, at };
+  }
+  function matchFixture(date, leagueKey, game) {
+    const day2 = oddsFor(date);
+    const lg = day2 && day2[leagueKey];
+    if (!lg) return null;
+    const hit = findSameMatch(fixtureOf2(game), candidatesOf(lg.events, leagueKey), { anyTime: true });
+    return hit ? oddsOf(hit.candidate.ev, hit.swapped, leagueKey, lg.at) : null;
+  }
+  function findKept(game) {
+    if (!game.utc) return null;
+    const kept = keptOdds();
+    const near2 = Object.entries(kept).flatMap(([key, lg]) => candidatesOf(lg.events, key)).filter((c) => c.utc && Math.abs(c.utc - game.utc) <= SAME_KICKOFF);
+    const hit = findSameMatch(fixtureOf2(game), near2);
+    if (!hit) return null;
+    const { ev, leagueKey } = hit.candidate;
+    return oddsOf(ev, hit.swapped, leagueKey, kept[leagueKey].at);
+  }
+
+  // src/infrastructure/http/http.js
+  var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   function parseHeaders(raw) {
-    const h = {};
+    const out = {};
     String(raw || "").split(/\r?\n/).forEach((line) => {
       const i = line.indexOf(":");
-      if (i > 0) h[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
+      if (i > 0) out[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
     });
-    return h;
+    return out;
   }
-  function get(path, params = {}) {
+  function request(url, { headers = {}, timeout = 2e4 } = {}) {
+    return new Promise((resolve, reject) => {
+      GM_xmlhttpRequest({
+        method: "GET",
+        url,
+        headers,
+        timeout,
+        onload: (r) => resolve({
+          status: r.status,
+          ok: r.status >= 200 && r.status < 300,
+          headers: parseHeaders(r.responseHeaders),
+          text: r.responseText || ""
+        }),
+        onerror: () => reject(new Error("Network error")),
+        ontimeout: () => reject(new Error("Request timed out"))
+      });
+    });
+  }
+  function parseJSON(text2) {
+    try {
+      return JSON.parse(text2);
+    } catch (err) {
+      throw new Error("Unreadable response", { cause: err });
+    }
+  }
+  var lastAt = /* @__PURE__ */ new Map();
+  var queues = /* @__PURE__ */ new Map();
+  function queued(url, { headers = {}, gapMs = 0, timeout = 2e4 } = {}) {
+    const host = new URL(url).host;
+    const run = async () => {
+      const wait = (lastAt.get(host) || 0) + gapMs - Date.now();
+      if (wait > 0) await sleep(wait);
+      lastAt.set(host, Date.now());
+      const answer = await request(url, { headers, timeout });
+      if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
+      return answer.text;
+    };
+    const p = (queues.get(host) || Promise.resolve()).then(run, run);
+    queues.set(
+      host,
+      p.catch(() => {
+      })
+    );
+    return p;
+  }
+  var getJSON = (url, opts = {}) => queued(url, { ...opts, headers: { Accept: "application/json", ...opts.headers } }).then(parseJSON);
+  var getText = (url, opts = {}) => queued(url, { ...opts, headers: { Accept: "text/html", ...opts.headers } });
+
+  // src/infrastructure/http/in-turn.js
+  var HANDOVER = 500;
+  function inTurn(name, fn) {
+    const locks = typeof navigator !== "undefined" && navigator.locks;
+    if (!locks) return Promise.resolve().then(fn);
+    return new Promise((resolve, reject) => {
+      const hold = async () => {
+        await Promise.resolve().then(fn).then(resolve, reject);
+        await sleep(HANDOVER);
+      };
+      locks.request(name, hold).catch(reject);
+    });
+  }
+
+  // src/domain/odds/odds-summary.js
+  var round2 = (x) => Math.round(x * 100) / 100;
+  var dutch = (a, b) => 1 / (1 / a + 1 / b);
+  function bookPrices(e, b) {
+    const m = (b.markets || []).find((x) => x.key === "h2h");
+    const price = (name) => {
+      const o = m && (m.outcomes || []).find((x) => x.name === name);
+      return o && o.price > 1 ? o.price : null;
+    };
+    const h = price(e.home_team), d = price("Draw"), a = price(e.away_team);
+    return h && d && a ? { h, d, a } : null;
+  }
+  function singleBook(base, { h, d, a }, book) {
+    const one = (p) => ({ avg: round2(p), best: { price: round2(p), book }, n: 1 });
+    return {
+      ...base,
+      books: 1,
+      source: book,
+      h2h: { home: one(h), draw: one(d), away: one(a) },
+      dc: { homeDraw: one(dutch(h, d)), homeAway: one(dutch(h, a)), drawAway: one(dutch(d, a)) }
+    };
+  }
+  function summarize(e, order, names = {}) {
+    const base = { id: e.id, home: e.home_team, away: e.away_team, start: e.commence_time, books: 0 };
+    for (const key of order) {
+      const b = (e.bookmakers || []).find((x) => x.key === key);
+      const p = b && bookPrices(e, b);
+      if (p) return singleBook(base, p, names[key] || b.title);
+    }
+    return base;
+  }
+
+  // src/domain/odds/odds-error.js
+  var OddsError = class extends Error {
+    /** @param {'no key'|'refused'|'failed'} kind  refused: the key is not accepted or its credits are used up */
+    constructor(kind, message) {
+      super(message);
+      this.kind = kind;
+    }
+  };
+  var STATUSES = [401, 429];
+  var CODES = /^(INVALID_KEY|OUT_OF_USAGE|REQUEST_LIMIT_EXCEEDED)/;
+  var kindOf = (status, code) => STATUSES.includes(status) || CODES.test(code || "") ? "refused" : "failed";
+  var stopsBuying = (err) => err instanceof OddsError && err.kind !== "failed";
+
+  // src/domain/odds/the-odds-api.js
+  var API = "https://api.the-odds-api.com";
+  var GAP = 250;
+  var BOOK_KEYS = { "1xbet": "onexbet", marathonbet: "marathonbet" };
+  var NAMES = Object.fromEntries(BOOKS.map((b) => [BOOK_KEYS[b], BOOK_NAMES[b]]));
+  var credits = () => readObj(KEYS.oddsCredits, null);
+  function keepCredits(headers) {
+    if (headers["x-requests-remaining"] === void 0) return;
+    write(KEYS.oddsCredits, {
+      remaining: Number(headers["x-requests-remaining"]),
+      used: Number(headers["x-requests-used"]),
+      at: Date.now()
+    });
+  }
+  function reasonOf(text2) {
+    try {
+      return JSON.parse(text2) || {};
+    } catch (err) {
+      return {};
+    }
+  }
+  async function get(path, params) {
     const key = settings().apiKey;
-    if (!key) return Promise.reject(new Error("No API key set"));
-    const qs = new URLSearchParams(params).toString();
-    return new Promise((resolve, reject) => {
-      GM_xmlhttpRequest({
-        method: "GET",
-        url: `${API}${path}${qs ? "?" + qs : ""}`,
-        headers: { "x-api-key": key, Accept: "application/json" },
-        timeout: 2e4,
-        onload: (r) => {
-          const h = parseHeaders(r.responseHeaders);
-          if (h["x-requests-remaining"] !== void 0) {
-            write(KEYS.oddsCredits, {
-              remaining: Number(h["x-requests-remaining"]),
-              used: Number(h["x-requests-used"]),
-              at: Date.now()
-            });
-          }
-          if (r.status >= 200 && r.status < 300) {
-            try {
-              resolve(JSON.parse(r.responseText));
-            } catch (e) {
-              reject(new Error("Unreadable response"));
-            }
-            return;
-          }
-          let msg = `HTTP ${r.status}`;
-          try {
-            const j = JSON.parse(r.responseText);
-            if (j && j.message) msg += ` — ${j.message}`;
-          } catch (e) {
-          }
-          reject(new Error(msg));
-        },
-        onerror: () => reject(new Error("Network error")),
-        ontimeout: () => reject(new Error("Request timed out"))
-      });
+    if (!key) throw new OddsError("no key", "No API key set");
+    const answer = await request(`${API}${path}?${new URLSearchParams(params)}`, {
+      headers: { "x-api-key": key, Accept: "application/json" }
     });
+    keepCredits(answer.headers);
+    if (answer.ok) return parseJSON(answer.text);
+    const { message, error_code: code } = reasonOf(answer.text);
+    throw new OddsError(kindOf(answer.status, code), `HTTP ${answer.status}${message ? ` — ${message}` : ""}`);
   }
-  var fatal = (err) => /HTTP 401|HTTP 429|INVALID_KEY|OUT_OF_USAGE|No API key|REQUEST_LIMIT_EXCEEDED|No OddsPapi key/i.test(err.message);
-  function opGet(path, params = {}) {
+  async function buyFromTheOddsApi(keys, { onStep, save, onError }) {
+    const books = bookOrder().map((b) => BOOK_KEYS[b]);
+    for (const key of keys) {
+      const { name } = leagueByKey(key) || { name: key };
+      onStep(name);
+      try {
+        const events = await get(`/v4/sports/${key}/odds`, {
+          bookmakers: books.join(","),
+          markets: "h2h",
+          // 1X2 only: double chance is worked out from it
+          oddsFormat: "decimal",
+          dateFormat: "iso"
+        });
+        save(key, { at: Date.now(), events: (events || []).map((e) => summarize(e, books, NAMES)).filter((e) => e.h2h) });
+      } catch (err) {
+        onError(`${name}: ${err.message}`);
+        if (stopsBuying(err)) break;
+      }
+      await sleep(GAP);
+    }
+  }
+
+  // src/domain/odds/oddspapi.js
+  var API2 = "https://api.oddspapi.io";
+  var BATCH = 5;
+  var GAP2 = 1100;
+  var requestsFor = (leagueCount) => Math.ceil(leagueCount / BATCH);
+  var opCredits = () => readObj(KEYS.oddspapiCredits, null);
+  async function get2(path, params = {}) {
     const key = settings().oddspapiKey;
-    if (!key) return Promise.reject(new Error("No OddsPapi key set"));
-    const qs = new URLSearchParams({ ...params, apiKey: key }).toString();
-    return new Promise((resolve, reject) => {
-      GM_xmlhttpRequest({
-        method: "GET",
-        url: `${OP_API}${path}?${qs}`,
-        headers: { Accept: "application/json" },
-        timeout: 3e4,
-        onload: (r) => {
-          let j = null;
-          try {
-            j = JSON.parse(r.responseText);
-          } catch (e2) {
-          }
-          if (r.status >= 200 && r.status < 300 && j) return resolve(j);
-          const e = j && j.error;
-          reject(new Error(`HTTP ${r.status}${e ? ` — ${e.code || ""}${e.message ? ` ${e.message}` : ""}` : ""}`));
-        },
-        onerror: () => reject(new Error("Network error")),
-        ontimeout: () => reject(new Error("Request timed out"))
-      });
+    if (!key) throw new OddsError("no key", "No OddsPapi key set");
+    const answer = await request(`${API2}${path}?${new URLSearchParams({ ...params, apiKey: key })}`, {
+      headers: { Accept: "application/json" },
+      timeout: 3e4
     });
+    let body = null;
+    try {
+      body = JSON.parse(answer.text);
+    } catch (err) {
+    }
+    if (answer.ok && body) return body;
+    const e = body && body.error;
+    const why = e ? ` — ${e.code || ""}${e.message ? ` ${e.message}` : ""}` : "";
+    throw new OddsError(kindOf(answer.status, e && e.code), `HTTP ${answer.status}${why}`);
   }
   async function checkOddspapi() {
-    const a = await opGet("/v4/account") || {};
+    const a = await get2("/v4/account") || {};
     const subs = Array.isArray(a.subscriptions) ? a.subscriptions : [];
     const sub = subs.find((x) => x && x.subscription_id === a.current_subscription_id) || subs[0] || a;
     const limit = Number(sub.request_limit);
@@ -2675,7 +2728,6 @@ ${worldfootballStyles(D, t, g)}
     if (!Number.isFinite(limit) || !Number.isFinite(used)) throw new Error("No request counts in the account answer");
     const books = sub.bookmakers && typeof sub.bookmakers === "object" ? Object.keys(sub.bookmakers) : [];
     write(KEYS.oddspapiCredits, { limit, used, at: Date.now(), books });
-    return opCredits();
   }
   function summarizeOp(fx, slug) {
     const book = fx.bookmakerOdds && fx.bookmakerOdds[slug];
@@ -2690,234 +2742,128 @@ ${worldfootballStyles(D, t, g)}
     const base = { id: fx.fixtureId, home: fx.participant1Name || "", away: fx.participant2Name || "", start, books: 0 };
     return h && d && a ? singleBook(base, { h, d, a }, BOOK_NAMES[slug] || slug) : base;
   }
-  var opList = (fixtures) => (Array.isArray(fixtures) ? fixtures : Object.values(fixtures || {})).filter((f) => f.statusId === 0 || f.statusId === void 0);
-  async function fetchOddspapi(keys, onStep, errors, save) {
-    const [slug, fallback] = bookOrder();
-    const saveAll = (some, byLeague) => some.forEach((l) => save(l.key, { at: Date.now(), events: byLeague.get(l.key).filter((e) => e.h2h) }));
-    for (let i = 0; i < keys.length; i += OP_BATCH) {
-      const batch = keys.slice(i, i + OP_BATCH).map(leagueByKey).filter(Boolean);
-      onStep(batch.map((l) => l.name).join(", "));
-      try {
-        const list = opList(
-          await opGet("/v4/odds-by-tournaments", { tournamentIds: batch.map((l) => l.tid).join(","), bookmaker: slug, verbosity: 3 })
-        );
-        const byLeague = new Map(
-          batch.map((l) => [l.key, list.filter((f) => Number(f.tournamentId) === l.tid).map((f) => summarizeOp(f, slug))])
-        );
-        const gaps = batch.filter((l) => byLeague.get(l.key).some((e) => !e.h2h));
-        saveAll(
-          batch.filter((l) => !gaps.includes(l)),
-          byLeague
-        );
-        if (fallback && gaps.length) {
-          await sleep3(OP_GAP);
-          try {
-            const more = opList(
-              await opGet("/v4/odds-by-tournaments", {
-                tournamentIds: gaps.map((l) => l.tid).join(","),
-                bookmaker: fallback,
-                verbosity: 3
-              })
-            );
-            const byId = new Map(more.map((f) => [String(f.fixtureId), summarizeOp(f, fallback)]));
-            for (const l of gaps)
-              byLeague.set(
-                l.key,
-                byLeague.get(l.key).map((e) => e.h2h ? e : byId.get(String(e.id)) || e)
-              );
-          } catch (err) {
-            errors.push(`OddsPapi fallback ${fallback}: ${err.message}`);
-          }
-        }
-        saveAll(gaps, byLeague);
-      } catch (err) {
-        errors.push(`OddsPapi (${batch.map((l) => l.name).join(", ")}): ${err.message}`);
-        if (fatal(err)) break;
-      }
-      if (i + OP_BATCH < keys.length) await sleep3(OP_GAP);
-    }
-    if (keys.length) await checkOddspapi().catch(() => {
+  async function upcoming(leagues2, book) {
+    const fixtures = await get2("/v4/odds-by-tournaments", {
+      tournamentIds: leagues2.map((l) => l.tid).join(","),
+      bookmaker: book,
+      verbosity: 3
     });
+    const list = Array.isArray(fixtures) ? fixtures : Object.values(fixtures || {});
+    return list.filter((f) => f.statusId === 0 || f.statusId === void 0);
   }
-  function dayWindow(date) {
-    const [y, m, d] = date.split("-").map(Number);
-    const iso = (t) => new Date(t).toISOString().replace(/\.\d{3}Z$/, "Z");
-    return {
-      from: iso(new Date(y, m - 1, d).getTime() - 3 * 36e5),
-      to: iso(new Date(y, m - 1, d + 1).getTime() + 3 * 36e5)
-    };
+  async function buyBatch(batch, { save, onError }) {
+    const [book, fallback] = bookOrder();
+    const saveLeague = (l, events) => save(l.key, { at: Date.now(), events: events.filter((e) => e.h2h) });
+    const list = await upcoming(batch, book);
+    const gaps = [];
+    for (const l of batch) {
+      const events = list.filter((f) => Number(f.tournamentId) === l.tid).map((f) => summarizeOp(f, book));
+      if (events.some((e) => !e.h2h)) gaps.push({ l, events });
+      else saveLeague(l, events);
+    }
+    if (!gaps.length) return;
+    await sleep(GAP2);
+    const byId = /* @__PURE__ */ new Map();
+    try {
+      const more = await upcoming(
+        gaps.map((g) => g.l),
+        fallback
+      );
+      more.forEach((f) => byId.set(String(f.fixtureId), summarizeOp(f, fallback)));
+    } catch (err) {
+      onError(`OddsPapi fallback ${fallback}: ${err.message}`);
+    }
+    for (const { l, events } of gaps) {
+      const filled = events.map((e) => e.h2h ? e : byId.get(String(e.id)) || e);
+      saveLeague(l, filled);
+    }
   }
-  var inWindow = (ev, { from, to }) => ev.start >= from && ev.start <= to;
-  var notPlayed = (now) => (ev) => !ev.start || Date.parse(ev.start) > now - PLAYED_AFTER;
-  function migrateDateCache(kept) {
-    const old = readObj(KEYS.oddsCache, null);
-    if (!old || !Object.keys(old).length) return kept;
-    for (const [date, leaguesOfDay] of Object.entries(old)) {
-      for (const [key, lg] of Object.entries(leaguesOfDay || {})) {
-        const cur = kept[key] || { at: 0, events: [], dates: [] };
-        const byId = new Map(cur.events.map((e) => [e.id || `${e.home}|${e.away}|${e.start}`, e]));
-        (lg.events || []).forEach((e) => byId.set(e.id || `${e.home}|${e.away}|${e.start}`, e));
-        kept[key] = { at: Math.max(cur.at, lg.at || 0), events: [...byId.values()], dates: [.../* @__PURE__ */ new Set([...cur.dates, date])] };
+  async function buyFromOddspapi(keys, { onStep, save, onError }) {
+    if (!keys.length) return;
+    for (let i = 0; i < keys.length; i += BATCH) {
+      const batch = keys.slice(i, i + BATCH).map(leagueByKey).filter(Boolean);
+      const names = batch.map((l) => l.name).join(", ");
+      onStep(names);
+      try {
+        await buyBatch(batch, { save, onError });
+      } catch (err) {
+        onError(`OddsPapi (${names}): ${err.message}`);
+        if (stopsBuying(err)) break;
       }
+      if (i + BATCH < keys.length) await sleep(GAP2);
     }
-    write(KEYS.oddsLeagues, kept);
-    write(KEYS.oddsCache, {});
-    return kept;
+    await checkOddspapi().catch((err) => console.warn("[FBref Tools] OddsPapi requests left:", err));
   }
-  function store(now = Date.now()) {
-    const raw = migrateDateCache({ ...readObj(KEYS.oddsLeagues, {}) });
-    const today = new Date(now - PLAYED_AFTER).toISOString().slice(0, 10);
-    const out = {};
-    for (const [key, lg] of Object.entries(raw)) {
-      if (!lg) continue;
-      const events = (lg.events || []).filter((e) => e.source).filter(notPlayed(now));
-      const dates = (lg.dates || []).filter((d) => d >= today);
-      if (events.length || dates.length) out[key] = { at: lg.at || 0, events, dates };
-    }
-    return out;
+
+  // src/domain/odds/buy-odds.js
+  var isOp = (key) => (leagueByKey(key) || {}).provider === "oddspapi";
+  var byProvider = (keys) => ({ op: keys.filter(isOp), toa: keys.filter((k) => !isOp(k)) });
+  function costOf(keys) {
+    const { op, toa } = byProvider(keys);
+    return { credits: toa.length, requests: requestsFor(op.length) };
   }
-  var league = (key) => store()[key] || null;
-  function isHeld(key, date) {
-    const lg = league(key);
-    if (!lg) return false;
-    const win = dayWindow(date);
-    return lg.dates.includes(date) || lg.events.some((e) => inWindow(e, win));
-  }
-  function oddsFor(date) {
-    const all = store();
-    const win = dayWindow(date);
-    const out = {};
-    for (const [key, lg] of Object.entries(all)) {
-      const events = lg.events.filter((e) => inWindow(e, win));
-      if (events.length || lg.dates.includes(date)) out[key] = { at: lg.at, events };
-    }
-    return Object.keys(out).length ? out : null;
-  }
-  function keepLeague(key, { at, events }, date) {
-    const kept = store();
-    const old = kept[key] || { events: [], dates: [] };
-    kept[key] = { at, events: mergeEvents(old.events, events), dates: [.../* @__PURE__ */ new Set([...old.dates, date])] };
-    write(KEYS.oddsLeagues, kept);
-  }
-  async function fetchOdds(date, keys, { force = false, onProgress = void 0 } = {}) {
-    const mk = markets();
-    if (!mk.length) throw new Error("Select at least one market in ⚙️ settings");
-    const asked = Date.now();
-    return inTurn(
-      "fbref-tools:odds",
-      () => buy(date, keys, { mk, onProgress, needed: (k) => !boughtSince(k, asked) && (force || !isHeld(k, date)) })
-    );
+  function costText({ credits: cr, requests: rq }) {
+    return rq ? cr ? `${cr} cr + ${rq} req` : `${rq} req` : `${cr} cr`;
   }
   var boughtSince = (key, time) => {
     const lg = league(key);
     return !!lg && lg.at > time;
   };
-  async function buy(date, keys, { mk, onProgress, needed }) {
-    const all = [...new Set(keys)].filter(needed);
-    const opKeys = all.filter(isOp);
-    const todo = all.filter((k) => !isOp(k));
-    const steps = todo.length + Math.ceil(opKeys.length / OP_BATCH);
+  async function fetchOdds(date, keys, { force = false, onProgress = () => {
+  } } = {}) {
+    if (!settings().enabled) throw new Error("Odds are switched off in ⚙️ settings");
+    const asked = Date.now();
+    const needed = (key) => !boughtSince(key, asked) && (force || !isHeld(key, date));
+    return inTurn("fbref-tools:odds", () => buy(date, keys, needed, onProgress));
+  }
+  async function buy(date, keys, needed, onProgress) {
+    const wanted = [...new Set(keys)].filter(needed);
+    const { op, toa } = byProvider(wanted);
+    const steps = requestsFor(op.length) + toa.length;
     let step = 0;
-    const errors = [];
     let fetched = 0;
-    const save = (key, bought) => {
-      keepLeague(key, bought, date);
-      fetched++;
-    };
-    await fetchOddspapi(opKeys, (name) => onProgress && onProgress(++step, steps, name), errors, save);
-    for (let i = 0; i < todo.length; i++) {
-      const key = todo[i];
-      const lg = leagueByKey(key);
-      if (onProgress) onProgress(++step, steps, lg ? lg.name : key);
-      try {
-        const order = bookOrder().map((b) => TOA_KEY[b]);
-        const names = Object.fromEntries(BOOKS.map((b) => [TOA_KEY[b], BOOK_NAMES[b]]));
-        const events = await get(`/v4/sports/${key}/odds`, {
-          bookmakers: order.join(","),
-          markets: mk.join(","),
-          oddsFormat: "decimal",
-          dateFormat: "iso"
-        });
-        save(key, { at: Date.now(), events: (events || []).map((e) => summarize(e, order, names)).filter((e) => e.h2h) });
-      } catch (err) {
-        errors.push(`${lg ? lg.name : key}: ${err.message}`);
-        if (fatal(err)) break;
+    const errors = [];
+    const report = {
+      onStep: (name) => onProgress(++step, steps, name),
+      onError: (message) => errors.push(message),
+      save: (key, bought) => {
+        keepLeague(key, bought, date);
+        fetched++;
       }
-      await sleep3(250);
-    }
-    return { fetched, skipped: keys.length - all.length, errors };
+    };
+    await buyFromOddspapi(op, report);
+    await buyFromTheOddsApi(toa, report);
+    return { fetched, skipped: keys.length - wanted.length, errors };
   }
-  function mergeEvents(old, fresh, now = Date.now()) {
-    const started = (e) => e.start && Date.parse(e.start) <= now;
-    const keep = old.filter(started);
-    const ids = new Set(keep.map((e) => e.id));
-    return [...keep, ...fresh.filter((e) => !ids.has(e.id) && !(started(e) && keep.some((k) => k.home === e.home && k.away === e.away)))];
-  }
-  var fixtureOf2 = ({ homeNames, awayNames, utc, women }) => ({ utc, women, home: withAliases(homeNames), away: withAliases(awayNames) });
-  var candidatesOf = (events, leagueKey) => (events || []).map((ev) => ({
-    utc: ev.start ? Date.parse(ev.start) : null,
-    home: [ev.home],
-    away: [ev.away],
-    women: !!(leagueByKey(leagueKey) || {}).women,
-    ev,
-    leagueKey
-  }));
-  function oddsOf(ev, swapped, leagueKey, at) {
-    const h2h = ev.h2h && (swapped ? { home: ev.h2h.away, draw: ev.h2h.draw, away: ev.h2h.home } : ev.h2h);
-    const lgInfo = leagueByKey(leagueKey);
-    let dc = ev.dc || null;
-    if (!dc && ev.h2h && ev.h2h.home && ev.h2h.draw && ev.h2h.away) {
-      const v = (x, y) => ({ avg: round2(dutch(x.avg, y.avg)), best: null, n: 0 });
-      dc = { homeDraw: v(ev.h2h.home, ev.h2h.draw), homeAway: v(ev.h2h.home, ev.h2h.away), drawAway: v(ev.h2h.draw, ev.h2h.away) };
-    }
-    if (dc && swapped) dc = { homeDraw: dc.drawAway, homeAway: dc.homeAway, drawAway: dc.homeDraw };
-    return { league: lgInfo ? lgInfo.name : leagueKey, leagueKey, books: ev.books, source: ev.source || null, h2h, dc, at };
-  }
-  function matchFixture(date, leagueKey, game) {
-    const day2 = oddsFor(date);
-    const lg = day2 && day2[leagueKey];
-    if (!lg) return null;
-    const hit = findSameMatch(fixtureOf2(game), candidatesOf(lg.events, leagueKey), { anyTime: true });
-    return hit ? oddsOf(hit.candidate.ev, hit.swapped, leagueKey, lg.at) : null;
-  }
-  function findKept(game) {
-    if (!game.utc) return null;
-    const kept = store();
-    const near2 = Object.entries(kept).flatMap(([key, lg]) => candidatesOf(lg.events, key)).filter((c) => c.utc && Math.abs(c.utc - game.utc) <= SAME_KICKOFF);
-    const hit = findSameMatch(fixtureOf2(game), near2);
-    if (!hit) return null;
-    const { ev, leagueKey } = hit.candidate;
-    return oddsOf(ev, hit.swapped, leagueKey, kept[leagueKey].at);
-  }
+
+  // src/domain/odds/odds.js
   var Odds = {
+    // settings and leagues
     settings,
-    findKept,
-    mergeEvents,
     saveSettings,
-    leagues,
-    leagueForComp: leagueForComp2,
-    leagueByKey,
-    bookOrder,
     BOOK_NAMES,
+    bookOrder,
+    leagues,
+    leagueByKey,
+    leagueForComp: leagueForComp2,
     hasKey,
-    isOp,
-    costOf,
-    costText,
-    opCredits,
-    checkOddspapi,
-    isEnabled,
-    isException,
     isTicked,
+    isException,
     setEnabled,
-    setAll,
-    markets,
-    costPerLeague,
-    credits,
-    fetchOdds,
-    oddsFor,
+    clearExceptions,
+    exceptAll,
+    // kept odds
     isHeld,
     league,
-    matchFixture
+    matchFixture,
+    findKept,
+    // buying
+    costOf,
+    costText,
+    fetchOdds,
+    credits,
+    opCredits,
+    checkOddspapi
   };
 
   // src/domain/odds/picks.js
@@ -2930,7 +2876,7 @@ ${worldfootballStyles(D, t, g)}
     const p = picks();
     if (p[id] === label) delete p[id];
     else p[id] = label;
-    const cutoff = new Date(Date.now() - KEEP_DAYS2 * 864e5).toISOString().slice(0, 10);
+    const cutoff = new Date(Date.now() - KEEP_DAYS2 * DAY).toISOString().slice(0, 10);
     Object.keys(p).forEach((k) => {
       const d = k.slice(0, 10);
       if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d < cutoff) delete p[k];
@@ -3005,11 +2951,14 @@ ${worldfootballStyles(D, t, g)}
     return [...byKey.values()];
   }
   var isPastDate = (date) => date < todayISO();
+  var warned = false;
   function oddsForInfo(info) {
     if (!info || !info.leagueKey || !Odds.settings().enabled || Odds.isException(info.leagueKey)) return null;
     try {
       return Odds.matchFixture(info.record.date, info.leagueKey, info);
     } catch (err) {
+      if (!warned) console.warn("[FBref Tools] Could not look up kept odds:", err);
+      warned = true;
       return null;
     }
   }
@@ -3053,7 +3002,7 @@ ${worldfootballStyles(D, t, g)}
       scheduleTables().forEach((t) => {
         const compId = compIdOf(t);
         const lg = compId && Odds.leagueForComp(compId);
-        if (!on || !lg || !Odds.isEnabled(lg.key)) {
+        if (!on || !lg || Odds.isException(lg.key)) {
           t.querySelectorAll(".fd-odds-col").forEach((c) => c.remove());
           return;
         }
@@ -3068,7 +3017,7 @@ ${worldfootballStyles(D, t, g)}
             c.setAttribute("data-v", has ? v.avg.toFixed(2) : "");
             c.classList.toggle("fd-pickable", !!info && has);
             c.classList.toggle("fd-picked", !!info && has && pk[info.id] === OUTCOMES[i].label);
-            c.title = !info ? "" : has ? `${OUTCOMES[i].label} · ${odds.source ? odds.source : `average of ${v.n || odds.books} bookmaker(s)`}` + (v.best && !odds.source ? ` · best ${v.best.price.toFixed(2)} (${v.best.book})` : "") + " · click to select" : odds ? "No price" : 'No odds yet — use "Fetch odds" in the 📋 watchlist';
+            c.title = !info ? "" : has ? `${OUTCOMES[i].label} · ${odds.source} · click to select` : odds ? "No price" : 'No odds yet — use "Fetch odds" in the 📋 watchlist';
           });
         });
       });
@@ -3354,7 +3303,7 @@ ${worldfootballStyles(D, t, g)}
             type: "button",
             on: {
               click: () => {
-                Odds.setAll(true);
+                Odds.clearExceptions();
                 rerender();
                 applyOdds();
               }
@@ -3369,7 +3318,7 @@ ${worldfootballStyles(D, t, g)}
             type: "button",
             on: {
               click: () => {
-                Odds.setAll(false);
+                Odds.exceptAll();
                 rerender();
                 applyOdds();
               }
@@ -3390,7 +3339,7 @@ ${worldfootballStyles(D, t, g)}
   }
 
   // src/domain/odds/odds-ui/strip.js
-  function oddsStrip({ pageDate, state: state2, runFetch }) {
+  function oddsStrip({ pageDate, state: state2, fetchMissing, refreshAll }) {
     const s = Odds.settings();
     if (!s.enabled) return null;
     if (!s.apiKey && !s.oddspapiKey) {
@@ -3428,8 +3377,8 @@ ${worldfootballStyles(D, t, g)}
           class: "fd-small-btn fd-solid",
           type: "button",
           disabled: !!busy || past || !missing.length,
-          title: `The Odds API: one request per league not held yet, ${Odds.costPerLeague()} credit(s) each, free when a league has no games. OddsPapi: one request per 5 leagues ("req"), counted even when empty. Odds are kept until the games are played, so other days reuse them.`,
-          on: { click: () => runFetch(false, false) }
+          title: `The Odds API: one request per league not held yet, 1 credit each, free when a league has no games. OddsPapi: one request per 5 leagues ("req"), counted even when empty. Odds are kept until the games are played, so other days reuse them.`,
+          on: { click: fetchMissing }
         },
         `Fetch odds (${cost})`
       ),
@@ -3445,7 +3394,7 @@ ${worldfootballStyles(D, t, g)}
               if (confirm(
                 `Refresh odds for ${targets.length} league(s)? Uses ${Odds.costText(Odds.costOf(targets.map((t) => t.key)))}.`
               ))
-                runFetch(false, true);
+                refreshAll();
             }
           }
         },
@@ -3829,9 +3778,9 @@ ${worldfootballStyles(D, t, g)}
 
   // src/adapters/sources/wikidata.js
   var SPARQL = "https://query.wikidata.org/sparql";
-  var API2 = "https://www.wikidata.org/w/api.php";
+  var API3 = "https://www.wikidata.org/w/api.php";
   var HEADERS2 = { "Api-User-Agent": "FBref-Tools-userscript/1 (personal use)" };
-  var GAP = 300;
+  var GAP3 = 300;
   var VENUE_TYPES = /* @__PURE__ */ new Set(["Q483110", "Q1154710", "Q1076486", "Q641226", "Q17350442", "Q13033698", "Q19827218"]);
   var VENUE_WORDS = /stadium|stadion|stade|estadio|est[aá]dio|stadio|arena|ground|park|field|sportpark|venue/i;
   var qid = (uri) => String(uri || "").split("/").pop();
@@ -3877,19 +3826,19 @@ ${worldfootballStyles(D, t, g)}
     return { qid: qid(v(rows[0], "team")), name: v(rows[0], "teamLabel"), grounds: [...grounds.values()] };
   }
   async function teamByFbrefId(squadId) {
-    const json = await getJSON(`${SPARQL}?format=json&query=${encodeURIComponent(teamQuery(squadId))}`, { headers: HEADERS2, gapMs: GAP });
+    const json = await getJSON(`${SPARQL}?format=json&query=${encodeURIComponent(teamQuery(squadId))}`, { headers: HEADERS2, gapMs: GAP3 });
     return parseTeam(json);
   }
   async function searchVenue(name) {
     const s = await getJSON(
-      `${API2}?action=wbsearchentities&format=json&origin=*&type=item&limit=7&language=en&uselang=en&search=${encodeURIComponent(name)}`,
-      { headers: HEADERS2, gapMs: GAP }
+      `${API3}?action=wbsearchentities&format=json&origin=*&type=item&limit=7&language=en&uselang=en&search=${encodeURIComponent(name)}`,
+      { headers: HEADERS2, gapMs: GAP3 }
     );
     const ids = (s && s.search || []).map((x) => x.id).filter(Boolean);
     if (!ids.length) return [];
     const e = await getJSON(
-      `${API2}?action=wbgetentities&format=json&origin=*&props=claims|labels|aliases|descriptions&ids=${ids.join("|")}`,
-      { headers: HEADERS2, gapMs: GAP }
+      `${API3}?action=wbgetentities&format=json&origin=*&props=claims|labels|aliases|descriptions&ids=${ids.join("|")}`,
+      { headers: HEADERS2, gapMs: GAP3 }
     );
     return parseVenues(e, ids);
   }
@@ -3913,8 +3862,8 @@ ${worldfootballStyles(D, t, g)}
   }
 
   // src/astro/geo.js
-  var TEAM_TTL = 90 * 864e5;
-  var MISS_TTL = 7 * 864e5;
+  var TEAM_TTL = 90 * DAY;
+  var MISS_TTL = 7 * DAY;
   var NAME_OK = 0.8;
   var GENERIC = /\b(stadium|stadion|stade|estadio|estádio|estadi|stadio|arena|the|de|of|het)\b/gi;
   function venueSimilarity(a, b) {
@@ -4523,7 +4472,7 @@ ${worldfootballStyles(D, t, g)}
       el(
         "p",
         { class: "fa-muted" },
-        `T = ${utcStamp(utc)} (kick-off) · T60 = ${utcClock(utc + 36e5)} · ${lat.toFixed(4)}, ${lon.toFixed(4)} · whole-sign houses · @swisseph/browser ${SWE_VERSION}`,
+        `T = ${utcStamp(utc)} (kick-off) · T60 = ${utcClock(utc + HOUR)} · ${lat.toFixed(4)}, ${lon.toFixed(4)} · whole-sign houses · @swisseph/browser ${SWE_VERSION}`,
         el("span", { class: "fa-eph" })
       ),
       el("div", { class: "fa-status" }, "Loading the Swiss Ephemeris…"),
@@ -4532,7 +4481,7 @@ ${worldfootballStyles(D, t, g)}
     const status = page.querySelector(".fa-status");
     const times = [
       ["T", "Inception", utc],
-      ["T60", "Inception + 60 minutes", utc + 36e5]
+      ["T60", "Inception + 60 minutes", utc + HOUR]
     ];
     Promise.all(times.map(([, , t]) => wholeSignChart({ utc: t, lat, lon }))).then(
       (results) => {
@@ -4894,11 +4843,11 @@ ${worldfootballStyles(D, t, g)}
 
   // src/domain/form/form.js
   var FORM_GAMES = 5;
-  var LINKS_TTL = 7 * 24 * 36e5;
-  var AFTER_KICKOFF = 3 * 36e5;
-  var RECHECK = 6 * 36e5;
-  var GAP2 = 3e3;
-  var PAUSE = 36e5;
+  var LINKS_TTL = 7 * DAY;
+  var AFTER_KICKOFF = 3 * HOUR;
+  var RECHECK = 6 * HOUR;
+  var GAP4 = 3e3;
+  var PAUSE = HOUR;
   var KEEP_TEAMS = 200;
   function saveLinks(key, rec) {
     if (!key || !rec.home || !rec.away) return;
@@ -4934,12 +4883,11 @@ ${worldfootballStyles(D, t, g)}
   };
   var state = () => readMap(KEYS.formState);
   var pausedUntil = () => Math.max(0, Number(state().pausedUntil) || 0);
-  var sleep4 = (ms) => new Promise((r) => setTimeout(r, ms));
   var chain = Promise.resolve();
   function queued2(ready, fn) {
     const turn = async () => {
-      const wait = ready() ? 0 : (Number(state().lastAt) || 0) + GAP2 - Date.now();
-      if (wait > 0) await sleep4(Math.min(wait, GAP2));
+      const wait = ready() ? 0 : (Number(state().lastAt) || 0) + GAP4 - Date.now();
+      if (wait > 0) await sleep(Math.min(wait, GAP4));
       const got = ready();
       if (got) return got;
       if (pausedUntil() > Date.now()) throw new FormError("paused", "FBref asked us to slow down; trying again later.");
@@ -4993,9 +4941,9 @@ ${worldfootballStyles(D, t, g)}
 
   // src/domain/form/xgaura.js
   var XG_ORIGIN = "https://www.xgaura.com";
-  var WAT = 36e5;
+  var WAT = HOUR;
   var ymd = (ms) => new Date(ms).toISOString().slice(0, 10);
-  var addDays2 = (date, n2) => ymd(Date.parse(date + "T12:00:00Z") + n2 * 864e5);
+  var addDays2 = (date, n2) => ymd(Date.parse(date + "T12:00:00Z") + n2 * DAY);
   var xgDateOf = (utc) => ymd(utc + WAT);
   function dayUrl(date, now = Date.now()) {
     const today = xgDateOf(now);
@@ -5075,9 +5023,9 @@ ${worldfootballStyles(D, t, g)}
   }
   var xgDiff = (x) => Math.round((x.home - x.away) * 100) / 100;
   var fmtDiff = (d) => (d > 0 ? "+" : d < 0 ? "−" : "") + Math.abs(d).toFixed(2);
-  var FRESH_OPEN = 30 * 6e4;
-  var FRESH_DONE = 24 * 36e5;
-  var GAP3 = 1500;
+  var FRESH_OPEN = 30 * MINUTE;
+  var FRESH_DONE = DAY;
+  var GAP5 = 1500;
   var dayOf = (info, pageDate) => info && info.utc ? xgDateOf(info.utc) : pageDate;
   function datesFor(infos, pageDate) {
     const set = new Set(infos.map((i) => dayOf(i, pageDate)));
@@ -5095,7 +5043,7 @@ ${worldfootballStyles(D, t, g)}
     Object.keys(all).sort().reverse().slice(KEEP_DAYS3).forEach((d) => delete all[d]);
     write(KEYS.xgDays, all);
   }
-  var readPage = async (url) => readDay2(new DOMParser().parseFromString(await getText(url, { gapMs: GAP3 }), "text/html"));
+  var readPage = async (url) => readDay2(new DOMParser().parseFromString(await getText(url, { gapMs: GAP5 }), "text/html"));
   async function firstPart(date) {
     const kept = readMap(KEYS.xgDays)[date];
     if (isFresh2(kept, date)) return kept;
@@ -5222,7 +5170,7 @@ ${worldfootballStyles(D, t, g)}
     const at = o.at ? ` · fetched ${new Date(o.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : "";
     return el(
       "span",
-      { class: "fd-xg-odds", title: `${o.source || `Average of ${o.books} bookmakers`} · ${o.league}${at}` },
+      { class: "fd-xg-odds", title: `${o.source} · ${o.league}${at}` },
       el(
         "span",
         { class: "fd-xg-cells" },
@@ -5734,7 +5682,7 @@ ${XG_ORIGIN}${g.path}`;
       update,
       onPick: pick,
       matchBrowser: matchBrowser2,
-      strip: () => oddsStrip({ pageDate, state: state2, runFetch }),
+      strip: () => oddsStrip({ pageDate, state: state2, fetchMissing, refreshAll }),
       settings: () => settingsView({
         version,
         rerender: () => panel.render(),
@@ -5795,16 +5743,20 @@ ${XG_ORIGIN}${g.path}`;
         pageDate,
         busy: state2.busy,
         past: isPastDate(pageDate),
-        refresh: (key) => runFetch(false, true, [key]),
-        buy: (key) => runFetch(false, false, [key])
+        refresh: refreshLeague,
+        buy: buyLeague
       });
       const infos = pageInfos();
       if (infos.length) reconcile(infos);
     }
-    async function runFetch(auto, force, keys = null) {
+    const pageKeys = () => oddsTargets(pageDate).map((t) => t.key);
+    const fetchMissing = () => buyOdds(pageKeys());
+    const refreshAll = () => buyOdds(pageKeys(), { force: true });
+    const buyLeague = (key) => buyOdds([key]);
+    const refreshLeague = (key) => buyOdds([key], { force: true });
+    async function buyOdds(keys, { force = false } = {}) {
       if (state2.busy || isPastDate(pageDate)) return;
-      const targets = keys ? keys.map((key) => ({ key })) : oddsTargets(pageDate);
-      if (!targets.length) return;
+      if (!keys.length) return;
       state2.lastErrors = [];
       const showBusy = (text2) => {
         state2.busy = text2;
@@ -5815,15 +5767,11 @@ ${XG_ORIGIN}${g.path}`;
       };
       showBusy("Fetching odds…");
       try {
-        const res = await Odds.fetchOdds(
-          pageDate,
-          targets.map((t) => t.key),
-          {
-            force,
-            onProgress: (i, n2, name) => showBusy(`Fetching odds ${i}/${n2}: ${name}…`)
-          }
-        );
-        state2.lastErrors = res.errors || [];
+        const res = await Odds.fetchOdds(pageDate, keys, {
+          force,
+          onProgress: (i, n2, name) => showBusy(`Fetching odds ${i}/${n2}: ${name}…`)
+        });
+        state2.lastErrors = res.errors;
       } catch (err) {
         state2.lastErrors = [err.message];
       }
@@ -5868,7 +5816,7 @@ ${XG_ORIGIN}${g.path}`;
       Odds.setEnabled(key, true);
       if (womenOff) Odds.saveSettings({ includeWomen: true });
       panel.renderIfOpen();
-      if (!held && canFetch) await runFetch(false, false, [key]);
+      if (!held && canFetch) await buyLeague(key);
       else applyOdds();
     }
     function scan() {
@@ -5916,7 +5864,7 @@ ${XG_ORIGIN}${g.path}`;
     {
       const s = Odds.settings();
       applyOdds();
-      if (s.enabled && (s.apiKey || s.oddspapiKey) && s.autoFetch && !isPastDate(pageDate)) runFetch(true, false);
+      if (s.enabled && (s.apiKey || s.oddspapiKey) && s.autoFetch && !isPastDate(pageDate)) fetchMissing();
     }
     let scheduled = false;
     function scheduleScan() {
@@ -6416,7 +6364,7 @@ ${XG_ORIGIN}${g.path}`;
   }
 
   // src/main.js
-  var VERSION = "2.29.0";
+  var VERSION = "2.30.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

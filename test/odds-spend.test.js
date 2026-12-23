@@ -165,3 +165,24 @@ test('↻ in two tabs at the same time buys once; ↻ later buys again', async (
     await later;
     assert.equal(bought.length, 2);
 });
+
+test('reading kept odds never writes to storage', async () => {
+    const { Odds, store } = await shop('read');
+    const event = { id: '1', home: 'A', away: 'B', start: START, source: '1xBet', books: 1 };
+    const old = { ...event, id: '2', start: '2026-12-01T15:00:00Z' };
+    GM_setValue('fbref_odds_leagues', { [TOA[0]]: { at: 1, events: [event, old], dates: [] } });
+    GM_setValue('fbref_odds_cache', { [DATE]: { [TOA[1]]: { at: 1, events: [event] } } });
+    const before = JSON.stringify([...store]);
+    assert.equal(Odds[0].isHeld(TOA[0], DATE), true);
+    assert.equal(Odds[0].league(TOA[0]).events.length, 1, 'the game of three weeks ago is left out');
+    Odds[0].matchFixture(DATE, TOA[0], { homeNames: ['A'], awayNames: ['B'], utc: Date.parse(START) });
+    Odds[0].findKept({ homeNames: ['A'], awayNames: ['B'], utc: Date.parse(START) });
+    assert.equal(JSON.stringify([...store]), before);
+});
+
+test('odds switched off: nothing is bought, and the message says why', async () => {
+    const { Odds, bought } = await shop('off');
+    Odds[0].saveSettings({ enabled: false });
+    await assert.rejects(Odds[0].fetchOdds(DATE, [TOA[0]]), /Odds are switched off in ⚙️ settings/);
+    assert.equal(bought.length, 0);
+});

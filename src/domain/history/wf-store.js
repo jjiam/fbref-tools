@@ -1,10 +1,10 @@
 // What we keep from worldfootball.net: day lists, head-to-head lists, and the trip in progress.
 import { KEYS, readMap, write } from '../../infrastructure/storage/index.js';
-import { withAliases, pairTeams, findSameMatch, BOTH_TEAMS } from '../../shared/index.js';
+import { withAliases, pairTeams, findSameMatch, BOTH_TEAMS, HOUR, MINUTE } from '../../shared/index.js';
 
 const KEEP_DAYS = 7; // day lists kept
 const KEEP_HISTORIES = 300; // head-to-head lists kept (most recent)
-const PENDING_TTL = 3 * 3600e3; // a trip to worldfootball is remembered for 3 hours
+const PENDING_TTL = 3 * HOUR; // a trip to worldfootball is remembered for 3 hours
 
 const wfPairKey = (a, b) => [a, b].sort().join('/');
 
@@ -50,7 +50,7 @@ export function candidateGames(fx, games) {
     const fixture = fixtureOf(fx);
     const scored = games.map(g => ({ g, sc: pairTeams(fixture, candidateOf(g)) }));
     let pick;
-    if (fx.utc) pick = scored.filter(x => x.g.t && Math.abs(x.g.t - fx.utc) <= 15 * 60e3);
+    if (fx.utc) pick = scored.filter(x => x.g.t && Math.abs(x.g.t - fx.utc) <= 15 * MINUTE);
     if (!pick || !pick.length) pick = scored.filter(x => x.sc.hi >= 0.5);
     return pick
         .sort((a, b) => b.sc.hi + b.sc.lo - a.sc.hi - a.sc.lo)

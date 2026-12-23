@@ -3,8 +3,8 @@ import { el } from '../../../infrastructure/dom/index.js';
 import { Odds } from '../odds.js';
 import { pageLeagues, oddsTargets, isPastDate } from './targets.js';
 
-// state: { busy, lastErrors }; runFetch(auto, force)
-export function oddsStrip({ pageDate, state, runFetch }) {
+// state: { busy, lastErrors }; fetchMissing(): buys what isn't held yet; refreshAll(): buys every enabled league again
+export function oddsStrip({ pageDate, state, fetchMissing, refreshAll }) {
     const s = Odds.settings();
     if (!s.enabled) return null;
     if (!s.apiKey && !s.oddspapiKey) {
@@ -51,10 +51,10 @@ export function oddsStrip({ pageDate, state, runFetch }) {
                 type: 'button',
                 disabled: !!busy || past || !missing.length,
                 title:
-                    `The Odds API: one request per league not held yet, ${Odds.costPerLeague()} credit(s) each, free when a league has no games. ` +
+                    `The Odds API: one request per league not held yet, 1 credit each, free when a league has no games. ` +
                     'OddsPapi: one request per 5 leagues ("req"), counted even when empty. ' +
                     'Odds are kept until the games are played, so other days reuse them.',
-                on: { click: () => runFetch(false, false) },
+                on: { click: fetchMissing },
             },
             `Fetch odds (${cost})`,
         ),
@@ -72,7 +72,7 @@ export function oddsStrip({ pageDate, state, runFetch }) {
                                 `Refresh odds for ${targets.length} league(s)? Uses ${Odds.costText(Odds.costOf(targets.map(t => t.key)))}.`,
                             )
                         )
-                            runFetch(false, true);
+                            refreshAll();
                     },
                 },
             },

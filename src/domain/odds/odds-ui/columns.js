@@ -49,7 +49,7 @@ export function createOddsColumns({ infoOf, onPick }) {
         scheduleTables().forEach(t => {
             const compId = compIdOf(t);
             const lg = compId && Odds.leagueForComp(compId);
-            if (!on || !lg || !Odds.isEnabled(lg.key)) {
+            if (!on || !lg || Odds.isException(lg.key)) {
                 t.querySelectorAll('.fd-odds-col').forEach(c => c.remove());
                 return;
             }
@@ -67,9 +67,7 @@ export function createOddsColumns({ infoOf, onPick }) {
                     c.title = !info
                         ? ''
                         : has
-                          ? `${OUTCOMES[i].label} · ${odds.source ? odds.source : `average of ${v.n || odds.books} bookmaker(s)`}` +
-                            (v.best && !odds.source ? ` · best ${v.best.price.toFixed(2)} (${v.best.book})` : '') +
-                            ' · click to select'
+                          ? `${OUTCOMES[i].label} · ${odds.source} · click to select`
                           : odds
                             ? 'No price'
                             : 'No odds yet — use "Fetch odds" in the 📋 watchlist';

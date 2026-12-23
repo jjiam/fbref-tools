@@ -13,13 +13,14 @@
 //                  wrong match costs more than a missing one.
 // A women's game is never a men's game.
 import { bestSimilarity, norm } from './team-match.js';
+import { HOUR, MINUTE } from './time.js';
 
 export const BOTH_TEAMS = 0.6;
 const CLEAR = 0.9;
 const LOOSE = 0.4;
-export const SAME_KICKOFF = 5 * 60e3;
-const SAME_GAME = 3 * 3600e3; // kick-offs this close can be one game (a late change, a wrong hour)
-const SAME_DAY = 36 * 3600e3; // around noon of the fixture's date, when a kick-off is missing
+export const SAME_KICKOFF = 5 * MINUTE;
+const SAME_GAME = 3 * HOUR; // kick-offs this close can be one game (a late change, a wrong hour)
+const SAME_DAY = 36 * HOUR; // around noon of the fixture's date, when a kick-off is missing
 
 const words = name => norm(name).filter(w => w.length >= 3);
 const shareWord = (names, others) => {

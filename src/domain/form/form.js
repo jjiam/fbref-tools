@@ -2,17 +2,17 @@
 // the head-to-head page then reads the two team pages from FBref and keeps each team's results
 // until that team plays again.
 import { KEYS, readMap, write } from '../../infrastructure/storage/index.js';
-import { inTurn } from '../../infrastructure/http/index.js';
-import { keyFromHref } from '../../shared/index.js';
+import { inTurn, sleep } from '../../infrastructure/http/index.js';
+import { keyFromHref, DAY, HOUR } from '../../shared/index.js';
 import { readTeamGames } from './team-page.js';
 
 export const FORM_GAMES = 5; // results shown per team
 
-const LINKS_TTL = 7 * 24 * 3600e3; // saved links are dropped after 7 days
-const AFTER_KICKOFF = 3 * 3600e3; // a result is expected 3 hours after kick-off
-const RECHECK = 6 * 3600e3; // next result late, or no next game listed: look again after 6 hours
+const LINKS_TTL = 7 * DAY; // saved links are dropped after 7 days
+const AFTER_KICKOFF = 3 * HOUR; // a result is expected 3 hours after kick-off
+const RECHECK = 6 * HOUR; // next result late, or no next game listed: look again after 6 hours
 const GAP = 3000; // at least 3 s between our requests to FBref (FBref allows 10 a minute, your own pages included)
-const PAUSE = 3600e3; // after FBref refuses a request, ask nothing for an hour
+const PAUSE = HOUR; // after FBref refuses a request, ask nothing for an hour
 const KEEP_TEAMS = 200;
 
 /** @typedef {{ id: string, name: string, path: string }} TeamLink */
@@ -69,7 +69,6 @@ export class FormError extends Error {
 
 const state = () => readMap(KEYS.formState);
 export const pausedUntil = () => Math.max(0, Number(state().pausedUntil) || 0);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // One request at a time, at least GAP apart, in this tab and across tabs. Everything is decided when the turn comes:
 // how long to wait since the last request of any tab, whether FBref refused one meanwhile, and whether another tab

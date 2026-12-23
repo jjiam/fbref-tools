@@ -1,12 +1,13 @@
 // Everything that reads xGaura.com: a day's predictions list (each game's model xG for both teams).
 // xGaura's days run on its own time zone (West Africa Time, UTC+1).
 import { clean } from '../../infrastructure/dom/index.js';
+import { DAY, HOUR } from '../../shared/index.js';
 
 export const XG_ORIGIN = 'https://www.xgaura.com';
-const WAT = 3600e3; // UTC+1
+const WAT = HOUR; // UTC+1
 
 const ymd = ms => new Date(ms).toISOString().slice(0, 10);
-const addDays = (date, n) => ymd(Date.parse(date + 'T12:00:00Z') + n * 864e5);
+const addDays = (date, n) => ymd(Date.parse(date + 'T12:00:00Z') + n * DAY);
 
 // The xGaura day a kick-off falls on.
 export const xgDateOf = utc => ymd(utc + WAT);

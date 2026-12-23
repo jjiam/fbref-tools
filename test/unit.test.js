@@ -48,6 +48,7 @@ test('double chance is the dutched 1X2 price', () => {
         commence_time: 't',
         bookmakers: [
             {
+                key: 'book',
                 title: 'Book',
                 markets: [
                     {
@@ -62,7 +63,7 @@ test('double chance is the dutched 1X2 price', () => {
             },
         ],
     };
-    const s = summarize(ev);
+    const s = summarize(ev, ['book']);
     assert.equal(s.h2h.home.avg, 2);
     assert.equal(s.dc.homeDraw.avg, 1.33);
     assert.equal(s.dc.drawAway.avg, 2);

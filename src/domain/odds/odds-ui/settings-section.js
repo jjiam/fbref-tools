@@ -158,7 +158,7 @@ export function oddsSection({ rerender, applyOdds }) {
                     type: 'button',
                     on: {
                         click: () => {
-                            Odds.setAll(true);
+                            Odds.clearExceptions();
                             rerender();
                             applyOdds();
                         },
@@ -173,7 +173,7 @@ export function oddsSection({ rerender, applyOdds }) {
                     type: 'button',
                     on: {
                         click: () => {
-                            Odds.setAll(false);
+                            Odds.exceptAll();
                             rerender();
                             applyOdds();
                         },

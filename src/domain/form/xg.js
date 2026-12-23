@@ -4,7 +4,7 @@
 import { KEYS, readMap, write } from '../../infrastructure/storage/index.js';
 import { getText } from '../../infrastructure/http/index.js';
 import { dayUrl, readDay, xgDateOf } from './xgaura.js';
-import { withAliases, findSameMatch } from '../../shared/index.js';
+import { withAliases, findSameMatch, DAY, MINUTE } from '../../shared/index.js';
 
 const KEEP_DAYS = 7;
 const DAY_V = 3; // kept lists from before 2.26.0 may be short without saying so: read again
@@ -24,8 +24,8 @@ export function saveXgSettings(patch) {
 // xGdiff = HxG − AxG: positive = home team better, negative = away team better.
 export const xgDiff = x => Math.round((x.home - x.away) * 100) / 100;
 export const fmtDiff = d => (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d).toFixed(2);
-const FRESH_OPEN = 30 * 60e3; // today or later: read the list again after 30 minutes
-const FRESH_DONE = 24 * 3600e3; // a day that is over: once a day is plenty
+const FRESH_OPEN = 30 * MINUTE; // today or later: read the list again after 30 minutes
+const FRESH_DONE = DAY; // a day that is over: once a day is plenty
 const GAP = 1500; // between requests to xGaura
 
 // The xGaura day an FBref row falls on (from its kick-off; the page's date without one).
