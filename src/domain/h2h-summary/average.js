@@ -1,25 +1,26 @@
-// Head-to-head page: goals per game for each team over the meetings in FBref's head-to-head table — the
-// goals each side scored against the other, spread evenly over the games they played each other.
-import { el } from '../../../infrastructure/dom/index.js';
-import { readHistory } from '../../../adapters/fbref/index.js';
-import { bestSimilarity } from '../../../shared/index.js';
+// Goals per game for each team over their past meetings — the goals each side scored against the other, spread evenly
+// over the games they played each other. FBref's meetings, with a second figure when older ones are included.
+import { el } from '../../infrastructure/dom/index.js';
+import { bestSimilarity } from '../../shared/index.js';
 
-// Played meetings in the table → { games, teams: [{ name, goals, avg }] } (table order).
-export function h2hAverages(table) {
+export const AVERAGE_CSS = `
+#fd-form .fd-h2h-avg{margin-top:10px}
+#fd-form .fd-h2h-v{min-width:42px;font-variant-numeric:tabular-nums}
+#fd-form .fd-h2h-new{margin-left:auto;padding-left:10px;border-left:3px solid #01371a;color:#01371a;white-space:nowrap}
+#fd-form .fd-h2h-new b{margin-right:6px}
+#fd-form .fd-h2h-h .fd-h2h-newhead{color:#01371a;font-weight:bold}
+`;
+
+// → { games, teams: [{ name, goals, avg }] } in the order the teams appear. Meetings without a plain score are left out.
+export function goalAverages(meetings) {
+    const played = meetings.filter(m => m.goals);
     const goals = new Map();
-    let games = 0;
-    for (const m of readHistory(table).matches) {
-        const [h, a] = String(m.score)
-            .replace(/[–—]/g, '-')
-            .split('-')
-            .map(x => parseInt(x, 10));
-        if (isNaN(h) || isNaN(a)) continue;
-        games++;
-        goals.set(m.home, (goals.get(m.home) || 0) + h);
-        goals.set(m.away, (goals.get(m.away) || 0) + a);
+    for (const { home, away, goals: g } of played) {
+        goals.set(home, (goals.get(home) || 0) + g[0]);
+        goals.set(away, (goals.get(away) || 0) + g[1]);
     }
-    const teams = [...goals].map(([name, g]) => ({ name, goals: g, avg: games ? g / games : 0 }));
-    return { games, teams };
+    const games = played.length;
+    return { games, teams: [...goals].map(([name, g]) => ({ name, goals: g, avg: g / games })) };
 }
 
 // The two teams in the order of this game (home first), when the names can be told apart.
@@ -31,9 +32,9 @@ function inGameOrder(teams, game) {
     return homeFirst ? teams : [teams[1], teams[0]];
 }
 
-// game: { home, away, homeNames } or null. older: olderTotals() or null (adds a column beside FBref's numbers).
-export function h2hBlock(table, game, older = null) {
-    const { games, teams } = h2hAverages(table);
+// meetings: FBref's. game: { home, away, homeNames } or null. older: olderTotals() (summary.js) or null.
+export function averageBlock(meetings, game, older = null) {
+    const { games, teams } = goalAverages(meetings);
     const head = el(
         'div',
         { class: 'fd-form-h fd-h2h-h' },

@@ -2,7 +2,7 @@
 // both teams' links from that row are saved for the recent-form box on the head-to-head page.
 // Nothing is requested from FBref here.
 import { cellText } from '../../../infrastructure/dom/index.js';
-import { Power } from '../../../shared/index.js';
+import { keyFromHref } from '../../../shared/index.js';
 import { saveLinks } from '../form.js';
 import { squadIdOf, compIdOf, getPageDate } from '../../../adapters/fbref/index.js';
 
@@ -26,7 +26,7 @@ function onActivate(e) {
     if (!row) return;
     const home = teamOf(row.querySelector('[data-stat="home_team"]'));
     const away = teamOf(row.querySelector('[data-stat="away_team"]'));
-    const key = Power.keyFromHref(a.getAttribute('href'));
+    const key = keyFromHref(a.getAttribute('href'));
     if (!home || !away || !key) return;
     const vt = row.querySelector('[data-venue-epoch]');
     const epoch = vt ? Number(vt.getAttribute('data-venue-epoch')) : NaN;

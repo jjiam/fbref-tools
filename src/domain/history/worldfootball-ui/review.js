@@ -1,26 +1,27 @@
-// DD panel: a saved worldfootball list that fails the check is shown for you to accept (merge) or reject (discard).
-import { el } from '../../infrastructure/dom/index.js';
-import { acceptHistory, discardHistory, saveWfSettings, getPending, clearPending } from '../history/index.js';
+// A saved worldfootball list that fails the check is shown for you to accept (merge) or reject (discard).
+import { el } from '../../../infrastructure/dom/index.js';
+import { acceptHistory, discardHistory, saveWfSettings, getPending, clearPending } from '../wf-store.js';
 
-// wf: olderMatches() with ok: false and merge.names (the suggested pairing of the teams).
-export function wfReview(wf, onDecide) {
-    const [x, y] = wf.saved.teams;
+// history: matchHistory() whose saved list is not ok and has merge.names (the suggested pairing of the teams).
+export function worldfootballReview({ pairKey, saved }, onDecide) {
+    const { list, merge, key } = saved;
+    const [x, y] = list.teams;
     const nameOf = { [x.id]: x.name, [y.id]: y.name };
-    let names = wf.merge.names;
-    const n = wf.saved.matches.length;
+    let names = merge.names;
+    const n = list.matches.length;
 
     const done = () => {
         const p = getPending();
-        if (p && p.pairKey === wf.pairKey) clearPending(); // trip finished
+        if (p && p.pairKey === pairKey) clearPending(); // trip finished
         onDecide();
     };
     const accept = () => {
-        acceptHistory(wf.key, wf.pairKey, names);
+        acceptHistory(key, pairKey, names);
         saveWfSettings({ include: true });
         done();
     };
     const reject = () => {
-        discardHistory(wf.key);
+        discardHistory(key);
         done();
     };
     const button = (cls, label, title, click) => el('button', { type: 'button', class: `fd-btn ${cls}`, title, on: { click } }, label);
@@ -36,7 +37,7 @@ export function wfReview(wf, onDecide) {
         drawPairing();
     };
 
-    const rows = [...wf.saved.matches]
+    const rows = [...list.matches]
         .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
         .flatMap(m => [
             el('div', { class: 'fd-date' }, m.date),
@@ -49,7 +50,7 @@ export function wfReview(wf, onDecide) {
         'div',
         { class: 'fd-review' },
         el('div', { class: 'fd-warn' }, "⚠️ The saved worldfootball list doesn't match this page. Is it the right one?"),
-        el('div', { class: 'fd-review-why' }, wf.merge.reason),
+        el('div', { class: 'fd-review-why' }, merge.reason),
         el(
             'div',
             { class: 'fd-review-line' },

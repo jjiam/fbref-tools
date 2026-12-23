@@ -2,7 +2,7 @@
 // the head-to-head page then reads the two team pages from FBref and keeps each team's results
 // until that team plays again.
 import { KEYS, readMap, write } from '../../infrastructure/storage/index.js';
-import { Power } from '../../shared/index.js';
+import { keyFromHref } from '../../shared/index.js';
 import { readTeamGames } from './team-page.js';
 
 export const FORM_GAMES = 5; // results shown per team
@@ -149,4 +149,4 @@ export async function formOf(team) {
     }
 }
 
-export const pairKeyOfPage = () => Power.keyFromHref(location.pathname);
+export const pairKeyOfPage = () => keyFromHref(location.pathname);

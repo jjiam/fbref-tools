@@ -2,7 +2,8 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, fbrefContext, open, fixture } from './helpers/browser.js';
-import { tally } from '../src/domain/history/h2h-tally.js';
+import { meeting } from '../src/domain/history/meeting.js';
+import { tally } from '../src/domain/h2h-summary/tally.js';
 
 const PATH = '/en/stathead/matchup/teams/c8ad3091/37fcbb73/Trabzonspor-vs-Kocaelispor-History';
 const ROUTES = { [PATH]: 'matchup-trabzonspor-kocaelispor.html' };
@@ -52,7 +53,7 @@ test('tally: wins, draws, losses and goals over meetings', () => {
             { home: 'B', away: 'A', score: '3–1' },
             { home: 'A', away: 'C', score: '5–0' }, // another team: skipped
             { home: 'A', away: 'B', score: '' }, // no score: skipped
-        ],
+        ].map(x => meeting({ dateStr: '2020-01-01', ...x })),
         ['A', 'B'],
     );
     assert.deepEqual(t, {

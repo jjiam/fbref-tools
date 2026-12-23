@@ -20,12 +20,16 @@ function moduleOf(file) {
     return GROUPED.includes(p[0]) && p.length > 2 ? `${p[0]}/${p[1]}` : p[0];
 }
 
-// What each group may import besides its own module. Folders not listed here (the old layout) are not checked.
+// What each group, or a single module, may import besides itself. Folders not listed here are not checked.
+// domain/history is data: it may not know the features that use it.
 const MAY_USE = {
     infrastructure: ['infrastructure'],
     shared: ['infrastructure'],
     adapters: ['infrastructure', 'shared'],
     'match-browser': ['infrastructure', 'shared'],
+    'domain/history': ['infrastructure', 'shared', 'adapters'],
+    'domain/dd': ['infrastructure', 'shared', 'adapters', 'domain/history'],
+    'domain/h2h-summary': ['infrastructure', 'shared', 'adapters', 'domain/history'],
     domain: ['infrastructure', 'shared', 'adapters', 'match-browser', 'domain'],
     astro: ['infrastructure', 'shared', 'adapters'],
     pages: ['infrastructure', 'shared', 'adapters', 'match-browser', 'domain', 'astro'],
@@ -156,8 +160,9 @@ const problems = [
 for (const [a, b] of edges) {
     const [from, to] = [moduleOf(a), moduleOf(b)];
     if (from === to) continue;
-    const allowed = MAY_USE[groupOf(from)];
-    if (allowed && MAY_USE[groupOf(to)] && !allowed.includes(groupOf(to))) problems.push(`${a} may not import ${b}`);
+    const allowed = MAY_USE[from] || MAY_USE[groupOf(from)];
+    if (allowed && MAY_USE[groupOf(to)] && !allowed.includes(groupOf(to)) && !allowed.includes(to))
+        problems.push(`${a} may not import ${b}`);
     if (known.has(`${to}/index.js`) && b !== `${to}/index.js`) problems.push(`${a} must import ${to}/index.js, not ${b}`);
 }
 

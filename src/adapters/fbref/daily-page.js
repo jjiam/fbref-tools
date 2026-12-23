@@ -1,7 +1,7 @@
 // Reading FBref daily fixtures pages (/en/matches/YYYY-MM-DD).
 // Everything that depends on FBref's markup for these pages lives here.
 import { clean, cellText, MONTHS, isoFromParts, todayISO, addDays } from '../../infrastructure/dom/index.js';
-import { Power } from '../../shared/index.js';
+import { keyFromHref, pairKey } from '../../shared/index.js';
 import { squadIdOf, fullNameOf } from './team-links.js';
 import { isWomenTable, womenBadge } from './women.js';
 
@@ -102,7 +102,7 @@ export function readRow(row, { pageDate, comp, legacyComp, compId, women = false
 
     // Which matchup page this row leads to: its head-to-head link, else its two team IDs.
     const h2hLink = row.querySelector('a[href*="/en/stathead/matchup/teams/"]');
-    const h2hKey = (h2hLink && Power.keyFromHref(h2hLink.getAttribute('href'))) || Power.pairKey(squadIdOf(homeCell), squadIdOf(awayCell));
+    const h2hKey = (h2hLink && keyFromHref(h2hLink.getAttribute('href'))) || pairKey(squadIdOf(homeCell), squadIdOf(awayCell));
 
     // Kick-off as a UTC moment (FBref's data-venue-epoch, seconds), for matching odds games by time.
     const epoch = timeCell && Number((timeCell.querySelector('[data-venue-epoch]') || {}).getAttribute?.('data-venue-epoch'));

@@ -87,9 +87,16 @@ Every step: `npm run check` green and `dist/` rebuilt in the same commit. From s
 
 `main.js` and the other files in `pages/` stay where they are. `core/zodiac.js` is the one file left in `core/` until step 5.
 
-## Pass 2: roadmap (from January 2027)
+## Pass 2: roadmap
 
 Each part gets its own task list when it starts, and its own release.
+
+Done before the list below:
+
+- [x] 2.27.1: FBref team-page requests from several tabs take turns
+- [x] 2.28.0: match history as plain data; `domain/dd` and `domain/h2h-summary` (done once this is on `main`)
+
+Then:
 
 1. Constants in one place, then split `odds.js` (settings, store, matching, two providers)
 2. FBref selectors in one place

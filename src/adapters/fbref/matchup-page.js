@@ -1,5 +1,4 @@
 // Reading FBref head-to-head pages (/en/stathead/matchup/teams/<id>/<id>/...).
-import { getDDDigitSum, reduceToRoot } from '../../shared/index.js';
 import { squadIdOf, fullNameOf } from './team-links.js';
 
 export const MATCHUP_PAGES = /^\/en\/stathead\/matchup\/teams\/[A-Za-z0-9]{8}\/[A-Za-z0-9]{8}(\/|$)/;
@@ -23,64 +22,6 @@ export function switcherSpot(table) {
         document.getElementById('div_games_history_all') ||
         (table && table.closest('.table_container'));
     return before && before.parentElement ? { parent: before.parentElement, before } : null;
-}
-
-// One history entry, as the DD panel uses it. Returns null when the date has no day number.
-// { dateCell, dateStr, recordDD, ddNum, ddSum, ddRoot, score, home, away, winner, dateObj, venue, source }
-// The parsing is unchanged from DD v15.6.
-export function historyEntry({
-    dateStr,
-    score: scoreText,
-    home: homeName,
-    away: awayName,
-    venue = '',
-    dateCell = null,
-    source = 'fbref',
-    comp = '',
-    utc = null,
-    localTime = '',
-    homeSquad = null,
-}) {
-    const dateMatch = dateStr.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-    const recordDD = dateMatch ? dateMatch[3] : dateStr.split(/[-/]/).pop();
-    const recordRawSum = getDDDigitSum(recordDD);
-    if (recordRawSum === null) return null;
-
-    let parsedDate = new Date(dateStr);
-    if (dateMatch) {
-        parsedDate = new Date(parseInt(dateMatch[1]), parseInt(dateMatch[2]) - 1, parseInt(dateMatch[3]));
-    } else {
-        const fallback = new Date(dateStr);
-        if (!isNaN(fallback.getTime())) parsedDate = fallback;
-    }
-
-    const scores = scoreText
-        .replace('–', '-')
-        .split('-')
-        .map(s => parseInt(s.trim(), 10));
-    let winner = 'Draw';
-    if (scores[0] > scores[1]) winner = homeName;
-    else if (scores[1] > scores[0]) winner = awayName;
-
-    return {
-        dateCell,
-        dateStr,
-        recordDD,
-        ddNum: parseInt(recordDD, 10),
-        ddSum: recordRawSum,
-        ddRoot: reduceToRoot(recordRawSum),
-        score: scoreText,
-        home: homeName,
-        away: awayName,
-        winner,
-        dateObj: parsedDate,
-        venue,
-        source,
-        comp,
-        utc,
-        localTime,
-        homeSquad,
-    };
 }
 
 const cells = row => ({
@@ -108,44 +49,33 @@ function namesWithoutMeetings(table) {
     );
 }
 
-// Played matches in the history table (rows without a score are skipped).
-// Returns { matches, teams }: teams in the order they first appear.
+// The rows of the history table that hold a played match (rows without a score are skipped).
+const playedRows = table =>
+    [...table.querySelectorAll('tbody tr')]
+        .map(row => ({ row, ...cells(row) }))
+        .filter(c => c.dateCell && c.scoreCell && c.homeCell && c.awayCell && /[–-]/.test(c.scoreCell.textContent));
+const dateText = cell => (cell.textContent.match(/\d{4}[-/]\d{1,2}[-/]\d{1,2}/) || [cell.textContent.trim()])[0];
+
+// Played matches in the history table: { matches: [{ dateStr, score, home, away, venue }], teams }, as text.
+// teams: in the order they first appear.
 export function readHistory(table) {
-    const out = [];
-    const teams = new Set();
-    table.querySelectorAll('tbody tr').forEach(row => {
-        const { dateCell, scoreCell, homeCell, awayCell } = cells(row);
-        if (!dateCell || !scoreCell || !homeCell || !awayCell) return;
-
-        const dateStr = dateCell.textContent.trim();
-        const scoreText = scoreCell.textContent.trim();
-        const homeName = homeCell.textContent.trim();
-        const awayName = awayCell.textContent.trim();
-
-        if (!scoreText.includes('–') && !scoreText.includes('-')) return;
-
-        teams.add(homeName);
-        teams.add(awayName);
-
+    const matches = playedRows(table).map(({ row, dateCell, scoreCell, homeCell, awayCell }) => {
         const venueCell = row.querySelector('[data-stat="venue"]');
-        const vt = row.querySelector('.venuetime[data-venue-epoch]');
-        const epoch = vt ? Number(vt.getAttribute('data-venue-epoch')) : NaN;
-        const entry = historyEntry({
-            dateStr,
-            score: scoreText,
-            home: homeName,
-            away: awayName,
-            dateCell,
+        return {
+            dateStr: dateText(dateCell),
+            score: scoreCell.textContent.trim(),
+            home: homeCell.textContent.trim(),
+            away: awayCell.textContent.trim(),
             venue: venueCell ? venueCell.textContent.trim() : '',
-            utc: epoch > 0 ? epoch * 1000 : null,
-            localTime: vt ? vt.getAttribute('data-venue-time') || '' : '',
-            homeSquad: squadIdOf(homeCell),
-        });
-        if (entry) out.push(entry);
+        };
     });
-    const t = teams.size ? [...teams] : namesWithoutMeetings(table);
-    return { matches: out, teams: [t[0] || 'Home Team', t[1] || 'Away Team'] };
+    const teams = [...new Set(matches.flatMap(m => [m.home, m.away]))];
+    const t = teams.length ? teams : namesWithoutMeetings(table);
+    return { matches, teams: [t[0] || 'Home Team', t[1] || 'Away Team'] };
 }
+
+// The date cells of those rows, for marks beside a date: [{ cell, dateStr }].
+export const historyDates = table => playedRows(table).map(({ dateCell }) => ({ cell: dateCell, dateStr: dateText(dateCell) }));
 
 // Fixtures still to be played (no score yet), soonest first.
 // Each: { date, utc (ms or null), localTime ("19:45" at the venue), home, away, homeNames, awayNames,

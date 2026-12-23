@@ -5,7 +5,7 @@
 // What a page can see is whether it is on screen: a tab in the background reports "hidden", the two sides of a split
 // both report "visible". So the second tab is pinged over the channel and the answer is compared.
 import { el } from '../../infrastructure/dom/index.js';
-import { Power } from '../../shared/index.js';
+import { keyFromHref } from '../../shared/index.js';
 import { CHANNEL, matchBrowser, splitState, withTag } from '../match-browser.js';
 
 const H2H = 'a[href*="/en/stathead/matchup/teams/"]';
@@ -72,11 +72,11 @@ export function createMatchBrowser() {
 
     // ── highlight the row shown on the other side ──
     function highlight(href) {
-        const key = Power.keyFromHref(href);
+        const key = keyFromHref(href);
         document.querySelectorAll('tr.fd-mb-row').forEach(r => r.classList.remove('fd-mb-row'));
         if (!key) return;
         for (const a of document.querySelectorAll(H2H)) {
-            if (Power.keyFromHref(a.getAttribute('href')) !== key) continue;
+            if (keyFromHref(a.getAttribute('href')) !== key) continue;
             const row = a.closest('tr');
             if (row) row.classList.add('fd-mb-row');
             return;

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.28.0 — 2026-12-23
+
+**Match history is now plain data that features ask for; DD is a module of its own.** Nothing changes on screen.
+
+- `domain/history`: one call gives a page's past meetings, FBref's and the older ones from worldfootball. DD, the head-to-head
+  average and the scorebox all use it, so they count the same meetings, and FBref's table is read once.
+- `domain/dd`: exact, family and power numbers are three small functions apart from the panel, with their own quick tests.
+- `domain/h2h-summary`: the head-to-head average and the scorebox figures, moved out of recent form.
+- Tests: 135 → 145, one of them comparing all three with what 2.27.1 showed for every day on six pages.
+
 ## 2.27.1 — 2026-12-23
 
 - Recent form: with several head-to-head pages open at once, their requests for team pages could reach FBref at the same

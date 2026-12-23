@@ -8,12 +8,13 @@ holds no logic. Files inside a module import each other directly.
 | `pages/`, `main.js` | start the right features on each page | everything |
 | `domain/odds` | odds, picks, watchlist | infrastructure, shared, adapters, match-browser, other domain modules |
 | `domain/form` | recent form and xG | same |
-| `domain/history` | older meetings from worldfootball.net | same |
-| `domain/power-dates` | the DD panel | same |
+| `domain/history` | **data**: past meetings of two teams, from FBref and worldfootball.net | infrastructure, shared, adapters |
+| `domain/dd` | the DD analysis: exact, family and power numbers | the same, and `domain/history` |
+| `domain/h2h-summary` | head-to-head average, figures beside the scorebox | the same, and `domain/history` |
 | `astro` | charts, venue look-up, Astro tab | infrastructure, shared, adapters |
 | `match-browser` | the second tab beside the day's matches | infrastructure, shared |
 | `adapters/fbref`, `adapters/sources` | read FBref's pages; Wikidata and OpenStreetMap | infrastructure, shared |
-| `shared` | power dates, digit sums, team-name matching | infrastructure |
+| `shared` | head-to-head page keys, team-name matching | infrastructure |
 | `infrastructure/storage`, `/http`, `/dom` | saved data and backup, requests, page helpers and dates | other infrastructure modules |
 
 `npm run lint` checks this with `tools/mdg.js --check`: no import cycles, no import against the table, none that goes past an
@@ -25,14 +26,16 @@ The table is `MAY_USE` in `tools/mdg.js`.
 Changing one side breaks the other without any import error:
 
 - `fd-` class names and element IDs used by more than one module: `npm run mdg -- --names` lists them.
-- The `fbref-tools:wf-changed` event: sent by `domain/power-dates/panel.js`; its name is defined again in
-  `domain/form/form-ui/older-side.js`.
+- The worldfootball line is drawn inside the DD panel: it brings its own styles, the panel brings `.fd-btn` and `.fd-hist`.
 - Click order on the day's matches page: `captureFormLinks` is set up before the match browser, so the team links are saved
   before the match browser handles the click.
 
 ## Decisions
 
-- **`shared/power.js` is not in `domain/power-dates`**: the FBref parsers use its page keys, so it has to sit below them.
+- **Match history is data, not a feature.** Features ask `matchHistory()` for it and count the same meetings; history knows
+  nothing about them (`npm run lint` checks this). Collecting, checking and merging belong to it, analysis does not.
+- **DD has three functions**, in `domain/dd/analysis.js`: exact numbers (that day of the month), family numbers (days with the
+  same reduced digit sum) and power numbers (that day of the current month, any year). The panel only draws.
 - **The settings view is in `pages/`**: it puts together sections from odds, xG, astro and backup.
 - **The worldfootball and xGaura readers are in `domain/history` and `domain/form`**, next to their only users.
 - **Astro is a folder, not a separate package**: this script is its only user.

@@ -213,17 +213,21 @@ src/
       team-page.js          reads FBref team pages: Scores & Fixtures (played results, next game)
       xg.js                 xGaura lists read and kept, paired with FBref rows
       xgaura.js             reads xGaura day lists: each game's model xG; xGaura's day of a kick-off; list addresses
-      form-ui/              Head-to-Head link capture (daily pages); Recent form box, head-to-head average and the
-                            older meetings beside the scorebox (head-to-head pages)
+      form-ui/              Head-to-Head link capture (daily pages); Recent form box (head-to-head pages)
       xg-ui/                HxG · AxG · xGdiff columns and the ⚙️ xG section (daily pages); xGaura card (head-to-head)
-    history/              older meetings from worldfootball.net
+    history/              past meetings of two teams: data, used by dd/ and h2h-summary/
+      match-history.js      the one place to ask: FBref's meetings plus the saved older ones, once checked
+      meeting.js            one meeting as plain data
+      history-merge.js      merging worldfootball meetings into FBref's (with the safety checks)
       worldfootball.js      everything that reads worldfootball.net (day lists, head-to-head)
       wf-store.js           saved day lists, head-to-head lists, learned team names, the trip in progress
-      history-merge.js      merging worldfootball meetings into FBref's (with the safety checks)
-      older-meetings.js     the saved meetings for one head-to-head page
-      h2h-tally.js          totals over the meetings
-    power-dates/          DD panel, its styles, the worldfootball line (wf-history.js), review of a list that fails
-                          the check (wf-review.js)
+      worldfootball-ui/     the worldfootball line in the DD panel, review of a list that fails the check
+    dd/                   DD analysis
+      analysis.js           exact, family and power numbers; team records; verdict
+      numbers.js            digit sums
+      power-store.js        saved power dates (⚡)
+      panel.js, styles.js   the panel: drawing only
+    h2h-summary/          head-to-head average, and the older meetings beside FBref's scorebox
   astro/
     ephemeris.js          loads @swisseph/browser from jsDelivr; whole-sign chart for 7 planets
     significators.js      Tables of Significators and Significator Aspects (rulers, aspects, merge, sort)
@@ -241,8 +245,7 @@ src/
       women.js              women's competitions and their W badge
     sources/              wikidata.js: team by FBref squad ID with home grounds, venue search;
                           nominatim.js: OpenStreetMap search (fallback)
-  shared/               power.js: power dates and head-to-head page keys; dd-math.js: digit sums;
-                        team-match.js: team-name matching
+  shared/               pair-key.js: which two teams a head-to-head page is about; team-match.js: team-name matching
   infrastructure/
     storage/              storage.js: all keys, schema version, backup data; backup.js: Export / Import
     http/                 requests to other sites
@@ -263,6 +266,8 @@ test/
   form.test.js          recent form: links saved from the day's matches, team pages read once and kept, refusals;
                         head-to-head average
   backup.test.js        Export / Import
+  history-dd.test.js    match history as data; exact, family and power numbers, verdict
+  history-uses.test.js  DD panel, averages and scorebox against a record of 2.27.1: every day, six pages
   safety.test.js        what the refactor must keep: 3 s between FBref requests, the 1 h pause, storage keys, the backup file
   worldfootball.test.js day list, head-to-head capture, the full round trip, the merge
   geo.test.js           kick-off offsets, Wikidata/OpenStreetMap answers, the place look-up order

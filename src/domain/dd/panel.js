@@ -1,10 +1,26 @@
-// The DD Sum Match Predictor panel, inserted above the history table when "Analyze" is clicked.
-// Layout and logic as in DD v15.6–v15.9; power dates added in FBref Tools v1.1.
+// The DD Sum Match Predictor panel, inserted above the history table when "Analyze" is clicked. Drawing only: the
+// meetings come from domain/history, what they mean from analysis.js.
+// Layout as in DD v15.6–v15.9; power dates added in FBref Tools v1.1.
 import { esc, readTheme } from '../../infrastructure/dom/index.js';
-import { Power, getDDDigitSum, reduceToRoot, getMatchingDDs, powerLabel } from '../../shared/index.js';
-import { historyTable, readHistory, readUpcoming, isWomenMatchup, womenBadge } from '../../adapters/fbref/index.js';
-import { olderMatches, wfLine } from './wf-history.js';
+import { historyTable, historyDates, readUpcoming, isWomenMatchup, womenBadge } from '../../adapters/fbref/index.js';
+import { matchHistory, historyChanged, worldfootballLine } from '../history/index.js';
+import { getDDDigitSum, reduceToRoot } from './numbers.js';
+import { analyze, powerDate, readDay } from './analysis.js';
+import { Power } from './power-store.js';
 import { injectStyles } from './styles.js';
+
+// The date badge: [DD:23→5].
+function badge(dateStr) {
+    const dd = dateStr.split(/[-/]/).pop();
+    const sum = getDDDigitSum(dd);
+    if (sum === null) return null;
+    const root = reduceToRoot(sum);
+    const b = document.createElement('span');
+    b.className = 'fd-badge'; // styled by injectStyles
+    b.innerText = sum > 9 ? `[DD:${sum}→${root}]` : `[DD:${root}]`;
+    b.title = `${dateStr} → DD: ${dd} → ${sum} → root ${root}`;
+    return b;
+}
 
 export function openDDPanel() {
     if (document.getElementById('fd-dashboard')) return;
@@ -18,61 +34,21 @@ export function openDDPanel() {
     const theme = readTheme(table);
     injectStyles(theme);
 
-    const {
-        matches: fbData,
-        teams: [teamA, teamB],
-    } = readHistory(table);
-
-    // Older meetings saved from worldfootball.net (shown in this panel only; FBref's table is left alone).
-    let wf = olderMatches(fbData, [teamA, teamB]);
-    let dataset = fbData;
-    const setDataset = include => {
-        dataset = include && wf.added.length ? fbData.concat(wf.added) : fbData;
+    // Past meetings: FBref's, with the older ones from worldfootball.net when included (FBref's table is left alone).
+    let history = matchHistory(table);
+    const [teamA, teamB] = history.teams;
+    const srcText = () => {
+        const { fbref, meetings } = history;
+        const older = meetings.length - fbref.length;
+        return older > 0 ? ` (${fbref.length} FBref + ${older} worldfootball)` : '';
     };
-    setDataset(wf.include);
-    const srcText = () =>
-        dataset.length > fbData.length ? ` (${fbData.length} FBref + ${dataset.length - fbData.length} worldfootball)` : '';
 
-    // DD badge after each date, e.g. [DD:23→5].
-    fbData.forEach(m => {
-        if (m.dateCell.querySelector('.fd-badge')) return;
-        const badge = document.createElement('span');
-        badge.className = 'fd-badge'; // styled by injectStyles
-        badge.innerText = m.ddSum > 9 ? `[DD:${m.ddSum}→${m.ddRoot}]` : `[DD:${m.ddRoot}]`;
-        badge.title = `${m.dateStr} → DD: ${m.recordDD} → ${m.ddSum} → root ${m.ddRoot}`;
-        m.dateCell.appendChild(badge);
-    });
-
-    function buildRec(teamName, matches) {
-        const tm = matches.filter(m => m.home === teamName || m.away === teamName);
-        const wins = [],
-            draws = [],
-            losses = [];
-        tm.forEach(m => {
-            const opp = m.home === teamName ? m.away : m.home;
-            const entry = { date: m.dateStr, opp, score: m.score };
-            if (m.winner === teamName) wins.push(entry);
-            else if (m.winner === 'Draw') draws.push(entry);
-            else losses.push(entry);
-        });
-        const byDate = (a, b) => String(a.date).localeCompare(String(b.date));
-        wins.sort(byDate);
-        draws.sort(byDate);
-        losses.sort(byDate);
-        return { count: tm.length, wins, draws, losses };
+    for (const { cell, dateStr } of historyDates(table)) {
+        const b = cell.querySelector('.fd-badge') ? null : badge(dateStr);
+        if (b) cell.appendChild(b);
     }
 
-    function buildStats(matches) {
-        if (matches.length === 0) return { empty: true, total: 0 };
-        return {
-            empty: false,
-            total: matches.length,
-            recA: buildRec(teamA, matches),
-            recB: buildRec(teamB, matches),
-        };
-    }
-
-    let currentStats = null;
+    let current = null; // the analysis on screen
     let currentDetailsKey = null;
 
     // ─── Power dates: current month + the DD typed in the input (any year) ───
@@ -80,11 +56,7 @@ export function openDDPanel() {
     // so the watchlist can mark the match with ⚡.
     function updatePower(dd) {
         const span = document.getElementById('fd-power');
-        const mm = new Date().getMonth();
-        const label = powerLabel(mm, dd);
-        const hits = dataset.filter(
-            m => m.dateObj instanceof Date && !isNaN(m.dateObj.getTime()) && m.dateObj.getMonth() === mm && m.dateObj.getDate() === dd,
-        );
+        const { label, hits, record } = powerDate(history.meetings, dd, new Date().getMonth());
 
         if (span) {
             span.innerHTML = `Power dates found <strong>${hits.length}</strong> <span class="fd-muted">(${label})</span>.`;
@@ -95,16 +67,9 @@ export function openDDPanel() {
                 : `No matches on ${label} (current month + DD ${dd})`;
         }
 
-        const key = Power.keyFromHref(location.pathname);
-        if (key && hits.length) {
+        if (history.pairKey && record) {
             try {
-                Power.set(key, {
-                    url: location.pathname,
-                    powerDate: label,
-                    count: hits.length,
-                    dates: hits.map(m => m.dateStr),
-                    savedAt: Date.now(),
-                });
+                Power.set(history.pairKey, { url: location.pathname, powerDate: label, ...record, savedAt: Date.now() });
             } catch (err) {
                 console.error('[FBref Tools] Could not save power date:', err);
             }
@@ -124,7 +89,7 @@ export function openDDPanel() {
             <strong>Click a team</strong> for its Win / Draw / Loss date details.
         </p>
         <p class="fd-parsed">
-            Parsed <strong id="fd-count">${dataset.length} matches</strong><span id="fd-count-src">${srcText()}</span>.
+            Parsed <strong id="fd-count">${history.meetings.length} matches</strong><span id="fd-count-src">${srcText()}</span>.
             Comparing <span class="fd-team-a">${esc(teamA)}</span> vs <span class="fd-team-b">${esc(teamB)}</span>.
             <span id="fd-power" title="Enter a DD and analyze: power date = current month + DD">Power dates found <strong>–</strong>.</span>
         </p>
@@ -144,23 +109,22 @@ export function openDDPanel() {
 
     table.parentNode.insertBefore(dashboard, table);
 
-    let lastExact = null; // last analysis run, so it can be redone when the data changes
-    const applyOlder = include => {
-        document.dispatchEvent(new Event('fbref-tools:wf-changed')); // the scorebox and averages follow
-        setDataset(include);
-        dashboard.querySelector('#fd-count').textContent = `${dataset.length} matches`;
+    let lastMode = null; // last analysis run, so it can be redone when the history changes
+    const redraw = () => {
+        history = matchHistory(table);
+        historyChanged(); // the scorebox and averages follow
+        dashboard.querySelector('#fd-count').textContent = `${history.meetings.length} matches`;
         dashboard.querySelector('#fd-count-src').textContent = srcText();
-        if (lastExact !== null) performAnalysis(lastExact);
+        if (lastMode !== null) performAnalysis(lastMode);
     };
     const drawWfLine = () =>
         dashboard.querySelector('#fd-wf').replaceChildren(
-            ...wfLine(wf, {
+            ...worldfootballLine(history, {
                 upcoming: readUpcoming(table),
-                onToggle: applyOlder,
+                onToggle: redraw,
                 onDecide: () => {
-                    wf = olderMatches(fbData, [teamA, teamB]);
+                    redraw();
                     drawWfLine();
-                    applyOlder(wf.include);
                 },
             }),
         );
@@ -169,7 +133,7 @@ export function openDDPanel() {
     // ─── 3-column date details renderer ───
     function renderTeamDetails(key) {
         const details = document.getElementById('fd-team-details');
-        if (!details || !currentStats || currentStats.empty) return;
+        if (!details || !current || !current.meetings.length) return;
 
         const cards = dashboard.querySelectorAll('.fd-team-card');
         if (currentDetailsKey === key) {
@@ -181,7 +145,7 @@ export function openDDPanel() {
         currentDetailsKey = key;
         cards.forEach(c => c.classList.toggle('fd-open', c.getAttribute('data-teamkey') === key));
 
-        const rec = key === 'A' ? currentStats.recA : currentStats.recB;
+        const rec = current.records[key === 'A' ? 0 : 1];
         const name = key === 'A' ? teamA : teamB;
 
         const col = (title, icon, cls, list) => `
@@ -222,52 +186,42 @@ export function openDDPanel() {
         if (card) renderTeamDetails(card.getAttribute('data-teamkey'));
     });
 
-    // ─── Unified analysis: exact = true/false ───
-    function performAnalysis(exact) {
-        lastExact = exact;
+    // ─── Analysis: mode 'exact' or 'family' ───
+    const ERRORS = {
+        'not a number': '⚠️ Please enter a day number (1–31).',
+        'out of range': '⚠️ Day must be between 1 and 31.',
+    };
+    function performAnalysis(mode) {
+        lastMode = mode;
         const inputVal = /** @type {HTMLInputElement} */ (document.getElementById('fd-input')).value.trim();
         const resultsArea = document.getElementById('fd-results-area');
 
-        if (!/^\d{1,2}$/.test(inputVal)) {
+        const { dd, error } = readDay(inputVal);
+        if (error) {
             resultsArea.classList.remove('fd-has-results');
-            resultsArea.innerHTML = `<span class="fd-error">⚠️ Please enter a day number (1–31).</span>`;
-            return;
-        }
-        const dd = parseInt(inputVal, 10);
-        if (dd < 1 || dd > 31) {
-            resultsArea.classList.remove('fd-has-results');
-            resultsArea.innerHTML = `<span class="fd-error">⚠️ Day must be between 1 and 31.</span>`;
+            resultsArea.innerHTML = `<span class="fd-error">${ERRORS[error]}</span>`;
             return;
         }
 
         updatePower(dd);
 
-        const inputRawSum = getDDDigitSum(inputVal);
-        const inputRoot = reduceToRoot(inputRawSum);
+        const exact = mode === 'exact';
+        const res = analyze(history.meetings, [teamA, teamB], dd, mode);
+        const { sum, root, family } = res.day;
         const sumExpr = String(dd).split('').join('+');
-        const chain = inputRawSum > 9 ? `${sumExpr} = ${inputRawSum} → ${inputRoot}` : `${sumExpr} = ${inputRawSum}`;
+        const chain = sum > 9 ? `${sumExpr} = ${sum} → ${root}` : `${sumExpr} = ${sum}`;
 
-        let filtered, matchList, modeLabel, recordsLabel, historyLabel;
-        if (exact) {
-            filtered = dataset.filter(m => m.ddNum === dd);
-            matchList = [dd];
-            modeLabel = `→ exact day <strong>${dd}</strong> <span class="fd-muted fd-tiny">(Only DD: ${dd})</span>`;
-            recordsLabel = `Records on exact day ${dd} — `;
-            historyLabel = `📜 Chronological Match History (exact DD ${dd})`;
-        } else {
-            filtered = dataset.filter(m => m.ddRoot === inputRoot);
-            matchList = getMatchingDDs(inputRoot);
-            modeLabel = `→ ${chain} → Checking records where reduced DD sum = <strong>${inputRoot}</strong> <span class="fd-muted fd-tiny">(Matches DD: ${matchList.join(', ')})</span>`;
-            recordsLabel = `Records with reduced DD sum ${inputRoot} — `;
-            historyLabel = `📜 Chronological Match History (reduced DD sum ${inputRoot})`;
-        }
+        const modeLabel = exact
+            ? `→ exact day <strong>${dd}</strong> <span class="fd-muted fd-tiny">(Only DD: ${dd})</span>`
+            : `→ ${chain} → Checking records where reduced DD sum = <strong>${root}</strong> <span class="fd-muted fd-tiny">(Matches DD: ${family.join(', ')})</span>`;
+        const recordsLabel = exact ? `Records on exact day ${dd} — ` : `Records with reduced DD sum ${root} — `;
+        const historyLabel = `📜 Chronological Match History (${exact ? `exact DD ${dd}` : `reduced DD sum ${root}`})`;
 
-        const s = buildStats(filtered);
-        currentStats = s;
+        current = res;
         currentDetailsKey = null;
         resultsArea.classList.add('fd-has-results');
 
-        if (s.empty) {
+        if (!res.meetings.length) {
             resultsArea.innerHTML = `
                 <div class="fd-mode">Input <strong>"${esc(inputVal)}"</strong> ${modeLabel}</div>
                 <div class="fd-error">⚠️ No records found for this selection. Cannot quote a probability.</div>
@@ -275,19 +229,15 @@ export function openDDPanel() {
             return;
         }
 
-        let advice = '';
-        if (s.recA.count > 0) {
-            const winRateA = (s.recA.wins.length / s.recA.count) * 100;
-            const lossRateA = (s.recA.losses.length / s.recA.count) * 100;
-            const scopeTxt = exact ? `on exact day ${dd}` : `on days with this reduced DD sum`;
-            if (winRateA > lossRateA + 10) {
-                advice = `${esc(teamA)} has a strong historical edge ${scopeTxt} (${winRateA.toFixed(1)}% win rate).`;
-            } else if (lossRateA > winRateA + 10) {
-                advice = `${esc(teamA)} historically struggles ${scopeTxt} (${lossRateA.toFixed(1)}% loss rate).`;
-            } else {
-                advice = `${esc(teamA)} has mixed results ${scopeTxt}.`;
-            }
-        }
+        const scopeTxt = exact ? `on exact day ${dd}` : `on days with this reduced DD sum`;
+        const v = res.verdict;
+        const advice = !v
+            ? ''
+            : v.kind === 'edge'
+              ? `${esc(teamA)} has a strong historical edge ${scopeTxt} (${v.rate.toFixed(1)}% win rate).`
+              : v.kind === 'struggles'
+                ? `${esc(teamA)} historically struggles ${scopeTxt} (${v.rate.toFixed(1)}% loss rate).`
+                : `${esc(teamA)} has mixed results ${scopeTxt}.`;
 
         const teamCard = (key, name, rec, color) => `
             <div class="fd-team-card" data-teamkey="${key}" style="--team:${color}">
@@ -300,8 +250,7 @@ export function openDDPanel() {
             </div>`;
 
         // ─── Historical card: compact chronological grid ───
-        const matchedMatches = filtered.slice().sort((a, b) => a.dateObj - b.dateObj);
-        const historyRows = matchedMatches
+        const historyRows = res.meetings
             .map(m => {
                 const cls = team => (m.winner === 'Draw' ? 'fd-drawn' : m.winner === team ? 'fd-won' : 'fd-lost');
                 return `
@@ -330,10 +279,10 @@ export function openDDPanel() {
             <div class="fd-mode">Input <strong>"${esc(inputVal)}"</strong> ${modeLabel}</div>
 
             <div class="fd-inner">
-                <div class="fd-label">${recordsLabel}${s.total} total matches</div>
+                <div class="fd-label">${recordsLabel}${res.meetings.length} total matches</div>
                 <div class="fd-cards">
-                    ${teamCard('A', teamA, s.recA, theme.teamA)}
-                    ${teamCard('B', teamB, s.recB, theme.teamB)}
+                    ${teamCard('A', teamA, res.records[0], theme.teamA)}
+                    ${teamCard('B', teamB, res.records[1], theme.teamB)}
                 </div>
                 <div id="fd-team-details"></div>
                 ${historyCard}
@@ -343,6 +292,6 @@ export function openDDPanel() {
         `;
     }
 
-    document.getElementById('fd-analyze-exact-btn').addEventListener('click', () => performAnalysis(true));
-    document.getElementById('fd-analyze-btn').addEventListener('click', () => performAnalysis(false));
+    document.getElementById('fd-analyze-exact-btn').addEventListener('click', () => performAnalysis('exact'));
+    document.getElementById('fd-analyze-btn').addEventListener('click', () => performAnalysis('family'));
 }

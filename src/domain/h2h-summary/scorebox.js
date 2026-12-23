@@ -1,35 +1,16 @@
-// Head-to-head page: the meetings saved from worldfootball.net, counted next to FBref's own numbers (side by side,
-// FBref's are never changed). Shown in the scorebox (wins, draws, losses, goals) and in the head-to-head average.
+// FBref's scorebox: the older meetings (worldfootball.net) counted next to FBref's own numbers, which are never changed.
 // When FBref has no meeting of the two teams its scorebox holds no counts: FBref's column stays empty and
 // worldfootball's figures keep their place at the side.
-// Follows the DD panel's "Include older matches from worldfootball" setting.
-import { el } from '../../../infrastructure/dom/index.js';
-import { KEYS, onChange } from '../../../infrastructure/storage/index.js';
-import { Power, bestSimilarity } from '../../../shared/index.js';
-import { olderFor, tally } from '../../history/index.js';
-import { readHistory } from '../../../adapters/fbref/index.js';
+import { el } from '../../infrastructure/dom/index.js';
+import { bestSimilarity } from '../../shared/index.js';
 
-export const WF_CHANGED = 'fbref-tools:wf-changed';
-
-export const OLDER_CSS = `
+export const SCOREBOX_CSS = `
 .fd-sb-line{position:relative}
 .fd-sb-new{position:absolute;left:50%;margin-left:64px;white-space:nowrap;text-align:left;font-weight:bold;color:#01371a;border-left:3px solid #01371a;padding-left:8px}
 .fd-sb-note{font-size:12px;color:#01371a;margin-top:4px}
-#fd-form .fd-h2h-new{margin-left:auto;padding-left:10px;border-left:3px solid #01371a;color:#01371a;white-space:nowrap}
-#fd-form .fd-h2h-new b{margin-right:6px}
-#fd-form .fd-h2h-h .fd-h2h-newhead{color:#01371a;font-weight:bold}
 `;
 
 const shortDate = ms => new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short' });
-
-// The older meetings counted for this page, or null (nothing saved, not valid, switched off, or nothing FBref lacks).
-// → { teams: [A, B], extra: tally of the older meetings, added, savedAt }
-export function olderTotals(table) {
-    const { matches, teams } = readHistory(table);
-    const r = olderFor(matches, teams, Power.keyFromHref(location.pathname));
-    if (!r.found || !r.ok || !r.include || !r.added.length) return null;
-    return { teams, extra: tally(r.added, teams), added: r.added.length, savedAt: r.saved.at };
-}
 
 // Which of the two teams a name is: exact, else the most similar.
 function sideOf(name, teams) {
@@ -43,6 +24,7 @@ const meetings = n => `${n} meeting${n === 1 ? '' : 's'}`;
 const LABEL = { w: ['win', 'wins'], d: ['draw', 'draws'], l: ['loss', 'losses'], goals: ['goal', 'goals'] };
 
 // FBref's scorebox (#sb_h2h): next to each count, FBref's count plus the older meetings. Idempotent.
+// totals: olderTotals() (summary.js) or null.
 export function renderScoreboxSide(totals) {
     document.querySelectorAll('.fd-sb-new, .fd-sb-own, .fd-sb-note').forEach(n => n.remove());
     document.querySelectorAll('.fd-sb-line').forEach(n => n.classList.remove('fd-sb-line'));
@@ -94,11 +76,4 @@ export function renderScoreboxSide(totals) {
                     : `Green-bar figures: FBref's totals plus ${totals.added} older meeting${totals.added === 1 ? '' : 's'} from worldfootball (saved ${shortDate(totals.savedAt)}).`,
             ),
         );
-}
-
-// Re-draw when the setting changes: in this tab (the DD panel's tick box) or in another.
-export function listenOlder(refresh) {
-    document.addEventListener(WF_CHANGED, refresh);
-    onChange(KEYS.wfSettings, () => refresh());
-    onChange(KEYS.wfHistory, () => refresh());
 }

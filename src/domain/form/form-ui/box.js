@@ -5,8 +5,6 @@ import { el } from '../../../infrastructure/dom/index.js';
 import { FORM_GAMES, FormError, formOf, linksFor, pairKeyOfPage } from '../form.js';
 import { historyTable, readUpcoming, nextGame } from '../../../adapters/fbref/index.js';
 import { showXgCard, XG_CARD_CSS } from '../xg-ui/h2h-card.js';
-import { h2hBlock } from './h2h-avg.js';
-import { olderTotals, renderScoreboxSide, listenOlder, OLDER_CSS } from './older-side.js';
 import { isViewer, askMatchesPageToShow } from '../../../match-browser/index.js';
 
 const CSS = `
@@ -27,8 +25,6 @@ const CSS = `
 #fd-form .fd-form-sum{color:#444;font-size:12px}
 #fd-form .fd-form-note{color:#666;font-size:12px;margin:2px 0}
 #fd-form .fd-form-err{color:#b3261e;font-size:12px}
-#fd-form .fd-h2h-avg{margin-top:10px}
-#fd-form .fd-h2h-v{min-width:42px;font-variant-numeric:tabular-nums}
 `;
 
 const VENUE = { H: 'Home', A: 'Away', N: 'Neutral' };
@@ -129,13 +125,14 @@ function fixturesLink(game) {
     );
 }
 
+// Draws the box → { box, table, game } for what else goes in it (pages/matchup.js), or null.
 export function showForm() {
-    if (document.getElementById('fd-form')) return;
+    if (document.getElementById('fd-form')) return null;
     const table = historyTable();
-    if (!table) return;
+    if (!table) return null;
     const anchor = table.closest('.table_wrapper') || table;
 
-    if (!document.getElementById('fd-form-css')) document.head.append(el('style', { id: 'fd-form-css' }, CSS + XG_CARD_CSS + OLDER_CSS));
+    if (!document.getElementById('fd-form-css')) document.head.append(el('style', { id: 'fd-form-css' }, CSS + XG_CARD_CSS));
     const box = el('div', { id: 'fd-form' }, el('div', { class: 'fd-form-h' }, 'Recent form'));
     const wrap = el('div', { id: 'fd-h2h-boxes' }, box);
     anchor.parentNode.insertBefore(wrap, anchor);
@@ -143,25 +140,7 @@ export function showForm() {
     const links = linksFor(pairKeyOfPage());
     const game = gameOfPage(links, table);
     box.firstChild.append(fixturesLink(game));
-    // Goals per game in past meetings (FBref's table), under the form rows.
-    // The older meetings from worldfootball (when saved) are counted beside FBref's own, here and in its scorebox.
-    let avg = null;
-    const addAverages = () => {
-        const draw = () => {
-            try {
-                const older = olderTotals(table);
-                const next = h2hBlock(table, game, older);
-                if (avg && avg.isConnected) avg.replaceWith(next);
-                else box.append(next);
-                avg = next;
-                renderScoreboxSide(older);
-            } catch (err) {
-                console.warn('[FBref Tools] Head-to-head average:', err);
-            }
-        };
-        draw();
-        listenOlder(draw);
-    };
+    const shown = { box, table, game };
     try {
         const xg = showXgCard(wrap, game);
         if (xg) xg.catch(err => console.warn('[FBref Tools] xGaura card:', err));
@@ -176,8 +155,7 @@ export function showForm() {
                 'Open this page from the day’s matches (its Head-to-Head link) to see each team’s recent form.',
             ),
         );
-        addAverages();
-        return;
+        return shown;
     }
 
     const sides = [
@@ -192,5 +170,5 @@ export function showForm() {
             err => failed(row, team, side, err),
         );
     }
-    addAverages();
+    return shown;
 }

@@ -2,11 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { reduceToRoot, getDDDigitSum, getMatchingDDs, powerLabel } from '../src/shared/dd-math.js';
+import { reduceToRoot, getDDDigitSum, getMatchingDDs, powerLabel } from '../src/domain/dd/numbers.js';
 import { similarity, bestSimilarity, norm } from '../src/shared/team-match.js';
 import { summarize, dutch } from '../src/domain/odds/odds-summary.js';
 import { LEAGUES, leagueForComp } from '../src/domain/odds/odds-leagues.js';
-import { Power } from '../src/shared/power.js';
+import { Power } from '../src/domain/dd/power-store.js';
+import { keyFromHref, pairKey } from '../src/shared/pair-key.js';
 
 // Minimal Violentmonkey storage for the modules that read it.
 function gmMemory() {
@@ -80,8 +81,8 @@ test('league list: unique ids, left-out competitions stay out', () => {
 
 test('power dates: keyed by sorted team ids, expire after 7 days', () => {
     gmMemory();
-    const k = Power.keyFromHref('/en/stathead/matchup/teams/e4a775cb/8ef52968/Nottingham-Forest-vs-Sunderland-History');
-    assert.equal(k, Power.pairKey('8ef52968', 'e4a775cb'));
+    const k = keyFromHref('/en/stathead/matchup/teams/e4a775cb/8ef52968/Nottingham-Forest-vs-Sunderland-History');
+    assert.equal(k, pairKey('8ef52968', 'e4a775cb'));
     Power.set(k, { url: '/x', powerDate: '12-13', count: 1, savedAt: Date.now() });
     assert.equal(Power.get(k).powerDate, '12-13');
     Power.set('old/old', { savedAt: Date.now() - 8 * 864e5 });
