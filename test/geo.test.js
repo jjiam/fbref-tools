@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { utcOffsetMinutes, formatOffset, utcClock } from '../src/infrastructure/dom/time.js';
-import { parsePoint, parseTeam, parseVenues } from '../src/sources/wikidata.js';
-import { parsePlaces } from '../src/sources/nominatim.js';
+import { parsePoint, parseTeam, parseVenues } from '../src/adapters/sources/wikidata.js';
+import { parsePlaces } from '../src/adapters/sources/nominatim.js';
 
 // Violentmonkey storage and requests, in memory. `routes`: [regex, body] answered in order of match.
 function fakeGM(routes) {

@@ -3,7 +3,7 @@
 import { el } from '../../infrastructure/dom/dom.js';
 import { Odds } from '../../services/odds.js';
 import { pageLeagues } from './targets.js';
-import { womenBadge } from '../../fbref/women.js';
+import { womenBadge } from '../../adapters/fbref/women.js';
 
 // "The Odds API · Credits left: 408 (used 92) · 16/12/2026, 00:15"
 const creditsLine = (who, c, none) =>

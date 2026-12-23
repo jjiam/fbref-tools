@@ -3,7 +3,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, fbrefContext, open, gmGet } from './helpers/browser.js';
-import { nextGame } from '../src/fbref/matchup-page.js';
+import { nextGame } from '../src/adapters/fbref/matchup-page.js';
 
 const OXF = '/en/stathead/matchup/teams/604617a2/03d10d77/Oxford-United-vs-Doncaster-Rovers-History';
 const HEL = '/en/stathead/matchup/teams/9eb5fbc7/01888db1/Helmond-Sport-vs-Emmen-History';

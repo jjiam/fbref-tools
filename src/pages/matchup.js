@@ -6,7 +6,7 @@ import { RETURN_HASH } from '../features/dd/wf-history.js';
 import { openAstroPanel } from '../features/astro/panel.js';
 import { showForm } from '../features/form/box.js';
 
-export { MATCHUP_PAGES } from '../fbref/matchup-page.js';
+export { MATCHUP_PAGES } from '../adapters/fbref/matchup-page.js';
 
 // Analyze and Astro are tabs (see tabs.js): in FBref's tab row, or in a replacement switcher when FBref has none.
 function registerTabs() {

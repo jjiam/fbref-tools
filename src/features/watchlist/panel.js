@@ -4,7 +4,7 @@ import { todayISO } from '../../infrastructure/dom/dates.js';
 import { loadWatchlist } from '../../services/watchlist-store.js';
 import { picks } from '../../services/picks.js';
 import { oddsBoxes } from '../odds/format.js';
-import { womenLabel } from '../../fbref/women.js';
+import { womenLabel } from '../../adapters/fbref/women.js';
 
 function sortMatches(list) {
     const s = v => v || '';

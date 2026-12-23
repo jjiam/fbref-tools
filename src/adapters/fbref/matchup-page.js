@@ -1,5 +1,5 @@
 // Reading FBref head-to-head pages (/en/stathead/matchup/teams/<id>/<id>/...).
-import { getDDDigitSum, reduceToRoot } from '../shared/dd-math.js';
+import { getDDDigitSum, reduceToRoot } from '../../shared/dd-math.js';
 import { squadIdOf, fullNameOf } from './team-links.js';
 
 export const MATCHUP_PAGES = /^\/en\/stathead\/matchup\/teams\/[A-Za-z0-9]{8}\/[A-Za-z0-9]{8}(\/|$)/;

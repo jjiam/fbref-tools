@@ -5,12 +5,12 @@
 import { el } from '../../infrastructure/dom/dom.js';
 import { todayISO, longDate } from '../../infrastructure/dom/dates.js';
 import { utcOffsetMinutes, formatOffset, utcClock, utcStamp } from '../../infrastructure/dom/time.js';
-import { historyTable, readUpcoming, nextGame } from '../../fbref/matchup-page.js';
+import { historyTable, readUpcoming, nextGame } from '../../adapters/fbref/matchup-page.js';
 import { resolvePlace, setManualPlace, parseCoordinates } from '../../services/geo.js';
 import { readTheme } from '../../infrastructure/dom/theme.js';
 import { injectAstroStyles } from './styles.js';
 import { showWholeSignBoard, showSripatiBoard } from './board.js';
-import { isWomenMatchup, womenBadge } from '../../fbref/women.js';
+import { isWomenMatchup, womenBadge } from '../../adapters/fbref/women.js';
 
 const LEVEL = { high: 'sure', medium: 'likely', low: 'uncertain', none: 'not found' };
 // "Tue 15 Dec 2026"

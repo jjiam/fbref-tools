@@ -1,4 +1,4 @@
-import { WOMEN_COMPS } from '../fbref/women.js';
+import { WOMEN_COMPS } from '../adapters/fbref/women.js';
 
 // The Odds API leagues first, then OddsPapi for what it lacks (one provider per FBref competition).
 // FBref competition ID (from table ids "sched_<season>_<id>") → The Odds API league key.

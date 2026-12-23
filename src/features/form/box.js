@@ -3,7 +3,7 @@
 // beside it, xGaura's card for the game (features/xg/h2h-card.js).
 import { el } from '../../infrastructure/dom/dom.js';
 import { FORM_GAMES, FormError, formOf, linksFor, pairKeyOfPage } from '../../services/form.js';
-import { historyTable, readUpcoming, nextGame } from '../../fbref/matchup-page.js';
+import { historyTable, readUpcoming, nextGame } from '../../adapters/fbref/matchup-page.js';
 import { showXgCard, XG_CARD_CSS } from '../xg/h2h-card.js';
 import { h2hBlock } from './h2h-avg.js';
 import { olderTotals, renderScoreboxSide, listenOlder, OLDER_CSS } from './older-side.js';

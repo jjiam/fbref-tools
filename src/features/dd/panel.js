@@ -2,11 +2,11 @@
 // Layout and logic as in DD v15.6–v15.9; power dates added in FBref Tools v1.1.
 import { esc } from '../../infrastructure/dom/dom.js';
 import { Power } from '../../shared/power.js';
-import { historyTable, readHistory, readUpcoming } from '../../fbref/matchup-page.js';
+import { historyTable, readHistory, readUpcoming } from '../../adapters/fbref/matchup-page.js';
 import { olderMatches, wfLine } from './wf-history.js';
 import { getDDDigitSum, reduceToRoot, getMatchingDDs, powerLabel } from '../../shared/dd-math.js';
 import { readTheme } from '../../infrastructure/dom/theme.js';
-import { isWomenMatchup, womenBadge } from '../../fbref/women.js';
+import { isWomenMatchup, womenBadge } from '../../adapters/fbref/women.js';
 import { injectStyles } from './styles.js';
 
 export function openDDPanel() {

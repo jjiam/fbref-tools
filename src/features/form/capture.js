@@ -4,8 +4,8 @@
 import { cellText } from '../../infrastructure/dom/dom.js';
 import { Power } from '../../shared/power.js';
 import { saveLinks } from '../../services/form.js';
-import { squadIdOf } from '../../fbref/team-links.js';
-import { compIdOf, getPageDate } from '../../fbref/daily-page.js';
+import { squadIdOf } from '../../adapters/fbref/team-links.js';
+import { compIdOf, getPageDate } from '../../adapters/fbref/daily-page.js';
 
 const H2H = 'a[href*="/en/stathead/matchup/teams/"]';
 

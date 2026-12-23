@@ -319,7 +319,7 @@
     }
   };
 
-  // src/fbref/women.js
+  // src/adapters/fbref/women.js
   var WOMEN_COMPS = new Set(
     [
       // International
@@ -1162,7 +1162,7 @@
   }
   var dottedDate = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 
-  // src/fbref/team-links.js
+  // src/adapters/fbref/team-links.js
   var teamLink = (cell) => cell && cell.querySelector('a[href*="/en/squads/"]');
   function squadIdOf(cell) {
     const a = teamLink(cell);
@@ -1175,7 +1175,7 @@
     return m ? decodeURIComponent(m[1]).replace(/-/g, " ") : "";
   }
 
-  // src/fbref/daily-page.js
+  // src/adapters/fbref/daily-page.js
   var LOG = "[FBref Watchlist]";
   var UNPLAYABLE = /postponed|cancel|abandon|suspend|awarded/i;
   function dateFromHref(a) {
@@ -2039,7 +2039,7 @@
     return p;
   }
 
-  // src/sources/wikidata.js
+  // src/adapters/sources/wikidata.js
   var SPARQL = "https://query.wikidata.org/sparql";
   var API2 = "https://www.wikidata.org/w/api.php";
   var HEADERS = { "Api-User-Agent": "FBref-Tools-userscript/1 (personal use)" };
@@ -2124,7 +2124,7 @@
     return out;
   }
 
-  // src/sources/nominatim.js
+  // src/adapters/sources/nominatim.js
   var URL_ = "https://nominatim.openstreetmap.org/search";
   var HEADERS2 = { "User-Agent": "FBref-Tools-userscript/1 (personal use; Violentmonkey)" };
   var OSM_CREDIT = "© OpenStreetMap contributors";
@@ -3759,7 +3759,7 @@ ${XG_ORIGIN}${g.path}`;
   }
   var powerLabel = (monthIndex, dd) => `${String(monthIndex + 1).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
 
-  // src/fbref/matchup-page.js
+  // src/adapters/fbref/matchup-page.js
   var MATCHUP_PAGES = /^\/en\/stathead\/matchup\/teams\/[A-Za-z0-9]{8}\/[A-Za-z0-9]{8}(\/|$)/;
   var historyTable = () => document.querySelector("table.stats_table") || document.querySelector("table");
   var SWITCHER = '.filter.switcher[data-controls="#switcher_games_history"]';

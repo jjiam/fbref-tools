@@ -1,7 +1,7 @@
 // Head-to-head page: goals per game for each team over the meetings in FBref's head-to-head table — the
 // goals each side scored against the other, spread evenly over the games they played each other.
 import { el } from '../../infrastructure/dom/dom.js';
-import { readHistory } from '../../fbref/matchup-page.js';
+import { readHistory } from '../../adapters/fbref/matchup-page.js';
 import { bestSimilarity } from '../../shared/team-match.js';
 
 // Played meetings in the table → { games, teams: [{ name, goals, avg }] } (table order).

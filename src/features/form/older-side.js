@@ -9,7 +9,7 @@ import { Power } from '../../shared/power.js';
 import { olderFor } from '../../services/older-meetings.js';
 import { tally } from '../../services/h2h-tally.js';
 import { bestSimilarity } from '../../shared/team-match.js';
-import { readHistory } from '../../fbref/matchup-page.js';
+import { readHistory } from '../../adapters/fbref/matchup-page.js';
 
 export const WF_CHANGED = 'fbref-tools:wf-changed';
 
