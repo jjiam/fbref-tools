@@ -32,18 +32,18 @@ Every step: `npm run check` green and `dist/` rebuilt in the same commit. From s
 - [x] **6a** Backup → `infrastructure/storage/`. Script identical
 - [x] **6b** `index.js` files, boundary checks in `npm run lint`, README layout, decision notes. All tests pass, no
       import loops (the built script's order changes here, so it can't be compared exactly)
-- [ ] *Pause: go-ahead before live testing*
-- [ ] **7** Live check by the owner (below)
-- [ ] **8** Version 2.27.0, merge to `main` (owner approves)
+- [x] *Pause: go-ahead before live testing*
+- [x] **7** Live check by the owner (below)
+- [x] **8** Version 2.27.0, merge to `main` (done once this is on `main`)
 
 ### Live check (step 7)
 
-- [ ] Export a backup first (⚙️ → Export)
-- [ ] Day's matches: stars, watchlist, odds and xG columns
-- [ ] Head-to-head page: Analyze, Astro, Recent form, xGaura card
-- [ ] worldfootball: one full round trip
-- [ ] Match browser: opens and follows clicks
-- [ ] Watchlist, picks and settings are still there
+- [x] Export a backup first (⚙️ → Export)
+- [x] Day's matches: stars, watchlist, odds and xG columns
+- [x] Head-to-head page: Analyze, Astro, Recent form, xGaura card
+- [x] worldfootball: one full round trip
+- [x] Match browser: opens and follows clicks
+- [x] Watchlist, picks and settings are still there
 
 ### Baseline (before step 1)
 

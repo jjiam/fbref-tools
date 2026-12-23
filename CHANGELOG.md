@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.27.0 — 2026-12-23
+
+**Code reorganised; nothing changes in how the script works.** Saved data, settings and backups stay as they are.
+
+- `src/` is now 13 modules by topic (odds, form, history, power dates, astro, match browser, and what they share), each
+  imported through its `index.js`. See `docs/architecture.md`; the steps are in `docs/refactor.md`.
+- `npm run lint` also checks the import rules: no import cycles, no import past a module's `index.js` (`tools/mdg.js`).
+- A lockfile keeps the build tools at the same versions everywhere.
+- `npm run test:unit` runs only the tests that need no browser.
+- Tests: 122 → 131 (3 seconds between FBref team-page requests, the one-hour pause after a refusal, storage keys, the
+  backup file).
+
 ## 2.26.0 — 2026-12-23
 
 **Games xGaura hides behind "Show all N matches"** (your report). xGaura's page holds only the first part of a long day;
