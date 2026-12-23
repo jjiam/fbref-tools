@@ -1,6 +1,6 @@
 // Popup when a game is starred in an exception league: "Enable <league>?" → Promise<boolean>.
-import { el } from '../../infrastructure/dom/dom.js';
-import { womenBadge } from '../../adapters/fbref/women.js';
+import { el } from '../../../infrastructure/dom/dom.js';
+import { womenBadge } from '../../../adapters/fbref/women.js';
 
 const BTN = 'padding:6px 14px;border-radius:6px;font:bold 13px system-ui,sans-serif;cursor:pointer;';
 

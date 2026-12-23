@@ -26,7 +26,7 @@ Every step: `npm run check` green and `dist/` rebuilt in the same commit. From s
 - [ ] *Pause: go-ahead before anything moves*
 - [x] **1** `core/` → `infrastructure/`; create `shared/`. Script identical
 - [x] **2** Adapters. Script identical
-- [ ] **3** Odds and watchlist. Script identical
+- [x] **3** Odds and watchlist. Script identical
 - [ ] **4** Form, history, power dates. Script identical
 - [ ] **5** Astro and match browser. Script identical
 - [ ] **6a** Backup → `infrastructure/storage/`. Script identical

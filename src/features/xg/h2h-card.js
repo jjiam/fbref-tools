@@ -5,9 +5,9 @@
 import { el } from '../../infrastructure/dom/dom.js';
 import { loadDay, xgFor, xgSettings, xgDiff, fmtDiff } from '../../services/xg.js';
 import { XG_ORIGIN, xgDateOf } from '../../sources/xgaura.js';
-import { Odds } from '../../services/odds.js';
-import { OUTCOMES } from '../odds/format.js';
-import { picks, togglePick, PICKS_KEY } from '../../services/picks.js';
+import { Odds } from '../../domain/odds/odds.js';
+import { OUTCOMES } from '../../domain/odds/odds-ui/format.js';
+import { picks, togglePick, PICKS_KEY } from '../../domain/odds/picks.js';
 import { onChange } from '../../infrastructure/storage/storage.js';
 
 export const XG_CARD_CSS = `

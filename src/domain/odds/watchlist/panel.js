@@ -1,10 +1,10 @@
 // The 📋 button, its count badge and the watchlist panel (list view and ⚙️ settings view).
-import { el } from '../../infrastructure/dom/dom.js';
-import { todayISO } from '../../infrastructure/dom/dates.js';
-import { loadWatchlist } from '../../services/watchlist-store.js';
-import { picks } from '../../services/picks.js';
-import { oddsBoxes } from '../odds/format.js';
-import { womenLabel } from '../../adapters/fbref/women.js';
+import { el } from '../../../infrastructure/dom/dom.js';
+import { todayISO } from '../../../infrastructure/dom/dates.js';
+import { loadWatchlist } from '../watchlist-store.js';
+import { picks } from '../picks.js';
+import { oddsBoxes } from '../odds-ui/format.js';
+import { womenLabel } from '../../../adapters/fbref/women.js';
 
 function sortMatches(list) {
     const s = v => v || '';

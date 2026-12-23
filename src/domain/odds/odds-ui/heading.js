@@ -2,9 +2,9 @@
 //   ↻            its odds are kept: buys that league again (1 request);
 //   Odds · 1 cr  "All leagues on the page" is off and the league isn't held yet: buys it (1 request).
 // Exceptions get neither.
-import { el } from '../../infrastructure/dom/dom.js';
-import { Odds } from '../../services/odds.js';
-import { scheduleTables, compIdOf } from '../../adapters/fbref/daily-page.js';
+import { el } from '../../../infrastructure/dom/dom.js';
+import { Odds } from '../odds.js';
+import { scheduleTables, compIdOf } from '../../../adapters/fbref/daily-page.js';
 
 export const ago = ms => {
     const m = Math.round((Date.now() - ms) / 60000);

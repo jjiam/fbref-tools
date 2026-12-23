@@ -377,7 +377,7 @@
   );
   var womenLabel = (name) => [womenName(name), womenBadge()];
 
-  // src/services/odds-leagues.js
+  // src/domain/odds/odds-leagues.js
   var LEAGUES = [
     [9, "soccer_epl", "Premier League"],
     [10, "soccer_efl_champ", "Championship"],
@@ -506,7 +506,7 @@
   var leagueForComp = (compId) => BY_FB.get(String(compId)) || null;
   var leagueByKey = (key) => LEAGUES.find((l) => l.key === key) || null;
 
-  // src/services/odds-summary.js
+  // src/domain/odds/odds-summary.js
   var avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   var round2 = (x) => Math.round(x * 100) / 100;
   var dutch = (a, b) => 1 / (1 / a + 1 / b);
@@ -690,7 +690,7 @@
   }
   var bestSimilarity = (names, other) => Math.max(0, ...names.filter(Boolean).map((n2) => similarity(n2, other)));
 
-  // src/services/odds.js
+  // src/domain/odds/odds.js
   var API = "https://api.the-odds-api.com";
   var OP_API = "https://api.oddspapi.io";
   var OP_BATCH = 5;
@@ -1097,7 +1097,7 @@
     matchFixture
   };
 
-  // src/services/picks.js
+  // src/domain/odds/picks.js
   var KEEP_DAYS = 30;
   var PICKS_KEY = KEYS.picks;
   function picks() {
@@ -1116,7 +1116,7 @@
     return p;
   }
 
-  // src/services/watchlist-store.js
+  // src/domain/odds/watchlist-store.js
   var WATCHLIST_KEY = KEYS.watchlist;
   function loadWatchlist() {
     const seen = /* @__PURE__ */ new Set();
@@ -1274,7 +1274,7 @@
   }
   var starCell = (row) => row.querySelector('[data-stat="notes"]') || row.querySelector('[data-stat="match_report"]') || row.lastElementChild;
 
-  // src/features/watchlist/styles.js
+  // src/domain/odds/watchlist/styles.js
   var WATCHLIST_CSS = `
     .fd-save-btn {
         cursor: pointer; background: transparent; border: none; font-size: 18px;
@@ -1410,7 +1410,7 @@
     .fd-settings .fd-ok { color: #1d6b40; font-size: 11px; margin: 4px 0 0; }
 `;
 
-  // src/features/odds/format.js
+  // src/domain/odds/odds-ui/format.js
   var OUTCOMES = [
     { label: "1", get: (o) => o.h2h && o.h2h.home, tip: "Home win" },
     { label: "X", get: (o) => o.h2h && o.h2h.draw, tip: "Draw" },
@@ -1461,7 +1461,7 @@
     return cells3.length ? el("div", { class: "fd-odds-grid", title: oddsTitle(o) }, cells3) : null;
   }
 
-  // src/features/watchlist/panel.js
+  // src/domain/odds/watchlist/panel.js
   function sortMatches(list) {
     const s = (v) => v || "";
     return [...list].sort(
@@ -1664,7 +1664,7 @@
     };
   }
 
-  // src/features/odds/targets.js
+  // src/domain/odds/odds-ui/targets.js
   var pageLeagues = () => pageCompetitions().map((p) => ({ ...p, league: Odds.leagueForComp(p.compId) }));
   function oddsTargets(pageDate) {
     const all = Odds.settings().allLeagues;
@@ -1688,7 +1688,7 @@
     }
   }
 
-  // src/features/odds/columns.js
+  // src/domain/odds/odds-ui/columns.js
   function createOddsColumns({ infoOf, onPick }) {
     function ensureCells(tr, header) {
       const cells3 = tr.querySelectorAll(":scope > .fd-odds-col");
@@ -1750,7 +1750,7 @@
     return { render };
   }
 
-  // src/features/odds/strip.js
+  // src/domain/odds/odds-ui/strip.js
   function oddsStrip({ pageDate, state: state2, runFetch }) {
     const s = Odds.settings();
     if (!s.enabled) return null;
@@ -1820,7 +1820,7 @@
     );
   }
 
-  // src/features/odds/settings-section.js
+  // src/domain/odds/odds-ui/settings-section.js
   var creditsLine = (who, c, none) => `${who} · ` + (c ? `Credits left: ${c.remaining} (used ${c.used}) · ${new Date(c.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : none);
   function oddsSection({ rerender, applyOdds }) {
     const s = Odds.settings();
@@ -2769,7 +2769,7 @@ This replaces what is saved now.`
     ];
   }
 
-  // src/features/watchlist/settings-view.js
+  // src/pages/settings-view.js
   function settingsView({ version, rerender, applyOdds, applyXg = () => {
   }, back, onImported }) {
     return el(
@@ -2787,7 +2787,7 @@ This replaces what is saved now.`
     );
   }
 
-  // src/features/odds/heading.js
+  // src/domain/odds/odds-ui/heading.js
   var ago = (ms) => {
     const m = Math.round((Date.now() - ms) / 6e4);
     return m < 60 ? `${m} min` : m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`;
@@ -2859,7 +2859,7 @@ This replaces what is saved now.`
     );
   }
 
-  // src/features/odds/enable-dialog.js
+  // src/domain/odds/odds-ui/enable-dialog.js
   var BTN = "padding:6px 14px;border-radius:6px;font:bold 13px system-ui,sans-serif;cursor:pointer;";
   function askEnableLeague({ league: league2, keptAgo, cost, canFetch, womenOff }) {
     return new Promise((resolve) => {

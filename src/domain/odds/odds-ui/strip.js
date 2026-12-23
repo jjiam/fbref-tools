@@ -1,6 +1,6 @@
 // The odds line at the top of the watchlist: coverage for the day, "Fetch odds", "Refresh all", errors.
-import { el } from '../../infrastructure/dom/dom.js';
-import { Odds } from '../../services/odds.js';
+import { el } from '../../../infrastructure/dom/dom.js';
+import { Odds } from '../odds.js';
 import { pageLeagues, oddsTargets, isPastDate } from './targets.js';
 
 // state: { busy, lastErrors }; runFetch(auto, force)

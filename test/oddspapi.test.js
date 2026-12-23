@@ -116,7 +116,7 @@ test('cost: 6 OddsPapi leagues = 2 requests; mixed providers read "1 cr + 1 req"
     const store = new Map();
     globalThis.GM_getValue = (k, d) => (store.has(k) ? structuredClone(store.get(k)) : d);
     globalThis.GM_setValue = (k, v) => store.set(k, structuredClone(v));
-    const { Odds } = await import('../src/services/odds.js');
+    const { Odds } = await import('../src/domain/odds/odds.js');
     const six = ['op_170', 'op_172', 'op_187', 'op_152', 'op_210', 'op_218'];
     assert.deepEqual(Odds.costOf(six), { credits: 0, requests: 2 });
     assert.equal(Odds.costText(Odds.costOf(six)), '2 req');
@@ -158,7 +158,7 @@ test('same kick-off rule: a loose team name is accepted only at the same time, w
     const store = new Map();
     globalThis.GM_getValue = (k, d) => (store.has(k) ? structuredClone(store.get(k)) : d);
     globalThis.GM_setValue = (k, v) => store.set(k, structuredClone(v));
-    const { Odds } = await import('../src/services/odds.js');
+    const { Odds } = await import('../src/domain/odds/odds.js');
     const { KEYS } = await import('../src/infrastructure/storage/storage.js');
     // Tomorrow 19:00 UTC, so the game is never "played" whenever the test runs.
     const ko = new Date(Date.now() + 864e5);

@@ -1,5 +1,5 @@
 // Saved watchlist matches. Always read fresh, so several open tabs don't overwrite each other.
-import { KEYS, readList, write } from '../infrastructure/storage/storage.js';
+import { KEYS, readList, write } from '../../infrastructure/storage/storage.js';
 
 export const WATCHLIST_KEY = KEYS.watchlist;
 

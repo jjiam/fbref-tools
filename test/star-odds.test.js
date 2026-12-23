@@ -2,7 +2,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, fbrefContext, open, gmSet, gmGet, event } from './helpers/browser.js';
-import { LEAGUES } from '../src/services/odds-leagues.js';
+import { LEAGUES } from '../src/domain/odds/odds-leagues.js';
 
 const PAGE = 'https://fbref.com/en/matches/2026-12-16';
 const ROUTES = { '/en/matches/2026-12-16': 'daily-2026-12-16.html' };

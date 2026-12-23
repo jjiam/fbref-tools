@@ -2,7 +2,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, fbrefContext, open, gmSet, gmGet, event } from './helpers/browser.js';
-import { LEAGUES } from '../src/services/odds-leagues.js';
+import { LEAGUES } from '../src/domain/odds/odds-leagues.js';
 
 function gmMemory() {
     const store = new Map();
@@ -19,7 +19,7 @@ const localDate = ms => {
 test('kept odds: played games stay 7 days, then drop; a league is held for days it has games or was bought for', async () => {
     gmMemory();
     const { KEYS } = await import('../src/infrastructure/storage/storage.js');
-    const { Odds } = await import('../src/services/odds.js');
+    const { Odds } = await import('../src/domain/odds/odds.js');
     const now = Date.now();
     const ev = (home, start) => ({ id: home, home, away: 'X', start: iso(start), books: 3, source: '1xBet' });
     GM_setValue(KEYS.oddsLeagues, {
@@ -171,7 +171,7 @@ test('switch off: headings get "Odds · 1 cr" (not exceptions); after buying, it
 test('kept odds without a named source (averages kept before 2.13.0) are not used', async () => {
     gmMemory();
     const { KEYS } = await import('../src/infrastructure/storage/storage.js');
-    const { Odds } = await import('../src/services/odds.js');
+    const { Odds } = await import('../src/domain/odds/odds.js');
     const now = Date.now();
     const ev = (home, source) => ({
         id: home,

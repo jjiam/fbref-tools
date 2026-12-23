@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 
 import { reduceToRoot, getDDDigitSum, getMatchingDDs, powerLabel } from '../src/shared/dd-math.js';
 import { similarity, bestSimilarity, norm } from '../src/shared/team-match.js';
-import { summarize, dutch } from '../src/services/odds-summary.js';
-import { LEAGUES, leagueForComp } from '../src/services/odds-leagues.js';
+import { summarize, dutch } from '../src/domain/odds/odds-summary.js';
+import { LEAGUES, leagueForComp } from '../src/domain/odds/odds-leagues.js';
 import { Power } from '../src/shared/power.js';
 
 // Minimal Violentmonkey storage for the modules that read it.
