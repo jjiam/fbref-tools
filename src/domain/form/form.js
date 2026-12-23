@@ -70,16 +70,27 @@ const state = () => readMap(KEYS.formState);
 export const pausedUntil = () => Math.max(0, Number(state().pausedUntil) || 0);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// One request at a time, at least GAP apart (also across tabs, via the stored time of the last one).
+// All FBref tabs take turns: the browser gives the lock to one of them at a time. (Browsers without it: per tab only.)
+const inTurn = fn =>
+    typeof navigator !== 'undefined' && navigator.locks
+        ? navigator.locks.request('fbref-tools:team-pages', fn)
+        : Promise.resolve().then(fn);
+
+// One request at a time, at least GAP apart, in this tab and across tabs. Everything is decided when the turn comes:
+// how long to wait since the last request of any tab, whether FBref refused one meanwhile, and whether another tab
+// has already fetched the same thing (`ready()` returns it, else null).
 let chain = Promise.resolve();
-function queued(fn) {
-    const run = chain.then(async () => {
+function queued(ready, fn) {
+    const turn = async () => {
+        const got = ready();
+        if (got) return got;
         const wait = (Number(state().lastAt) || 0) + GAP - Date.now();
         if (wait > 0) await sleep(Math.min(wait, GAP));
         if (pausedUntil() > Date.now()) throw new FormError('paused', 'FBref asked us to slow down; trying again later.');
         write(KEYS.formState, { ...state(), lastAt: Date.now() });
         return fn();
-    });
+    };
+    const run = chain.then(() => inTurn(turn));
     chain = run.catch(() => {});
     return run;
 }
@@ -110,12 +121,19 @@ async function readTeamPage(path) {
 /** @param {TeamLink} team */
 export async function formOf(team) {
     const kept = keptTeam(team.id);
-    if (isFresh(kept)) return { rec: kept, kept: true };
+    const ready = () => {
+        const rec = keptTeam(team.id);
+        return isFresh(rec) ? { rec, kept: true } : null;
+    };
+    const have = ready();
+    if (have) return have;
     try {
-        const read = await queued(() => readTeamPage(team.path));
-        const rec = { at: Date.now(), path: team.path, ...read };
-        keepTeam(team.id, rec);
-        return { rec, kept: false };
+        return await queued(ready, async () => {
+            const read = await readTeamPage(team.path);
+            const rec = { at: Date.now(), path: team.path, ...read };
+            keepTeam(team.id, rec);
+            return { rec, kept: false };
+        });
     } catch (err) {
         if (kept && kept.games) return { rec: kept, kept: true, stale: err };
         throw err;

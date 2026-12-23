@@ -40,10 +40,48 @@ async function formAt(copy, answer) {
     return { form, store, asked, ask };
 }
 
+// The browser's lock shared by all tabs of a site (navigator.locks), one holder at a time in the order asked.
+function shareLocks() {
+    const queue = new Map();
+    const request = (name, fn) => {
+        const run = (queue.get(name) || Promise.resolve()).then(fn);
+        queue.set(
+            name,
+            run.catch(() => {}),
+        );
+        return run;
+    };
+    Object.defineProperty(globalThis, 'navigator', { value: { locks: { request } }, configurable: true });
+}
+
+// Several tabs: a copy of the form module each, with the same clock, storage, lock and FBref.
+async function tabsAt(copy, n, answer) {
+    shareLocks();
+    const first = await formAt(`${copy}-0`, answer);
+    const forms = [first.form];
+    for (let i = 1; i < n; i++) forms.push(await import(`../src/domain/form/form.js?${copy}-${i}`));
+    const ask = (tab, team) =>
+        forms[tab].formOf(team).then(
+            r => (r.kept ? 'kept' : 'read'),
+            err => err.kind,
+        );
+    return { ...first, ask };
+}
+const team = id => ({ id, name: id, path: `/en/squads/${id}/X-Stats` });
+async function pass(ms) {
+    for (let t = 0; t < ms; t += 500) {
+        await settle();
+        mock.timers.tick(500);
+    }
+    await settle();
+}
+
 const realFetch = globalThis.fetch;
+const realNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
 test.afterEach(() => {
     mock.timers.reset();
     globalThis.fetch = realFetch;
+    if (realNavigator) Object.defineProperty(globalThis, 'navigator', realNavigator);
 });
 
 test('FBref team pages: the second request waits until 3 seconds after the first', async () => {
@@ -94,6 +132,37 @@ for (const [name, answer] of [
         assert.equal(asked.length, 2, 'asked again after the hour');
     });
 }
+
+test('FBref team pages: tabs waiting together take turns, 3 seconds apart', async () => {
+    const { store, asked, ask } = await tabsAt('turns', 3, () => ({ status: 500 }));
+    store.set('fbref_form_state', JSON.stringify({ lastAt: NOW - 1000 }));
+    const all = Promise.all([0, 1, 2].flatMap(i => [ask(i, team(`a${i}`)), ask(i, team(`b${i}`))]));
+    await pass(20000);
+    await all;
+    assert.deepEqual(
+        asked.map(x => x.at),
+        [2000, 5000, 8000, 11000, 14000, 17000],
+    );
+});
+
+test('FBref team pages: a refusal in one tab stops the tabs waiting behind it', async () => {
+    const { asked, ask } = await tabsAt('stop', 3, () => ({ status: 429 }));
+    const all = Promise.all([0, 1, 2].map(i => ask(i, team(`c${i}`))));
+    await pass(10000);
+    assert.deepEqual(await all, ['refused', 'paused', 'paused']);
+    assert.equal(asked.length, 1);
+});
+
+test('FBref team pages: a team another tab has just read is not asked for again', async () => {
+    const { store, asked, ask } = await tabsAt('same', 2, () => {
+        store.set('fbref_form_teams', JSON.stringify({ [PALACE.id]: { at: NOW, path: PALACE.path, games: [], next: NOW + 864e5 } }));
+        return { status: 500 };
+    });
+    const both = Promise.all([ask(0, PALACE), ask(1, PALACE)]);
+    await pass(8000);
+    await both;
+    assert.equal(asked.length, 1);
+});
 
 // test/fixtures/storage-2.26.0.json: every key 2.26.0 stores, as { "<storage key>": value }.
 // test/fixtures/backup-2.26.0.json: the backup file 2.26.0 makes from it. Neither may be edited to make a test pass:

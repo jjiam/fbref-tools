@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.27.1 — 2026-12-23
+
+- Recent form: with several head-to-head pages open at once, their requests for team pages could reach FBref at the same
+  moment. All tabs now take turns, at least 3 seconds apart; a refusal in one tab stops the others too, and a team page
+  another tab has just read is not asked for again.
+- Tests: 131 → 135.
+
 ## 2.27.0 — 2026-12-23
 
 **Code reorganised; nothing changes in how the script works.** Saved data, settings and backups stay as they are.

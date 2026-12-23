@@ -125,6 +125,41 @@ test('FBref refusing a team page pauses further requests', async () => {
     await ctx.close();
 });
 
+test('two tabs opened together: each team page is asked for once, 3 seconds apart', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, NOW);
+    await saveLinksFromDaily(ctx);
+    const asked = [];
+    ctx.on('request', r => {
+        const p = new URL(r.url()).pathname;
+        if (p.startsWith('/en/squads/')) asked.push({ p, at: Date.now() });
+    });
+    // Violentmonkey passes what one tab saves on to the other tabs.
+    const linkStorage = page =>
+        page.evaluate(() => {
+            const ch = new BroadcastChannel('test-gm');
+            const push = window.__gmPush;
+            window.__gmPush = (k, s) => {
+                ch.postMessage([k, s]);
+                return push(k, s);
+            };
+            ch.onmessage = e => {
+                window.__gm[e.data[0]] = e.data[1];
+            };
+        });
+    const tabs = await Promise.all([1, 2].map(() => open(ctx, 'https://fbref.com' + MATCHUP, { before: linkStorage })));
+    for (const { page, errors } of tabs) {
+        await page.locator('#fd-form .fd-form-row').nth(1).locator('.fd-fm').first().waitFor({ timeout: 15000 });
+        assert.equal(await page.locator('#fd-form .fd-fm').count(), 10);
+        assert.deepEqual(errors, []);
+    }
+    assert.deepEqual(
+        asked.map(x => x.p),
+        [PALACE, UNITED],
+    );
+    assert.ok(asked[1].at - asked[0].at >= 2900, `${asked[1].at - asked[0].at} ms apart`);
+    await ctx.close();
+});
+
 test('kept form stays fresh until the next game has been played', () => {
     const at = Date.parse('2026-12-17T09:00:00Z');
     const next = Date.parse('2026-12-20T15:00:00Z');

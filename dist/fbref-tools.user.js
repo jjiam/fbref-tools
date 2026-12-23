@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.27.0
+// @version      2.27.1
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -3937,15 +3937,19 @@ This replaces what is saved now.`
   var state = () => readMap(KEYS.formState);
   var pausedUntil = () => Math.max(0, Number(state().pausedUntil) || 0);
   var sleep3 = (ms) => new Promise((r) => setTimeout(r, ms));
+  var inTurn = (fn) => typeof navigator !== "undefined" && navigator.locks ? navigator.locks.request("fbref-tools:team-pages", fn) : Promise.resolve().then(fn);
   var chain = Promise.resolve();
-  function queued2(fn) {
-    const run = chain.then(async () => {
+  function queued2(ready, fn) {
+    const turn = async () => {
+      const got = ready();
+      if (got) return got;
       const wait = (Number(state().lastAt) || 0) + GAP2 - Date.now();
       if (wait > 0) await sleep3(Math.min(wait, GAP2));
       if (pausedUntil() > Date.now()) throw new FormError("paused", "FBref asked us to slow down; trying again later.");
       write(KEYS.formState, { ...state(), lastAt: Date.now() });
       return fn();
-    });
+    };
+    const run = chain.then(() => inTurn(turn));
     chain = run.catch(() => {
     });
     return run;
@@ -3970,12 +3974,19 @@ This replaces what is saved now.`
   }
   async function formOf(team) {
     const kept = keptTeam(team.id);
-    if (isFresh(kept)) return { rec: kept, kept: true };
+    const ready = () => {
+      const rec = keptTeam(team.id);
+      return isFresh(rec) ? { rec, kept: true } : null;
+    };
+    const have = ready();
+    if (have) return have;
     try {
-      const read = await queued2(() => readTeamPage(team.path));
-      const rec = { at: Date.now(), path: team.path, ...read };
-      keepTeam(team.id, rec);
-      return { rec, kept: false };
+      return await queued2(ready, async () => {
+        const read = await readTeamPage(team.path);
+        const rec = { at: Date.now(), path: team.path, ...read };
+        keepTeam(team.id, rec);
+        return { rec, kept: false };
+      });
     } catch (err) {
       if (kept && kept.games) return { rec: kept, kept: true, stale: err };
       throw err;
@@ -6375,7 +6386,7 @@ ${XG_ORIGIN}${g.path}`;
   }
 
   // src/main.js
-  var VERSION = "2.27.0";
+  var VERSION = "2.27.1";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
