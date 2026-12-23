@@ -250,6 +250,7 @@ test/
   form.test.js          recent form: links saved from the day's matches, team pages read once and kept, refusals;
                         head-to-head average
   backup.test.js        Export / Import
+  safety.test.js        what the refactor must keep: 3 s between FBref requests, the 1 h pause, storage keys, the backup file
   worldfootball.test.js day list, head-to-head capture, the full round trip, the merge
   geo.test.js           kick-off offsets, Wikidata/OpenStreetMap answers, the place look-up order
   astro.test.js         the Astro tab on the real Oxford–Doncaster and Helmond–Emmen pages; the board with a
@@ -258,11 +259,16 @@ test/
   fixtures/             trimmed FBref pages (no scripts, ads or images)
   helpers/              browser helpers, Violentmonkey and Odds API stand-ins, fixture trimmer
 types/                  type declarations for the type check only (Violentmonkey functions)
+tools/
+  mdg.js                module dependency graph: cycles, boundaries, shared fd- names (npm run mdg)
+  run-tests.mjs         runs the unit or the browser tests only
 ```
 
 ### Tests
 
 Browser tests open the built userscript in Chromium through Playwright. Every request to fbref.com and worldfootball.net is answered from `test/fixtures/`, other requests are blocked, and The Odds API, Wikidata and OpenStreetMap are replaced by stand-ins (their coordinates are test values). No test touches the network or uses a real key.
+
+`npm test` runs everything; `npm run test:unit` runs only the tests that need no browser (a few seconds), `npm run test:browser` the rest.
 
 To add a fixture from a page saved in your browser, keep only the parts the script reads:
 

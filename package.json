@@ -8,10 +8,13 @@
   "scripts": {
     "build": "node build/build.mjs",
     "test": "node build/build.mjs && node --test test/*.test.js",
+    "test:unit": "node tools/run-tests.mjs unit",
+    "test:browser": "node build/build.mjs && node tools/run-tests.mjs browser",
+    "mdg": "node tools/mdg.js",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
-    "format": "prettier --write src test build eslint.config.js",
-    "format:check": "prettier --check src test build eslint.config.js",
+    "format": "prettier --write src test build tools eslint.config.js",
+    "format:check": "prettier --check src test build tools eslint.config.js",
     "check": "npm run lint && npm run typecheck && npm run format:check && npm test",
     "fixture": "python3 test/helpers/trim_page.py"
   },
