@@ -39,7 +39,9 @@ const browser = Object.fromEntries(
         'clearInterval',
     ].map(n => [n, 'readonly']),
 );
-const node = Object.fromEntries(['process', 'console', 'setTimeout', 'URL', 'structuredClone', 'globalThis'].map(n => [n, 'readonly']));
+const node = Object.fromEntries(
+    ['process', 'console', 'setTimeout', 'URL', 'structuredClone', 'globalThis', 'setImmediate'].map(n => [n, 'readonly']),
+);
 
 const rules = {
     // correctness (ESLint's recommended set)
@@ -125,7 +127,7 @@ export default [
         rules,
     },
     {
-        files: ['test/**/*.js', 'test/**/*.mjs', 'build/**/*.mjs', 'eslint.config.js'],
+        files: ['test/**/*.js', 'test/**/*.mjs', 'build/**/*.mjs', 'tools/**/*.{js,mjs}', 'eslint.config.js'],
         languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: { ...node, ...browser } },
         rules,
     },

@@ -1,0 +1,108 @@
+{
+  "app": "fbref-tools",
+  "schema": 1,
+  "version": "2.26.0",
+  "exportedAt": "2026-12-17T09:00:00.000Z",
+  "data": {
+    "watchlist": [
+      {
+        "id": "2026-12-20|Premier League|Crystal Palace|Manchester Utd",
+        "home": "Crystal Palace",
+        "away": "Manchester Utd",
+        "comp": "Premier League",
+        "date": "2026-12-20",
+        "time": "15:00",
+        "url": "/en/stathead/matchup/teams/47c64c55/19538871/",
+        "score": "",
+        "notes": "“derby” – ø ł ß",
+        "savedAt": 1797494400000,
+        "odds": {
+          "h2h": {
+            "home": 2.5,
+            "draw": 3.3,
+            "away": 2.8
+          }
+        },
+        "power": {
+          "date": "12-20",
+          "count": 2,
+          "url": "/x"
+        }
+      }
+    ],
+    "power": {
+      "19538871/47c64c55": {
+        "url": "/x",
+        "powerDate": "12-20",
+        "count": 2,
+        "dates": [
+          "2019-12-20"
+        ],
+        "savedAt": 1797494400000
+      }
+    },
+    "oddsSettings": {
+      "enabled": true,
+      "autoFetch": false,
+      "apiKey": "test-key",
+      "book": "marathonbet",
+      "disabled": [
+        "soccer_epl"
+      ],
+      "allLeagues": false,
+      "includeWomen": false,
+      "oddspapiKey": "test-op-key"
+    },
+    "picks": {
+      "2026-12-20|Premier League|Crystal Palace|Manchester Utd": "1X"
+    },
+    "wfHistory": {
+      "te1/te2": {
+        "teams": [
+          "Crystal Palace",
+          "Manchester United"
+        ],
+        "matches": [
+          {
+            "date": "1990-05-12",
+            "home": "Crystal Palace",
+            "away": "Manchester United",
+            "score": "3:3"
+          }
+        ],
+        "at": 1797494400000,
+        "url": "https://www.worldfootball.net/x",
+        "fbrefPairs": [
+          "19538871/47c64c55"
+        ],
+        "accepted": {
+          "19538871/47c64c55": {
+            "Manchester United": "Manchester Utd"
+          }
+        }
+      }
+    },
+    "wfSettings": {
+      "include": true
+    },
+    "teamAliases": {
+      "manchester utd": [
+        "Manchester United"
+      ]
+    },
+    "geoManual": {
+      "selhurst park": {
+        "lat": 51.3983,
+        "lon": -0.0855,
+        "label": "Selhurst Park",
+        "at": 1797494400000
+      }
+    },
+    "geoSettings": {
+      "osm": false
+    },
+    "xgSettings": {
+      "show": "basic"
+    }
+  }
+}

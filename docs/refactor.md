@@ -19,7 +19,7 @@ Every step: `npm run check` green and `dist/` rebuilt in the same commit. From s
 "Script identical" = `dist/fbref-tools.user.js` is unchanged apart from the `// src/...` path comments.
 
 - [x] **0a** Rollback point, lockfile, baseline (below)
-- [ ] **0b** Missing safety tests, passing on today's code: 3 s between FBref team-page requests, the 1 h pause after a
+- [x] **0b** Missing safety tests, passing on today's code: 3 s between FBref team-page requests, the 1 h pause after a
       refusal, a full backup comparison (`test/safety.test.js`)
 - [ ] **0c** `test:unit` / `test:browser` scripts (`npm test` still runs both); `tools/mdg.js` reports cycles, boundary
       breaks, `fd-` names shared between modules, and MQ (information only)
