@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.35.0 — 2026-12-24
+
+**The match browser's code split up; it looks and works as before.**
+
+- What the matches page knows about the second tab is one state with plain rules (`match-browser/session.js`), tested
+  without a browser. The box, the styles, and the clicks, messages and timers have their own files.
+- The messages between the two tabs are unchanged.
+- "Open the tab again" now appears or goes at once while the "second tab is on another site" notice shows; it could be up
+  to 5 seconds late.
+- Tests: 238 → 247.
+
 ## 2.34.0 — 2026-12-24
 
 **The code of four panels split up; they look and work as before.**

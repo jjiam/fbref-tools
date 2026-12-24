@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.34.0
+// @version      2.35.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -802,9 +802,9 @@ This replaces what is saved now.`
     return { boxes, meta: document.querySelector("#sb_h2h .scorebox_meta") };
   }
   function countsOf(box2) {
-    return [...box2.children].flatMap((line) => {
-      const m = line.tagName === "DIV" && line.textContent.trim().match(/^(\d+)\s+(win|draw|loss|goal)/);
-      return m ? [{ line, kind: KINDS[m[2]], n: Number(m[1]) }] : [];
+    return [...box2.children].flatMap((line2) => {
+      const m = line2.tagName === "DIV" && line2.textContent.trim().match(/^(\d+)\s+(win|draw|loss|goal)/);
+      return m ? [{ line: line2, kind: KINDS[m[2]], n: Number(m[1]) }] : [];
     });
   }
 
@@ -960,11 +960,259 @@ This replaces what is saved now.`
     return selfVisible && other.visible ? "split" : "hidden";
   }
 
+  // src/match-browser/session.js
+  var STALE = 4e3;
+  var OPENING = 8e3;
+  var TRIP = 30 * MINUTE;
+  var newSession = (on) => ({
+    on,
+    steps: on,
+    dismissed: false,
+    settled: false,
+    wasSplit: false,
+    tab: null,
+    openedAt: 0,
+    leftAt: 0,
+    loadedAt: 0,
+    notice: ""
+  });
+  var isPresent = (s, now) => !!s.tab && now - s.tab.at < STALE;
+  var isAway = (s, now) => !isPresent(s, now) && s.leftAt > s.loadedAt && now - s.leftAt < TRIP;
+  var splitOf = (s, now, onScreen2) => splitState(onScreen2, isPresent(s, now) ? s.tab : null);
+  var isOpening = (s, now) => now - s.openedAt < OPENING;
+  var answered = (s, { visible, w }, now) => ({ ...s, tab: { visible: !!visible, w, at: now } });
+  var loaded = (s, now) => ({ ...s, loadedAt: now, tab: { ...s.tab || { visible: false }, at: now } });
+  var left = (s, now) => ({ ...s, leftAt: now });
+  var gone = (s) => ({ ...s, tab: null });
+  var forgetStale = (s, now) => isPresent(s, now) ? s : gone(s);
+  var opened = (s, now) => ({ ...s, openedAt: now, leftAt: 0 });
+  var settle = (s) => ({ ...s, settled: true });
+  var notify = (s, notice) => ({ ...s, notice });
+  var linkSent = (s, split) => split !== "split" && !s.dismissed ? { ...s, steps: true } : s;
+  var dismissSteps = (s) => ({ ...s, dismissed: true, steps: false });
+  var askForSteps = (s) => ({ ...s, dismissed: false, steps: true });
+  var turnOn = (s) => ({ ...askForSteps(s), on: true, settled: true });
+  var turnOff = (s) => ({ ...s, on: false, settled: false, tab: null });
+  function noteSplit(s, split) {
+    if (split === "split") return { ...s, steps: false, wasSplit: true };
+    return s.wasSplit ? { ...s, wasSplit: false, dismissed: false } : s;
+  }
+  function tabText(s, now) {
+    if (s.notice) return s.notice;
+    if (isAway(s, now)) return "second tab: away on another site (← Back to FBref returns it)";
+    if (!isPresent(s, now)) return isOpening(s, now) ? "second tab: opening…" : "second tab: not found";
+    return `second tab: ${s.tab.visible ? "visible" : "hidden"}${s.tab.w ? `, ${s.tab.w} px` : ""}`;
+  }
+  function viewOf(s, now, onScreen2) {
+    if (!s.on) return null;
+    const split = splitOf(s, now, onScreen2);
+    const text2 = tabText(s, now);
+    if (s.steps && split !== "split")
+      return { mode: "prompt", split, text: text2, canOpen: split === "none" && (isAway(s, now) || !isOpening(s, now)) };
+    return { mode: "chip", split, text: text2, canOpen: split === "none" };
+  }
+
+  // src/match-browser/ui/status-box.js
+  var button = (label, click, more = {}) => el("button", { type: "button", ...more, on: { click } }, label);
+  var OFF = { title: "Turn the match browser off" };
+  var steps = ({ text: text2, canOpen }, on) => [
+    el("div", { class: "fd-mb-h" }, "⇆ Match browser: open Split View"),
+    el(
+      "div",
+      {},
+      "In the tab bar, hold Alt and click the “⇆ Match browser” tab (or right-click it → Open in Split View). This message goes away when the two sides are on screen."
+    ),
+    el("div", { class: "fd-mb-diag" }, text2),
+    el(
+      "div",
+      { class: "fd-mb-btns" },
+      canOpen ? button("Open the tab again", on.openTab, { class: "fd-mb-main" }) : null,
+      button("Continue without split", on.dismiss),
+      button("Turn off", on.off, OFF)
+    )
+  ];
+  var line = ({ split, text: text2, canOpen }, on) => [
+    el("span", { class: "fd-mb-h" }, `⇆ Match browser · ${split === "split" ? "split" : "not split"}`),
+    el("span", { class: "fd-mb-diag" }, text2),
+    canOpen ? button("Open tab", on.openTab) : null,
+    split === "split" ? null : button("Steps", on.steps),
+    button("✕", on.off, OFF)
+  ];
+  function createStatusBox(on) {
+    let box2 = null;
+    let drawn = "";
+    return function show(view2) {
+      const next = view2 ? JSON.stringify(view2) : "";
+      if (next === drawn) return;
+      drawn = next;
+      if (!view2) {
+        box2.hidden = true;
+        return;
+      }
+      if (!box2) {
+        box2 = el("div", { id: "fd-mb" });
+        document.body.appendChild(box2);
+      }
+      box2.hidden = false;
+      box2.dataset.mode = view2.mode;
+      box2.replaceChildren(...(view2.mode === "prompt" ? steps(view2, on) : line(view2, on)).filter(Boolean));
+    };
+  }
+
   // src/match-browser/ui/opener.js
-  var isDayUrl = (url) => typeof url === "string" && url.startsWith(`${FBREF}/`) && !!dateOfDayPath(url.slice(FBREF.length));
   var BEAT = 1500;
   var ACK_WAIT = 700;
-  var STALE = 4e3;
+  var SETTLE = 800;
+  var NOTICE = 5e3;
+  var isDayUrl = (url) => typeof url === "string" && url.startsWith(`${FBREF}/`) && !!dateOfDayPath(url.slice(FBREF.length));
+  var isPlainClick = (e) => !e.defaultPrevented && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
+  var onScreen = () => document.visibilityState === "visible";
+  var unmarkRow = () => document.querySelectorAll("tr.fd-mb-row").forEach((r) => r.classList.remove("fd-mb-row"));
+  function markRow(href) {
+    unmarkRow();
+    const key = keyFromHref(href);
+    const link = key && matchupLinks().find((a) => keyFromHref(a.getAttribute("href")) === key);
+    link?.closest("tr")?.classList.add("fd-mb-row");
+  }
+  function openInTab(url) {
+    try {
+      GM_openInTab(withTag(url || location.origin + dayPath()), { active: false, insert: true });
+    } catch (err) {
+      console.warn("[FBref Tools] Could not open the match browser tab:", err);
+    }
+  }
+  function createMatchBrowser() {
+    let now = newSession(matchBrowser.isOn());
+    let onState = () => {
+    };
+    const split = () => splitOf(now, Date.now(), onScreen());
+    const show = createStatusBox({
+      openTab: () => openTab(),
+      dismiss: () => redraw2(dismissSteps(now)),
+      steps: () => redraw2(askForSteps(now)),
+      off: () => turn(false)
+    });
+    function redraw2(next) {
+      now = next;
+      show(viewOf(now, Date.now(), onScreen()));
+    }
+    function change(next) {
+      now = next;
+      const s = split();
+      now = noteSplit(now, s);
+      onState(s);
+      if (now.settled) redraw2(now);
+    }
+    const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL);
+    const send = (message) => channel && channel.postMessage({ from: "opener", ...message });
+    let count = 0;
+    const waiting = /* @__PURE__ */ new Map();
+    const heard = {
+      pong: (m) => change(answered(now, m, Date.now())),
+      ack({ n: n2 }) {
+        clearTimeout(waiting.get(n2));
+        waiting.delete(n2);
+      },
+      // "OTHER FIXTURES" in the second tab: show that day here.
+      day({ url }) {
+        if (!isDayUrl(url)) return;
+        send({ type: "dayack" });
+        if (location.href.split("#")[0] !== url) location.assign(url);
+      },
+      away: () => change(left(now, Date.now())),
+      loaded({ href }) {
+        markRow(href);
+        change(loaded(now, Date.now()));
+      }
+    };
+    if (channel)
+      channel.onmessage = (e) => {
+        const m = e.data || {};
+        if (m.from === "viewer" && Object.hasOwn(heard, m.type)) heard[m.type](m);
+      };
+    function openTab(url) {
+      now = opened(now, Date.now());
+      openInTab(url);
+    }
+    function onClick(e) {
+      const link = isPlainClick(e) && matchupLinkAt(e.target);
+      if (!link) return;
+      e.preventDefault();
+      if (isAway(now, Date.now())) sayAway();
+      else sendLink(link.href);
+      markRow(link.getAttribute("href"));
+    }
+    function sayAway() {
+      change(notify(now, "The second tab is on another site: use ← Back to FBref there first."));
+      setTimeout(() => change(notify(now, "")), NOTICE);
+    }
+    function sendLink(url) {
+      const n2 = ++count;
+      const noAnswer = () => {
+        waiting.delete(n2);
+        now = gone(now);
+        openTab(url);
+        change(now);
+      };
+      send({ type: "go", url, n: n2 });
+      waiting.set(n2, setTimeout(noAnswer, ACK_WAIT));
+      change(linkSent(now, split()));
+    }
+    let beat = 0;
+    function ping() {
+      send({ type: "ping", n: ++count });
+      change(forgetStale(now, Date.now()));
+    }
+    function startBeat() {
+      if (beat) return;
+      document.addEventListener("click", onClick, false);
+      beat = setInterval(ping, BEAT);
+      setTimeout(() => change(settle(now)), SETTLE);
+      ping();
+    }
+    function stopBeat() {
+      clearInterval(beat);
+      beat = 0;
+      document.removeEventListener("click", onClick, false);
+      for (const timer of waiting.values()) clearTimeout(timer);
+      waiting.clear();
+    }
+    const makeRoom = () => document.body.classList.toggle("fd-mb-compact", now.on);
+    function turn(on) {
+      matchBrowser.setOn(on);
+      if (on) {
+        const found = isPresent(now, Date.now());
+        now = turnOn(now);
+        makeRoom();
+        if (!found) openTab();
+        startBeat();
+        change(now);
+      } else {
+        send({ type: "close" });
+        stopBeat();
+        unmarkRow();
+        redraw2(turnOff(now));
+        makeRoom();
+        change(now);
+      }
+    }
+    return {
+      isOn: () => now.on,
+      toggle: () => turn(!now.on),
+      // the page just opened: carry on if it was left on
+      start() {
+        makeRoom();
+        if (now.on) startBeat();
+      },
+      // for the panel button
+      onState: (fn) => {
+        onState = fn;
+      },
+      state: split
+    };
+  }
+
+  // src/match-browser/ui/styles.js
   var MATCH_BROWSER_CSS = `
     #fd-saved-list-panel .fd-panel-header button.fd-mb-on { background: #d4af37; color: #01371a; border-radius: 4px; }
     tr.fd-mb-row td, tr.fd-mb-row th { box-shadow: inset 0 -2px 0 #1565c0; background-color: #e3f0ff !important; }
@@ -983,251 +1231,6 @@ This replaces what is saved now.`
     #fd-mb[data-mode="chip"] .fd-mb-diag { margin: 0; }
     #fd-mb[hidden] { display: none !important; }
 `;
-  function createMatchBrowser() {
-    const ch = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL);
-    let on = matchBrowser.isOn();
-    let other = null;
-    let promptOpen = on;
-    let dismissed = false;
-    let wasSplit = false;
-    let beat = 0;
-    let n2 = 0;
-    const waiting = /* @__PURE__ */ new Map();
-    let box2 = null;
-    let sig = "";
-    let settled = false;
-    let openedAt = 0;
-    let awayAt = 0;
-    let loadedAt = 0;
-    let notice = "";
-    let onState = () => {
-    };
-    const present = () => !!other && Date.now() - other.at < STALE;
-    const state2 = () => splitState(document.visibilityState === "visible", present() ? other : null);
-    const send = (m) => ch && ch.postMessage({ from: "opener", ...m });
-    function openTab(url) {
-      openedAt = Date.now();
-      awayAt = 0;
-      try {
-        GM_openInTab(withTag(url || location.origin + dayPath()), { active: false, insert: true });
-      } catch (err) {
-        console.warn("[FBref Tools] Could not open the match browser tab:", err);
-      }
-    }
-    function highlight(href) {
-      const key = keyFromHref(href);
-      document.querySelectorAll("tr.fd-mb-row").forEach((r) => r.classList.remove("fd-mb-row"));
-      if (!key) return;
-      for (const a of matchupLinks()) {
-        if (keyFromHref(a.getAttribute("href")) !== key) continue;
-        const row2 = a.closest("tr");
-        if (row2) row2.classList.add("fd-mb-row");
-        return;
-      }
-    }
-    if (ch)
-      ch.onmessage = (e) => {
-        const m = e.data || {};
-        if (m.from !== "viewer") return;
-        if (m.type === "pong") {
-          other = { visible: !!m.visible, w: m.w, ow: m.ow, at: Date.now() };
-          update();
-        } else if (m.type === "ack") {
-          clearTimeout(waiting.get(m.n));
-          waiting.delete(m.n);
-        } else if (m.type === "day" && isDayUrl(m.url)) {
-          send({ type: "dayack" });
-          if (location.href.split("#")[0] !== m.url) location.assign(m.url);
-        } else if (m.type === "away") {
-          awayAt = Date.now();
-          update();
-        } else if (m.type === "loaded") {
-          loadedAt = Date.now();
-          other = { ...other || { visible: false }, at: Date.now() };
-          highlight(m.href);
-          update();
-        }
-      };
-    function onClick(e) {
-      if (!on) return;
-      if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-      const a = matchupLinkAt(e.target);
-      if (!a) return;
-      e.preventDefault();
-      go(a.href);
-      highlight(a.getAttribute("href"));
-    }
-    const away = () => !present() && awayAt > loadedAt && Date.now() - awayAt < 30 * MINUTE;
-    function go(url) {
-      if (away()) {
-        notice = "The second tab is on another site: use ← Back to FBref there first.";
-        setTimeout(() => {
-          notice = "";
-          update();
-        }, 5e3);
-        update();
-        return;
-      }
-      n2++;
-      const mine = n2;
-      if (state2() !== "split" && !dismissed) promptOpen = true;
-      send({ type: "go", url, n: mine });
-      waiting.set(
-        mine,
-        setTimeout(() => {
-          waiting.delete(mine);
-          other = null;
-          openTab(url);
-          update();
-        }, ACK_WAIT)
-      );
-      update();
-    }
-    function diag() {
-      if (notice) return notice;
-      if (away()) return "second tab: away on another site (← Back to FBref returns it)";
-      if (!present()) return Date.now() - openedAt < 8e3 ? "second tab: opening…" : "second tab: not found";
-      const w = other.w ? `, ${other.w} px` : "";
-      return `second tab: ${other.visible ? "visible" : "hidden"}${w}`;
-    }
-    function update() {
-      const s = state2();
-      if (s === "split") {
-        promptOpen = false;
-        wasSplit = true;
-      } else if (wasSplit) {
-        wasSplit = false;
-        dismissed = false;
-      }
-      onState(s);
-      if (settled) draw(s);
-    }
-    function draw(s) {
-      if (!on) {
-        if (box2) box2.hidden = true;
-        sig = "";
-        return;
-      }
-      const next = [s, promptOpen, diag()].join("|");
-      if (box2 && !box2.hidden && next === sig) return;
-      sig = next;
-      if (!box2) {
-        box2 = el("div", { id: "fd-mb" });
-        document.body.appendChild(box2);
-      }
-      box2.hidden = false;
-      const show = (...nodes) => box2.replaceChildren(...nodes.filter(Boolean));
-      const off = el("button", { type: "button", title: "Turn the match browser off", on: { click: () => set(false) } }, "Turn off");
-      if (promptOpen && s !== "split") {
-        box2.dataset.mode = "prompt";
-        show(
-          el("div", { class: "fd-mb-h" }, "⇆ Match browser: open Split View"),
-          el(
-            "div",
-            {},
-            "In the tab bar, hold Alt and click the “⇆ Match browser” tab (or right-click it → Open in Split View). This message goes away when the two sides are on screen."
-          ),
-          el("div", { class: "fd-mb-diag" }, diag()),
-          el(
-            "div",
-            { class: "fd-mb-btns" },
-            s === "none" && (away() || Date.now() - openedAt >= 8e3) ? el("button", { type: "button", class: "fd-mb-main", on: { click: () => openTab() } }, "Open the tab again") : null,
-            el(
-              "button",
-              {
-                type: "button",
-                on: {
-                  click: () => {
-                    dismissed = true;
-                    promptOpen = false;
-                    draw(state2());
-                  }
-                }
-              },
-              "Continue without split"
-            ),
-            off
-          )
-        );
-      } else {
-        box2.dataset.mode = "chip";
-        show(
-          el("span", { class: "fd-mb-h" }, `⇆ Match browser · ${s === "split" ? "split" : "not split"}`),
-          el("span", { class: "fd-mb-diag" }, diag()),
-          s === "none" ? el("button", { type: "button", on: { click: () => openTab() } }, "Open tab") : null,
-          s === "split" ? null : el(
-            "button",
-            {
-              type: "button",
-              on: {
-                click: () => {
-                  dismissed = false;
-                  promptOpen = true;
-                  draw(state2());
-                }
-              }
-            },
-            "Steps"
-          ),
-          el("button", { type: "button", title: "Turn the match browser off", on: { click: () => set(false) } }, "✕")
-        );
-      }
-    }
-    function ping() {
-      send({ type: "ping", n: ++n2 });
-      if (other && !present()) other = null;
-      update();
-    }
-    function startBeat() {
-      if (beat) return;
-      document.addEventListener("click", onClick, false);
-      beat = setInterval(ping, BEAT);
-      setTimeout(() => {
-        settled = true;
-        update();
-      }, 800);
-      ping();
-    }
-    function set(next) {
-      on = next;
-      document.body.classList.toggle("fd-mb-compact", on);
-      matchBrowser.setOn(next);
-      if (next) {
-        dismissed = false;
-        promptOpen = true;
-        settled = true;
-        if (!present()) openTab();
-        startBeat();
-      } else {
-        send({ type: "close" });
-        clearInterval(beat);
-        beat = 0;
-        document.removeEventListener("click", onClick, false);
-        for (const t of waiting.values()) clearTimeout(t);
-        waiting.clear();
-        other = null;
-        settled = false;
-        sig = "";
-        if (box2) box2.hidden = true;
-        document.querySelectorAll("tr.fd-mb-row").forEach((r) => r.classList.remove("fd-mb-row"));
-      }
-      update();
-    }
-    return {
-      isOn: () => on,
-      toggle: () => set(!on),
-      // the page just opened: carry on if it was left on
-      start() {
-        document.body.classList.toggle("fd-mb-compact", on);
-        if (on) startBeat();
-      },
-      // for the panel button
-      onState: (fn) => {
-        onState = fn;
-      },
-      state: state2
-    };
-  }
 
   // src/match-browser/ui/viewer.js
   var FLAG = "fbref_match_browser_tab";
@@ -1680,7 +1683,7 @@ This replaces what is saved now.`
       discardHistory(key);
       done();
     };
-    const button3 = (cls, label, title, click) => el("button", { type: "button", class: `fd-btn ${cls}`, title, on: { click } }, label);
+    const button4 = (cls, label, title, click) => el("button", { type: "button", class: `fd-btn ${cls}`, title, on: { click } }, label);
     const pairing = el("span", { class: "fd-review-pairs" });
     const drawPairing = () => {
       pairing.textContent = `${x.name} = ${names[x.id]} · ${y.name} = ${names[y.id]}`;
@@ -1723,13 +1726,13 @@ This replaces what is saved now.`
       el(
         "div",
         { class: "fd-review-line" },
-        button3(
+        button4(
           "fd-primary",
           `Accept ${n2} meeting${n2 === 1 ? "" : "s"}`,
           "Merge the list; meetings FBref also has stay as FBref's",
           accept
         ),
-        button3("fd-secondary", "Reject", "Discard the saved list", reject)
+        button4("fd-secondary", "Reject", "Discard the saved list", reject)
       )
     );
   }
@@ -2602,9 +2605,9 @@ ${worldfootballStyles(D, t, g)}
   var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   function parseHeaders(raw) {
     const out = {};
-    String(raw || "").split(/\r?\n/).forEach((line) => {
-      const i = line.indexOf(":");
-      if (i > 0) out[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
+    String(raw || "").split(/\r?\n/).forEach((line2) => {
+      const i = line2.indexOf(":");
+      if (i > 0) out[line2.slice(0, i).trim().toLowerCase()] = line2.slice(i + 1).trim();
     });
     return out;
   }
@@ -2892,12 +2895,12 @@ ${worldfootballStyles(D, t, g)}
   async function buy(date, keys, needed, onProgress) {
     const wanted = [...new Set(keys)].filter(needed);
     const { op, toa } = byProvider(wanted);
-    const steps = requestsFor(op.length) + toa.length;
+    const steps2 = requestsFor(op.length) + toa.length;
     let step = 0;
     let fetched = 0;
     const errors = [];
     const report = {
-      onStep: (name) => onProgress(++step, steps, name),
+      onStep: (name) => onProgress(++step, steps2, name),
       onError: (message) => errors.push(message),
       save: (key, bought) => {
         keepLeague(key, bought, date);
@@ -3240,8 +3243,8 @@ ${worldfootballStyles(D, t, g)}
   var heading = (text2) => el("h4", {}, text2);
   var hint = (text2) => el("p", { class: "fd-hint", style: "margin:0 0 6px" }, text2);
   var row = (...content) => el("div", { class: "fd-row" }, ...content);
-  var button = (label, click, solid = "") => el("button", { class: `fd-small-btn${solid}`, type: "button", on: { click } }, label);
-  var saveButton = (click) => button("Save", click, " fd-solid");
+  var button2 = (label, click, solid = "") => el("button", { class: `fd-small-btn${solid}`, type: "button", on: { click } }, label);
+  var saveButton = (click) => button2("Save", click, " fd-solid");
   var checkbox = (checked, onChange2, more = {}) => el("input", { type: "checkbox", checked, ...more, on: { change: (e) => onChange2(e.target.checked) } });
   var keyInput = (value, placeholder) => el("input", {
     type: "password",
@@ -3269,18 +3272,18 @@ ${worldfootballStyles(D, t, g)}
     const input = keyInput(s.oddspapiKey, "OddsPapi key");
     const c = Odds.opCredits();
     const credits2 = c && { remaining: c.limit - c.used, used: c.used, at: c.at };
-    const line = el("p", { class: "fd-hint fd-op-credits" }, creditsText("OddsPapi", credits2, "Credits left: shown after Save."));
+    const line2 = el("p", { class: "fd-hint fd-op-credits" }, creditsText("OddsPapi", credits2, "Credits left: shown after Save."));
     const saveKey = () => {
       const key = input.value.trim();
       Odds.saveSettings({ oddspapiKey: key });
       if (!key) return save({});
-      line.textContent = "Checking…";
+      line2.textContent = "Checking…";
       Odds.checkOddspapi().then(
         () => save({}),
-        (err) => line.textContent = `Check failed: ${err.message}`
+        (err) => line2.textContent = `Check failed: ${err.message}`
       );
     };
-    return [row(input, saveButton(saveKey)), line];
+    return [row(input, saveButton(saveKey)), line2];
   }
   function bookmaker(save) {
     const [def, other] = Odds.bookOrder();
@@ -3339,8 +3342,8 @@ ${worldfootballStyles(D, t, g)}
       el(
         "div",
         { class: "fd-row", style: "margin-bottom:6px" },
-        button("Clear exceptions", then(Odds.clearExceptions)),
-        button("Make all exceptions", then(Odds.exceptAll))
+        button2("Clear exceptions", then(Odds.clearExceptions)),
+        button2("Make all exceptions", then(Odds.exceptAll))
       ),
       el(
         "label",
@@ -4970,7 +4973,7 @@ ${XG_ORIGIN}${g.path}`;
     );
   }
   var actions = (...buttons) => el("div", { class: "fa-actions" }, ...buttons);
-  var button2 = (label, onClick, cls = "fa-btn") => el("button", { class: cls, type: "button", on: { click: onClick } }, label);
+  var button3 = (label, onClick, cls = "fa-btn") => el("button", { class: cls, type: "button", on: { click: onClick } }, label);
   function positionsBox(charts) {
     const angle = (name, lon, chart) => [
       name,
@@ -5021,7 +5024,7 @@ ${XG_ORIGIN}${g.path}`;
         el("span", { class: "fa-eph" })
       ),
       el("div", { class: "fa-status" }, "Loading the Swiss Ephemeris…"),
-      actions(button2("← Back", back))
+      actions(button3("← Back", back))
     );
     const status = page.querySelector(".fa-status");
     const times = [
@@ -5063,8 +5066,8 @@ ${XG_ORIGIN}${g.path}`;
         );
         page.querySelector(".fa-actions").replaceWith(
           actions(
-            button2("← Back", back),
-            button2("Sripati →", () => sripati(charts), "fa-btn fa-solid fa-next")
+            button3("← Back", back),
+            button3("Sripati →", () => sripati(charts), "fa-btn fa-solid fa-next")
           )
         );
         page.append(page.querySelector(".fa-actions"));
@@ -5121,7 +5124,7 @@ ${XG_ORIGIN}${g.path}`;
           )
         )
       ),
-      actions(button2("← Back", back))
+      actions(button3("← Back", back))
     );
   }
 
@@ -5454,7 +5457,7 @@ ${XG_ORIGIN}${g.path}`;
       say("Your fix removed.");
       lookUp2();
     }
-    const button3 = (label, cls, title, click) => el("button", { class: `fa-btn${cls}`, type: "button", ...title ? { title } : {}, on: { click } }, label);
+    const button4 = (label, cls, title, click) => el("button", { class: `fa-btn${cls}`, type: "button", ...title ? { title } : {}, on: { click } }, label);
     const fields = el(
       "div",
       { class: "fa-fix" },
@@ -5464,9 +5467,9 @@ ${XG_ORIGIN}${g.path}`;
         { class: "fa-fix-row" },
         el("label", {}, "Latitude", lat),
         el("label", {}, "Longitude", lon),
-        button3("Save", " fa-solid", "", save),
-        button3("Use looked-up", "", "Forget your fix and look the venue up again", reset),
-        button3("Continue →", " fa-solid fa-next", "Calculate the positions for this kick-off and place", onContinue)
+        button4("Save", " fa-solid", "", save),
+        button4("Use looked-up", "", "Forget your fix and look the venue up again", reset),
+        button4("Continue →", " fa-solid fa-next", "Calculate the positions for this kick-off and place", onContinue)
       ),
       message
     );
@@ -6017,10 +6020,10 @@ ${XG_ORIGIN}${g.path}`;
     if (!boxes.length) return;
     for (const { box: box2, name, counts } of boxes) {
       const extra = totals.extra.teams[sideOf(name, totals.teams)];
-      for (const { line, kind, n: fbref } of counts) {
+      for (const { line: line2, kind, n: fbref } of counts) {
         const n2 = fbref + extra[kind];
-        line.classList.add("fd-sb-line");
-        line.append(
+        line2.classList.add("fd-sb-line");
+        line2.append(
           el(
             "span",
             { class: "fd-sb-new", title: `FBref: ${fbref} · with ${totals.added} older meetings from worldfootball: ${n2}` },
@@ -6303,7 +6306,7 @@ ${XG_ORIGIN}${g.path}`;
   }
 
   // src/main.js
-  var VERSION = "2.34.0";
+  var VERSION = "2.35.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

@@ -247,7 +247,9 @@ src/
     panel/                Astro tab: next game, kick-off, UTC offset; place-form.js: location and its fix; the board;
                           Places settings
   match-browser/        ⇆ Match browser: channel name, allowed pages, split check
-    ui/                   the matches page side (click → second tab) and the second tab
+    session.js            what the matches page knows of the second tab, and what follows from it
+    ui/                   opener.js: the matches page side (clicks, messages, timers); status-box.js: its box;
+                          viewer.js: the second tab
   adapters/
     fbref/                everything that knows FBref's addresses and pages (npm run lint keeps it so)
       addresses.js          which page is which; links to days, head-to-heads, competitions
@@ -278,6 +280,7 @@ test/
   oddspapi.test.js      OddsPapi: 5 leagues per request, bookmaker in tooltips, requests left, costs
   star-odds.test.js     ☆ buys a league's odds; "Enable <league>?" popup for exceptions
   matchup.test.js       DD panel, power dates, ⚡ round trip, page routing
+  match-browser-session.test.js  its rules, without a browser
   match-browser.test.js ⇆ Match browser: second tab, split message, clicks, modified clicks, closed tab, off
   xg-h2h.test.js        xGaura card on head-to-head pages: saved game or next fixture, not listed, xG Off,
                         kept odds (none bought), no key
