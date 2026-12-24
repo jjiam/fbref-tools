@@ -4,7 +4,7 @@
 // Exceptions get neither.
 import { el } from '../../../infrastructure/dom/index.js';
 import { Odds } from '../odds.js';
-import { scheduleTables, compIdOf, hasUnplayed, headingOf } from '../../../adapters/fbref/index.js';
+import { scheduleTables, compIdOf, gamesToPlay, headingOf } from '../../../adapters/fbref/index.js';
 
 export const ago = ms => {
     const m = Math.round((Date.now() - ms) / 60000);
@@ -28,7 +28,7 @@ export function renderHeadingRefresh({ pageDate, refresh, buy, busy, past }) {
         const cost = Odds.costText(Odds.costOf([league ? league.key : '']));
         let btn = null;
         if (kept) btn = refreshButton(league, kept, cost, busy, refresh);
-        else if (usable && !s.allLeagues && hasUnplayed(table)) btn = buyButton(league, cost, busy, buy);
+        else if (usable && !s.allLeagues && gamesToPlay(table) > 0) btn = buyButton(league, cost, busy, buy);
         if (!btn) {
             if (old) old.remove();
             return;

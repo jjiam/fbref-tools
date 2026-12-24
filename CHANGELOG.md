@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.32.1 — 2026-12-24
+
+- The **Odds** button on a competition heading ignores postponed, cancelled and awarded games, as "Fetch odds" does: no
+  credit is spent on a competition with nothing left to play.
+
 ## 2.32.0 — 2026-12-24
 
 **Everything that knows how FBref's pages are built is in one folder; the script looks and works as before.**

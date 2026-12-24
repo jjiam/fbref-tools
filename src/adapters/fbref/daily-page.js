@@ -57,6 +57,15 @@ export function compNames(table) {
     return { comp, legacyComp };
 }
 
+// Games still to play in a table: no score yet, and not postponed, cancelled or awarded.
+export const gamesToPlay = table =>
+    [...table.querySelectorAll('tbody tr')].filter(
+        row =>
+            row.querySelector('[data-stat="home_team"]') &&
+            !cellText(row.querySelector('[data-stat="score"]')) &&
+            !UNPLAYABLE.test(cellText(row.querySelector('[data-stat="notes"]'))),
+    ).length;
+
 // Competitions on the page, with the number of games still to play.
 export function pageCompetitions() {
     const out = [];
@@ -65,14 +74,7 @@ export function pageCompetitions() {
         if (!compId) return;
         const cap = t.querySelector('caption a') || t.querySelector('caption');
         const name = clean(cap ? cap.textContent.replace(/\s*Table$/, '') : t.id);
-        let games = 0;
-        t.querySelectorAll('tbody tr').forEach(r => {
-            if (!r.querySelector('[data-stat="home_team"]')) return;
-            const score = cellText(r.querySelector('[data-stat="score"]'));
-            const notes = cellText(r.querySelector('[data-stat="notes"]'));
-            if (!score && !UNPLAYABLE.test(notes)) games++;
-        });
-        out.push({ compId, name, games, women: isWomenTable(t, compId) });
+        out.push({ compId, name, games: gamesToPlay(t), women: isWomenTable(t, compId) });
     });
     return out;
 }
@@ -127,12 +129,6 @@ export function gameOfMatchupLink(link) {
     const table = row.closest('table');
     return { key, row, home, away, utc: kickOffOf(row), compId: table ? compIdOf(table) : null };
 }
-
-// Is there a game without a score in this table?
-export const hasUnplayed = table =>
-    [...table.querySelectorAll('tbody tr')].some(
-        r => r.querySelector('[data-stat="home_team"]') && !r.querySelector('[data-stat="score"]')?.textContent.trim(),
-    );
 
 // FBref's own heading above a competition's table, or null.
 export function headingOf(table) {

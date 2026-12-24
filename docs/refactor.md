@@ -151,9 +151,10 @@ Order and contents follow the Leiden, Clean Architecture and Clean Code audits (
 
 - Should odds accept a match on one clearly matching team at the same kick-off, as xG does? It would add games such as
   Red Star v Trabzonspor ("Crvena Zvezda") without teaching the name first. Off today: a wrong match shows wrong odds.
-- Should the head-to-head average count meetings that went to penalties? "(4) 1–1 (3)" is left out today.
 
 ### Decided against
+
+Counting meetings that went to penalties in the head-to-head average (owner, Dec 2026): "(4) 1–1 (3)" stays left out.
 
 A separate Astro package, one generic odds provider, interfaces everywhere, nightly tests on live sites, renaming DD, a
 function-length limit. Splitting `geo.js` only if it becomes hard to change.
@@ -175,5 +176,4 @@ See `docs/architecture.md` for the modules, the links that imports don't show, a
 
 ## Later
 
-- The Odds button on a heading counts postponed games as still to play; "Fetch odds" doesn't. One rule for both?
 - (new ideas go here)

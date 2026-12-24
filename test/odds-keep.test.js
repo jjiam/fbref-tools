@@ -221,3 +221,27 @@ test('"Refresh all" buys every enabled league again after asking; the exceptions
     assert.deepEqual(errors, []);
     await ctx.close();
 });
+
+test('the Odds button on a heading: not when every game left is postponed, cancelled or awarded', async () => {
+    const ctx = await fbrefContext(browser, PAGES, { now: '2026-12-15T12:00:00' });
+    const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', {
+        before: async p => {
+            await gmSet(p, 'fbref_odds_settings', { apiKey: 'test-key', allLeagues: false });
+            await p.evaluate(() => {
+                const note = (table, from) =>
+                    [...document.querySelectorAll(`#sched_2026-2027_${table} tbody tr [data-stat="notes"]`)]
+                        .slice(from)
+                        .forEach((cell, i) => {
+                            cell.textContent = ['Match Postponed', 'Match Cancelled', 'Awarded'][i % 3];
+                        });
+                note(25, 0); // J1 League: all of them
+                note(569, 1); // Copa del Rey: all but one
+            });
+        },
+    });
+    const buy = id => page.locator(`#all_sched_2026-2027_${id} .section_heading .fd-league-buy`).count();
+    assert.equal(await buy(25), 0, 'nothing left to play');
+    assert.equal(await buy(569), 1, 'one game left');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});

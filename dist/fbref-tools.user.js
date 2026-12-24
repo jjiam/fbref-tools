@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.32.0
+// @version      2.32.1
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -732,6 +732,9 @@ This replaces what is saved now.`
     const legacyComp = caption ? rawCaption.replace(" Table", "") : "Unknown Competition";
     return { comp, legacyComp };
   }
+  var gamesToPlay = (table2) => [...table2.querySelectorAll("tbody tr")].filter(
+    (row) => row.querySelector('[data-stat="home_team"]') && !cellText(row.querySelector('[data-stat="score"]')) && !UNPLAYABLE.test(cellText(row.querySelector('[data-stat="notes"]')))
+  ).length;
   function pageCompetitions() {
     const out = [];
     scheduleTables().forEach((t) => {
@@ -739,14 +742,7 @@ This replaces what is saved now.`
       if (!compId) return;
       const cap = t.querySelector("caption a") || t.querySelector("caption");
       const name = clean(cap ? cap.textContent.replace(/\s*Table$/, "") : t.id);
-      let games = 0;
-      t.querySelectorAll("tbody tr").forEach((r) => {
-        if (!r.querySelector('[data-stat="home_team"]')) return;
-        const score = cellText(r.querySelector('[data-stat="score"]'));
-        const notes = cellText(r.querySelector('[data-stat="notes"]'));
-        if (!score && !UNPLAYABLE.test(notes)) games++;
-      });
-      out.push({ compId, name, games, women: isWomenTable(t, compId) });
+      out.push({ compId, name, games: gamesToPlay(t), women: isWomenTable(t, compId) });
     });
     return out;
   }
@@ -787,9 +783,6 @@ This replaces what is saved now.`
     const table2 = row.closest("table");
     return { key, row, home, away, utc: kickOffOf(row), compId: table2 ? compIdOf(table2) : null };
   }
-  var hasUnplayed = (table2) => [...table2.querySelectorAll("tbody tr")].some(
-    (r) => r.querySelector('[data-stat="home_team"]') && !r.querySelector('[data-stat="score"]')?.textContent.trim()
-  );
   function headingOf(table2) {
     const wrap = document.getElementById(`all_${table2.id}`) || table2.closest(".table_wrapper");
     return wrap && wrap.querySelector(".section_heading h2");
@@ -3192,7 +3185,7 @@ ${worldfootballStyles(D, t, g)}
       const cost = Odds.costText(Odds.costOf([league2 ? league2.key : ""]));
       let btn = null;
       if (kept) btn = refreshButton(league2, kept, cost, busy, refresh);
-      else if (usable && !s.allLeagues && hasUnplayed(table2)) btn = buyButton(league2, cost, busy, buy2);
+      else if (usable && !s.allLeagues && gamesToPlay(table2) > 0) btn = buyButton(league2, cost, busy, buy2);
       if (!btn) {
         if (old) old.remove();
         return;
@@ -6397,7 +6390,7 @@ ${XG_ORIGIN}${g.path}`;
   }
 
   // src/main.js
-  var VERSION = "2.32.0";
+  var VERSION = "2.32.1";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
