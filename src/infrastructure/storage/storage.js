@@ -45,6 +45,7 @@ export function startStorage(version) {
         const { pausedUntil } = GM_getValue('fbref_form_state') || {};
         if (pausedUntil > Date.now()) write('fbrefRequests', { lastAt: 0, pausedUntil });
     }
+    GM_deleteValue(PREFIX + 'worldfootballTrip'); // its name until 3.3.0; held for 3 hours at most
     write('install', { schema: SCHEMA, version });
 }
 

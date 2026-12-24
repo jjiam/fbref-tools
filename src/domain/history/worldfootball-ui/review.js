@@ -1,6 +1,12 @@
 // A saved worldfootball list that fails the check is shown for you to accept (merge) or reject (discard).
 import { el } from '../../../infrastructure/dom/index.js';
-import { acceptHistory, discardHistory, saveWorldfootballSettings, getPending, clearPending } from '../worldfootball-store.js';
+import {
+    acceptHistory,
+    discardHistory,
+    saveWorldfootballSettings,
+    currentWorldfootballDetour,
+    endWorldfootballDetour,
+} from '../worldfootball-store.js';
 
 // history: matchHistory() whose saved list is not ok and has merge.names (the suggested pairing of the teams).
 export function worldfootballReview({ pairKey, saved }, onDecide) {
@@ -11,8 +17,8 @@ export function worldfootballReview({ pairKey, saved }, onDecide) {
     const n = list.matches.length;
 
     const done = () => {
-        const p = getPending();
-        if (p && p.pairKey === pairKey) clearPending(); // trip finished
+        const p = currentWorldfootballDetour();
+        if (p && p.pairKey === pairKey) endWorldfootballDetour(); // detour finished
         onDecide();
     };
     const accept = () => {

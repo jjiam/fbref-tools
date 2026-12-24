@@ -1,10 +1,9 @@
-// What we keep from worldfootball.net: day lists, head-to-head lists, and the trip in progress.
+// What we keep from worldfootball.net: day lists, head-to-head lists, and the detour to worldfootball.
 import { read, write } from '../../infrastructure/storage/index.js';
-import { ascending, descending, withAliases, pairTeams, findSameMatch, BOTH_TEAMS, HOUR, MINUTE } from '../../shared/index.js';
+import { ascending, withAliases, pairTeams, findSameMatch, BOTH_TEAMS, HOUR, MINUTE } from '../../shared/index.js';
 
-const KEEP_DAYS = 7; // day lists kept
 const KEEP_HISTORIES = 300; // head-to-head lists kept (most recent)
-const PENDING_TTL = 3 * HOUR; // a trip to worldfootball is remembered for 3 hours
+const DETOUR_TTL = 3 * HOUR; // a detour to worldfootball is remembered for 3 hours
 
 const wfPairKey = (a, b) => [a, b].sort(ascending).join('/');
 
@@ -15,10 +14,6 @@ export function saveDay(date, games) {
     const byId = new Map(((days[date] && days[date].games) || []).map(g => [g.id, g]));
     games.forEach(g => byId.set(g.id, g)); // country pages add to the full list
     days[date] = { at: Date.now(), games: [...byId.values()] };
-    Object.keys(days)
-        .sort(descending)
-        .slice(KEEP_DAYS)
-        .forEach(d => delete days[d]);
     write('worldfootballDays', days);
     return days[date].games.length;
 }
@@ -57,16 +52,17 @@ export function candidateGames(fx, games) {
         .map(x => ({ ...x.g, swapped: x.sc.swapped }));
 }
 
-// ── Trip in progress (FBref → worldfootball → back) ──
-export function setPending(p) {
-    write('worldfootballTrip', { ...p, at: Date.now() });
+// ── The detour to worldfootball (FBref → worldfootball → back) ──
+// What to remember on the way: { fbrefUrl: the page to return to, teams, homeNames, awayNames, date, utc, wfMatchId, … }
+export function saveWorldfootballDetour(p) {
+    write('worldfootballDetour', { ...p, at: Date.now() });
 }
-export function getPending() {
-    const p = read('worldfootballTrip');
-    return p && Date.now() - p.at < PENDING_TTL ? p : null;
+export function currentWorldfootballDetour() {
+    const p = read('worldfootballDetour');
+    return p && Date.now() - p.at < DETOUR_TTL ? p : null;
 }
-export function clearPending() {
-    write('worldfootballTrip', null);
+export function endWorldfootballDetour() {
+    write('worldfootballDetour', null);
 }
 
 // ── Head-to-head lists ──

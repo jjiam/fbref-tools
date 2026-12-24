@@ -1,10 +1,8 @@
-// Kept odds: per league, all its upcoming games and its games of the last 7 days.
+// Kept odds: per league, all its upcoming games and its games of the last 5 days.
 //   { "<league key>": { at, events: [{ id, home, away, start, source, h2h, dc }], dates: ["YYYY-MM-DD"] } }
 // Reading never writes; only keepLeague and addKeptOdds do.
 import { read, write } from '../../infrastructure/storage/index.js';
 import { DAY, HOUR } from '../../shared/index.js';
-
-const PLAYED_AFTER = 7 * DAY; // a game's odds are kept 7 days after kick-off (results, the ledger)
 
 // The moments a page date can cover. FBref files a game under the date at its venue, so this must not depend on the
 // visitor's time zone: from early games in New Zealand (the evening before, in UTC) to late ones on the American west
@@ -16,20 +14,9 @@ function dayWindow(date) {
 }
 
 const inWindow = (ev, { from, to }) => ev.start >= from && ev.start <= to;
-const notPlayed = now => ev => !ev.start || Date.parse(ev.start) > now - PLAYED_AFTER;
 
-// Without played games, and past asked-for dates.
-function current(leagues, now = Date.now()) {
-    const today = new Date(now - PLAYED_AFTER).toISOString().slice(0, 10);
-    const out = {};
-    for (const [key, lg] of Object.entries(leagues)) {
-        const events = lg.events.filter(notPlayed(now));
-        const dates = lg.dates.filter(d => d >= today);
-        if (events.length || dates.length) out[key] = { at: lg.at, events, dates };
-    }
-    return out;
-}
-export const keptOdds = () => current(read('keptOdds'));
+// Every kept league (infrastructure/storage leaves out games played more than 5 days ago).
+export const keptOdds = () => read('keptOdds');
 export const league = key => keptOdds()[key] || null;
 
 // A league is held for a page date when its kept games include that date, or it was already bought
@@ -64,7 +51,7 @@ export function keepLeague(key, { at, events }, date) {
 // Adds the odds of a backup. A league that is here too keeps its newer prices, and the games and dates only the other has.
 export function addKeptOdds(leagues) {
     const kept = keptOdds();
-    for (const [key, theirs] of Object.entries(current(leagues))) {
+    for (const [key, theirs] of Object.entries(leagues)) {
         const ours = kept[key];
         if (!ours) {
             kept[key] = theirs;

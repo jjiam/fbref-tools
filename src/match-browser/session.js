@@ -5,12 +5,12 @@ import { splitState } from './match-browser.js';
 
 const STALE = 4000; // an older answer no longer counts
 const OPENING = 8000; // a tab just opened gets this long before it is "not found"
-const TRIP = 30 * MINUTE; // a trip to another site is remembered this long
+const AWAY = 30 * MINUTE; // being on another site is remembered this long
 
 // steps: the "open Split View" message is wanted; dismissed: "Continue without split" was chosen.
 // settled: the second tab has answered or had a moment to; nothing is shown before.
 // tab: its last answer { visible, w, at } or null. openedAt, leftAt, loadedAt: when the tab was opened, left FBref
-// (worldfootball trip), and was last seen on an FBref page. notice: a line shown for a few seconds.
+// (worldfootball detour), and was last seen on an FBref page. notice: a line shown for a few seconds.
 export const newSession = on => ({
     on,
     steps: on,
@@ -27,7 +27,7 @@ export const newSession = on => ({
 // ── Questions ──
 export const isPresent = (s, now) => !!s.tab && now - s.tab.at < STALE;
 // On another site: it comes back with its own ← Back to FBref link.
-export const isAway = (s, now) => !isPresent(s, now) && s.leftAt > s.loadedAt && now - s.leftAt < TRIP;
+export const isAway = (s, now) => !isPresent(s, now) && s.leftAt > s.loadedAt && now - s.leftAt < AWAY;
 /** 'split' | 'hidden' | 'none' (match-browser.js) */
 export const splitOf = (s, now, onScreen) => splitState(onScreen, isPresent(s, now) ? s.tab : null);
 const isOpening = (s, now) => now - s.openedAt < OPENING;

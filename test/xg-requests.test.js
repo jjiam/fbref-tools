@@ -129,9 +129,10 @@ test('xGaura fails: an older kept list is used, without asking for its rest', as
     assert.equal(asked.length, 2, 'one request each time');
 });
 
-test('the lists of the seven latest days are kept', async () => {
+test('a list read more than 5 days ago is thrown away with the next save', async () => {
     const { store, load } = xGaura(() => ({ games: ['Braga v Porto'] }));
-    const days = ['17', '10', '11', '12', '13', '14', '15', '16'].map(d => `2026-12-${d}`);
-    for (const day of days) await load(day, 'Braga v Porto');
-    assert.deepEqual(Object.keys(JSON.parse(store.get('fbt_xgDays'))).sort(), days.filter(d => d !== '2026-12-10').sort());
+    const list = age => ({ at: Date.now() - age * 24 * HOUR, from: LIST, next: null, games: [] });
+    store.set('fbt_xgDays', JSON.stringify({ '2026-12-10': list(6), '2026-12-01': list(4) }));
+    await load('2026-12-17', 'Braga v Porto');
+    assert.deepEqual(Object.keys(JSON.parse(store.get('fbt_xgDays'))).sort(), ['2026-12-01', '2026-12-17']);
 });

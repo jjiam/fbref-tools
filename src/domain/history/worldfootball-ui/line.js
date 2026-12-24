@@ -1,4 +1,4 @@
-// FBref side of the worldfootball.net trip: how older meetings get here, and the line that says so.
+// FBref side of the worldfootball.net detour: how older meetings get here, and the line that says so.
 //
 //   1. worldfootball "matches today" (any day): the script saves the day's games.
 //   2. FBref head-to-head page: this line finds the upcoming game in those lists and links to
@@ -7,7 +7,7 @@
 //   4. Back here: the meetings FBref doesn't have join the match history.
 // The line is drawn inside the DD panel.
 import { el, todayISO, addDays, dottedDate } from '../../../infrastructure/dom/index.js';
-import { findGame, setPending, saveWorldfootballSettings, acceptHistory } from '../worldfootball-store.js';
+import { findGame, saveWorldfootballDetour, saveWorldfootballSettings, acceptHistory } from '../worldfootball-store.js';
 import { WORLDFOOTBALL } from '../worldfootball.js';
 import { worldfootballReview } from './review.js';
 
@@ -16,20 +16,20 @@ export const RETURN_HASH = '#fbref-tools-dd';
 const shortDate = ms => new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short' });
 
 // Link that remembers where to come back to before leaving for worldfootball.
-function tripLink(label, href, pending, title) {
+function detourLink(label, href, detour, title) {
     return el(
         'a',
         {
             href,
             title,
-            on: { click: () => setPending({ ...pending, fbrefUrl: location.pathname + location.search + RETURN_HASH }) },
+            on: { click: () => saveWorldfootballDetour({ ...detour, fbrefUrl: location.pathname + location.search + RETURN_HASH }) },
         },
         label,
     );
 }
 
-// What a trip has to remember of the page: its pair of teams and the next fixture, if any.
-const tripOf = (pairKey, next) => ({
+// What a detour has to remember of the page: its pair of teams and the next fixture, if any.
+const detourOf = (pairKey, next) => ({
     pairKey,
     teams: next ? [next.home, next.away] : [],
     homeNames: next ? next.homeNames : [],
@@ -68,13 +68,13 @@ function acceptedByYou({ pairKey, saved }, title, onDecide) {
 }
 
 // A saved list that checks out.
-function savedParts(history, trip, { onToggle, onDecide }) {
+function savedParts(history, detour, { onToggle, onDecide }) {
     const { list, merge } = history.saved;
     const tip = checkText(merge);
-    const refresh = tripLink(
+    const refresh = detourLink(
         'refresh ↗',
         WORLDFOOTBALL + list.url,
-        { ...trip, wfMatchId: null },
+        { ...detour, wfMatchId: null },
         'Open the worldfootball head-to-head page again to update the list',
     );
     return [
@@ -85,26 +85,31 @@ function savedParts(history, trip, { onToggle, onDecide }) {
 }
 
 // Nothing saved yet: the link to the game's head-to-head page if we know it, else to its day list.
-function findPart(next, trip) {
+function findPart(next, detour) {
     if (!next)
         return el(
             'span',
             {},
             "Older matches: open this game's head-to-head page on worldfootball.net, then come back. ",
-            tripLink('worldfootball today ↗', WORLDFOOTBALL + '/matches-today/', trip, 'Find the game there and open its Head-to-Head tab'),
+            detourLink(
+                'worldfootball today ↗',
+                WORLDFOOTBALL + '/matches-today/',
+                detour,
+                'Find the game there and open its Head-to-Head tab',
+            ),
         );
     const game = findGame(next);
     if (game)
-        return tripLink(
+        return detourLink(
             'Older matches on worldfootball →',
             WORLDFOOTBALL + game.u + 'head-to-head/',
-            { ...trip, wfMatchId: game.id },
+            { ...detour, wfMatchId: game.id },
             `${game.h} – ${game.a} (${game.c}). The list is saved there; use "← Back to FBref" to return.`,
         );
-    return tripLink(
+    return detourLink(
         `Find ${next.home} v ${next.away} on worldfootball (${dottedDate(next.date)}) →`,
         `${WORLDFOOTBALL}/matches-today/dn${next.date}/`,
-        trip,
+        detour,
         "Opens that day's list on worldfootball.net; the script then points you to the game.",
     );
 }
@@ -117,9 +122,9 @@ export function worldfootballLine(history, { upcoming, onToggle, onDecide }) {
     // The next fixture (one left unplayed long ago, e.g. postponed, is skipped).
     const yesterday = addDays(todayISO(), -1);
     const next = upcoming.find(u => u.date >= yesterday) || null;
-    const trip = tripOf(pairKey, next);
+    const detour = detourOf(pairKey, next);
 
-    if (saved && saved.ok) return savedParts(history, trip, { onToggle, onDecide });
+    if (saved && saved.ok) return savedParts(history, detour, { onToggle, onDecide });
     if (saved) return [worldfootballReview(history, onDecide)];
-    return [findPart(next, trip)];
+    return [findPart(next, detour)];
 }
