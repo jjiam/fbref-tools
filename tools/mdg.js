@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { ascending } from '../src/shared/order.js';
 
 const args = process.argv.slice(2);
 const at = args.indexOf('--root');
@@ -45,7 +46,7 @@ const withoutComments = code => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(
 const files = readdirSync(src, { recursive: true })
     .map(f => String(f).split(path.sep).join('/'))
     .filter(f => f.endsWith('.js'))
-    .sort();
+    .sort(ascending);
 const known = new Set(files);
 const text = new Map(files.map(f => [f, readFileSync(path.join(src, f), 'utf8')]));
 const edges = [];
@@ -84,7 +85,7 @@ function cycles(nodes, links) {
         }
         if (low.get(n) !== index.get(n)) return;
         const group = stack.splice(stack.indexOf(n));
-        if (group.length > 1) found.push(group.sort());
+        if (group.length > 1) found.push(group.sort(ascending));
     };
     nodes.forEach(n => index.has(n) || visit(n));
     return found;
@@ -201,15 +202,15 @@ const split = [...modules]
 const uses = new Map();
 for (const f of real)
     for (const [name] of text.get(f).matchAll(/\bfd-[a-z0-9-]*[a-z0-9]/g)) uses.set(name, (uses.get(name) || new Set()).add(moduleOf(f)));
-const shared = [...uses].filter(([, m]) => m.size > 1).sort(([a], [b]) => a.localeCompare(b));
+const shared = [...uses].filter(([, m]) => m.size > 1).sort(([a], [b]) => ascending(a, b));
 
 console.log(`Files ${real.length} · imports ${links.length} (${inside.length} inside a module) · modules ${modules.size}`);
-for (const [m, list] of [...modules].sort()) console.log(`  ${m.padEnd(24)} ${list.length}`);
+for (const [m, list] of [...modules].sort(([a], [b]) => ascending(a, b))) console.log(`  ${m.padEnd(24)} ${list.length}`);
 console.log(`MQ ${sign(quality())} (information only)`);
 console.log(`Modules whose files don't all connect: ${split.length ? split.join(', ') : 'none'} (information only)`);
 console.log(
     `fd- names used by more than one module: ${shared.length} of ${uses.size}${args.includes('--names') ? '' : ' (--names lists them)'}`,
 );
-if (args.includes('--names')) shared.forEach(([n, m]) => console.log(`  ${n.padEnd(24)} ${[...m].sort().join(', ')}`));
+if (args.includes('--names')) shared.forEach(([n, m]) => console.log(`  ${n.padEnd(24)} ${[...m].sort(ascending).join(', ')}`));
 console.log(problems.length ? `Problems: ${problems.length}\n  ${problems.join('\n  ')}` : 'No cycles, no broken boundaries');
 if (problems.length && args.includes('--check')) process.exit(1);

@@ -1,12 +1,12 @@
 // What we keep from worldfootball.net: day lists, head-to-head lists, and the trip in progress.
 import { read, write } from '../../infrastructure/storage/index.js';
-import { withAliases, pairTeams, findSameMatch, BOTH_TEAMS, HOUR, MINUTE } from '../../shared/index.js';
+import { ascending, descending, withAliases, pairTeams, findSameMatch, BOTH_TEAMS, HOUR, MINUTE } from '../../shared/index.js';
 
 const KEEP_DAYS = 7; // day lists kept
 const KEEP_HISTORIES = 300; // head-to-head lists kept (most recent)
 const PENDING_TTL = 3 * HOUR; // a trip to worldfootball is remembered for 3 hours
 
-const wfPairKey = (a, b) => [a, b].sort().join('/');
+const wfPairKey = (a, b) => [a, b].sort(ascending).join('/');
 
 // ── Day lists ──
 export function saveDay(date, games) {
@@ -16,8 +16,7 @@ export function saveDay(date, games) {
     games.forEach(g => byId.set(g.id, g)); // country pages add to the full list
     days[date] = { at: Date.now(), games: [...byId.values()] };
     Object.keys(days)
-        .sort()
-        .reverse()
+        .sort(descending)
         .slice(KEEP_DAYS)
         .forEach(d => delete days[d]);
     write('worldfootballDays', days);

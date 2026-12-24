@@ -5,6 +5,7 @@
 //   • longitudinal aspects computed from the positions: conjunction, sextile, square, trine,
 //     opposition, orb ≤ 5°, applying (A) / separating (S) from the planets' speeds
 //   • aspects merged across charts (T, T60) by pair + type + (A)/(S); sorted Moon, Sun, Mercury …
+import { ascending } from '../shared/index.js';
 import { norm360 } from './zodiac.js';
 
 export const TRADITIONAL = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
@@ -98,7 +99,7 @@ export function significatorAspects(chart, rows) {
                 ib = order.indexOf(x.b);
             if (ia < 0 && ib < 0) return null;
             const sig = ia < 0 ? x.b : ib < 0 ? x.a : ia <= ib ? x.a : x.b;
-            return { ...x, sig, key: `${[x.a, x.b].sort().join('|')}|${x.type}|${x.applying ? 'A' : 'S'}` };
+            return { ...x, sig, key: `${[x.a, x.b].sort(ascending).join('|')}|${x.type}|${x.applying ? 'A' : 'S'}` };
         })
         .filter(Boolean);
 }
@@ -116,6 +117,6 @@ export function mergeAspects(charts) {
             row.orbs[label] = formatOrb(x.orb);
         }
     }
-    table.sort((p, q) => SIG_SORT.indexOf(p.sig) - SIG_SORT.indexOf(q.sig) || (p.text < q.text ? -1 : p.text > q.text ? 1 : 0));
+    table.sort((p, q) => SIG_SORT.indexOf(p.sig) - SIG_SORT.indexOf(q.sig) || ascending(p.text, q.text));
     return { labels: charts.map(c => c.label), rows: table };
 }

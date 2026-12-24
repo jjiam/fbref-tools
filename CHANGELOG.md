@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.2.4 — 2026-12-24
+
+- Where ids, names and dates are sorted, the code now says in which order. The order itself is the same as before.
+- Tests: 308 → 309.
+
 ## 3.2.3 — 2026-12-24
 
 **Tidied after the first SonarQube Cloud results; it works as before.**

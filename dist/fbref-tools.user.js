@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      3.2.3
+// @version      3.2.4
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -203,8 +203,15 @@
     return times;
   }
 
+  // src/shared/order.js
+  var ascending = (a, b) => {
+    if (a === b) return 0;
+    return a < b ? -1 : 1;
+  };
+  var descending = (a, b) => ascending(b, a);
+
   // src/shared/pair-key.js
-  var pairKey = (a, b) => a && b ? [a, b].sort().join("/") : null;
+  var pairKey = (a, b) => a && b ? [a, b].sort(ascending).join("/") : null;
 
   // src/shared/team-match.js
   var STOP = /* @__PURE__ */ new Set([
@@ -1387,14 +1394,14 @@
   var KEEP_DAYS = 7;
   var KEEP_HISTORIES = 300;
   var PENDING_TTL = 3 * HOUR;
-  var wfPairKey = (a, b) => [a, b].sort().join("/");
+  var wfPairKey = (a, b) => [a, b].sort(ascending).join("/");
   function saveDay(date, games) {
     if (!date || !games.length) return 0;
     const days = read("worldfootballDays");
     const byId = new Map((days[date] && days[date].games || []).map((g) => [g.id, g]));
     games.forEach((g) => byId.set(g.id, g));
     days[date] = { at: Date.now(), games: [...byId.values()] };
-    Object.keys(days).sort().reverse().slice(KEEP_DAYS).forEach((d) => delete days[d]);
+    Object.keys(days).sort(descending).slice(KEEP_DAYS).forEach((d) => delete days[d]);
     write("worldfootballDays", days);
     return days[date].games.length;
   }
@@ -4001,7 +4008,7 @@ ${worldfootballStyles(D, t, g)}
   function keepDay(date, rec) {
     const all = read("xgDays");
     all[date] = rec;
-    Object.keys(all).sort().reverse().slice(KEEP_DAYS3).forEach((d) => delete all[d]);
+    Object.keys(all).sort(descending).slice(KEEP_DAYS3).forEach((d) => delete all[d]);
     write("xgDays", all);
   }
 
@@ -4016,7 +4023,7 @@ ${worldfootballStyles(D, t, g)}
   function datesFor(infos, pageDate) {
     const set = new Set(infos.map((i) => dayOf(i, pageDate)));
     if (!set.size) set.add(pageDate);
-    return [...set].sort();
+    return [...set].sort(ascending);
   }
   function isFresh2(rec, date, now = Date.now()) {
     if (!rec) return false;
@@ -4852,7 +4859,7 @@ ${sourceOf(x)}` };
       const ia = order.indexOf(x.a), ib = order.indexOf(x.b);
       if (ia < 0 && ib < 0) return null;
       const sig = ia < 0 ? x.b : ib < 0 ? x.a : ia <= ib ? x.a : x.b;
-      return { ...x, sig, key: `${[x.a, x.b].sort().join("|")}|${x.type}|${x.applying ? "A" : "S"}` };
+      return { ...x, sig, key: `${[x.a, x.b].sort(ascending).join("|")}|${x.type}|${x.applying ? "A" : "S"}` };
     }).filter(Boolean);
   }
   function mergeAspects(charts) {
@@ -4867,7 +4874,7 @@ ${sourceOf(x)}` };
         row2.orbs[label] = formatOrb(x.orb);
       }
     }
-    table2.sort((p, q) => SIG_SORT.indexOf(p.sig) - SIG_SORT.indexOf(q.sig) || (p.text < q.text ? -1 : p.text > q.text ? 1 : 0));
+    table2.sort((p, q) => SIG_SORT.indexOf(p.sig) - SIG_SORT.indexOf(q.sig) || ascending(p.text, q.text));
     return { labels: charts.map((c) => c.label), rows: table2 };
   }
 
@@ -6500,7 +6507,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.2.3";
+  var VERSION = "3.2.4";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

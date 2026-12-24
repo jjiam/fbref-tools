@@ -4,7 +4,7 @@
 import { getText } from '../../infrastructure/http/index.js';
 import { dayUrl, readDay, xgDateOf } from './xgaura.js';
 import { keptDay, keepDay } from './xg-store.js';
-import { withAliases, findSameMatch, DAY, MINUTE } from '../../shared/index.js';
+import { ascending, withAliases, findSameMatch, DAY, MINUTE } from '../../shared/index.js';
 
 const MAX_PARTS = 4; // further parts of one day's list, at most
 
@@ -22,7 +22,7 @@ const dayOf = (info, pageDate) => (info && info.utc ? xgDateOf(info.utc) : pageD
 function datesFor(infos, pageDate) {
     const set = new Set(infos.map(i => dayOf(i, pageDate)));
     if (!set.size) set.add(pageDate);
-    return [...set].sort();
+    return [...set].sort(ascending);
 }
 
 function isFresh(rec, date, now = Date.now()) {

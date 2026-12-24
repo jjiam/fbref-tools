@@ -272,7 +272,7 @@ src/
                           nominatim.js: OpenStreetMap search (fallback)
   shared/               pair-key.js: which two teams a head-to-head page is about; team-match.js: how alike two
                         team names are; team-names.js: names you taught it; same-match.js: is this the same match?
-                        women.js: women's competitions and their W badge; kick-offs.js: a kick-off according to several sites; time.js: lengths of time
+                        women.js: women's competitions and their W badge; order.js: sorting texts; kick-offs.js: a kick-off according to several sites; time.js: lengths of time
   infrastructure/
     storage/              items.js: everything saved, and what a good value is; storage.js: read, write, start, purge
     http/                 requests to other sites; in-turn.js: one tab at a time

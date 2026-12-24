@@ -46,10 +46,10 @@ First measurement, 3.2.2 (`src/`, `tools/` and `build/`), the baseline from now 
 | Vulnerabilities        |     0 |                         |
 | Duplicated lines       |   0 % |                         |
 
-None of the 19 bugs affects a user. Fixed in 3.2.3: 10 of them, and 23 of the 32 issues. Left as they are:
+None of the 19 bugs affected a user. All were fixed (3.2.3, 3.2.4), and 23 of the 32 issues. For S2871, "provide a compare
+function", use `ascending` or `descending` from `shared/order.js`, not the `localeCompare` it suggests: that follows the
+browser's language, and keys of saved data are built from sorted ids. Left as they are:
 
-- **S2871, "provide a compare function" (9)**: these sort ids, dates and file names, where the plain order is right. With
-  `localeCompare`, the order, and so the keys of saved data, would depend on the browser's language. False positive.
 - **S8786, slow regular expressions (9)**: about 5 ms on 2,000 characters; the longest heading or caption on the saved FBref
   pages has 58. Accepted.
 
