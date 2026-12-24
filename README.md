@@ -351,7 +351,7 @@ Changes reach `main` through a pull request, because Violentmonkey installs and 
 
 | Key | Holds | Kept | In the backup | Saved by (`src/`) |
 |---|---|---|---|---|
-| `fbt_watchlist` | saved matches | until you remove them | yes | `domain/odds/watchlist-store.js` |
+| `fbt_watchlist` | saved matches | 5 days after the match | yes | `domain/odds/watchlist-store.js` |
 | `fbt_selectedOdds` | selected odd per match | 5 days after the match | yes | `domain/odds/selected-odds.js` |
 | `fbt_keptOdds` | fetched odds per league, with the prices from before kick-off | 5 days after kick-off | yes | `domain/odds/kept-odds.js` |
 | `fbt_powerDates` | head-to-head pages with a power date | 5 days after it was found | yes | `domain/dd/power-store.js` |

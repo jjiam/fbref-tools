@@ -54,7 +54,7 @@
     }
   });
   var savedOn = (entry) => entry.at;
-  var endOfMatchDay = (_, id) => /^\d{4}-\d{2}-\d{2}/.test(id) ? Date.parse(id.slice(0, 10)) + DAY : Number.NaN;
+  var endOfMatchDay = (id) => /^\d{4}-\d{2}-\d{2}/.test(id) ? Date.parse(id.slice(0, 10)) + DAY : Number.NaN;
   var entries = (fits) => ({
     read: (v) => isMap(v) ? Object.fromEntries(Object.entries(v).filter(([, entry]) => fits(entry))) : {}
   });
@@ -72,7 +72,7 @@
   var ITEMS = {
     // ── Yours ──
     // Saved matches; id = "<date>|<competition>|<home>|<away>"
-    // (never expires: damaged extras are left out, not the match)
+    // (until 5 days after the match; damaged extras are left out, not the match)
     watchlist: {
       read: (v) => {
         const texts = ["date", "comp", "home", "away", "time", "score", "notes", "url"];
@@ -82,12 +82,13 @@
           odds: shape(ODDS)
         };
         const good = (m) => Object.fromEntries(Object.entries(m).filter(([name, value]) => !extras[name] || extras[name](value)));
-        return list(shape({ id: text })).read(v).map(good);
+        const since = keptSince();
+        return list(shape({ id: text })).read(v).filter((m) => !(endOfMatchDay(m.id) < since)).map(good);
       }
     },
     // "<match id>": "1" | "X" | "2" | "1X" | "12" | "X2"
     // (until 5 days after the match)
-    selectedOdds: forDays(entries(text), endOfMatchDay),
+    selectedOdds: forDays(entries(text), (_, id) => endOfMatchDay(id)),
     // "<team id>/<team id>": head-to-head pages with a power date (5 days)
     powerDates: forDays(entries(shape({ powerDate: text, count: number, savedAt: number })), (found) => found.savedAt),
     oddsSettings: settings({

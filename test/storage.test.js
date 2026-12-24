@@ -111,7 +111,8 @@ test('what README says is kept for 5 days is left out after that; the rest stays
     for (const { name, kept } of OVERVIEW) {
         items(SAVED);
         mock.timers.setTime(Date.parse('2027-02-01T00:00:00Z'));
-        assert.deepEqual(read(/** @type {any} */ (name)), /^5 days/.test(kept) ? {} : SAVED[name], name);
+        const gone = Array.isArray(SAVED[name]) ? [] : {};
+        assert.deepEqual(read(/** @type {any} */ (name)), /^5 days/.test(kept) ? gone : SAVED[name], name);
         mock.timers.setTime(NOW);
     }
 });
@@ -134,6 +135,17 @@ test('5 days to the moment: since it was read or found, since kick-off, and sinc
 
     items({ selectedOdds: { '2026-12-14|X|A|B': '1', '2026-12-15|X|A|B': 'X', 'no date': '2' } });
     assert.deepEqual(read('selectedOdds'), { '2026-12-15|X|A|B': 'X', 'no date': '2' });
+});
+
+test('the watchlist: a match goes 5 days after it was played; one far ahead stays, and so does one without a date', () => {
+    const match = date => ({ id: `${date}|X|A|B`, home: 'A', away: 'B' });
+    const [gone, last, today, far, undated] = ['2026-12-14', '2026-12-15', '2026-12-20', '2028-06-30', 'no date'].map(match);
+    items({ watchlist: [far, gone, undated, last, today] });
+    assert.deepEqual(read('watchlist'), [far, undated, last, today], 'in the order they were saved');
+    mock.timers.setTime(Date.parse('2028-07-05T23:59:00Z'));
+    assert.deepEqual(read('watchlist'), [far, undated]);
+    mock.timers.setTime(Date.parse('2028-07-06T00:01:00Z'));
+    assert.deepEqual(read('watchlist'), [undated]);
 });
 
 // ── Starting ──
