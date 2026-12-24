@@ -1,7 +1,7 @@
 // R36: xGaura's card for the game on head-to-head pages, beside Recent form.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, fbrefContext, open, fixture, gmSet, event } from './helpers/browser.js';
+import { launch, fbrefContext, open, settled, fixture, gmSet, event } from './helpers/browser.js';
 
 const MATCHUP = '/en/stathead/matchup/teams/69d84c29/3ae11b52/Braga-vs-FK-Egnatia-History';
 const ROUTES = { '/en/matches/2026-12-17': 'daily-2026-12-17.html', [MATCHUP]: 'matchup-braga-egnatia.html' };
@@ -57,10 +57,10 @@ test('opened from the day’s matches: the card uses the saved game and the kept
     const ctx = await fbrefContext(browser, ROUTES, NOW);
     const daily = await open(ctx, 'https://fbref.com/en/matches/2026-12-17', { mock: MOCK });
     await daily.page.waitForFunction(() => (window.__xgReqs || []).length >= 1, null, { timeout: 8000 });
-    await daily.page.waitForTimeout(300);
+    await settled(daily.page, 400);
     await daily.page.evaluate(() => document.addEventListener('click', e => e.preventDefault()));
     await daily.page.click('a[href="/en/stathead/matchup/teams/69d84c29/3ae11b52/Braga-vs-FK-Egnatia-History"]');
-    await daily.page.waitForTimeout(150);
+    await settled(daily.page, 400);
 
     const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP, { mock: MOCK });
     const c = await readCard(page);
@@ -97,7 +97,7 @@ test('not on xGaura’s list: a note; ⚙️ xG Off: no card and no request', as
     assert.deepEqual(a.errors, []);
 
     const b = await open(ctx, 'https://fbref.com' + MATCHUP, { mock: MOCK, before: p => gmSet(p, 'fbt_xgSettings', { show: 'off' }) });
-    await b.page.waitForTimeout(500);
+    await settled(b.page);
     assert.equal(await b.page.locator('#fd-xg').count(), 0);
     assert.equal(await b.page.locator('#fd-form').count(), 1, 'Recent form stays');
     assert.deepEqual(await xgRequests(b.page), []);
@@ -113,7 +113,7 @@ test('the card shows the odds already fetched on the day’s matches page (1xBet
     await daily.page.waitForFunction(() => document.querySelector('td.fd-odds-col[data-v]:not([data-v=""])'), null, { timeout: 8000 });
     await daily.page.evaluate(() => document.addEventListener('click', e => e.preventDefault()));
     await daily.page.click(`a[href="${MATCHUP}"]`);
-    await daily.page.waitForTimeout(150);
+    await settled(daily.page, 400);
 
     const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP, { mock: MOCK, api });
     await readCard(page);
@@ -171,7 +171,7 @@ test('an odd clicked on the card is the same pick as on the day’s matches and 
     await daily.page.waitForFunction(() => document.querySelector('td.fd-odds-col[data-v]:not([data-v=""])'), null, { timeout: 8000 });
     await daily.page.evaluate(() => document.addEventListener('click', e => e.preventDefault()));
     await daily.page.click(`a[href="${MATCHUP}"]`);
-    await daily.page.waitForTimeout(150);
+    await settled(daily.page, 400);
 
     const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP, { mock: MOCK, api });
     await readCard(page);

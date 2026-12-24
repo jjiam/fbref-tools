@@ -1,7 +1,7 @@
 // Recent form (R17): team links saved from the day's matches, team pages read on the head-to-head page.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, fbrefContext, open, runScript, gmGet } from './helpers/browser.js';
+import { launch, fbrefContext, open, runScript, settled, gmGet } from './helpers/browser.js';
 import { isFresh } from '../src/domain/form/form.js';
 
 const MATCHUP = '/en/stathead/matchup/teams/47c64c55/19538871/Crystal-Palace-vs-Manchester-United-History';
@@ -28,13 +28,14 @@ async function saveLinksFromDaily(ctx) {
     const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/2026-12-13');
     await page.evaluate(() => document.addEventListener('click', e => e.preventDefault()));
     await page.click(`a[href="${MATCHUP}"]`);
-    await page.waitForTimeout(150);
+    await settled(page, 400);
     return { page, errors };
 }
 
-const teamRequests = page => {
+// The team pages asked for from now on, by any page.
+const teamRequests = ctx => {
     const seen = [];
-    page.on('request', r => {
+    ctx.on('request', r => {
         const p = new URL(r.url()).pathname;
         if (p.startsWith('/en/squads/')) seen.push(p);
     });
@@ -88,9 +89,9 @@ test('Head-to-Head click saves both teams; the head-to-head page shows each team
     assert.equal(teams['19538871'].next, 1797775200000);
 
     // Reopening: kept results, no requests.
+    const seen2 = teamRequests(ctx);
     const again = await open(ctx, 'https://fbref.com' + MATCHUP);
-    const seen2 = teamRequests(again.page);
-    await again.page.waitForTimeout(300);
+    await settled(again.page);
     assert.equal(await again.page.locator('#fd-form .fd-fm').count(), 10);
     assert.deepEqual(seen2, []);
     assert.deepEqual(errors, []);
@@ -99,14 +100,11 @@ test('Head-to-Head click saves both teams; the head-to-head page shows each team
 
 test('opened without saved links: a note, and nothing is requested', async () => {
     const ctx = await fbrefContext(browser, ROUTES, NOW);
-    const page = await ctx.newPage();
-    const seen = teamRequests(page);
-    await page.close();
-    const { page: p2, errors } = await open(ctx, 'https://fbref.com' + MATCHUP);
-    const seen2 = teamRequests(p2);
-    await p2.waitForTimeout(300);
-    assert.match(await p2.locator('#fd-form').innerText(), /Open this page from the day’s matches/);
-    assert.deepEqual([...seen, ...seen2], []);
+    const seen = teamRequests(ctx);
+    const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP);
+    await settled(page);
+    assert.match(await page.locator('#fd-form').innerText(), /Open this page from the day’s matches/);
+    assert.deepEqual(seen, []);
     assert.deepEqual(errors, []);
     await ctx.close();
 });
@@ -189,7 +187,7 @@ test('head-to-head average: goals per game for each team over the meetings in FB
     const { page } = await open(ctx, 'https://fbref.com/en/matches/2026-12-13');
     await page.evaluate(() => document.addEventListener('click', e => e.preventDefault()));
     await page.click(`a[href="${H2H}"]`);
-    await page.waitForTimeout(150);
+    await settled(page, 400);
     const from = await open(ctx, 'https://fbref.com' + H2H);
     assert.deepEqual(
         (await rows(from.page)).map(r => r.split(' ')[0]),

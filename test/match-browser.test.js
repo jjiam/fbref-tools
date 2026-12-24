@@ -212,7 +212,9 @@ test('a trip to worldfootball and back: the matches page says the tab is away, t
         { timeout: 8000 },
     );
     assert.doesNotMatch(await chip(), /away|not found/);
-    await opener.page.waitForTimeout(5200); // the notice is gone
+    await opener.page.waitForFunction(() => !/use ← Back/.test(document.querySelector('#fd-mb')?.textContent || ''), null, {
+        timeout: 8000,
+    });
     await opener.page.locator('a[href^="/en/stathead/matchup/teams/7848bd64/19c3f8c4"]').first().click();
     await viewer.page.waitForURL(/7848bd64\/19c3f8c4/);
     assert.equal(await opener.page.evaluate(() => window.__tabs?.length || 0), 0, 'no new tab: the old one answered');

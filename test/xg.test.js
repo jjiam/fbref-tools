@@ -1,7 +1,7 @@
 // xG from xGaura on the day's matches page: HxG · AxG after the odds columns.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, fbrefContext, open, fixture, gmSet } from './helpers/browser.js';
+import { launch, fbrefContext, open, settled, fixture, gmSet } from './helpers/browser.js';
 import { dayUrl, titleDate, xgDateOf } from '../src/domain/form/xgaura.js';
 
 const ROUTES = { '/en/matches/2026-12-16': 'daily-2026-12-16.html' };
@@ -45,7 +45,7 @@ const xgCells = page =>
 // Waits for n requests to xGaura (1.5 s apart) and the columns to fill.
 const xgSettled = async (page, n) => {
     await page.waitForFunction(k => (window.__xgReqs || []).length >= k, n, { timeout: 8000 });
-    await page.waitForTimeout(300);
+    await settled(page, 400);
 };
 const xgRequests = page => page.evaluate(() => (window.__xgReqs || []).map(r => r.url));
 
@@ -84,7 +84,7 @@ test('HxG · AxG filled from the xGaura days the games fall on, after the odds c
 
     // Reopened: the kept lists are used (a past day is read once a day).
     const again = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', { mock });
-    await again.page.waitForTimeout(300);
+    await settled(again.page);
     assert.deepEqual(await xgRequests(again.page), []);
     assert.equal((await xgCells(again.page))['Crystal Palace v Sunderland'], '1.45/1.05');
     await ctx.close();
@@ -144,7 +144,7 @@ test('real pages, 17 Dec: every game xGaura lists is paired, the odd names inclu
     await page.waitForFunction(() => document.querySelectorAll('td.fd-xg-col[data-v]:not([data-v=""])').length > 0, null, {
         timeout: 8000,
     });
-    await page.waitForTimeout(300);
+    await settled(page, 400);
     const xg = await xgCells(page);
     const missing = Object.entries(xg)
         .filter(([, v]) => v === '/')
@@ -175,7 +175,7 @@ test('⚙️ xG: all three columns, HxG · AxG only, or off (then nothing is ask
             await p.click('#fd-saved-list-panel .fd-panel-header button[title^="Settings"]');
         }
         await p.selectOption('#fd-saved-list-panel select.fd-xg-show', v);
-        await p.waitForTimeout(200);
+        await settled(p, 400);
     };
 
     const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', { mock });
@@ -193,7 +193,7 @@ test('⚙️ xG: all three columns, HxG · AxG only, or off (then nothing is ask
         mock,
         before: p => gmSet(p, 'fbt_xgSettings', { show: 'off' }),
     });
-    await off.page.waitForTimeout(500);
+    await settled(off.page);
     assert.deepEqual(await xgRequests(off.page), []);
     assert.equal(await off.page.locator('.fd-xg-col').count(), 0);
     await off.page.evaluate(() => {
@@ -225,7 +225,7 @@ const open17 = async (mock, ctx) => {
     await page.waitForFunction(() => document.querySelectorAll('td.fd-xg-col[data-v]:not([data-v=""])').length > 0, null, {
         timeout: 12000,
     });
-    await page.waitForTimeout(300);
+    await settled(page, 400);
     return { ctx, page, errors };
 };
 
@@ -261,7 +261,7 @@ test('"Show all": no second request when the first part has every game', async (
     ];
     const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', { mock });
     await xgSettled(page, 2);
-    await page.waitForTimeout(1800); // longer than the pause between requests
+    await settled(page);
     assert.equal((await xgRequests(page)).length, 2);
     assert.equal((await xgCells(page))['Bucaramanga v Santa Fe'], '1.37/1.11');
     assert.deepEqual(errors, []);

@@ -1,7 +1,7 @@
 // 2.11.0: a star in an exception league asks "Enable <league>?". Other leagues: no change (page rule).
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, fbrefContext, open, gmSet, gmGet, event } from './helpers/browser.js';
+import { launch, fbrefContext, open, settled, gmSet, gmGet, event } from './helpers/browser.js';
 import { LEAGUES } from '../src/domain/odds/odds-leagues.js';
 
 const PAGE = 'https://fbref.com/en/matches/2026-12-16';
@@ -90,7 +90,7 @@ test('a league that is not an exception: the star adds no fetch and no popup (th
     const ctx = await fbrefContext(browser, ROUTES, { now: '2026-12-15T12:00:00' });
     const { page, errors } = await open(ctx, PAGE, { api: API, before: settings({}) });
     await star(page, 25, 0);
-    await page.waitForTimeout(300);
+    await settled(page);
     assert.deepEqual(await reqs(page), []);
     assert.equal(await page.locator('.fd-enable-dialog').count(), 0);
     assert.equal((await gmGet(page, 'fbt_watchlist')).length, 1);

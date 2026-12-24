@@ -17,9 +17,42 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const SCRIPT = readFileSync(path.join(root, 'dist/fbref-tools.user.js'), 'utf8');
 export const fixture = name => readFileSync(path.join(root, 'test/fixtures', name), 'utf8');
 
+// What the script still has to do on this page: its timers, its own requests to FBref, and saves on their way to the store
+// (answers of other sites come by timer, see below). __quiet(ms) waits until none of that is left; timers longer than ms
+// don't count, nor do intervals. Three calm looks in a row, each after the tab locks have had their turn.
+const WATCH = `
+if (!window.__quiet) {
+  const start = window.setTimeout.bind(window), stop = window.clearTimeout.bind(window), load = window.fetch.bind(window);
+  const timers = new Map(), others = new Set();
+  const until = promise => { others.add(promise); const done = () => others.delete(promise); promise.then(done, done); return promise; };
+  window.setTimeout = (fn, ms = 0, ...args) => {
+    const id = start(() => { timers.delete(id); fn(...args); }, ms);
+    timers.set(id, ms);
+    return id;
+  };
+  window.clearTimeout = id => { timers.delete(id); stop(id); };
+  window.fetch = (...args) => until(load(...args).then(res => {
+    const text = res.text.bind(res);
+    res.text = () => until(text());
+    return res;
+  }));
+  const push = window.__gmPush;
+  window.__gmPush = (k, s) => until(push(k, s));
+  window.__quiet = async longest => {
+    const busy = () => others.size || [...timers.values()].some(ms => ms <= longest);
+    const end = performance.now() + 20000;
+    for (let calm = 0; calm < 3; calm = busy() ? 0 : calm + 1) {
+      if (performance.now() > end) throw new Error('Still busy after 20 s: ' + others.size + ' requests or saves, timers of ' + [...timers.values()] + ' ms');
+      await navigator.locks.query();
+      await new Promise(r => start(r, 5));
+    }
+  };
+}`;
+
 // GM_* stand-ins. Reads come from window.__gm (filled from the context's store);
 // writes go to both. GM_xmlhttpRequest answers like The Odds API from window.__API.
 const GM_STUB = `
+${WATCH}
 window.__gm = window.__gm || {};
 window.GM_getValue = (k, d) => (k in window.__gm ? JSON.parse(window.__gm[k]) : d);
 window.GM_setValue = (k, v) => { const s = JSON.stringify(v); window.__gm[k] = s; window.__gmPush(k, s); };
@@ -130,8 +163,12 @@ export async function runScript(page, { before, api, mock, oddspapi } = {}) {
         }, mock);
     if (before) await before(page);
     await page.addScriptTag({ content: SCRIPT });
-    await page.waitForTimeout(400);
+    await settled(page, 400);
 }
+
+// Waits until the script has nothing left to do on this page: nothing asked for, nothing about to start, all saved.
+// Its longest pause between two requests is 3 seconds; timers longer than `longest` ms are not waited for.
+export const settled = (page, longest = 3000) => page.evaluate(ms => window.__quiet(ms), longest);
 
 // Opens a page and runs the userscript on it. `before(page)` can seed storage first.
 export async function open(ctx, url, opts = {}) {

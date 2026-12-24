@@ -2,7 +2,7 @@
 // page without a date in its address — and the odds switches in ⚙️.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, fbrefContext, open, gmGet, gmSet, fromOtherTab } from './helpers/browser.js';
+import { launch, fbrefContext, open, settled, gmGet, gmSet, fromOtherTab } from './helpers/browser.js';
 
 const URL = 'https://fbref.com/en/matches/2026-12-13';
 const ROUTES = { '/en/matches/2026-12-13': 'daily-2026-12-13.html', '/en/matches/': 'daily-2026-12-13.html' };
@@ -263,7 +263,7 @@ test('a page left open past midnight buys nothing for the day that is over', asy
             await page.click('#fd-watchlist-trigger');
             await page.clock.setFixedTime(new Date('2026-12-14T00:10:00'));
             await page.locator('.fd-odds-strip button').first().click();
-            await page.waitForTimeout(300);
+            await settled(page);
             assert.deepEqual(await page.evaluate(() => window.__reqs), []);
         },
         { api: {}, store: { fbt_oddsSettings: KEY } },
