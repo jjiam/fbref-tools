@@ -186,3 +186,18 @@ test('odds switched off: nothing is bought, and the message says why', async () 
     await assert.rejects(Odds[0].fetchOdds(DATE, [TOA[0]]), /Odds are switched off in ⚙️ settings/);
     assert.equal(bought.length, 0);
 });
+
+test('a game that cannot be read costs only itself, not the others of the paid answer', async () => {
+    const [toa, op] = [TOA[0], OP[0]];
+    const book = '1xbet';
+    const bad = { ...opGame(op.tid, book), fixtureId: 'bad', startTime: 'soon' };
+    const answer = request => ({ status: 200, body: request.toa ? [null, toaGame(toa)] : [null, bad, opGame(op.tid, book)] });
+    const { Odds } = await shop('bad-game', { answer });
+    const done = Odds[0].fetchOdds(DATE, [toa, op.key]);
+    await pass(20000);
+    await done;
+    assert.deepEqual(
+        [toa, op.key].map(key => Odds[0].league(key).events.map(e => e.id)),
+        [[toa], [`f${op.tid}`]],
+    );
+});

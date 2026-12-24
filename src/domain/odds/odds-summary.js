@@ -7,6 +7,18 @@ const round2 = x => Math.round(x * 100) / 100;
 // Double chance from two 1X2 prices: what you get by splitting a stake across both outcomes (dutching).
 export const dutch = (a, b) => 1 / (1 / a + 1 / b);
 
+// Every game of an answer in the stored form. A game that can't be read is left out: the others are paid for.
+export function readGames(games, toStored) {
+    return games.flatMap(game => {
+        try {
+            return [toStored(game)];
+        } catch (err) {
+            console.warn('[FBref Tools] A game in the odds answer could not be read:', err, game);
+            return [];
+        }
+    });
+}
+
 // One bookmaker's 1·X·2 for an event, or null if it doesn't price all three.
 function bookPrices(e, b) {
     const m = (b.markets || []).find(x => x.key === 'h2h');

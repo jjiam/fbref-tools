@@ -23,41 +23,38 @@ function sideOf(name, teams) {
 const meetings = n => `${n} meeting${n === 1 ? '' : 's'}`;
 const LABEL = { w: ['win', 'wins'], d: ['draw', 'draws'], l: ['loss', 'losses'], goals: ['goal', 'goals'] };
 
-// FBref's scorebox: next to each count, FBref's count plus the older meetings. Idempotent.
-// totals: olderTotals() (summary.js) or null.
+const count = (n, kind) => `${n} ${LABEL[kind][n === 1 ? 0 : 1]}`;
+const figure = (text, title) => el('span', { class: 'fd-sb-new', title }, text);
+
+// FBref has counts for this team: next to each, FBref's count plus the older meetings.
+function besideCounts(counts, extra, added) {
+    for (const { line, kind, n: fbref } of counts) {
+        const n = fbref + extra[kind];
+        line.classList.add('fd-sb-line');
+        line.append(figure(count(n, kind), `FBref: ${fbref} · with ${added} older meetings from worldfootball: ${n}`));
+    }
+}
+
+// FBref has none: its column stays empty, but as tall as a count.
+function besideNothing(box, extra, added) {
+    const title = `From ${meetings(added)} on worldfootball; FBref has none`;
+    for (const kind of ['w', 'd', 'l', 'goals'])
+        box.append(el('div', { class: 'fd-sb-line fd-sb-own' }, '\u00a0', figure(count(extra[kind], kind), title)));
+}
+
+// FBref's scorebox with the older meetings at the side. Idempotent. totals: olderTotals() (summary.js) or null.
 export function renderScoreboxSide(totals) {
     document.querySelectorAll('.fd-sb-new, .fd-sb-own, .fd-sb-note').forEach(n => n.remove());
     document.querySelectorAll('.fd-sb-line').forEach(n => n.classList.remove('fd-sb-line'));
     if (!totals) return;
     const { boxes, meta } = readScorebox();
-    let own = 0; // boxes where FBref has no counts
     if (!boxes.length) return;
     for (const { box, name, counts } of boxes) {
         const extra = totals.extra.teams[sideOf(name, totals.teams)];
-        for (const { line, kind, n: fbref } of counts) {
-            const n = fbref + extra[kind];
-            line.classList.add('fd-sb-line');
-            line.append(
-                el(
-                    'span',
-                    { class: 'fd-sb-new', title: `FBref: ${fbref} · with ${totals.added} older meetings from worldfootball: ${n}` },
-                    `${n} ${LABEL[kind][n === 1 ? 0 : 1]}`,
-                ),
-            );
-        }
-        if (counts.length) continue;
-        own++;
-        const title = `From ${meetings(totals.added)} on worldfootball; FBref has none`;
-        for (const key of ['w', 'd', 'l', 'goals'])
-            box.append(
-                el(
-                    'div',
-                    { class: 'fd-sb-line fd-sb-own' },
-                    '\u00a0', // FBref's column: empty, but as tall as a count
-                    el('span', { class: 'fd-sb-new', title }, `${extra[key]} ${LABEL[key][extra[key] === 1 ? 0 : 1]}`),
-                ),
-            );
+        if (counts.length) besideCounts(counts, extra, totals.added);
+        else besideNothing(box, extra, totals.added);
     }
+    const own = boxes.some(b => !b.counts.length);
     if (meta)
         meta.append(
             el(

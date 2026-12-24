@@ -22,6 +22,38 @@ function parseScore(s) {
 // fb:  FBref played meetings [{ dateStr, home, away, score }]
 // wf:  { teams: [{ id, name }, { id, name }], matches: [{ id, date, home, away, hg, ag, comp, t, rec }] }
 // fbTeams: the two FBref team names [teamA, teamB]
+// FBref's meetings found in worldfootball's list when its teams are named like this → { names, found, disagree }
+function compare(fb, wf, names) {
+    let found = 0,
+        disagree = 0;
+    for (const f of fb) {
+        const s = parseScore(f.score);
+        const w = wf.matches.find(
+            m =>
+                near(m.date, f.dateStr) &&
+                ((names[m.home] === f.home && names[m.away] === f.away) || (names[m.home] === f.away && names[m.away] === f.home)),
+        );
+        if (!w) continue;
+        if (s && names[w.home] === f.home && w.hg === s[0] && w.ag === s[1]) found++;
+        else disagree++;
+    }
+    return { names, found, disagree };
+}
+
+// Meetings only worldfootball has, in FBref's form.
+const olderMeetings = (fb, wf, names) =>
+    wf.matches
+        .filter(m => !fb.some(f => near(f.dateStr, m.date)))
+        .map(m => ({
+            dateStr: m.date,
+            home: names[m.home],
+            away: names[m.away],
+            score: `${m.hg}–${m.ag}`,
+            venue: '',
+            comp: m.comp || '',
+            source: 'wf',
+        }));
+
 // variants: every known name of teamA and of teamB (learned names included), for the name check
 // accepted: { wfId: fbName } when you accepted this list by hand, used only when the check fails
 // Returns { ok, byHand, reason, names: { wfId: fbName }, added: [...], overlap: { checked, found, disagree } }
@@ -37,44 +69,20 @@ export function mergeHistory(fb, wf, fbTeams, { variants = fbTeams.map(t => [t])
     const first = wf.matches.reduce((d, m) => (!d || m.date < d ? m.date : d), null);
     const inRange = first ? fb.filter(m => m.dateStr >= first) : [];
 
-    // Try both ways of pairing the teams; keep the one that explains more of FBref's meetings.
-    const tryMap = names => {
-        let found = 0,
-            disagree = 0;
-        for (const f of inRange) {
-            const s = parseScore(f.score);
-            const w = wf.matches.find(
-                m =>
-                    near(m.date, f.dateStr) &&
-                    ((names[m.home] === f.home && names[m.away] === f.away) || (names[m.home] === f.away && names[m.away] === f.home)),
-            );
-            if (!w) continue;
-            if (s && names[w.home] === f.home && w.hg === s[0] && w.ag === s[1]) found++;
-            else disagree++;
-        }
-        return { names, found, disagree };
-    };
-    const straight = tryMap({ [x.id]: A, [y.id]: B });
-    const swapped = tryMap({ [x.id]: B, [y.id]: A });
+    // Try both ways of pairing the teams; keep the one that explains more of FBref's meetings, else the more similar names.
+    const straight = compare(inRange, wf, { [x.id]: A, [y.id]: B });
+    const swapped = compare(inRange, wf, { [x.id]: B, [y.id]: A });
     const nameScore = (a, b) => Math.min(bestSimilarity(variants[0], a.name), bestSimilarity(variants[1], b.name));
-    let best;
-    if (straight.found !== swapped.found) best = straight.found > swapped.found ? straight : swapped;
-    else best = nameScore(x, y) >= nameScore(y, x) ? straight : swapped;
+    const [straightNames, swappedNames] = [nameScore(x, y), nameScore(y, x)];
+    const best = (straight.found - swapped.found || straightNames - swappedNames) >= 0 ? straight : swapped;
 
     out.names = best.names;
     out.overlap = { checked: inRange.length, found: best.found, disagree: best.disagree };
-
-    if (inRange.length) {
-        if (best.found / inRange.length < MIN_OVERLAP) {
-            out.reason = `Only ${best.found} of FBref's ${inRange.length} meetings since ${first} are in the worldfootball list.`;
-        }
-    } else {
-        // Nothing to compare: rely on the team names.
-        const score = Math.max(nameScore(x, y), nameScore(y, x));
-        if (score < MIN_NAME) {
-            out.reason = `Team names don't match: worldfootball has ${x.name} and ${y.name}, FBref has ${A} and ${B}.`;
-        }
-    }
+    if (inRange.length && best.found / inRange.length < MIN_OVERLAP)
+        out.reason = `Only ${best.found} of FBref's ${inRange.length} meetings since ${first} are in the worldfootball list.`;
+    // Nothing to compare: rely on the team names.
+    if (!inRange.length && Math.max(straightNames, swappedNames) < MIN_NAME)
+        out.reason = `Team names don't match: worldfootball has ${x.name} and ${y.name}, FBref has ${A} and ${B}.`;
 
     if (out.reason) {
         // Failed the check: only your own decision, made for these two names, lets it through.
@@ -83,20 +91,7 @@ export function mergeHistory(fb, wf, fbTeams, { variants = fbTeams.map(t => [t])
         out.names = accepted;
         out.byHand = true;
     }
-
-    for (const m of wf.matches) {
-        const dup = fb.some(f => near(f.dateStr, m.date));
-        if (dup) continue;
-        out.added.push({
-            dateStr: m.date,
-            home: out.names[m.home],
-            away: out.names[m.away],
-            score: `${m.hg}–${m.ag}`,
-            venue: '',
-            comp: m.comp || '',
-            source: 'wf',
-        });
-    }
+    out.added = olderMeetings(fb, wf, out.names);
     out.ok = true;
     return out;
 }

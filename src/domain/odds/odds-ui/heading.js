@@ -27,8 +27,8 @@ export function renderHeadingRefresh({ pageDate, refresh, buy, busy, past }) {
         const kept = usable && Odds.isHeld(league.key, pageDate) ? Odds.league(league.key) : null;
         const cost = Odds.costText(Odds.costOf([league ? league.key : '']));
         let btn = null;
-        if (kept) btn = refreshButton(league, kept, cost, busy, refresh);
-        else if (usable && !s.allLeagues && gamesToPlay(table) > 0) btn = buyButton(league, cost, busy, buy);
+        if (kept) btn = refreshButton(league, { kept, cost, busy, refresh });
+        else if (usable && !s.allLeagues && gamesToPlay(table) > 0) btn = buyButton(league, { cost, busy, buy });
         if (!btn) {
             if (old) old.remove();
             return;
@@ -38,7 +38,7 @@ export function renderHeadingRefresh({ pageDate, refresh, buy, busy, past }) {
     });
 }
 
-function buyButton(league, cost, busy, buy) {
+function buyButton(league, { cost, busy, buy }) {
     return el(
         'button',
         {
@@ -59,7 +59,7 @@ function buyButton(league, cost, busy, buy) {
     );
 }
 
-function refreshButton(league, kept, cost, busy, refresh) {
+function refreshButton(league, { kept, cost, busy, refresh }) {
     return el(
         'button',
         {

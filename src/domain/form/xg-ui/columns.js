@@ -12,6 +12,21 @@ const ALL = [
 ];
 const shown = () => ({ full: ALL, basic: ALL.slice(0, 2), off: [] })[xgSettings().show];
 
+const sourceOf = ({ game: g, swapped }) =>
+    `xGaura: ${g.h} v ${g.a} · xG ${g.xh.toFixed(2)}–${g.xa.toFixed(2)}${swapped ? ' (listed the other way round)' : ''}`;
+const gameTitle = x => `${sourceOf(x)}\n${XG_ORIGIN}${x.game.path}`;
+
+function diffContent(x, info) {
+    const d = xgDiff(x);
+    const [sign, who] = [
+        ['away', `advantage ${info.awayNames[0]} (away)`],
+        ['level', 'level'],
+        ['home', `advantage ${info.homeNames[0]} (home)`],
+    ][Math.sign(d) + 1];
+    const sum = `xGdiff = HxG − AxG = ${x.home.toFixed(2)} − ${x.away.toFixed(2)} = ${fmtDiff(d)}`;
+    return { v: fmtDiff(d), sign, title: `${sum} · ${who}\n${sourceOf(x)}` };
+}
+
 // infoOf(tr) → the row's info (or null).
 export function createXgColumns({ infoOf, pageDate }) {
     let games = null; // null until a list has been read
@@ -57,31 +72,22 @@ export function createXgColumns({ infoOf, pageDate }) {
         return paired.get(info.id);
     }
 
-    function fill(c, label, x, info) {
-        c.removeAttribute('data-sign');
-        if (!info) {
-            c.setAttribute('data-v', '');
-            c.title = '';
-            return;
-        }
+    // What a cell shows: { v, title, sign? }. x: the row's game on xGaura, if any.
+    function content(label, x, info) {
+        if (!info) return { v: '', title: '' };
         if (!x) {
-            c.setAttribute('data-v', '');
-            c.title = short ? 'Not found: part of xGaura’s list could not be read. Reload the page to try again.' : 'Not on xGaura’s list';
-            return;
+            const partly = 'Not found: part of xGaura’s list could not be read. Reload the page to try again.';
+            return { v: '', title: short ? partly : 'Not on xGaura’s list' };
         }
-        const g = x.game;
-        const source =
-            `xGaura: ${g.h} v ${g.a} · xG ${g.xh.toFixed(2)}–${g.xa.toFixed(2)}` + (x.swapped ? ' (listed the other way round)' : '');
-        if (label === 'xGdiff') {
-            const d = xgDiff(x);
-            const who = d > 0 ? `advantage ${info.homeNames[0]} (home)` : d < 0 ? `advantage ${info.awayNames[0]} (away)` : 'level';
-            c.setAttribute('data-v', fmtDiff(d));
-            c.setAttribute('data-sign', d > 0 ? 'home' : d < 0 ? 'away' : 'level');
-            c.title = `xGdiff = HxG − AxG = ${x.home.toFixed(2)} − ${x.away.toFixed(2)} = ${fmtDiff(d)} · ${who}\n${source}`;
-            return;
-        }
-        c.setAttribute('data-v', (label === 'HxG' ? x.home : x.away).toFixed(2));
-        c.title = `${source}\n${XG_ORIGIN}${g.path}`;
+        return label === 'xGdiff' ? diffContent(x, info) : { v: (label === 'HxG' ? x.home : x.away).toFixed(2), title: gameTitle(x) };
+    }
+
+    /** @param {any} c @param {{ v: string, title: string, sign?: string }} shows */
+    function fill(c, { v, title, sign }) {
+        c.setAttribute('data-v', v);
+        c.title = title;
+        if (sign) c.setAttribute('data-sign', sign);
+        else c.removeAttribute('data-sign');
     }
 
     function render() {
@@ -96,7 +102,7 @@ export function createXgColumns({ infoOf, pageDate }) {
                 const cells = place(tr, false, cols);
                 const info = infoOf(tr);
                 const x = info ? pairing(info) : null;
-                cells.forEach((c, i) => fill(c, cols[i].label, x, info));
+                cells.forEach((c, i) => fill(c, content(cols[i].label, x, info)));
             });
         });
     }

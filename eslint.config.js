@@ -18,6 +18,7 @@ const browser = Object.fromEntries(
         'URL',
         'URLSearchParams',
         'fetch',
+        'AbortController',
         'DOMParser',
         'Blob',
         'Element',
@@ -126,7 +127,7 @@ export default [
     {
         files: ['src/**/*.js'],
         languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: { ...browser, __VERSION__: 'readonly' } },
-        rules,
+        rules: { ...rules, complexity: ['error', 20], 'max-params': ['error', 4] },
     },
     {
         files: ['test/**/*.js', 'test/**/*.mjs', 'build/**/*.mjs', 'tools/**/*.{js,mjs}', 'eslint.config.js'],

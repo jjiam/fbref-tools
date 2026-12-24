@@ -4,7 +4,7 @@ import { read, write } from '../../infrastructure/storage/index.js';
 import { request, sleep } from '../../infrastructure/http/index.js';
 import { leagueByKey } from './odds-leagues.js';
 import { settings, bookOrder, BOOK_NAMES } from './odds-settings.js';
-import { priced } from './odds-summary.js';
+import { priced, readGames } from './odds-summary.js';
 import { OddsError, kindOf, stopsBuying } from './odds-error.js';
 
 const API = 'https://api.oddspapi.io';
@@ -74,7 +74,7 @@ async function upcoming(leagues, book) {
         verbosity: 3,
     });
     const list = Array.isArray(fixtures) ? fixtures : Object.values(fixtures || {});
-    return list.filter(f => f.statusId === 0 || f.statusId === undefined);
+    return list.filter(f => f && (f.statusId === 0 || f.statusId === undefined));
 }
 
 // Buys one batch from the chosen bookmaker. Leagues with games it doesn't price are asked again from the fallback
@@ -86,7 +86,10 @@ async function buyBatch(batch, { save, onError }) {
     const list = await upcoming(batch, book);
     const gaps = [];
     for (const l of batch) {
-        const events = list.filter(f => Number(f.tournamentId) === l.tid).map(f => summarizeOp(f, book));
+        const events = readGames(
+            list.filter(f => Number(f.tournamentId) === l.tid),
+            f => summarizeOp(f, book),
+        );
         if (events.some(e => !e.h2h)) gaps.push({ l, events });
         else saveLeague(l, events);
     }
@@ -99,7 +102,7 @@ async function buyBatch(batch, { save, onError }) {
             gaps.map(g => g.l),
             fallback,
         );
-        more.forEach(f => byId.set(String(f.fixtureId), summarizeOp(f, fallback)));
+        readGames(more, f => summarizeOp(f, fallback)).forEach(e => byId.set(String(e.id), e));
     } catch (err) {
         onError(`OddsPapi fallback ${fallback}: ${err.message}`);
     }

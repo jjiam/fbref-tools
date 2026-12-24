@@ -92,6 +92,21 @@ for (const [name, answer] of [
     });
 }
 
+test('FBref does not answer: given up after 20 seconds, and the next tab gets its turn', async () => {
+    const { asked, ask } = await tabsAt('hang', 2, () => ({ status: 500 }));
+    const answer = globalThis.fetch;
+    globalThis.fetch = (path, { signal }) => {
+        if (path !== PALACE.path) return answer(path);
+        return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted'))));
+    };
+    const both = Promise.all([ask(0, PALACE), ask(1, UNITED)]);
+    await pass(19500);
+    assert.deepEqual(asked, [], 'the second tab waits');
+    await pass(1500);
+    assert.deepEqual(asked, [{ path: UNITED.path, at: 20500 }]);
+    assert.deepEqual(await both, ['failed', 'failed']);
+});
+
 test('FBref refuses or fails while older results are kept: those are used, with the reason', async () => {
     const older = { at: NOW - 24 * 3600e3, path: PALACE.path, games: [{ date: '2026-12-13', result: 'W' }], next: null };
     for (const [status, kind] of [

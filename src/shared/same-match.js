@@ -58,26 +58,36 @@ function timeGap(fixture, candidate, anyTime) {
 
 const otherSex = (a, b) => typeof a.women === 'boolean' && typeof b.women === 'boolean' && a.women !== b.women;
 
+// How well one candidate fits → null when it can't be the same game, else { candidate, swapped, score, gap,
+//   both: both teams match, one: one team matches clearly, at the time asked for }
+function judge(fixture, candidate, anyTime) {
+    const gap = timeGap(fixture, candidate, anyTime);
+    if (gap === null || otherSex(fixture, candidate)) return null;
+    const sameKickoff = !!fixture.utc && !!candidate.utc && Math.abs(fixture.utc - candidate.utc) <= SAME_KICKOFF;
+    const teams = pairTeams(fixture, candidate);
+    const { lo, hi, swapped } = teams;
+    const weaker = teams.home <= teams.away ? 'home' : 'away';
+    const loosely = lo >= LOOSE || shareWord(fixture[weaker], candidate[swapped ? otherSide(weaker) : weaker]);
+    return {
+        candidate,
+        swapped,
+        score: lo + hi / 100,
+        gap,
+        both: lo >= BOTH_TEAMS || (sameKickoff && hi >= CLEAR && loosely),
+        one: (sameKickoff || anyTime) && hi >= CLEAR,
+    };
+}
+const better = (a, b) => a.score > b.score || (a.score === b.score && a.gap < b.gap);
+
 // The same match among the candidates → { candidate, swapped } or null.
 //   oneTeam   see above
 //   anyTime   the candidates are already the right day's games of one competition: don't compare times
 export function findSameMatch(fixture, candidates, { oneTeam = false, anyTime = false } = {}) {
-    let best = null;
-    const clear = []; // one team matches clearly, at the time asked for
-    for (const candidate of candidates) {
-        const gap = timeGap(fixture, candidate, anyTime);
-        if (gap === null || otherSex(fixture, candidate)) continue;
-        const sameKickoff = !!fixture.utc && !!candidate.utc && Math.abs(fixture.utc - candidate.utc) <= SAME_KICKOFF;
-        const teams = pairTeams(fixture, candidate);
-        const { lo, hi, swapped } = teams;
-        if ((sameKickoff || anyTime) && hi >= CLEAR) clear.push({ candidate, swapped });
-        const weaker = teams.home <= teams.away ? 'home' : 'away';
-        const loosely = lo >= LOOSE || shareWord(fixture[weaker], candidate[swapped ? otherSide(weaker) : weaker]);
-        if (!(lo >= BOTH_TEAMS || (sameKickoff && hi >= CLEAR && loosely))) continue;
-        const score = lo + hi / 100;
-        if (!best || score > best.score || (score === best.score && gap < best.gap)) best = { score, gap, candidate, swapped };
-    }
-    if (best) return { candidate: best.candidate, swapped: best.swapped };
-    return oneTeam && clear.length === 1 ? clear[0] : null;
+    const judged = candidates.map(c => judge(fixture, c, anyTime)).filter(Boolean);
+    const pick = ({ candidate, swapped }) => ({ candidate, swapped });
+    const both = judged.filter(j => j.both);
+    if (both.length) return pick(both.reduce((best, j) => (better(j, best) ? j : best)));
+    const one = judged.filter(j => j.one);
+    return oneTeam && one.length === 1 ? pick(one[0]) : null;
 }
 const otherSide = side => (side === 'home' ? 'away' : 'home');

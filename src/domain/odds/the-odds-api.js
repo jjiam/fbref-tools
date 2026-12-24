@@ -4,7 +4,7 @@ import { read, write } from '../../infrastructure/storage/index.js';
 import { request, parseJSON, sleep } from '../../infrastructure/http/index.js';
 import { leagueByKey } from './odds-leagues.js';
 import { settings, bookOrder, BOOKS, BOOK_NAMES } from './odds-settings.js';
-import { summarize } from './odds-summary.js';
+import { summarize, readGames } from './odds-summary.js';
 import { OddsError, kindOf, stopsBuying } from './odds-error.js';
 
 const API = 'https://api.the-odds-api.com';
@@ -61,7 +61,8 @@ export async function buyFromTheOddsApi(keys, { onStep, save, onError }) {
                 oddsFormat: 'decimal',
                 dateFormat: 'iso',
             });
-            save(key, { at: Date.now(), events: (events || []).map(e => summarize(e, books, NAMES)).filter(e => e.h2h) });
+            if (!Array.isArray(events)) throw new Error('Unreadable response');
+            save(key, { at: Date.now(), events: readGames(events, e => summarize(e, books, NAMES)).filter(e => e.h2h) });
         } catch (err) {
             onError(`${name}: ${err.message}`);
             if (stopsBuying(err)) break;

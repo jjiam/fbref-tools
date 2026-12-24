@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.2.2 — 2026-12-24
+
+- A game that can't be read in an odds answer is left out. Before, it cost the whole league, or up to 5 leagues with
+  OddsPapi, although the credit was spent.
+- Recent form: a team page that doesn't answer within 20 seconds is given up. Before, one that hung could keep the other
+  tabs waiting for minutes.
+- The eight functions that were hardest to follow are split up; they work as before. `npm run lint` now sets a limit.
+- Tests: 305 → 307.
+
 ## 3.2.1 — 2026-12-24
 
 - Odds are found by one clearly matching team, whatever the kick-off, within the game's own league and day: a team plays

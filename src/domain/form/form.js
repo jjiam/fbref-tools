@@ -12,6 +12,7 @@ const LINKS_TTL = 7 * DAY; // saved links are dropped after 7 days
 const AFTER_KICKOFF = 3 * HOUR; // a result is expected 3 hours after kick-off
 const RECHECK = 6 * HOUR; // next result late, or no next game listed: look again after 6 hours
 const GAP = 3000; // at least 3 s between our requests to FBref (FBref allows 10 a minute, your own pages included)
+const TIMEOUT = 20000; // no answer to a request by then: given up
 const PAUSE = HOUR; // after FBref refuses a request, ask nothing for an hour
 const KEEP_TEAMS = 200;
 
@@ -89,14 +90,22 @@ function queued(ready, fn) {
     return run;
 }
 
-async function readTeamPage(path) {
-    let res;
+// → { status, ok, html }. No answer in time counts as failed: other tabs are waiting for their turn.
+async function fetchPage(path) {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), TIMEOUT);
     try {
-        res = await fetch(path, { credentials: 'same-origin' });
+        const res = await fetch(path, { credentials: 'same-origin', signal: stop.signal });
+        return { status: res.status, ok: res.ok, html: await res.text() };
     } catch (err) {
         throw new FormError('failed', 'Could not reach FBref.');
+    } finally {
+        clearTimeout(timer);
     }
-    const html = await res.text();
+}
+
+async function readTeamPage(path) {
+    const { html, ...res } = await fetchPage(path);
     if (res.status === 403 || res.status === 429 || res.status === 503 || isChallenge(html)) {
         write('fbrefRequests', { ...state(), pausedUntil: Date.now() + PAUSE });
         throw new FormError('refused', 'FBref refused the request (too many requests or a browser check). Paused for an hour.');

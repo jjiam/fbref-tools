@@ -164,71 +164,57 @@ export async function resolvePlace(row) {
     return forDate(await rowPromises.get(k));
 }
 
+// The one whose names fit the venue best, if that is good enough.
+function named(places, venue) {
+    const [best] = places.map(p => ({ p, s: bestName(p.names, venue) })).sort((a, b) => b.s - a.s);
+    return best && best.s >= NAME_OK ? best.p : null;
+}
+const sure = ({ lat, lon, label, qid }, of = '') => ({
+    level: 'high',
+    lat,
+    lon,
+    label,
+    qid,
+    source: 'wikidata',
+    note: `Wikidata: ${label}${of}`,
+});
+
+async function onOpenStreetMap(venue) {
+    const [p] = await searchPlace(venue);
+    if (!p) return null;
+    return {
+        level: p.stadium ? 'medium' : 'low',
+        lat: p.lat,
+        lon: p.lon,
+        label: p.name.split(',')[0],
+        source: 'osm',
+        note: `OpenStreetMap search for "${venue}": ${p.name}${p.stadium ? '' : ' (not marked as a stadium)'}. ${OSM_CREDIT}`,
+    };
+}
+
 async function lookUp({ venue, homeSquad, date }) {
     const errors = [];
-    let team = null;
-    try {
-        team = await teamFor(homeSquad);
-    } catch (e) {
-        errors.push(`Wikidata team: ${e.message}`);
-    }
-
+    const tryTo = async (what, ask) => {
+        try {
+            return await ask();
+        } catch (e) {
+            errors.push(`${what}: ${e.message}`);
+            return null;
+        }
+    };
     // 2. One of the home team's grounds has this name.
-    if (team && team.grounds.length) {
-        const named = team.grounds.map(g => ({ g, s: bestName(g.names, venue) })).sort((a, b) => b.s - a.s)[0];
-        if (named.s >= NAME_OK) {
-            return {
-                level: 'high',
-                lat: named.g.lat,
-                lon: named.g.lon,
-                label: named.g.label,
-                qid: named.g.qid,
-                source: 'wikidata',
-                note: `Wikidata: ${named.g.label}, home ground of ${team.name}`,
-            };
-        }
-    }
+    const team = await tryTo('Wikidata team', () => teamFor(homeSquad));
+    const home = team && named(team.grounds, venue);
+    if (home) return sure(home, `, home ground of ${team.name}`);
     // 3. A venue with this name.
-    try {
-        const found = (await searchVenue(venue)).map(v => ({ v, s: bestName(v.names, venue) })).sort((a, b) => b.s - a.s)[0];
-        if (found && found.s >= NAME_OK) {
-            return {
-                level: 'high',
-                lat: found.v.lat,
-                lon: found.v.lon,
-                label: found.v.label,
-                qid: found.v.qid,
-                source: 'wikidata',
-                note: `Wikidata: ${found.v.label}`,
-            };
-        }
-    } catch (e) {
-        errors.push(`Wikidata search: ${e.message}`);
-    }
-
+    const found = await tryTo('Wikidata search', async () => named(await searchVenue(venue), venue));
+    if (found) return sure(found);
     // 4. The home team's ground at that date, under another name.
     const ground = groundAnswer(team, venue, date);
     if (ground) return ground;
     // 5. OpenStreetMap.
-    if (geoSettings().osm) {
-        try {
-            const q = venue;
-            const places = await searchPlace(q);
-            if (places.length) {
-                const p = places[0];
-                return {
-                    level: p.stadium ? 'medium' : 'low',
-                    lat: p.lat,
-                    lon: p.lon,
-                    label: p.name.split(',')[0],
-                    source: 'osm',
-                    note: `OpenStreetMap search for "${q}": ${p.name}${p.stadium ? '' : ' (not marked as a stadium)'}. ${OSM_CREDIT}`,
-                };
-            }
-        } catch (e) {
-            errors.push(`OpenStreetMap: ${e.message}`);
-        }
-    }
+    const osm = geoSettings().osm && (await tryTo('OpenStreetMap', () => onOpenStreetMap(venue)));
+    if (osm) return osm;
     if (errors.length) return { level: 'none', failed: true, note: `Look-up failed (${errors.join('; ')}). Will retry next time.` };
     return { level: 'none', note: `"${venue}" was not found. Click to enter it yourself.` };
 }

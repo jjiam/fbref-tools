@@ -138,12 +138,38 @@ function refreshOdds(match) {
 
 const top = (title, match) => el('div', { class: 'fd-xg-top' }, el('div', { class: 'fd-xg-h' }, title), match ? oddsRow(match) : '');
 
+// Both teams with their xG, and the score once there is one.
+function teamsPart(match, x, score) {
+    const { game: g, swapped } = x;
+    const [home, away] = swapped ? [g.a, g.h] : [g.h, g.a];
+    const line = (name, listed, xg, i) => [
+        el('span', { class: 'fd-xg-n', title: `xGaura: ${listed}` }, name),
+        el('span', { class: 'fd-xg-v' }, xg.toFixed(2), score ? el('span', { class: 'fd-xg-sc' }, `  ${score[i]}`) : ''),
+    ];
+    return el('span', { class: 'fd-xg-teams' }, line(match.home, home, x.home, 0), line(match.away, away, x.away, 1));
+}
+
+// xGaura's own pick for the game, if it has one.
+function pickPart(pk) {
+    if (!pk || !pk.label) return '';
+    const ev = pk.ev ? el('span', { class: /^[-−]/.test(pk.ev) ? 'fd-ev-dn' : 'fd-ev-up' }, ` EV ${pk.ev}`) : '';
+    return el(
+        'span',
+        { class: 'fd-xg-pick' },
+        el('small', {}, pk.verdict || 'Model pick'),
+        el('b', {}, pk.label),
+        el('br'),
+        pk.prob !== null ? `${pk.prob}%` : '',
+        pk.odds !== null ? ` @${pk.odds.toFixed(2)}` : '',
+        ev,
+    );
+}
+
 function card(box, match, x) {
     const { g, p, score } = view(x);
     const d = xgDiff(x);
     const fav = p.length === 3 ? p.indexOf(Math.max(...p)) : -1;
     const when = g.status || kickOffPart(match, g.t);
-    const pk = g.pick;
     box.replaceChildren(
         top(`xG ${match.home} vs ${match.away}`, match),
         el(
@@ -156,30 +182,10 @@ function card(box, match, x) {
         el(
             'div',
             { class: 'fd-xg-grid' },
-            el(
-                'span',
-                { class: 'fd-xg-teams' },
-                el('span', { class: 'fd-xg-n', title: `xGaura: ${x.swapped ? g.a : g.h}` }, match.home),
-                el('span', { class: 'fd-xg-v' }, x.home.toFixed(2), score ? el('span', { class: 'fd-xg-sc' }, `  ${score[0]}`) : ''),
-                el('span', { class: 'fd-xg-n', title: `xGaura: ${x.swapped ? g.h : g.a}` }, match.away),
-                el('span', { class: 'fd-xg-v' }, x.away.toFixed(2), score ? el('span', { class: 'fd-xg-sc' }, `  ${score[1]}`) : ''),
-            ),
+            teamsPart(match, x, score),
             cells(['1', 'X', '2'], p, 'fd-xg-1x2', fav),
             cells(['O2.5', 'BTTS'], [g.o25, g.btts], 'fd-xg-goals'),
-            pk && pk.label
-                ? el(
-                      'span',
-                      { class: 'fd-xg-pick' },
-                      el('small', {}, pk.verdict || 'Model pick'),
-                      el('b', {}, pk.label),
-                      el('br'),
-                      pk.prob !== null ? `${pk.prob}%` : '',
-                      pk.odds !== null ? ` @${pk.odds.toFixed(2)}` : '',
-                      pk.ev
-                          ? el('span', { class: pk.ev.startsWith('-') || pk.ev.startsWith('−') ? 'fd-ev-dn' : 'fd-ev-up' }, ` EV ${pk.ev}`)
-                          : '',
-                  )
-                : '',
+            pickPart(g.pick),
         ),
         el(
             'div',

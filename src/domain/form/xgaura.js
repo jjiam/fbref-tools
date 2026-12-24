@@ -49,6 +49,18 @@ function restOf(doc) {
     return /^\/(?!\/)/.test(src) ? XG_ORIGIN + src : null;
 }
 
+const textIn = (node, sel) => clean(((node && node.querySelector(sel)) || {}).textContent);
+
+// xGaura's own pick on a game's row, or null.
+const readPick = pk =>
+    pk && {
+        label: textIn(pk, 'b'),
+        prob: num(textIn(pk, 'em')),
+        odds: num(textIn(pk, 'u')),
+        ev: textIn(pk, 'i').replace(/^EV\s*/, ''),
+        verdict: textIn(pk, 'small'),
+    };
+
 // A day's list → { date (from the page title, or null), games: XgGame[], next (address of the rest, or null) }. Rows without both xG values are skipped.
 //   t        kick-off (ms) for upcoming games; finished and live rows show no time
 //   p        model probabilities 1 · X · 2 (%); o25, btts (%)
@@ -68,7 +80,6 @@ export function readDay(doc) {
         const id = a.getAttribute('data-id');
         const sc = all('.fm-fx-m .fm-fx-r em.sc').map(num);
         const gl = all('.xgr-gl b').map(num);
-        const pk = q('.xgr-pk');
         const section = a.closest('section');
         const lg = section && section.querySelector('h3 span');
         games.set(id, {
@@ -82,20 +93,12 @@ export function readDay(doc) {
             p: all('.xgr-1x2 b').map(num),
             o25: gl[0] ?? null,
             btts: gl[1] ?? null,
-            pick: pk
-                ? {
-                      label: clean((pk.querySelector('b') || {}).textContent),
-                      prob: num((pk.querySelector('em') || {}).textContent),
-                      odds: num((pk.querySelector('u') || {}).textContent),
-                      ev: clean((pk.querySelector('i') || {}).textContent).replace(/^EV\s*/, ''),
-                      verdict: clean((pk.querySelector('small') || {}).textContent),
-                  }
-                : null,
-            league: lg ? clean((lg.querySelector('a, b') || {}).textContent) : '',
-            country: lg ? clean((lg.querySelector('small') || {}).textContent) : '',
-            status: ts ? '' : clean((q('.fm-fx-t') || {}).textContent),
+            pick: readPick(q('.xgr-pk')),
+            league: textIn(lg, 'a, b'),
+            country: textIn(lg, 'small'),
+            status: ts ? '' : textIn(a, '.fm-fx-t'),
             score: sc.length === 2 && sc.every(n => n !== null) ? sc : null,
-            note: clean((q('.fm-fx-m .xt') || {}).textContent),
+            note: textIn(a, '.fm-fx-m .xt'),
         });
     });
     return { date: titleDate(doc.title), games: [...games.values()], next: restOf(doc) };

@@ -30,13 +30,30 @@ SonarQube Cloud uses a larger set of rules, so its first analysis replaces these
 | Functions over 15 (cognitive)     |     7 |                         |
 | Duplicated lines                  | 0.1 % |                         |
 
-Over 15: `card` in `xg-ui/h2h-card.js` (25), `mergeHistory` (23), `geo.js:167` (21), `renderScoreboxSide` (21),
-`readTheme` (20), `findSameMatch` (20), `xg-ui/columns.js:60` (17). Of the 63 issues, 38 are nested `a ? b : c`.
+In 3.2.2: cognitive complexity 1,253, no function over 15 (most: 14).
+
+## Checked against Clean Code, Refactoring and Code Complete (3.2.2)
+
+| Expected smell                                   | Found                                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------------------ |
+| Other sites' data used raw in the domain         | No: each provider turns its answer into our own form                     |
+| Bad data from other sites breaks things          | **Yes**, one bad game lost a paid league. Fixed                          |
+| Requests without a time limit                    | **Yes**, FBref team pages. Fixed; other sites already had 20–30 s        |
+| Functions too complex                            | **Yes**, 7 over 15. Split; `npm run lint` limits branches to 20          |
+| FBref's page details spread around               | No: only in `adapters/fbref`, checked by `npm run lint`                  |
+| Large `switch` statements                        | No: there are none; aspects and rulers are tables                        |
+| Long argument lists                              | One with 5, now 2; `npm run lint` allows 4                               |
+| One storage class doing everything               | No: `items.js` says what is saved, `storage.js` reads and writes         |
+
+Not done on purpose: automatic retries (they could spend credits, or bring on FBref's one-hour pause); classes for angles
+and coordinates (`{ lat, lon }` and numbers in degrees are clear here); a domain folder with no page code at all (each
+feature keeps its own drawing in `*-ui` folders, next to its rules).
 
 ## Steps
 
 - [ ] 1. Connect the repository to SonarQube Cloud; compare its first analysis with the baseline.
 - [ ] 2. `npm run metrics`: the table above from SonarQube Cloud, now and over time.
 - [ ] 3. Go through the issues: fix, or mark as accepted with a reason.
-- [ ] 4. Simplify the functions over 15 where that makes them easier to read.
-- [ ] 5. A limit in `npm run lint`, so no new function goes over 15.
+- [x] 4. Simplify the functions over 15.
+- [x] 5. A limit in `npm run lint`: 20 branches (cyclomatic). Sonar's own rule needs an older TypeScript than ours, so its
+      limit of 15 is checked by SonarQube Cloud.
