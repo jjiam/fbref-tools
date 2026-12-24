@@ -1,5 +1,5 @@
 // Women's competitions: which they are (by FBref's competition ID, the ID used throughout), and how they are marked.
-import { el } from '../infrastructure/dom/index.js';
+import { FONT, el } from '../infrastructure/dom/index.js';
 
 // As FBref's competitions list marks them.
 export const WOMEN_COMPS = new Set(
@@ -26,7 +26,7 @@ export const womenBadge = () =>
             title: "Women's competition",
             style:
                 'display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;background:#ad1457;color:#fff;' +
-                'font:bold 11px/17px system-ui,sans-serif;vertical-align:middle;letter-spacing:0;text-transform:none',
+                `font:bold 11px/17px ${FONT};vertical-align:middle;letter-spacing:0;text-transform:none`,
         },
         'W',
     );

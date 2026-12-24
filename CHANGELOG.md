@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.3.2 — 2026-12-25
+
+- The colours, layers and greens that several features use are in one file, `infrastructure/dom/look.js`; it looks as
+  before. `npm run lint` keeps it so.
+
 ## 3.3.1 — 2026-12-25
 
 - worldfootball: "← Back to FBref" is always there when you came from FBref. It was missing when the head-to-head page uses

@@ -1,19 +1,13 @@
 // Astro panel styles: same paper look and greens as the DD panel, scoped to #fd-astro.
-import { grainURL } from '../../infrastructure/dom/index.js';
+import { PAPER, addStyles, grainURL, panelGreens } from '../../infrastructure/dom/index.js';
 
 export function injectAstroStyles(t) {
-    let st = document.getElementById('fa-style');
-    if (!st) {
-        st = document.createElement('style');
-        st.id = 'fa-style';
-        document.head.appendChild(st);
-    }
     const A = '#fd-astro';
-    const paper = t.dark ? t.subtle : '#f6f3ec';
-    const g = t.dark
-        ? { title: '#7ad19b', fill: '#2a7a4b', fillHover: '#33905a', soft: '#203a2b', softText: '#9be0b5', warn: '#f0b35a' }
-        : { title: '#1d6b40', fill: '#1d6b40', fillHover: '#15532f', soft: '#e6f2ea', softText: '#1d6b40', warn: '#8a5a00' };
-    st.textContent = `
+    const paper = t.dark ? t.subtle : PAPER;
+    const g = panelGreens(t.dark);
+    addStyles(
+        'fa-style',
+        `
         ${A} { position: relative; background-color: ${paper}; background-image: ${grainURL(t.dark ? 1 : 0, t.dark ? 0.06 : 0.1)};
                color: ${t.text}; font-family: ${t.font}; font-size: 13px; line-height: 1.5; text-align: left;
                border: 1px solid ${t.border}; border-top: 3px solid ${t.accent}; border-radius: 4px; padding: 16px 18px; margin: 0 0 20px; }
@@ -63,5 +57,6 @@ export function injectAstroStyles(t) {
         ${A} .fa-table th, ${A} .fa-table td { border: 1px solid ${t.border}; padding: 4px 10px; text-align: left; }
         ${A} .fa-table th { background: ${t.headBg}; font-weight: bold; }
         ${A} .fa-table .fa-num { text-align: right; font-variant-numeric: tabular-nums; }
-    `;
+    `,
+    );
 }

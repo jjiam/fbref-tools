@@ -276,7 +276,7 @@ src/
   infrastructure/
     storage/              items.js: everything saved, and what a good value is; storage.js: read, write, start, purge
     http/                 requests to other sites; in-turn.js: one tab at a time
-    dom/                  page helpers, dates, kick-off times, the panels' theme
+    dom/                  page helpers, dates, kick-off times, the panels' theme; look.js: shared colours, layers, styles
 test/
   unit.test.js          pure functions (no browser)
   panel-texts.test.js   what the panels say and decide, without a page

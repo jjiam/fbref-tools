@@ -5,6 +5,7 @@
 //      would be (FBref leaves its own out when a head-to-head has only a few games);
 //   3. only when there is no table at all: floating buttons.
 // The tab links keep their ids, so everything that looks for them keeps working.
+import { COLOR, LAYER } from '../infrastructure/dom/index.js';
 import { fbrefSwitcher, historyTable, switcherSpot, SWITCHER_LINK, makeSwitcher } from '../adapters/fbref/index.js';
 
 const tabs = []; // { id, wrapId, label, panelId, open }
@@ -15,7 +16,7 @@ export function registerTab(tab) {
 }
 
 const FLOAT =
-    'position: fixed !important; right: 30px !important; z-index: 2147483646 !important; background: #01371a !important; color: #fff !important; ' +
+    `position: fixed !important; right: 30px !important; z-index: ${LAYER.overPage} !important; background: ${COLOR.green} !important; color: #fff !important; ` +
     'padding: 10px 15px !important; border-radius: 5px !important; font-weight: bold !important; text-decoration: none !important; ' +
     'box-shadow: 0 4px 8px rgba(0,0,0,0.3) !important;';
 

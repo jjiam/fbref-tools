@@ -1,14 +1,14 @@
 // FBref's scorebox: the older meetings (worldfootball.net) counted next to FBref's own numbers, which are never changed.
 // When FBref has no meeting of the two teams its scorebox holds no counts: FBref's column stays empty and
 // worldfootball's figures keep their place at the side.
-import { el } from '../../infrastructure/dom/index.js';
+import { COLOR, el } from '../../infrastructure/dom/index.js';
 import { bestSimilarity } from '../../shared/index.js';
 import { readScorebox } from '../../adapters/fbref/index.js';
 
 export const SCOREBOX_CSS = `
 .fd-sb-line{position:relative}
-.fd-sb-new{position:absolute;left:50%;margin-left:64px;white-space:nowrap;text-align:left;font-weight:bold;color:#01371a;border-left:3px solid #01371a;padding-left:8px}
-.fd-sb-note{font-size:12px;color:#01371a;margin-top:4px}
+.fd-sb-new{position:absolute;left:50%;margin-left:64px;white-space:nowrap;text-align:left;font-weight:bold;color:${COLOR.green};border-left:3px solid ${COLOR.green};padding-left:8px}
+.fd-sb-note{font-size:12px;color:${COLOR.green};margin-top:4px}
 `;
 
 const shortDate = ms => new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short' });

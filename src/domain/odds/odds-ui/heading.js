@@ -2,7 +2,7 @@
 //   ↻            its odds are kept: buys that league again (1 request);
 //   Odds · 1 cr  "All leagues on the page" is off and the league isn't held yet: buys it (1 request).
 // Exceptions get neither.
-import { el } from '../../../infrastructure/dom/index.js';
+import { COLOR, FONT, el } from '../../../infrastructure/dom/index.js';
 import { Odds } from '../odds.js';
 import { scheduleTables, compIdOf, gamesToPlay, headingOf } from '../../../adapters/fbref/index.js';
 
@@ -12,8 +12,8 @@ export const ago = ms => {
 };
 
 const STYLE =
-    'margin-left:8px;padding:0 7px;border:1px solid #9aa;border-radius:4px;background:#fff;cursor:pointer;' +
-    'font:12px/18px system-ui,sans-serif;vertical-align:middle;color:#234';
+    `margin-left:8px;padding:0 7px;border:1px solid ${COLOR.buttonLine};border-radius:4px;background:#fff;cursor:pointer;` +
+    `font:12px/18px ${FONT};vertical-align:middle;color:${COLOR.buttonText}`;
 
 // refresh(key) buys a held league again; buy(key) buys a league not held yet. busy: a fetch is running.
 export function renderHeadingRefresh({ pageDate, refresh, buy, busy, past }) {

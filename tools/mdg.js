@@ -194,6 +194,22 @@ for (const [item, [file]] of [...savedIn].map(([name, users]) => /** @type {cons
     if (!new RegExp(`^\\| \`fbt_${item}\` .*\`${file}\` \\|$`, 'm').test(readme))
         problems.push(`README.md, Storage keys: "${item}" should name ${file}`);
 
+// Colours used by more than one file, layers, and putting styles on a page are in look.js (theme.js reads FBref's colours).
+const LOOK = 'infrastructure/dom/look.js';
+const usedIn = new Map();
+for (const f of real) {
+    if (f === LOOK || f === 'infrastructure/dom/theme.js') continue;
+    const code = withoutComments(text.get(f));
+    for (const [colour] of code.matchAll(/#(?:[0-9a-f]{6}|[0-9a-f]{3})\b(?![\w-])/gi))
+        if (!/^#(fff|000)$/.test(colour)) usedIn.set(colour, (usedIn.get(colour) || new Set()).add(f));
+    if (/z-index:\s*\d{2,}/.test(code)) problems.push(`${f} has a layer number: use LAYER from ${LOOK}`);
+    if (/(?:createElement|el)\('style'/.test(code)) problems.push(`${f} adds styles itself: use addStyles from ${LOOK}`);
+}
+const look = readFileSync(path.join(src, LOOK), 'utf8');
+for (const [colour, users] of usedIn)
+    if (users.size > 1 || look.includes(`'${colour}'`))
+        problems.push(`${colour} is written in ${[...users].join(' and ')}: colours that are shared belong in ${LOOK}`);
+
 // ── Report ──
 const sign = n => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(3)}`;
 const split = [...modules]

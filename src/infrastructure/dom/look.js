@@ -1,0 +1,75 @@
+// What the features' styles have in common: colours, fonts, what lies on top of what, and how styles get on a page.
+// A feature's own styles are beside it (…/styles.js, or in the file that draws it). A colour used by two of them is
+// here, once; `npm run lint` checks that.
+
+export const COLOR = {
+    // The boxes and buttons on the matches page, and figures added to FBref's own
+    green: '#01371a',
+    gold: '#d4af37',
+    // The panels on head-to-head pages, dialogs, what can be clicked
+    panelGreen: '#1d6b40',
+    panelGreenHover: '#15532f',
+    panelGreenSoft: '#e6f2ea',
+    greenLine: '#c9dccf',
+    // xG: which side is better
+    homeBetter: '#1e6b3a',
+    awayBetter: '#a8431a',
+    // Something went wrong
+    red: '#b3261e',
+    warning: '#b42318',
+    // Text, dark to light
+    grey2: '#222',
+    grey4: '#444',
+    grey5: '#555',
+    grey6: '#666',
+    grey7: '#777',
+    // Quiet buttons
+    buttonText: '#234',
+    buttonLine: '#9aa',
+};
+
+// The panels drawn on "paper" (DD, Astro): its colour on a light page, and their greens (all text ≥ 4.5:1 contrast).
+export const PAPER = '#f6f3ec';
+const ON_LIGHT = {
+    title: COLOR.panelGreen,
+    fill: COLOR.panelGreen,
+    fillHover: COLOR.panelGreenHover,
+    soft: COLOR.panelGreenSoft,
+    softHover: '#d3e9da',
+    softText: COLOR.panelGreen,
+    line: '#5f9e78',
+    warn: '#8a5a00',
+};
+const ON_DARK = {
+    title: '#7ad19b',
+    fill: '#2a7a4b',
+    fillHover: '#33905a',
+    soft: '#203a2b',
+    softHover: '#28503a',
+    softText: '#9be0b5',
+    line: '#4f9e70',
+    warn: '#f0b35a',
+};
+export const panelGreens = dark => (dark ? ON_DARK : ON_LIGHT);
+
+export const FONT = 'system-ui,sans-serif';
+
+// z-index, lowest first
+export const LAYER = {
+    matchBrowser: 99997,
+    watchlistButton: 99998,
+    watchlist: 99999,
+    overPage: 2147483646, // dialogs, the message on worldfootball.net, the way back to the first tab
+    wholePage: 2147483647, // the match browser's empty second tab
+};
+
+// Puts styles on the page; the same id again replaces them.
+export function addStyles(id, css) {
+    let style = document.getElementById(id);
+    if (!style) {
+        style = document.createElement('style');
+        style.id = id;
+        document.head.append(style);
+    }
+    style.textContent = css;
+}

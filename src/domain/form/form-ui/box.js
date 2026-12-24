@@ -1,7 +1,7 @@
 // Head-to-head page: a box above the history table with "Recent form" — each team's last results
 // (all competitions) from its FBref team page, using the links saved on the day's matches page — and,
 // beside it, xGaura's card for the game (domain/form/xg-ui/h2h-card.js).
-import { el } from '../../../infrastructure/dom/index.js';
+import { COLOR, addStyles, el } from '../../../infrastructure/dom/index.js';
 import { FORM_GAMES, FormError, formOf, pairKeyOfPage } from '../form.js';
 import { linksFor } from '../form-store.js';
 import {
@@ -18,23 +18,23 @@ import { showXgCard, XG_CARD_CSS } from '../xg-ui/h2h-card.js';
 import { isViewer, askMatchesPageToShow } from '../../../match-browser/index.js';
 
 const CSS = `
-#fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid #ccc;border-radius:6px;background:#fafafa;color:#222;padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
+#fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid #ccc;border-radius:6px;background:#fafafa;color:${COLOR.grey2};padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
 #fd-form{flex:1 1 380px;min-width:300px}
 #fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
-#fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#666;text-decoration:none}
-#fd-form .fd-form-h a.fd-form-fixtures:hover{color:#01371a;text-decoration:underline}
+#fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${COLOR.grey6};text-decoration:none}
+#fd-form .fd-form-h a.fd-form-fixtures:hover{color:${COLOR.green};text-decoration:underline}
 #fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid #e6e6e6}
 #fd-form .fd-form-team{min-width:190px;max-width:260px}
 #fd-form .fd-form-team a{font-weight:bold;text-decoration:none}
-#fd-form .fd-form-side{color:#666;font-size:11px;margin-left:4px}
+#fd-form .fd-form-side{color:${COLOR.grey6};font-size:11px;margin-left:4px}
 #fd-form .fd-form-chips{display:flex;gap:4px}
 #fd-form .fd-form-g{display:flex;flex-direction:column;align-items:center;gap:1px}
 #fd-form .fd-fm{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:4px;color:#fff;font-weight:bold;cursor:default}
 #fd-form .fd-fm-w{background:#1e8a3c}#fd-form .fd-fm-d{background:#8a8f98}#fd-form .fd-fm-l{background:#c62828}
-#fd-form .fd-form-v{font-size:10px;color:#777;line-height:1}
-#fd-form .fd-form-sum{color:#444;font-size:12px}
-#fd-form .fd-form-note{color:#666;font-size:12px;margin:2px 0}
-#fd-form .fd-form-err{color:#b3261e;font-size:12px}
+#fd-form .fd-form-v{font-size:10px;color:${COLOR.grey7};line-height:1}
+#fd-form .fd-form-sum{color:${COLOR.grey4};font-size:12px}
+#fd-form .fd-form-note{color:${COLOR.grey6};font-size:12px;margin:2px 0}
+#fd-form .fd-form-err{color:${COLOR.red};font-size:12px}
 `;
 
 const VENUE = { H: 'Home', A: 'Away', N: 'Neutral' };
@@ -149,7 +149,7 @@ export function showForm() {
     if (!table) return null;
     const anchor = blockOf(table);
 
-    if (!document.getElementById('fd-form-css')) document.head.append(el('style', { id: 'fd-form-css' }, CSS + XG_CARD_CSS));
+    addStyles('fd-form-css', CSS + XG_CARD_CSS);
     const box = el('div', { id: 'fd-form' }, el('div', { class: 'fd-form-h' }, 'Recent form'));
     const wrap = el('div', { id: 'fd-h2h-boxes' }, box);
     anchor.parentNode.insertBefore(wrap, anchor);

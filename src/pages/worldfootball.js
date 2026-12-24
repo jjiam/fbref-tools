@@ -1,5 +1,5 @@
 // worldfootball.net pages: save day lists and head-to-head lists for use on FBref.
-import { el, addDays, dottedDate } from '../infrastructure/dom/index.js';
+import { COLOR, LAYER, addStyles, el, addDays, dottedDate } from '../infrastructure/dom/index.js';
 import {
     WORLDFOOTBALL_DAY_PAGES,
     WORLDFOOTBALL_H2H_PAGES,
@@ -19,29 +19,27 @@ export { WORLDFOOTBALL_DAY_PAGES, WORLDFOOTBALL_H2H_PAGES };
 const LOG = '[FBref Tools · worldfootball]';
 
 const CSS = `
-    #fd-wf-bar { position: fixed; left: 16px; bottom: 16px; z-index: 2147483646; max-width: min(560px, calc(100vw - 32px));
-        background: #fff; color: #1f2a24; border: 1px solid #c9dccf; border-left: 4px solid #1d6b40; border-radius: 6px;
+    #fd-wf-bar { position: fixed; left: 16px; bottom: 16px; z-index: ${LAYER.overPage}; max-width: min(560px, calc(100vw - 32px));
+        background: #fff; color: #1f2a24; border: 1px solid ${COLOR.greenLine}; border-left: 4px solid ${COLOR.panelGreen}; border-radius: 6px;
         box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: 10px 34px 10px 12px; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-    #fd-wf-bar b { color: #1d6b40; }
+    #fd-wf-bar b { color: ${COLOR.panelGreen}; }
     #fd-wf-bar .fd-wf-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 6px; }
     #fd-wf-bar .fd-wf-btn { display: inline-block; border: 0; font: inherit; cursor: pointer; padding: 4px 10px; border-radius: 4px; font-weight: 600; text-decoration: none;
-        background: #1d6b40; color: #fff; }
-    #fd-wf-bar .fd-wf-btn:hover { background: #15532f; }
-    #fd-wf-bar .fd-wf-btn.fd-wf-soft { background: #e6f2ea; color: #1d6b40; }
-    #fd-wf-bar .fd-wf-x { position: absolute; top: 4px; right: 6px; border: 0; background: none; font-size: 16px; cursor: pointer; color: #555; }
-    #fd-wf-bar .fd-wf-warn { color: #b42318; }
+        background: ${COLOR.panelGreen}; color: #fff; }
+    #fd-wf-bar .fd-wf-btn:hover { background: ${COLOR.panelGreenHover}; }
+    #fd-wf-bar .fd-wf-btn.fd-wf-soft { background: ${COLOR.panelGreenSoft}; color: ${COLOR.panelGreen}; }
+    #fd-wf-bar .fd-wf-x { position: absolute; top: 4px; right: 6px; border: 0; background: none; font-size: 16px; cursor: pointer; color: ${COLOR.grey5}; }
+    #fd-wf-bar .fd-wf-warn { color: ${COLOR.warning}; }
     #fd-wf-bar .fd-wf-picks { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; max-height: 40vh; overflow-y: auto; }
-    #fd-wf-bar .fd-wf-pick { text-align: left; font: inherit; padding: 4px 8px; border: 1px solid #c9dccf; border-radius: 4px;
+    #fd-wf-bar .fd-wf-pick { text-align: left; font: inherit; padding: 4px 8px; border: 1px solid ${COLOR.greenLine}; border-radius: 4px;
         background: #f6faf7; color: #1f2a24; cursor: pointer; }
-    #fd-wf-bar .fd-wf-pick:hover { border-color: #1d6b40; background: #e6f2ea; }
+    #fd-wf-bar .fd-wf-pick:hover { border-color: ${COLOR.panelGreen}; background: ${COLOR.panelGreenSoft}; }
     #fd-wf-bar .fd-wf-pick small { color: #5c6b62; }
-    .fd-wf-target { outline: 3px solid #1d6b40 !important; outline-offset: 2px; border-radius: 3px; }
+    .fd-wf-target { outline: 3px solid ${COLOR.panelGreen} !important; outline-offset: 2px; border-radius: 3px; }
 `;
 
 function bar(...children) {
-    if (!document.getElementById('fd-wf-style')) {
-        document.head.append(el('style', { id: 'fd-wf-style' }, CSS));
-    }
+    addStyles('fd-wf-style', CSS);
     const old = document.getElementById('fd-wf-bar');
     if (old) old.remove();
     const b = el(
