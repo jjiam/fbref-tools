@@ -1,10 +1,10 @@
 // OddsPapi (oddspapi.io), for competitions The Odds API doesn't cover: 1 request (of 250 a month on the free plan) buys
 // up to 5 leagues from one bookmaker; every call counts, even an empty one. See docs/oddspapi.md.
-import { KEYS, readObj, write } from '../../infrastructure/storage/index.js';
+import { read, write } from '../../infrastructure/storage/index.js';
 import { request, sleep } from '../../infrastructure/http/index.js';
 import { leagueByKey } from './odds-leagues.js';
 import { settings, bookOrder, BOOK_NAMES } from './odds-settings.js';
-import { singleBook } from './odds-summary.js';
+import { priced } from './odds-summary.js';
 import { OddsError, kindOf, stopsBuying } from './odds-error.js';
 
 const API = 'https://api.oddspapi.io';
@@ -14,7 +14,7 @@ const GAP = 1100; // ms between odds requests (its limit: 1 s)
 export const requestsFor = leagueCount => Math.ceil(leagueCount / BATCH);
 
 // Requests used and allowed this month, from the last check: { limit, used, at, books } or null.
-export const opCredits = () => readObj(KEYS.oddspapiCredits, null);
+export const opCredits = () => read('oddspapiCredits');
 
 async function get(path, params = {}) {
     const key = settings().oddspapiKey;
@@ -45,7 +45,7 @@ export async function checkOddspapi() {
     const used = Number(sub.request_count);
     if (!Number.isFinite(limit) || !Number.isFinite(used)) throw new Error('No request counts in the account answer');
     const books = sub.bookmakers && typeof sub.bookmakers === 'object' ? Object.keys(sub.bookmakers) : [];
-    write(KEYS.oddspapiCredits, { limit, used, at: Date.now(), books });
+    write('oddspapiCredits', { limit, used, at: Date.now(), books });
 }
 
 // One OddsPapi fixture → the stored form (as summarize() gives for The Odds API), or one without odds (no
@@ -62,8 +62,8 @@ function summarizeOp(fx, slug) {
         d = priceOf('102'),
         a = priceOf('103');
     const start = fx.startTime ? new Date(fx.startTime).toISOString().replace(/\.\d{3}Z$/, 'Z') : '';
-    const base = { id: fx.fixtureId, home: fx.participant1Name || '', away: fx.participant2Name || '', start, books: 0 };
-    return h && d && a ? singleBook(base, { h, d, a }, BOOK_NAMES[slug] || slug) : base;
+    const base = { id: fx.fixtureId, home: fx.participant1Name || '', away: fx.participant2Name || '', start };
+    return h && d && a ? priced(base, { h, d, a }, BOOK_NAMES[slug] || slug) : base;
 }
 
 // The fixtures not started yet, of the given leagues, from one bookmaker.

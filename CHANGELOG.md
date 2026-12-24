@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.0.0 — 2026-12-24
+
+**A new start for what the script saves.** Your API keys are taken over from version 2; everything else starts empty.
+What version 2 saved is left alone, so going back finds it; **Purge** deletes it.
+
+- Damaged data can't break a page any more: what doesn't fit is left out when it is read, down to one game or setting.
+- **Export** includes fetched odds. Importing adds them to yours, and the newer prices stay.
+- **Export without keys**, for sharing your setup.
+- Backups made before 3.0.0 can no longer be restored; Import says so.
+- Gone: support for the formats of versions 2.0 to 2.13 (JSON text, old match ids, averages over several bookmakers).
+- A saved worldfootball list that can't be read is offered for download again instead of showing a warning.
+- Clearer names in the code and in storage; `storage.js` split up; the backup is part of the settings pages.
+- Tests: 250 → 255, with fewer for old formats.
+
 ## 2.36.0 — 2026-12-24
 
 - ⚙️ Backup has a **Purge** button: after asking, it deletes everything the script has saved except your API keys, and

@@ -4,14 +4,13 @@
 //   look   info → { power, odds } known for it now (null when there is none)
 
 // A fixture row as the reader gives it (adapters/fbref, readRow) → what the page's features need:
-//   id, legacyId            the saved match's id, now and as version 4 built it (so earlier saves are still recognised)
+//   id                      the saved match's id
 //   record                  what is saved of it
 //   h2hKey, compId, utc, homeNames, awayNames   for its power date, odds and xG
 export function matchOf(row) {
-    const { pageDate, comp, legacyComp, home, away, cellTexts, time, score, notes, url } = row;
+    const { pageDate, comp, home, away, time, score, notes, url } = row;
     return {
         id: `${pageDate}|${comp}|${home}|${away}`,
-        legacyId: `${pageDate}|${legacyComp}|${cellTexts[0]}|${cellTexts[1]}`,
         // women: shown as "(Women)" + W; not part of the id, so saved entries keep matching.
         record: { date: pageDate, comp, home, away, time, score, notes, url, ...(row.women ? { women: true } : {}) },
         h2hKey: row.h2hKey,
@@ -28,14 +27,14 @@ export function toggleMatch(list, info, look, now = Date.now()) {
     return { list: [...list, { id: info.id, ...info.record, savedAt: now, ...known(look(info)) }], added: true };
 }
 
-// Saved matches brought up to date with their rows on the page: score, notes, time and link, ⚡ and odds, and the id if
-// it is still in the old form. What a row doesn't know (power, odds, a link) stays as saved. → the new list, or null
+// Saved matches brought up to date with their rows on the page: score, notes, time and link, ⚡ and odds.
+// What a row doesn't know (power, odds, a link) stays as saved. → the new list, or null
 // when nothing changed.
 export function updateMatches(list, infos, look) {
     const next = [...list];
     let changed = false;
     for (const info of infos) {
-        const i = next.findIndex(m => m.id === info.id || m.id === info.legacyId);
+        const i = next.findIndex(m => m.id === info.id);
         if (i < 0) continue;
         const old = next[i];
         const merged = { ...old, ...info.record, id: info.id, url: info.record.url || old.url || '', ...known(look(info)) };

@@ -43,7 +43,7 @@
    "errors": []
   },
   "saved": {
-   "fbref_odds_leagues": {
+   "fbt_keptOdds": {
     "soccer_epl": {
      "at": 1798102800100,
      "events": [
@@ -52,59 +52,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.3,
-         "best": {
-          "price": 3.3,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.5,
-         "best": {
-          "price": 3.5,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.3,
+        "away": 3.5
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.27,
-         "best": {
-          "price": 1.27,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.7,
-         "best": {
-          "price": 1.7,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.27,
+        "drawAway": 1.7
        }
       },
       {
@@ -112,59 +69,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -180,59 +94,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.3,
-         "best": {
-          "price": 3.3,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.5,
-         "best": {
-          "price": 3.5,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.3,
+        "away": 3.5
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.27,
-         "best": {
-          "price": 1.27,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.7,
-         "best": {
-          "price": 1.7,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.27,
+        "drawAway": 1.7
        }
       },
       {
@@ -240,59 +111,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -308,59 +136,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.3,
-         "best": {
-          "price": 3.3,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.5,
-         "best": {
-          "price": 3.5,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.3,
+        "away": 3.5
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.27,
-         "best": {
-          "price": 1.27,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.7,
-         "best": {
-          "price": 1.7,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.27,
+        "drawAway": 1.7
        }
       },
       {
@@ -368,59 +153,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -429,7 +171,7 @@
      ]
     }
    },
-   "fbref_odds_credits": {
+   "fbt_oddsCredits": {
     "remaining": 497,
     "used": 3,
     "at": 1798102800800
@@ -469,7 +211,7 @@
    "errors": []
   },
   "saved": {
-   "fbref_odds_leagues": {
+   "fbt_keptOdds": {
     "soccer_epl": {
      "at": 1798102800100,
      "events": [
@@ -478,59 +220,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       },
       {
@@ -538,59 +237,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -606,59 +262,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       },
       {
@@ -666,59 +279,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -727,7 +297,7 @@
      ]
     }
    },
-   "fbref_odds_credits": {
+   "fbt_oddsCredits": {
     "remaining": 498,
     "used": 2,
     "at": 1798102800450
@@ -756,7 +326,7 @@
    "errors": []
   },
   "saved": {
-   "fbref_odds_leagues": {
+   "fbt_keptOdds": {
     "soccer_efl_champ": {
      "at": 1798099200000,
      "events": [
@@ -765,8 +335,7 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T18:00:00Z",
-       "source": "1xBet",
-       "books": 1
+       "source": "1xBet"
       }
      ],
      "dates": [
@@ -781,59 +350,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.3,
-         "best": {
-          "price": 3.3,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.5,
-         "best": {
-          "price": 3.5,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.3,
+        "away": 3.5
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.27,
-         "best": {
-          "price": 1.27,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.7,
-         "best": {
-          "price": 1.7,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.27,
+        "drawAway": 1.7
        }
       },
       {
@@ -841,59 +367,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -902,7 +385,7 @@
      ]
     }
    },
-   "fbref_odds_credits": {
+   "fbt_oddsCredits": {
     "remaining": 499,
     "used": 1,
     "at": 1798102800100
@@ -931,7 +414,7 @@
    "errors": []
   },
   "saved": {
-   "fbref_odds_leagues": {
+   "fbt_keptOdds": {
     "soccer_efl_champ": {
      "at": 1798102800100,
      "events": [
@@ -940,59 +423,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.3,
-         "best": {
-          "price": 3.3,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.5,
-         "best": {
-          "price": 3.5,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.3,
+        "away": 3.5
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.27,
-         "best": {
-          "price": 1.27,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.7,
-         "best": {
-          "price": 1.7,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.27,
+        "drawAway": 1.7
        }
       },
       {
@@ -1000,59 +440,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -1061,7 +458,7 @@
      ]
     }
    },
-   "fbref_odds_credits": {
+   "fbt_oddsCredits": {
     "remaining": 499,
     "used": 1,
     "at": 1798102800100
@@ -1081,7 +478,7 @@
    ]
   },
   "saved": {
-   "fbref_odds_leagues": {}
+   "fbt_keptOdds": {}
   }
  },
  "The Odds API: key refused": {
@@ -1119,7 +516,7 @@
    ]
   },
   "saved": {
-   "fbref_odds_leagues": {
+   "fbt_keptOdds": {
     "soccer_epl": {
      "at": 1798102800100,
      "events": [
@@ -1128,59 +525,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.3,
-         "best": {
-          "price": 3.3,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.5,
-         "best": {
-          "price": 3.5,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.3,
+        "away": 3.5
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.27,
-         "best": {
-          "price": 1.27,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.7,
-         "best": {
-          "price": 1.7,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.27,
+        "drawAway": 1.7
        }
       },
       {
@@ -1188,59 +542,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -1249,7 +560,7 @@
      ]
     }
    },
-   "fbref_odds_credits": {
+   "fbt_oddsCredits": {
     "remaining": 498,
     "used": 2,
     "at": 1798102800450
@@ -1291,7 +602,7 @@
    ]
   },
   "saved": {
-   "fbref_odds_leagues": {
+   "fbt_keptOdds": {
     "soccer_epl": {
      "at": 1798102800100,
      "events": [
@@ -1300,59 +611,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.3,
-         "best": {
-          "price": 3.3,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.5,
-         "best": {
-          "price": 3.5,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.3,
+        "away": 3.5
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.27,
-         "best": {
-          "price": 1.27,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.7,
-         "best": {
-          "price": 1.7,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.27,
+        "drawAway": 1.7
        }
       },
       {
@@ -1360,59 +628,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -1421,7 +646,7 @@
      ]
     }
    },
-   "fbref_odds_credits": {
+   "fbt_oddsCredits": {
     "remaining": 498,
     "used": 2,
     "at": 1798102800450
@@ -1474,7 +699,7 @@
    ]
   },
   "saved": {
-   "fbref_odds_leagues": {
+   "fbt_keptOdds": {
     "soccer_efl_champ": {
      "at": 1798102800450,
      "events": [
@@ -1483,59 +708,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.3,
-         "best": {
-          "price": 3.3,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.5,
-         "best": {
-          "price": 3.5,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.3,
+        "away": 3.5
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.27,
-         "best": {
-          "price": 1.27,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.7,
-         "best": {
-          "price": 1.7,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.27,
+        "drawAway": 1.7
        }
       },
       {
@@ -1543,59 +725,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -1611,59 +750,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.3,
-         "best": {
-          "price": 3.3,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.5,
-         "best": {
-          "price": 3.5,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.3,
+        "away": 3.5
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.27,
-         "best": {
-          "price": 1.27,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.7,
-         "best": {
-          "price": 1.7,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.27,
+        "drawAway": 1.7
        }
       },
       {
@@ -1671,59 +767,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -1732,7 +785,7 @@
      ]
     }
    },
-   "fbref_odds_credits": {
+   "fbt_oddsCredits": {
     "remaining": 497,
     "used": 3,
     "at": 1798102800800
@@ -1774,7 +827,7 @@
    ]
   },
   "saved": {
-   "fbref_odds_leagues": {
+   "fbt_keptOdds": {
     "soccer_efl_champ": {
      "at": 1798102800450,
      "events": [
@@ -1783,59 +836,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.3,
-         "best": {
-          "price": 3.3,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.5,
-         "best": {
-          "price": 3.5,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.3,
+        "away": 3.5
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.27,
-         "best": {
-          "price": 1.27,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.7,
-         "best": {
-          "price": 1.7,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.27,
+        "drawAway": 1.7
        }
       },
       {
@@ -1843,59 +853,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -1904,7 +871,7 @@
      ]
     }
    },
-   "fbref_odds_credits": {
+   "fbt_oddsCredits": {
     "remaining": 498,
     "used": 2,
     "at": 1798102800450
@@ -1970,7 +937,7 @@
    ]
   },
   "saved": {
-   "fbref_odds_leagues": {
+   "fbt_keptOdds": {
     "soccer_england_league2": {
      "at": 1798102801150,
      "events": [
@@ -1979,59 +946,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.3,
-         "best": {
-          "price": 3.3,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.5,
-         "best": {
-          "price": 3.5,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.3,
+        "away": 3.5
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.27,
-         "best": {
-          "price": 1.27,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.7,
-         "best": {
-          "price": 1.7,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.27,
+        "drawAway": 1.7
        }
       },
       {
@@ -2039,59 +963,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -2100,7 +981,7 @@
      ]
     }
    },
-   "fbref_odds_credits": {
+   "fbt_oddsCredits": {
     "remaining": 496,
     "used": 4,
     "at": 1798102801150
@@ -2165,7 +1046,7 @@
    "errors": []
   },
   "saved": {
-   "fbref_odds_leagues": {
+   "fbt_keptOdds": {
     "op_170": {
      "at": 1798102800100,
      "events": [
@@ -2174,59 +1055,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -2234,59 +1072,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -2302,59 +1097,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -2362,59 +1114,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -2430,59 +1139,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -2490,59 +1156,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -2558,59 +1181,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -2618,59 +1198,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -2686,59 +1223,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -2746,59 +1240,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -2814,59 +1265,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -2874,59 +1282,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -2942,59 +1307,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -3002,59 +1324,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -3063,7 +1342,7 @@
      ]
     }
    },
-   "fbref_oddspapi_credits": {
+   "fbt_oddspapiCredits": {
     "limit": 250,
     "used": 7,
     "at": 1798102803800,
@@ -3114,7 +1393,7 @@
    "errors": []
   },
   "saved": {
-   "fbref_odds_leagues": {
+   "fbt_keptOdds": {
     "op_170": {
      "at": 1798102800100,
      "events": [
@@ -3123,59 +1402,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -3183,59 +1419,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -3251,59 +1444,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -3311,59 +1461,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -3379,59 +1486,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -3439,59 +1503,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -3507,59 +1528,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -3567,59 +1545,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -3635,59 +1570,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -3695,59 +1587,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -3763,59 +1612,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -3823,59 +1629,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -3884,7 +1647,7 @@
      ]
     }
    },
-   "fbref_oddspapi_credits": {
+   "fbt_oddspapiCredits": {
     "limit": 250,
     "used": 7,
     "at": 1798102801400,
@@ -3908,7 +1671,7 @@
    ]
   },
   "saved": {
-   "fbref_odds_leagues": {}
+   "fbt_keptOdds": {}
   }
  },
  "OddsPapi: requests used up at once": {
@@ -3943,8 +1706,8 @@
    ]
   },
   "saved": {
-   "fbref_odds_leagues": {},
-   "fbref_oddspapi_credits": {
+   "fbt_keptOdds": {},
+   "fbt_oddspapiCredits": {
     "limit": 250,
     "used": 7,
     "at": 1798102800200,
@@ -4015,7 +1778,7 @@
    ]
   },
   "saved": {
-   "fbref_odds_leagues": {
+   "fbt_keptOdds": {
     "op_170": {
      "at": 1798102800100,
      "events": [
@@ -4024,59 +1787,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -4084,59 +1804,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -4152,59 +1829,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -4212,59 +1846,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -4280,59 +1871,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -4340,59 +1888,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -4408,59 +1913,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -4468,59 +1930,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -4536,59 +1955,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -4604,59 +1980,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -4664,59 +1997,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -4732,59 +2022,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -4792,59 +2039,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -4853,7 +2057,7 @@
      ]
     }
    },
-   "fbref_oddspapi_credits": {
+   "fbt_oddspapiCredits": {
     "limit": 250,
     "used": 7,
     "at": 1798102803800,
@@ -4896,8 +2100,8 @@
    ]
   },
   "saved": {
-   "fbref_odds_leagues": {},
-   "fbref_oddspapi_credits": {
+   "fbt_keptOdds": {},
+   "fbt_oddspapiCredits": {
     "limit": 250,
     "used": 7,
     "at": 1798102800200,
@@ -4940,8 +2144,8 @@
    ]
   },
   "saved": {
-   "fbref_odds_leagues": {},
-   "fbref_oddspapi_credits": {
+   "fbt_keptOdds": {},
+   "fbt_oddspapiCredits": {
     "limit": 250,
     "used": 7,
     "at": 1798102800200,
@@ -4984,8 +2188,8 @@
    ]
   },
   "saved": {
-   "fbref_odds_leagues": {},
-   "fbref_oddspapi_credits": {
+   "fbt_keptOdds": {},
+   "fbt_oddspapiCredits": {
     "limit": 250,
     "used": 7,
     "at": 1798102800200,
@@ -5061,8 +2265,8 @@
    ]
   },
   "saved": {
-   "fbref_odds_leagues": {},
-   "fbref_oddspapi_credits": {
+   "fbt_keptOdds": {},
+   "fbt_oddspapiCredits": {
     "limit": 250,
     "used": 7,
     "at": 1798102803800,
@@ -5125,7 +2329,7 @@
    "errors": []
   },
   "saved": {
-   "fbref_odds_leagues": {
+   "fbt_keptOdds": {
     "op_170": {
      "at": 1798102800100,
      "events": [
@@ -5134,59 +2338,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -5194,59 +2355,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -5262,59 +2380,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       },
       {
@@ -5322,59 +2397,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.33,
-         "best": {
-          "price": 3.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 4,
-         "best": {
-          "price": 4,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.33,
+        "away": 4
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.33,
-         "best": {
-          "price": 1.33,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.82,
-         "best": {
-          "price": 1.82,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.33,
+        "drawAway": 1.82
        }
       }
      ],
@@ -5390,59 +2422,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.3,
-         "best": {
-          "price": 3.3,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.5,
-         "best": {
-          "price": 3.5,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.3,
+        "away": 3.5
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.27,
-         "best": {
-          "price": 1.27,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.7,
-         "best": {
-          "price": 1.7,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.27,
+        "drawAway": 1.7
        }
       },
       {
@@ -5450,59 +2439,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -5518,59 +2464,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.3,
-         "best": {
-          "price": 3.3,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.5,
-         "best": {
-          "price": 3.5,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.3,
+        "away": 3.5
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.27,
-         "best": {
-          "price": 1.27,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.7,
-         "best": {
-          "price": 1.7,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.27,
+        "drawAway": 1.7
        }
       },
       {
@@ -5578,59 +2481,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -5639,7 +2499,7 @@
      ]
     }
    },
-   "fbref_oddspapi_credits": {
+   "fbt_oddspapiCredits": {
     "limit": 250,
     "used": 7,
     "at": 1798102800200,
@@ -5648,7 +2508,7 @@
      "marathonbet"
     ]
    },
-   "fbref_odds_credits": {
+   "fbt_oddsCredits": {
     "remaining": 497,
     "used": 3,
     "at": 1798102800650
@@ -5709,7 +2569,7 @@
    ]
   },
   "saved": {
-   "fbref_odds_leagues": {
+   "fbt_keptOdds": {
     "soccer_epl": {
      "at": 1798102800300,
      "events": [
@@ -5718,59 +2578,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.3,
-         "best": {
-          "price": 3.3,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.5,
-         "best": {
-          "price": 3.5,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.3,
+        "away": 3.5
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.27,
-         "best": {
-          "price": 1.27,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.7,
-         "best": {
-          "price": 1.7,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.27,
+        "drawAway": 1.7
        }
       },
       {
@@ -5778,59 +2595,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -5846,59 +2620,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "1xBet",
        "h2h": {
-        "home": {
-         "avg": 2,
-         "best": {
-          "price": 2,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.3,
-         "best": {
-          "price": 3.3,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.5,
-         "best": {
-          "price": 3.5,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "home": 2,
+        "draw": 3.3,
+        "away": 3.5
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.25,
-         "best": {
-          "price": 1.25,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.27,
-         "best": {
-          "price": 1.27,
-          "book": "1xBet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.7,
-         "best": {
-          "price": 1.7,
-          "book": "1xBet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.25,
+        "homeAway": 1.27,
+        "drawAway": 1.7
        }
       },
       {
@@ -5906,59 +2637,16 @@
        "home": "Home",
        "away": "Away",
        "start": "2026-12-24T15:00:00Z",
-       "books": 1,
        "source": "Marathonbet",
        "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "home": 2.05,
+        "draw": 3.25,
+        "away": 3.45
        },
        "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
+        "homeDraw": 1.26,
+        "homeAway": 1.29,
+        "drawAway": 1.67
        }
       }
      ],
@@ -5967,7 +2655,7 @@
      ]
     }
    },
-   "fbref_oddspapi_credits": {
+   "fbt_oddspapiCredits": {
     "limit": 250,
     "used": 7,
     "at": 1798102800200,
@@ -5976,169 +2664,10 @@
      "marathonbet"
     ]
    },
-   "fbref_odds_credits": {
+   "fbt_oddsCredits": {
     "remaining": 497,
     "used": 3,
     "at": 1798102800650
-   }
-  }
- },
- "settings of 2.13.0, with a bookmaker per provider": {
-  "sent": [
-   {
-    "after": 0,
-    "method": "GET",
-    "url": "https://api.the-odds-api.com/v4/sports/soccer_epl/odds?bookmakers=marathonbet%2Conexbet&markets=h2h&oddsFormat=decimal&dateFormat=iso",
-    "headers": {
-     "x-api-key": "toa-key",
-     "Accept": "application/json"
-    },
-    "timeout": 20000
-   }
-  ],
-  "progress": [
-   "1/1 Premier League"
-  ],
-  "result": {
-   "fetched": 1,
-   "skipped": 0,
-   "errors": []
-  },
-  "saved": {
-   "fbref_odds_leagues": {
-    "soccer_epl": {
-     "at": 1798102800100,
-     "events": [
-      {
-       "id": "soccer_epl-1",
-       "home": "Home",
-       "away": "Away",
-       "start": "2026-12-24T15:00:00Z",
-       "books": 1,
-       "source": "Marathonbet",
-       "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
-       },
-       "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
-       }
-      },
-      {
-       "id": "soccer_epl-2",
-       "home": "Home",
-       "away": "Away",
-       "start": "2026-12-24T15:00:00Z",
-       "books": 1,
-       "source": "Marathonbet",
-       "h2h": {
-        "home": {
-         "avg": 2.05,
-         "best": {
-          "price": 2.05,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "draw": {
-         "avg": 3.25,
-         "best": {
-          "price": 3.25,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "away": {
-         "avg": 3.45,
-         "best": {
-          "price": 3.45,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
-       },
-       "dc": {
-        "homeDraw": {
-         "avg": 1.26,
-         "best": {
-          "price": 1.26,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "homeAway": {
-         "avg": 1.29,
-         "best": {
-          "price": 1.29,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        },
-        "drawAway": {
-         "avg": 1.67,
-         "best": {
-          "price": 1.67,
-          "book": "Marathonbet"
-         },
-         "n": 1
-        }
-       }
-      }
-     ],
-     "dates": [
-      "2026-12-24"
-     ]
-    }
-   },
-   "fbref_odds_credits": {
-    "remaining": 499,
-    "used": 1,
-    "at": 1798102800100
    }
   }
  }

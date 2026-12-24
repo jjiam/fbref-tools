@@ -1,0 +1,156 @@
+{
+  "app": "fbref-tools",
+  "schema": 2,
+  "version": "3.0.0",
+  "exportedAt": "2026-12-24T09:00:00.000Z",
+  "data": {
+    "watchlist": [
+      {
+        "id": "2026-12-26|Premier League|Crystal Palace|Manchester Utd",
+        "date": "2026-12-26",
+        "comp": "Premier League",
+        "home": "Crystal Palace",
+        "away": "Manchester Utd",
+        "time": "15:00",
+        "score": "",
+        "notes": "“derby” – ø ł ß",
+        "url": "/en/x",
+        "savedAt": 1797494400000,
+        "power": {
+          "date": "12-26",
+          "count": 2,
+          "url": "/x"
+        },
+        "odds": {
+          "league": "Premier League",
+          "leagueKey": "soccer_epl",
+          "source": "1xBet",
+          "h2h": {
+            "home": 2.5,
+            "draw": 3.3,
+            "away": 2.8
+          },
+          "dc": {
+            "homeDraw": 1.42,
+            "homeAway": 1.32,
+            "drawAway": 1.51
+          },
+          "at": 1797494400000
+        }
+      }
+    ],
+    "selectedOdds": {
+      "2026-12-26|Premier League|Crystal Palace|Manchester Utd": "1X"
+    },
+    "powerDates": {
+      "19538871/47c64c55": {
+        "url": "/x",
+        "powerDate": "12-26",
+        "count": 2,
+        "dates": [
+          "2019-12-26"
+        ],
+        "savedAt": 1797494400000
+      }
+    },
+    "oddsSettings": {
+      "enabled": true,
+      "autoFetch": false,
+      "apiKey": "test-key",
+      "oddspapiKey": "test-op-key",
+      "book": "marathonbet",
+      "disabled": [
+        "soccer_epl"
+      ],
+      "allLeagues": false,
+      "includeWomen": false
+    },
+    "keptOdds": {
+      "soccer_epl": {
+        "at": 1797494400000,
+        "events": [
+          {
+            "id": "e1",
+            "home": "Crystal Palace",
+            "away": "Manchester United",
+            "start": "2026-12-26T15:00:00Z",
+            "source": "1xBet",
+            "h2h": {
+              "home": 2.5,
+              "draw": 3.3,
+              "away": 2.8
+            },
+            "dc": {
+              "homeDraw": 1.42,
+              "homeAway": 1.32,
+              "drawAway": 1.51
+            }
+          }
+        ],
+        "dates": [
+          "2026-12-26"
+        ]
+      }
+    },
+    "xgSettings": {
+      "show": "basic"
+    },
+    "worldfootballSettings": {
+      "include": false
+    },
+    "worldfootballLists": {
+      "te1/te2": {
+        "teams": [
+          {
+            "id": "te1",
+            "name": "Crystal Palace"
+          },
+          {
+            "id": "te2",
+            "name": "Manchester United"
+          }
+        ],
+        "matches": [
+          {
+            "id": "1",
+            "date": "1990-05-12",
+            "t": null,
+            "rec": false,
+            "home": "te1",
+            "away": "te2",
+            "hg": 3,
+            "ag": 3,
+            "comp": "FA Cup"
+          }
+        ],
+        "url": "/match-report/x",
+        "at": 1797494400000,
+        "fbrefPairs": [
+          "19538871/47c64c55"
+        ],
+        "accepted": {
+          "19538871/47c64c55": {
+            "te1": "Crystal Palace",
+            "te2": "Manchester Utd"
+          }
+        }
+      }
+    },
+    "teamNames": {
+      "manchester utd": [
+        "Manchester United"
+      ]
+    },
+    "placeSettings": {
+      "osm": false
+    },
+    "venueFixes": {
+      "selhurst park": {
+        "lat": 51.3983,
+        "lon": -0.0855,
+        "label": "Selhurst Park",
+        "at": 1797494400000
+      }
+    }
+  }
+}

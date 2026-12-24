@@ -1,7 +1,7 @@
 // The 📋 button, its count badge and the watchlist panel (list view and ⚙️ settings view).
 import { el, todayISO } from '../../../infrastructure/dom/index.js';
 import { loadWatchlist } from '../watchlist-store.js';
-import { picks } from '../picks.js';
+import { selectedOdds } from '../selected-odds.js';
 import { isPastMatch, sortMatches, withoutPast } from './saved-matches.js';
 import { matchItem } from './item.js';
 
@@ -95,7 +95,7 @@ export function createWatchlistPanel({ state, update, onPick, matchBrowser, stri
 
     function matches(list, today) {
         if (!list.length) return el('div', { class: 'fd-empty' }, 'No matches saved.', el('br'), 'Click the ☆ on any row to add one.');
-        const picked = picks();
+        const picked = selectedOdds();
         return sortMatches(list).map(m =>
             matchItem(m, {
                 today,

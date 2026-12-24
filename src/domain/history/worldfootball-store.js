@@ -1,5 +1,5 @@
 // What we keep from worldfootball.net: day lists, head-to-head lists, and the trip in progress.
-import { KEYS, readMap, write } from '../../infrastructure/storage/index.js';
+import { read, write } from '../../infrastructure/storage/index.js';
 import { withAliases, pairTeams, findSameMatch, BOTH_TEAMS, HOUR, MINUTE } from '../../shared/index.js';
 
 const KEEP_DAYS = 7; // day lists kept
@@ -11,7 +11,7 @@ const wfPairKey = (a, b) => [a, b].sort().join('/');
 // ── Day lists ──
 export function saveDay(date, games) {
     if (!date || !games.length) return 0;
-    const days = readMap(KEYS.wfDays);
+    const days = read('worldfootballDays');
     const byId = new Map(((days[date] && days[date].games) || []).map(g => [g.id, g]));
     games.forEach(g => byId.set(g.id, g)); // country pages add to the full list
     days[date] = { at: Date.now(), games: [...byId.values()] };
@@ -20,11 +20,11 @@ export function saveDay(date, games) {
         .reverse()
         .slice(KEEP_DAYS)
         .forEach(d => delete days[d]);
-    write(KEYS.wfDays, days);
+    write('worldfootballDays', days);
     return days[date].games.length;
 }
 
-const savedDays = () => readMap(KEYS.wfDays);
+const savedDays = () => read('worldfootballDays');
 
 // ── Finding a game ──
 const fixtureOf = fx => ({ utc: fx.utc, date: fx.date, women: fx.women, home: withAliases(fx.homeNames), away: withAliases(fx.awayNames) });
@@ -60,14 +60,14 @@ export function candidateGames(fx, games) {
 
 // ── Trip in progress (FBref → worldfootball → back) ──
 export function setPending(p) {
-    write(KEYS.wfPending, { ...p, at: Date.now() });
+    write('worldfootballTrip', { ...p, at: Date.now() });
 }
 export function getPending() {
-    const p = readMap(KEYS.wfPending);
-    return p.at && Date.now() - p.at < PENDING_TTL ? p : null;
+    const p = read('worldfootballTrip');
+    return p && Date.now() - p.at < PENDING_TTL ? p : null;
 }
 export function clearPending() {
-    write(KEYS.wfPending, {});
+    write('worldfootballTrip', null);
 }
 
 // ── Head-to-head lists ──
@@ -75,7 +75,7 @@ export function clearPending() {
 export function saveHistory(rec, fbrefPair = null) {
     if (!rec.teams) return null;
     const key = wfPairKey(rec.teams[0].id, rec.teams[1].id);
-    const all = readMap(KEYS.wfHistory);
+    const all = read('worldfootballLists');
     const old = all[key] || {};
     const pairs = new Set(old.fbrefPairs || []);
     if (fbrefPair) pairs.add(fbrefPair);
@@ -85,41 +85,41 @@ export function saveHistory(rec, fbrefPair = null) {
         .sort((a, b) => (b[1].at || 0) - (a[1].at || 0))
         .slice(KEEP_HISTORIES)
         .forEach(([k]) => delete all[k]);
-    write(KEYS.wfHistory, all);
+    write('worldfootballLists', all);
     return key;
 }
 
 export function linkHistory(wfKey, fbrefPair) {
-    const all = readMap(KEYS.wfHistory);
+    const all = read('worldfootballLists');
     const rec = all[wfKey];
     if (!rec || (rec.fbrefPairs || []).includes(fbrefPair)) return;
     rec.fbrefPairs = [...(rec.fbrefPairs || []), fbrefPair];
-    write(KEYS.wfHistory, all);
+    write('worldfootballLists', all);
 }
 
 // Your decision on a list that failed the check, for one FBref page. names: { wfId: FBref name }, or null to take it back.
 export function acceptHistory(wfKey, fbrefPair, names) {
-    const all = readMap(KEYS.wfHistory);
+    const all = read('worldfootballLists');
     const rec = all[wfKey];
     if (!rec) return;
     rec.accepted = { ...(rec.accepted || {}) };
     if (names) rec.accepted[fbrefPair] = names;
     else delete rec.accepted[fbrefPair];
     rec.fbrefPairs = [...new Set([...(rec.fbrefPairs || []), fbrefPair])];
-    write(KEYS.wfHistory, all);
+    write('worldfootballLists', all);
 }
 
 // Rejected: the saved list is thrown away. Visiting its worldfootball page saves it again.
 export function discardHistory(wfKey) {
-    const all = readMap(KEYS.wfHistory);
+    const all = read('worldfootballLists');
     if (!all[wfKey]) return;
     delete all[wfKey];
-    write(KEYS.wfHistory, all);
+    write('worldfootballLists', all);
 }
 
 // The saved list for an FBref head-to-head page: one linked to it, else one whose team names match.
 export function historyFor(fbrefPair, [teamA, teamB]) {
-    const all = readMap(KEYS.wfHistory);
+    const all = read('worldfootballLists');
     for (const [key, rec] of Object.entries(all)) {
         if ((rec.fbrefPairs || []).includes(fbrefPair)) return { key, rec, linked: true };
     }
@@ -134,9 +134,7 @@ export function historyFor(fbrefPair, [teamA, teamB]) {
     return top;
 }
 
-export function wfSettings() {
-    return { include: true, ...readMap(KEYS.wfSettings) };
-}
-export function saveWfSettings(patch) {
-    write(KEYS.wfSettings, { ...wfSettings(), ...patch });
+export const worldfootballSettings = () => read('worldfootballSettings');
+export function saveWorldfootballSettings(patch) {
+    write('worldfootballSettings', { ...worldfootballSettings(), ...patch });
 }

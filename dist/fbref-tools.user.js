@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.36.0
+// @version      3.0.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -34,400 +34,158 @@
 // BUILT FILE — do not edit here. Edit src/ and run `npm run build` (see README).
 'use strict';
 (() => {
-  // src/infrastructure/dom/dates.js
-  var MONTHS = [
-    "january",
-    "february",
-    "march",
-    "april",
-    "may",
-    "june",
-    "july",
-    "august",
-    "september",
-    "october",
-    "november",
-    "december"
-  ];
-  var pad = (n2) => String(n2).padStart(2, "0");
-  var isoFromParts = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
-  function todayISO() {
-    const d = /* @__PURE__ */ new Date();
-    return isoFromParts(d.getFullYear(), d.getMonth() + 1, d.getDate());
-  }
-  function addDays(iso, n2) {
-    const d = /* @__PURE__ */ new Date(iso + "T00:00:00Z");
-    d.setUTCDate(d.getUTCDate() + n2);
-    return d.toISOString().slice(0, 10);
-  }
-  var DAY_ABBR = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  var MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  function longDate(iso) {
-    const d = /* @__PURE__ */ new Date(iso + "T12:00:00Z");
-    return `${DAY_ABBR[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH_ABBR[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-  }
-  var dottedDate = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
-
-  // src/infrastructure/dom/dom.js
-  function el(tag, props = {}, ...children) {
-    const node = document.createElement(tag);
-    for (const [k, v] of Object.entries(props)) {
-      if (k === "class") node.className = v;
-      else if (k === "on") for (const [ev, fn] of Object.entries(v)) node.addEventListener(ev, fn);
-      else if (k in node) node[k] = v;
-      else node.setAttribute(k, v);
-    }
-    for (const c of children.flat()) {
-      if (c !== null && c !== void 0 && c !== false && c !== "") node.append(c);
-    }
-    return node;
-  }
-  var esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  var clean = (s) => (s || "").replace(/\s+/g, " ").trim();
-  var cellText = (cell) => cell ? clean(cell.textContent) : "";
-
-  // src/infrastructure/dom/theme.js
-  function parseRGB(c) {
-    const m = c && c.match(/rgba?\(([^)]+)\)/);
-    if (!m) return null;
-    const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
-    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
-  }
-  var rgb = (p) => `rgb(${Math.round(p.r)}, ${Math.round(p.g)}, ${Math.round(p.b)})`;
-  var rgba = (p, a) => `rgba(${Math.round(p.r)}, ${Math.round(p.g)}, ${Math.round(p.b)}, ${a})`;
-  var opaque = (c) => {
-    const p = parseRGB(c);
-    return p && p.a > 0.5 ? p : null;
+  // src/infrastructure/storage/items.js
+  var isMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  var text = (v) => typeof v === "string";
+  var number = (v) => typeof v === "number" && Number.isFinite(v);
+  var flag = (v) => typeof v === "boolean";
+  var optional = (fits) => (v) => v === void 0 || v === null || fits(v);
+  var oneOf = (...values) => (v) => values.includes(v);
+  var listOf = (fits) => (v) => Array.isArray(v) && v.every(fits);
+  var mapOf = (fits) => (v) => isMap(v) && Object.values(v).every(fits);
+  var shape = (fields) => (v) => isMap(v) && Object.entries(fields).every(([name, fits]) => fits(v[name]));
+  var entries = (fits) => ({
+    read: (v) => isMap(v) ? Object.fromEntries(Object.entries(v).filter(([, entry]) => fits(entry))) : {}
+  });
+  var list = (fits) => ({ read: (v) => Array.isArray(v) ? v.filter(fits) : [] });
+  var settings = (fields) => ({
+    read: (v) => Object.fromEntries(
+      Object.entries(fields).map(([name, [standard, fits]]) => [
+        name,
+        isMap(v) && fits(v[name]) ? v[name] : structuredClone(standard)
+      ])
+    )
+  });
+  var single = (fits) => ({ read: (v) => fits(v) ? v : null });
+  var prices = (names) => optional(shape(Object.fromEntries(names.map((n2) => [n2, number]))));
+  var ODDS = { h2h: prices(["home", "draw", "away"]), dc: prices(["homeDraw", "homeAway", "drawAway"]) };
+  var teamLink = shape({ id: text, name: text, path: text });
+  var ITEMS = {
+    // ── Yours ──
+    // Saved matches; id = "<date>|<competition>|<home>|<away>"
+    // (never expires: damaged extras are left out, not the match)
+    watchlist: {
+      read: (v) => {
+        const texts = ["date", "comp", "home", "away", "time", "score", "notes", "url"];
+        const extras = {
+          ...Object.fromEntries(texts.map((n2) => [n2, text])),
+          power: shape({ date: text, count: number }),
+          odds: shape(ODDS)
+        };
+        const good = (m) => Object.fromEntries(Object.entries(m).filter(([name, value]) => !extras[name] || extras[name](value)));
+        return list(shape({ id: text })).read(v).map(good);
+      }
+    },
+    // "<match id>": "1" | "X" | "2" | "1X" | "12" | "X2"
+    selectedOdds: entries(text),
+    // "<team id>/<team id>": head-to-head pages with a power date (7 days)
+    powerDates: entries(shape({ powerDate: text, count: number, savedAt: number })),
+    oddsSettings: settings({
+      enabled: [true, flag],
+      autoFetch: [false, flag],
+      // The keys are kept in Violentmonkey only.
+      apiKey: ["", text],
+      oddspapiKey: ["", text],
+      // Bookmaker for both providers; the other one is the fallback.
+      book: ["1xbet", oneOf("1xbet", "marathonbet")],
+      // Exceptions: leagues never fetched, whatever the switches say.
+      disabled: [[], listOf(text)],
+      // "All leagues on the page": Fetch odds covers every covered league on the page (exceptions aside).
+      // Off: leagues are bought one at a time with the Odds button on their headings.
+      allLeagues: [true, flag],
+      // Women's competitions are fetched too, unless switched off.
+      includeWomen: [true, flag]
+    }),
+    // Which xG columns: 'full' = HxG, AxG, xGdiff; 'basic' = HxG, AxG; 'off' = none (and nothing is asked from xGaura)
+    xgSettings: settings({ show: ["full", oneOf("full", "basic", "off")] }),
+    worldfootballSettings: settings({ include: [true, flag] }),
+    placeSettings: settings({ osm: [true, flag] }),
+    matchBrowser: settings({ on: [false, flag] }),
+    // "<FBref name, lower case>": the names you taught the script for it
+    teamNames: entries(listOf(text)),
+    // "<venue, lower case>": your own coordinates for it
+    venueFixes: entries(shape({ lat: number, lon: number })),
+    // ── Bought ──
+    // "<league key>": all its upcoming games and those of the last 7 days; dates: the page dates it was bought for
+    // (paid for: one damaged game must not cost the whole league)
+    keptOdds: {
+      read: (v) => {
+        const leagues3 = entries(shape({ at: number, dates: listOf(text), events: Array.isArray })).read(v);
+        const game = shape({ home: text, away: text, start: text, source: text, ...ODDS });
+        return Object.fromEntries(Object.entries(leagues3).map(([key, lg]) => [key, { ...lg, events: lg.events.filter(game) }]));
+      }
+    },
+    oddsCredits: single(shape({ remaining: number, at: number })),
+    oddspapiCredits: single(shape({ limit: number, used: number, at: number })),
+    // ── Read from other sites, and read again when needed ──
+    // "<date>": worldfootball day lists (7 days)
+    worldfootballDays: entries(shape({ at: number, games: listOf(shape({ id: text, h: text, a: text, u: text })) })),
+    // "<their team id>/<their team id>": worldfootball head-to-head lists, the FBref pages they belong to, your decisions
+    worldfootballLists: entries(
+      shape({
+        at: number,
+        url: text,
+        teams: (v) => Array.isArray(v) && v.length === 2 && v.every(shape({ id: text, name: text })),
+        matches: listOf(shape({ date: text, home: text, away: text, hg: number, ag: number })),
+        fbrefPairs: optional(listOf(text)),
+        accepted: optional(mapOf(mapOf(text)))
+      })
+    ),
+    // The trip to worldfootball in progress (3 hours)
+    worldfootballTrip: single(shape({ at: number, pairKey: optional(text), teams: listOf(text) })),
+    // "<date>": xGaura lists (7 days)
+    xgDays: entries(shape({ at: number, from: text, games: listOf(shape({ id: text, h: text, a: text, xh: number, xa: number })) })),
+    // "<team id>/<team id>": both teams' links, from the day's matches (7 days)
+    teamLinks: entries(shape({ at: number, home: teamLink, away: teamLink })),
+    // "<team id>": results read from its FBref page
+    teamForm: entries(shape({ at: number, path: text, games: listOf(shape({ date: text, result: text })), next: optional(number) })),
+    // "<team id>": its home grounds, from Wikidata
+    venueTeams: entries(shape({ at: number, team: optional(shape({ grounds: listOf(shape({ names: listOf(text) })) })) })),
+    // "<venue>|<team id>": where it was found
+    venues: entries(shape({ level: text, at: number })),
+    // ── The script's own ──
+    // Spacing and pause of requests to FBref
+    fbrefRequests: settings({ lastAt: [0, number], pausedUntil: [0, number] }),
+    install: settings({ schema: [0, number], version: ["", text] })
   };
-  var mix = (a, b, t) => ({ r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t, a: 1 });
-  function lum({ r, g, b }) {
-    const f = (v) => {
-      v /= 255;
-      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    };
-    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-  }
-  function contrast(a, b) {
-    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-    return (x + 0.05) / (y + 0.05);
-  }
-  function bgOf(el2) {
-    for (let n2 = el2; n2 && n2.nodeType === 1; n2 = n2.parentElement) {
-      const p = opaque(getComputedStyle(n2).backgroundColor);
-      if (p) return p;
-    }
-    return { r: 255, g: 255, b: 255, a: 1 };
-  }
-  function readTheme(table2) {
-    const fb = (s) => parseRGB(s);
-    try {
-      const bg = bgOf(table2);
-      const dark = lum(bg) < 0.35;
-      const legible = (p, fallback) => p && contrast(p, bg) >= 4.5 ? p : fb(fallback);
-      const tcs = getComputedStyle(table2);
-      const text2 = legible(parseRGB(tcs.color), dark ? "rgb(235, 235, 235)" : "rgb(34, 34, 34)");
-      const linkEl = table2.querySelector("a[href]") || document.querySelector("a[href]");
-      const accent = legible(linkEl && parseRGB(getComputedStyle(linkEl).color), dark ? "rgb(138, 180, 255)" : "rgb(0, 87, 184)");
-      const th = table2.querySelector("thead th");
-      let headBg = th && opaque(getComputedStyle(th).backgroundColor);
-      if (!headBg || contrast(headBg, bg) < 1.04 || contrast(text2, headBg) < 4.5) {
-        headBg = fb(dark ? "rgb(48, 48, 48)" : "rgb(236, 236, 236)");
-      }
-      let border = null;
-      const td = table2.querySelector("tbody td");
-      if (td) {
-        const s = getComputedStyle(td);
-        if (parseFloat(s.borderBottomWidth) > 0) border = opaque(s.borderBottomColor);
-      }
-      if (!border || contrast(border, bg) < 1.2) border = fb(dark ? "rgb(80, 80, 80)" : "rgb(204, 204, 204)");
-      const white = fb("rgb(255, 255, 255)");
-      const res = dark ? { win: fb("rgb(111, 220, 140)"), draw: fb("rgb(242, 193, 78)"), loss: fb("rgb(255, 138, 128)") } : { win: fb("rgb(26, 127, 55)"), draw: fb("rgb(138, 90, 0)"), loss: fb("rgb(180, 35, 24)") };
-      const teams = dark ? [fb("rgb(138, 180, 255)"), fb("rgb(215, 166, 240)")] : [fb("rgb(31, 78, 154)"), fb("rgb(123, 50, 148)")];
-      return {
-        dark,
-        font: tcs.fontFamily || "inherit",
-        bg: rgb(bg),
-        text: rgb(text2),
-        muted: rgb(mix(text2, bg, 0.35)),
-        accent: rgb(accent),
-        onAccent: contrast(white, accent) >= 4.5 ? "#fff" : "#000",
-        headBg: rgb(headBg),
-        subtle: rgb(mix(bg, headBg, 0.5)),
-        stripe: rgb(mix(bg, headBg, 0.35)),
-        border: rgb(border),
-        win: rgb(res.win),
-        winBg: rgba(res.win, dark ? 0.18 : 0.12),
-        draw: rgb(res.draw),
-        drawBg: rgba(res.draw, dark ? 0.18 : 0.14),
-        loss: rgb(res.loss),
-        lossBg: rgba(res.loss, dark ? 0.18 : 0.1),
-        teamA: rgb(teams[0]),
-        teamB: rgb(teams[1])
-      };
-    } catch (e) {
-      return {
-        dark: false,
-        font: "inherit",
-        bg: "#fff",
-        text: "#222",
-        muted: "#5c5c5c",
-        accent: "#0057b8",
-        onAccent: "#fff",
-        headBg: "#ececec",
-        subtle: "#f6f6f6",
-        stripe: "#f8f8f8",
-        border: "#ccc",
-        win: "#1a7f37",
-        winBg: "rgba(26,127,55,.12)",
-        draw: "#8a5a00",
-        drawBg: "rgba(138,90,0,.14)",
-        loss: "#b42318",
-        lossBg: "rgba(180,35,24,.1)",
-        teamA: "#1f4e9a",
-        teamB: "#7b3294"
-      };
-    }
-  }
-  function grainURL(shade, alpha) {
-    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 ${shade} 0 0 0 0 ${shade} 0 0 0 0 ${shade} 0 0 0 ${alpha} 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`;
-    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-  }
-
-  // src/infrastructure/dom/time.js
-  function utcOffsetMinutes(utcMs, localHHMM) {
-    const m = String(localHHMM || "").match(/^(\d{1,2}):(\d{2})/);
-    if (!utcMs || !m) return null;
-    const d = new Date(utcMs);
-    let diff = +m[1] * 60 + +m[2] - (d.getUTCHours() * 60 + d.getUTCMinutes());
-    if (diff > 14 * 60) diff -= 1440;
-    if (diff < -12 * 60) diff += 1440;
-    return Math.round(diff / 15) * 15;
-  }
-  function formatOffset(min) {
-    if (min === null || min === void 0) return "";
-    if (min === 0) return "UTC±0";
-    const a = Math.abs(min);
-    return `UTC${min > 0 ? "+" : "−"}${Math.floor(a / 60)}${a % 60 ? ":" + String(a % 60).padStart(2, "0") : ""}`;
-  }
-  var utcClock = (ms) => new Date(ms).toISOString().slice(11, 16) + " UTC";
-  var utcStamp = (ms) => `${new Date(ms).toISOString().slice(0, 10)} ${utcClock(ms)}`;
 
   // src/infrastructure/storage/storage.js
-  var SCHEMA_VERSION = 1;
-  var KEYS = {
-    watchlist: "fbref_watchlist_registry",
-    // array of saved matches
-    power: "fbref_power_dates",
-    // { "<teamId>/<teamId>": { url, powerDate, count, dates, savedAt } }
-    oddsSettings: "fbref_odds_settings",
-    // { enabled, autoFetch, apiKey, book ('1xbet' | 'marathonbet', both providers), disabled (exceptions), allLeagues (all on the page), includeWomen, oddspapiKey }
-    oddsCache: "fbref_odds_cache",
-    // before 2.9.0: { "YYYY-MM-DD": { "<league key>": { at, events } } } (no longer read)
-    oddspapiCredits: "fbref_oddspapi_credits",
-    // { limit, used, at, books: [bookmaker slugs] } from OddsPapi's /v4/account
-    oddsLeagues: "fbref_odds_leagues",
-    // { "<league key>": { at, events, dates: ["YYYY-MM-DD" asked for] } }
-    oddsCredits: "fbref_odds_credits",
-    // { remaining, used, at }
-    picks: "fbref_odds_picks",
-    // { "<match id>": "1" | "X" | "2" | "1X" | "12" | "X2" }
-    meta: "fbref_tools_meta",
-    // { schema, version, updatedAt }
-    wfDays: "fbref_wf_days",
-    // { "YYYY-MM-DD": { at, games: [...] } } worldfootball day lists
-    wfHistory: "fbref_wf_history",
-    // { "<wf id>/<wf id>": { teams, matches, at, url, fbrefPairs, accepted } }
-    wfPending: "fbref_wf_pending",
-    // { fbrefUrl, pairKey, teams, date, utc, wfMatchId, at } trip in progress
-    wfSettings: "fbref_wf_settings",
-    // { include }
-    teamAliases: "fbref_team_aliases",
-    // { "<fbref name, lower case>": ["<worldfootball name>", ...] }
-    geoTeams: "fbref_geo_teams",
-    // { "<squad id>": { at, team: { qid, name, grounds } } } from Wikidata
-    geoVenues: "fbref_geo_venues",
-    // { "<venue>|<squad id>": { level, lat, lon, label, source, note, at } }
-    geoManual: "fbref_geo_manual",
-    // { "<venue>": { lat, lon, label, at } } your fixes
-    geoSettings: "fbref_geo_settings",
-    // { osm }
-    formLinks: "fbref_form_links",
-    // { "<squad id>/<squad id>": { at, utc, compId, date, home: {id, name, path}, away: {id, name, path} } } from the day's matches
-    formTeams: "fbref_form_teams",
-    // { "<squad id>": { at, path, games: [...], next } } read from FBref team pages
-    formState: "fbref_form_state",
-    // { lastAt, pausedUntil } spacing and pause for FBref team pages
-    xgSettings: "fbref_xg_settings",
-    // { show: 'full' (HxG, AxG, xGdiff) | 'basic' (HxG, AxG) | 'off' }
-    matchBrowser: "fbref_match_browser",
-    // { on } the match browser (second tab beside the day's matches)
-    xgDays: "fbref_xg_days"
-    // { "YYYY-MM-DD": { at, games: [{ id, path, h, a, xh, xa, t }], next, from } } xGaura lists (7 days)
-  };
-  var BACKUP_KEYS = [
-    "watchlist",
-    "power",
-    "oddsSettings",
-    "picks",
-    "wfHistory",
-    "wfSettings",
-    "teamAliases",
-    "geoManual",
-    "geoSettings",
-    "xgSettings"
-  ];
-  function readObj(key, fallback) {
-    let v = GM_getValue(key, fallback);
-    if (typeof v === "string") {
-      try {
-        v = JSON.parse(v);
-      } catch (e) {
-        v = fallback;
-      }
-    }
-    return v && typeof v === "object" ? v : fallback;
+  var PREFIX = "fbt_";
+  var keyOf = (name) => PREFIX + name;
+  var fitting = (name, value) => ITEMS[name].read(value);
+  var read = (name) => fitting(name, GM_getValue(keyOf(name)));
+  function write(name, value) {
+    GM_setValue(keyOf(name), value);
   }
-  function readMap(key) {
-    const v = readObj(key, {});
-    return v && !Array.isArray(v) ? v : {};
-  }
-  function readList(key) {
-    const v = readObj(key, []);
-    return Array.isArray(v) ? v : [];
-  }
-  function write(key, value) {
-    GM_setValue(key, value);
-  }
-  function onChange(key, fn) {
+  function onChange(name, fn) {
     if (typeof GM_addValueChangeListener !== "function") return;
-    GM_addValueChangeListener(key, (name, oldValue, newValue, remote) => fn(newValue, remote));
+    GM_addValueChangeListener(keyOf(name), (key, oldValue, newValue, remote) => fn(remote));
   }
-  function ensureSchema(version) {
-    const meta = readMap(KEYS.meta);
-    if (meta.schema === SCHEMA_VERSION && meta.version === version) return;
-    write(KEYS.meta, { schema: SCHEMA_VERSION, version, updatedAt: Date.now() });
-  }
-  function exportData(version) {
-    const data = {};
-    for (const name of BACKUP_KEYS) data[name] = GM_getValue(KEYS[name], null);
-    return { app: "fbref-tools", schema: SCHEMA_VERSION, version, exportedAt: (/* @__PURE__ */ new Date()).toISOString(), data };
-  }
-  function checkBackup(backup) {
-    if (!backup || backup.app !== "fbref-tools" || typeof backup.data !== "object") {
-      throw new Error("This is not an FBref Tools backup file.");
+  var SCHEMA = 2;
+  function startStorage(version) {
+    const { schema, version: before } = read("install");
+    if (schema === SCHEMA && before === version) return;
+    if (!schema) {
+      const old = GM_getValue("fbref_odds_settings") || {};
+      const { apiKey, oddspapiKey } = read("oddsSettings");
+      write("oddsSettings", {
+        ...read("oddsSettings"),
+        apiKey: apiKey || old.apiKey || "",
+        oddspapiKey: oddspapiKey || old.oddspapiKey || ""
+      });
+      const { pausedUntil: pausedUntil2 } = GM_getValue("fbref_form_state") || {};
+      if (pausedUntil2 > Date.now()) write("fbrefRequests", { lastAt: 0, pausedUntil: pausedUntil2 });
     }
-    if (backup.schema > SCHEMA_VERSION) {
-      throw new Error(`This backup is from a newer version (schema ${backup.schema}). Update the script first.`);
-    }
-    const d = backup.data;
-    const parse = (v) => typeof v === "string" ? (() => {
-      try {
-        return JSON.parse(v);
-      } catch (e) {
-        return null;
-      }
-    })() : v;
-    const list = parse(d.watchlist);
-    return {
-      matches: Array.isArray(list) ? list.length : 0,
-      powerDates: parse(d.power) && typeof parse(d.power) === "object" ? Object.keys(parse(d.power)).length : 0,
-      picks: parse(d.picks) && typeof parse(d.picks) === "object" ? Object.keys(parse(d.picks)).length : 0,
-      histories: parse(d.wfHistory) && typeof parse(d.wfHistory) === "object" ? Object.keys(parse(d.wfHistory)).length : 0,
-      hasSettings: !!d.oddsSettings,
-      exportedAt: backup.exportedAt || ""
-    };
-  }
-  function importData(backup) {
-    checkBackup(backup);
-    for (const name of BACKUP_KEYS) {
-      if (backup.data[name] !== void 0 && backup.data[name] !== null) write(KEYS[name], backup.data[name]);
-    }
+    write("install", { schema: SCHEMA, version });
   }
   function purge(now = Date.now()) {
-    const { apiKey, oddspapiKey } = readMap(KEYS.oddsSettings);
-    const { pausedUntil: pausedUntil2 } = readMap(KEYS.formState);
+    const { apiKey, oddspapiKey } = read("oddsSettings");
+    const { pausedUntil: pausedUntil2 } = read("fbrefRequests");
     const kept = {};
-    if (apiKey || oddspapiKey) kept[KEYS.oddsSettings] = { apiKey: apiKey || "", oddspapiKey: oddspapiKey || "" };
-    if (pausedUntil2 > now) kept[KEYS.formState] = { pausedUntil: pausedUntil2 };
-    for (const [key, value] of Object.entries(kept)) write(key, value);
+    if (apiKey || oddspapiKey) kept[keyOf("oddsSettings")] = { apiKey, oddspapiKey };
+    if (pausedUntil2 > now) kept[keyOf("fbrefRequests")] = { pausedUntil: pausedUntil2 };
+    for (const [key, value] of Object.entries(kept)) GM_setValue(key, value);
     for (const key of GM_listValues()) if (!(key in kept)) GM_deleteValue(key);
-  }
-
-  // src/infrastructure/storage/backup.js
-  var PURGE = "Purge everything FBref Tools has saved?\n\nDeleted: watchlist, selected odds, power dates, fetched odds (buying them again costs credits), worldfootball lists, team names and venues you corrected, and all settings.\nKept: your API keys.\n\nThis cannot be undone: Export a backup first if you may want something back. The page then reloads.";
-  function backupSection({ version, onImported }) {
-    const status = el(
-      "p",
-      { class: "fd-hint" },
-      "Saves your watchlist, power dates, selected odds and settings (including your API key) to a file."
-    );
-    function download() {
-      const blob = new Blob([JSON.stringify(exportData(version), null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = el("a", { href: url, download: `fbref-tools-backup-${todayISO()}.json` });
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1e3);
-      status.className = "fd-ok";
-      status.textContent = "Backup downloaded. It contains your API key: keep it private.";
-    }
-    function purgeAll() {
-      if (!confirm(PURGE)) return;
-      try {
-        purge();
-        location.reload();
-      } catch (err) {
-        status.className = "fd-err";
-        status.textContent = `⚠️ The purge stopped: ${err.message}. Your API keys are kept; try again.`;
-      }
-    }
-    const file = el("input", {
-      type: "file",
-      accept: "application/json,.json",
-      style: "display:none",
-      on: {
-        change: async (e) => {
-          const f = e.target.files && e.target.files[0];
-          e.target.value = "";
-          if (!f) return;
-          try {
-            const backup = JSON.parse(await f.text());
-            const s = checkBackup(backup);
-            const when = s.exportedAt ? ` from ${s.exportedAt.slice(0, 10)}` : "";
-            if (!confirm(
-              `Restore this backup${when}?
-
-${s.matches} saved match(es), ${s.powerDates} power date(s), ${s.picks} selected odd(s)${s.hasSettings ? ", settings" : ""}.
-
-This replaces what is saved now.`
-            ))
-              return;
-            importData(backup);
-            onImported();
-          } catch (err) {
-            status.className = "fd-err";
-            status.textContent = `⚠️ ${err instanceof SyntaxError ? "That file is not valid JSON." : err.message}`;
-          }
-        }
-      }
-    });
-    return [
-      el("h4", {}, "Backup"),
-      el(
-        "div",
-        { class: "fd-row" },
-        el("button", { class: "fd-small-btn", type: "button", on: { click: download } }, "Export"),
-        el("button", { class: "fd-small-btn", type: "button", on: { click: () => file.click() } }, "Import"),
-        el(
-          "button",
-          { class: "fd-small-btn", type: "button", title: "Delete everything saved except your API keys", on: { click: purgeAll } },
-          "Purge"
-        ),
-        file
-      ),
-      status
-    ];
   }
 
   // src/shared/pair-key.js
@@ -603,7 +361,7 @@ This replaces what is saved now.`
 
   // src/shared/team-names.js
   var aliasKey = (n2) => String(n2 || "").trim().toLowerCase();
-  var teamAliases = () => readMap(KEYS.teamAliases);
+  var teamAliases = () => read("teamNames");
   function withAliases(names) {
     const map = teamAliases();
     const out = names.filter(Boolean);
@@ -614,11 +372,189 @@ This replaces what is saved now.`
     if (!fbrefName) return;
     const map = teamAliases();
     const k = aliasKey(fbrefName);
-    const list = new Set(map[k] || []);
-    otherNames.filter(Boolean).forEach((n2) => list.add(n2));
-    map[k] = [...list];
-    write(KEYS.teamAliases, map);
+    const list2 = new Set(map[k] || []);
+    otherNames.filter(Boolean).forEach((n2) => list2.add(n2));
+    map[k] = [...list2];
+    write("teamNames", map);
   }
+
+  // src/infrastructure/dom/dates.js
+  var MONTHS = [
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december"
+  ];
+  var pad = (n2) => String(n2).padStart(2, "0");
+  var isoFromParts = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+  function todayISO() {
+    const d = /* @__PURE__ */ new Date();
+    return isoFromParts(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  }
+  function addDays(iso, n2) {
+    const d = /* @__PURE__ */ new Date(iso + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + n2);
+    return d.toISOString().slice(0, 10);
+  }
+  var DAY_ABBR = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function longDate(iso) {
+    const d = /* @__PURE__ */ new Date(iso + "T12:00:00Z");
+    return `${DAY_ABBR[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH_ABBR[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  }
+  var dottedDate = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+
+  // src/infrastructure/dom/dom.js
+  function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "class") node.className = v;
+      else if (k === "on") for (const [ev, fn] of Object.entries(v)) node.addEventListener(ev, fn);
+      else if (k in node) node[k] = v;
+      else node.setAttribute(k, v);
+    }
+    for (const c of children.flat()) {
+      if (c !== null && c !== void 0 && c !== false && c !== "") node.append(c);
+    }
+    return node;
+  }
+  var esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  var clean = (s) => (s || "").replace(/\s+/g, " ").trim();
+  var cellText = (cell) => cell ? clean(cell.textContent) : "";
+
+  // src/infrastructure/dom/theme.js
+  function parseRGB(c) {
+    const m = c && c.match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+  }
+  var rgb = (p) => `rgb(${Math.round(p.r)}, ${Math.round(p.g)}, ${Math.round(p.b)})`;
+  var rgba = (p, a) => `rgba(${Math.round(p.r)}, ${Math.round(p.g)}, ${Math.round(p.b)}, ${a})`;
+  var opaque = (c) => {
+    const p = parseRGB(c);
+    return p && p.a > 0.5 ? p : null;
+  };
+  var mix = (a, b, t) => ({ r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t, a: 1 });
+  function lum({ r, g, b }) {
+    const f = (v) => {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  }
+  function contrast(a, b) {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  }
+  function bgOf(el2) {
+    for (let n2 = el2; n2 && n2.nodeType === 1; n2 = n2.parentElement) {
+      const p = opaque(getComputedStyle(n2).backgroundColor);
+      if (p) return p;
+    }
+    return { r: 255, g: 255, b: 255, a: 1 };
+  }
+  function readTheme(table2) {
+    const fb = (s) => parseRGB(s);
+    try {
+      const bg = bgOf(table2);
+      const dark = lum(bg) < 0.35;
+      const legible = (p, fallback) => p && contrast(p, bg) >= 4.5 ? p : fb(fallback);
+      const tcs = getComputedStyle(table2);
+      const text3 = legible(parseRGB(tcs.color), dark ? "rgb(235, 235, 235)" : "rgb(34, 34, 34)");
+      const linkEl = table2.querySelector("a[href]") || document.querySelector("a[href]");
+      const accent = legible(linkEl && parseRGB(getComputedStyle(linkEl).color), dark ? "rgb(138, 180, 255)" : "rgb(0, 87, 184)");
+      const th = table2.querySelector("thead th");
+      let headBg = th && opaque(getComputedStyle(th).backgroundColor);
+      if (!headBg || contrast(headBg, bg) < 1.04 || contrast(text3, headBg) < 4.5) {
+        headBg = fb(dark ? "rgb(48, 48, 48)" : "rgb(236, 236, 236)");
+      }
+      let border = null;
+      const td = table2.querySelector("tbody td");
+      if (td) {
+        const s = getComputedStyle(td);
+        if (parseFloat(s.borderBottomWidth) > 0) border = opaque(s.borderBottomColor);
+      }
+      if (!border || contrast(border, bg) < 1.2) border = fb(dark ? "rgb(80, 80, 80)" : "rgb(204, 204, 204)");
+      const white = fb("rgb(255, 255, 255)");
+      const res = dark ? { win: fb("rgb(111, 220, 140)"), draw: fb("rgb(242, 193, 78)"), loss: fb("rgb(255, 138, 128)") } : { win: fb("rgb(26, 127, 55)"), draw: fb("rgb(138, 90, 0)"), loss: fb("rgb(180, 35, 24)") };
+      const teams = dark ? [fb("rgb(138, 180, 255)"), fb("rgb(215, 166, 240)")] : [fb("rgb(31, 78, 154)"), fb("rgb(123, 50, 148)")];
+      return {
+        dark,
+        font: tcs.fontFamily || "inherit",
+        bg: rgb(bg),
+        text: rgb(text3),
+        muted: rgb(mix(text3, bg, 0.35)),
+        accent: rgb(accent),
+        onAccent: contrast(white, accent) >= 4.5 ? "#fff" : "#000",
+        headBg: rgb(headBg),
+        subtle: rgb(mix(bg, headBg, 0.5)),
+        stripe: rgb(mix(bg, headBg, 0.35)),
+        border: rgb(border),
+        win: rgb(res.win),
+        winBg: rgba(res.win, dark ? 0.18 : 0.12),
+        draw: rgb(res.draw),
+        drawBg: rgba(res.draw, dark ? 0.18 : 0.14),
+        loss: rgb(res.loss),
+        lossBg: rgba(res.loss, dark ? 0.18 : 0.1),
+        teamA: rgb(teams[0]),
+        teamB: rgb(teams[1])
+      };
+    } catch (e) {
+      return {
+        dark: false,
+        font: "inherit",
+        bg: "#fff",
+        text: "#222",
+        muted: "#5c5c5c",
+        accent: "#0057b8",
+        onAccent: "#fff",
+        headBg: "#ececec",
+        subtle: "#f6f6f6",
+        stripe: "#f8f8f8",
+        border: "#ccc",
+        win: "#1a7f37",
+        winBg: "rgba(26,127,55,.12)",
+        draw: "#8a5a00",
+        drawBg: "rgba(138,90,0,.14)",
+        loss: "#b42318",
+        lossBg: "rgba(180,35,24,.1)",
+        teamA: "#1f4e9a",
+        teamB: "#7b3294"
+      };
+    }
+  }
+  function grainURL(shade, alpha) {
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 ${shade} 0 0 0 0 ${shade} 0 0 0 0 ${shade} 0 0 0 ${alpha} 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  }
+
+  // src/infrastructure/dom/time.js
+  function utcOffsetMinutes(utcMs, localHHMM) {
+    const m = String(localHHMM || "").match(/^(\d{1,2}):(\d{2})/);
+    if (!utcMs || !m) return null;
+    const d = new Date(utcMs);
+    let diff = +m[1] * 60 + +m[2] - (d.getUTCHours() * 60 + d.getUTCMinutes());
+    if (diff > 14 * 60) diff -= 1440;
+    if (diff < -12 * 60) diff += 1440;
+    return Math.round(diff / 15) * 15;
+  }
+  function formatOffset(min) {
+    if (min === null || min === void 0) return "";
+    if (min === 0) return "UTC±0";
+    const a = Math.abs(min);
+    return `UTC${min > 0 ? "+" : "−"}${Math.floor(a / 60)}${a % 60 ? ":" + String(a % 60).padStart(2, "0") : ""}`;
+  }
+  var utcClock = (ms) => new Date(ms).toISOString().slice(11, 16) + " UTC";
+  var utcStamp = (ms) => `${new Date(ms).toISOString().slice(0, 10)} ${utcClock(ms)}`;
 
   // src/shared/women.js
   var WOMEN_COMPS = new Set(
@@ -693,9 +629,9 @@ This replaces what is saved now.`
   }
 
   // src/adapters/fbref/team-links.js
-  var teamLink = (cell) => cell && cell.querySelector('a[href*="/en/squads/"]');
+  var teamLink2 = (cell) => cell && cell.querySelector('a[href*="/en/squads/"]');
   function squadIdOf(cell) {
-    const a = teamLink(cell);
+    const a = teamLink2(cell);
     const m = a && a.getAttribute("href").match(/\/en\/squads\/([A-Za-z0-9]{8})\//);
     return m ? m[1] : null;
   }
@@ -703,9 +639,9 @@ This replaces what is saved now.`
     const m = String(path || "").match(/\/([^/]+)-Stats(?:$|[?#])/);
     return m ? decodeURIComponent(m[1]).replace(/-/g, " ") : "";
   }
-  var fullNameOf = (cell) => fullNameOfPath(teamLink(cell)?.getAttribute("href"));
+  var fullNameOf = (cell) => fullNameOfPath(teamLink2(cell)?.getAttribute("href"));
   function teamOf(cell) {
-    const link = teamLink(cell);
+    const link = teamLink2(cell);
     const id = squadIdOf(cell);
     if (!link || !id) return null;
     return { id, name: cellText(link), path: new URL(link.getAttribute("href"), location.origin).pathname };
@@ -751,13 +687,11 @@ This replaces what is saved now.`
     const m = (table2.id || "").match(/^sched_.+_(\d+)$/);
     return m ? m[1] : null;
   }
-  function compNames(table2) {
+  function compNameOf(table2) {
     const caption = table2.querySelector("caption");
-    const rawCaption = caption ? caption.textContent.trim() : "";
-    const capLink = caption && caption.querySelector("a");
-    const comp = clean(capLink ? capLink.textContent : rawCaption.replace(/\s*Table$/i, "")) || "Unknown Competition";
-    const legacyComp = caption ? rawCaption.replace(" Table", "") : "Unknown Competition";
-    return { comp, legacyComp };
+    const link = caption && caption.querySelector("a");
+    const text3 = link ? link.textContent : caption ? caption.textContent.trim().replace(/\s*Table$/i, "") : "";
+    return clean(text3) || "Unknown Competition";
   }
   var gamesToPlay = (table2) => [...table2.querySelectorAll("tbody tr")].filter(
     (row2) => row2.querySelector('[data-stat="home_team"]') && !cellText(row2.querySelector('[data-stat="score"]')) && !UNPLAYABLE.test(cellText(row2.querySelector('[data-stat="notes"]')))
@@ -790,7 +724,6 @@ This replaces what is saved now.`
       away,
       homeNames: [home, fullNameOf(homeCell)],
       awayNames: [away, fullNameOf(awayCell)],
-      cellTexts: [homeCell.textContent.trim(), awayCell.textContent.trim()],
       utc: kickOffOf(timeCell),
       time: timeCell ? cellText(timeCell.querySelector(".venuetime") || timeCell) : "",
       score: cellText(row2.querySelector('[data-stat="score"]')),
@@ -862,8 +795,8 @@ This replaces what is saved now.`
     awayCell: row2.querySelector('td[data-stat="away_team"]') || row2.querySelector('td[data-stat="away"]')
   });
   function namesWithoutMeetings(table2) {
-    const two = (list) => {
-      const names = [...new Set(list.map((s) => s.trim()).filter(Boolean))];
+    const two = (list2) => {
+      const names = [...new Set(list2.map((s) => s.trim()).filter(Boolean))];
       return names.length === 2 ? names : null;
     };
     const fixtures = [...table2.querySelectorAll("tbody tr")].map(cells).filter((c) => c.dateCell && c.homeCell && c.awayCell);
@@ -966,8 +899,8 @@ This replaces what is saved now.`
   var TAG = "#match-browser";
   var TAB_NAME = "fbref-match-browser";
   var matchBrowser = {
-    isOn: () => readMap(KEYS.matchBrowser).on === true,
-    setOn: (on) => write(KEYS.matchBrowser, { on: !!on })
+    isOn: () => read("matchBrowser").on,
+    setOn: (on) => write("matchBrowser", { on: !!on })
   };
   function isAllowedTarget(href) {
     try {
@@ -1033,23 +966,23 @@ This replaces what is saved now.`
   function viewOf(s, now, onScreen2) {
     if (!s.on) return null;
     const split = splitOf(s, now, onScreen2);
-    const text2 = tabText(s, now);
+    const text3 = tabText(s, now);
     if (s.steps && split !== "split")
-      return { mode: "prompt", split, text: text2, canOpen: split === "none" && (isAway(s, now) || !isOpening(s, now)) };
-    return { mode: "chip", split, text: text2, canOpen: split === "none" };
+      return { mode: "prompt", split, text: text3, canOpen: split === "none" && (isAway(s, now) || !isOpening(s, now)) };
+    return { mode: "chip", split, text: text3, canOpen: split === "none" };
   }
 
   // src/match-browser/ui/status-box.js
   var button = (label, click, more = {}) => el("button", { type: "button", ...more, on: { click } }, label);
   var OFF = { title: "Turn the match browser off" };
-  var steps = ({ text: text2, canOpen }, on) => [
+  var steps = ({ text: text3, canOpen }, on) => [
     el("div", { class: "fd-mb-h" }, "⇆ Match browser: open Split View"),
     el(
       "div",
       {},
       "In the tab bar, hold Alt and click the “⇆ Match browser” tab (or right-click it → Open in Split View). This message goes away when the two sides are on screen."
     ),
-    el("div", { class: "fd-mb-diag" }, text2),
+    el("div", { class: "fd-mb-diag" }, text3),
     el(
       "div",
       { class: "fd-mb-btns" },
@@ -1058,9 +991,9 @@ This replaces what is saved now.`
       button("Turn off", on.off, OFF)
     )
   ];
-  var line = ({ split, text: text2, canOpen }, on) => [
+  var line = ({ split, text: text3, canOpen }, on) => [
     el("span", { class: "fd-mb-h" }, `⇆ Match browser · ${split === "split" ? "split" : "not split"}`),
-    el("span", { class: "fd-mb-diag" }, text2),
+    el("span", { class: "fd-mb-diag" }, text3),
     canOpen ? button("Open tab", on.openTab) : null,
     split === "split" ? null : button("Steps", on.steps),
     button("✕", on.off, OFF)
@@ -1410,22 +1343,22 @@ This replaces what is saved now.`
     return out;
   }
 
-  // src/domain/history/wf-store.js
+  // src/domain/history/worldfootball-store.js
   var KEEP_DAYS = 7;
   var KEEP_HISTORIES = 300;
   var PENDING_TTL = 3 * HOUR;
   var wfPairKey = (a, b) => [a, b].sort().join("/");
   function saveDay(date, games) {
     if (!date || !games.length) return 0;
-    const days = readMap(KEYS.wfDays);
+    const days = read("worldfootballDays");
     const byId = new Map((days[date] && days[date].games || []).map((g) => [g.id, g]));
     games.forEach((g) => byId.set(g.id, g));
     days[date] = { at: Date.now(), games: [...byId.values()] };
     Object.keys(days).sort().reverse().slice(KEEP_DAYS).forEach((d) => delete days[d]);
-    write(KEYS.wfDays, days);
+    write("worldfootballDays", days);
     return days[date].games.length;
   }
-  var savedDays = () => readMap(KEYS.wfDays);
+  var savedDays = () => read("worldfootballDays");
   var fixtureOf = (fx) => ({ utc: fx.utc, date: fx.date, women: fx.women, home: withAliases(fx.homeNames), away: withAliases(fx.awayNames) });
   var candidateOf = (g) => ({
     utc: g.tk ? g.t : null,
@@ -1436,8 +1369,8 @@ This replaces what is saved now.`
     game: g
   });
   function findGame(fx, games = null) {
-    const list = games || Object.values(savedDays()).flatMap((d) => d.games || []);
-    const hit = findSameMatch(fixtureOf(fx), list.map(candidateOf));
+    const list2 = games || Object.values(savedDays()).flatMap((d) => d.games || []);
+    const hit = findSameMatch(fixtureOf(fx), list2.map(candidateOf));
     return hit ? hit.candidate.game : null;
   }
   function candidateGames(fx, games) {
@@ -1449,53 +1382,53 @@ This replaces what is saved now.`
     return pick.sort((a, b) => b.sc.hi + b.sc.lo - a.sc.hi - a.sc.lo).slice(0, 8).map((x) => ({ ...x.g, swapped: x.sc.swapped }));
   }
   function setPending(p) {
-    write(KEYS.wfPending, { ...p, at: Date.now() });
+    write("worldfootballTrip", { ...p, at: Date.now() });
   }
   function getPending() {
-    const p = readMap(KEYS.wfPending);
-    return p.at && Date.now() - p.at < PENDING_TTL ? p : null;
+    const p = read("worldfootballTrip");
+    return p && Date.now() - p.at < PENDING_TTL ? p : null;
   }
   function clearPending() {
-    write(KEYS.wfPending, {});
+    write("worldfootballTrip", null);
   }
   function saveHistory(rec, fbrefPair = null) {
     if (!rec.teams) return null;
     const key = wfPairKey(rec.teams[0].id, rec.teams[1].id);
-    const all = readMap(KEYS.wfHistory);
+    const all = read("worldfootballLists");
     const old = all[key] || {};
     const pairs = new Set(old.fbrefPairs || []);
     if (fbrefPair) pairs.add(fbrefPair);
     all[key] = { teams: rec.teams, matches: rec.matches, url: rec.url, at: Date.now(), fbrefPairs: [...pairs] };
     if (old.accepted) all[key].accepted = old.accepted;
     Object.entries(all).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(KEEP_HISTORIES).forEach(([k]) => delete all[k]);
-    write(KEYS.wfHistory, all);
+    write("worldfootballLists", all);
     return key;
   }
   function linkHistory(wfKey, fbrefPair) {
-    const all = readMap(KEYS.wfHistory);
+    const all = read("worldfootballLists");
     const rec = all[wfKey];
     if (!rec || (rec.fbrefPairs || []).includes(fbrefPair)) return;
     rec.fbrefPairs = [...rec.fbrefPairs || [], fbrefPair];
-    write(KEYS.wfHistory, all);
+    write("worldfootballLists", all);
   }
   function acceptHistory(wfKey, fbrefPair, names) {
-    const all = readMap(KEYS.wfHistory);
+    const all = read("worldfootballLists");
     const rec = all[wfKey];
     if (!rec) return;
     rec.accepted = { ...rec.accepted || {} };
     if (names) rec.accepted[fbrefPair] = names;
     else delete rec.accepted[fbrefPair];
     rec.fbrefPairs = [.../* @__PURE__ */ new Set([...rec.fbrefPairs || [], fbrefPair])];
-    write(KEYS.wfHistory, all);
+    write("worldfootballLists", all);
   }
   function discardHistory(wfKey) {
-    const all = readMap(KEYS.wfHistory);
+    const all = read("worldfootballLists");
     if (!all[wfKey]) return;
     delete all[wfKey];
-    write(KEYS.wfHistory, all);
+    write("worldfootballLists", all);
   }
   function historyFor(fbrefPair, [teamA, teamB]) {
-    const all = readMap(KEYS.wfHistory);
+    const all = read("worldfootballLists");
     for (const [key, rec] of Object.entries(all)) {
       if ((rec.fbrefPairs || []).includes(fbrefPair)) return { key, rec, linked: true };
     }
@@ -1509,11 +1442,9 @@ This replaces what is saved now.`
     }
     return top2;
   }
-  function wfSettings() {
-    return { include: true, ...readMap(KEYS.wfSettings) };
-  }
-  function saveWfSettings(patch) {
-    write(KEYS.wfSettings, { ...wfSettings(), ...patch });
+  var worldfootballSettings = () => read("worldfootballSettings");
+  function saveWorldfootballSettings(patch) {
+    write("worldfootballSettings", { ...worldfootballSettings(), ...patch });
   }
 
   // src/domain/history/meeting.js
@@ -1566,7 +1497,7 @@ This replaces what is saved now.`
     const pairKey2 = keyFromHref(location.pathname);
     const { teams, fbref } = fbrefPart(table2);
     const { older, saved } = savedPart(fbref, teams, pairKey2);
-    const { include } = wfSettings();
+    const { include } = worldfootballSettings();
     return { pairKey: pairKey2, teams, fbref, older, include, meetings: include && older.length ? [...fbref, ...older] : fbref, saved };
   }
   function settleTrip({ pairKey: pairKey2, saved }) {
@@ -1579,15 +1510,15 @@ This replaces what is saved now.`
   var historyChanged = () => document.dispatchEvent(new Event(CHANGED));
   function onHistoryChange(fn) {
     document.addEventListener(CHANGED, fn);
-    onChange(KEYS.wfSettings, () => fn());
-    onChange(KEYS.wfHistory, () => fn());
+    onChange("worldfootballSettings", () => fn());
+    onChange("worldfootballLists", () => fn());
   }
 
   // src/domain/history/worldfootball.js
-  var WF_ORIGIN = "https://www.worldfootball.net";
-  var WF_DAY_PAGES = /^\/matches-today(\/.*)?$/;
-  var WF_H2H_PAGES = /^\/match-report\/[^/]+\/[^/]+\/ma\d+\/[^/]+\/head-to-head\/?$/;
-  var text = (root, sel) => {
+  var WORLDFOOTBALL = "https://www.worldfootball.net";
+  var WORLDFOOTBALL_DAY_PAGES = /^\/matches-today(\/.*)?$/;
+  var WORLDFOOTBALL_H2H_PAGES = /^\/match-report\/[^/]+\/[^/]+\/ma\d+\/[^/]+\/head-to-head\/?$/;
+  var text2 = (root, sel) => {
     const n2 = root.querySelector(sel);
     return n2 ? clean(n2.textContent) : "";
   };
@@ -1608,7 +1539,7 @@ This replaces what is saved now.`
     if (m) return m[1];
     const cur = doc.querySelector(".jSlider li.current");
     if (cur) {
-      const d = text(cur, ".day"), mo = text(cur, ".month").replace(".", ""), y = text(cur, ".year");
+      const d = text2(cur, ".day"), mo = text2(cur, ".month").replace(".", ""), y = text2(cur, ".year");
       if (d && mo && y) return `${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`;
     }
     return null;
@@ -1619,13 +1550,13 @@ This replaces what is saved now.`
     let comp = "";
     root.querySelectorAll(".competition-head, div.match[data-match_id]").forEach((n2) => {
       if (n2.classList.contains("competition-head")) {
-        comp = text(n2, ":scope > a") || clean(n2.textContent);
+        comp = text2(n2, ":scope > a") || clean(n2.textContent);
         return;
       }
       const link = n2.querySelector(".match-result a[href]") || n2.querySelector(".match-more a[href]");
       const u = link && reportPath(link.getAttribute("href"));
-      const h = text(n2, ".team-name-home") || text(n2, ".team-shortname-home");
-      const a = text(n2, ".team-name-away") || text(n2, ".team-shortname-away");
+      const h = text2(n2, ".team-name-home") || text2(n2, ".team-shortname-home");
+      const a = text2(n2, ".team-name-away") || text2(n2, ".team-shortname-away");
       const t = Date.parse(n2.getAttribute("data-datetime") || "");
       if (!u || !h || !a) return;
       games.push({
@@ -1634,8 +1565,8 @@ This replaces what is saved now.`
         tk: !n2.querySelector(".match-time-unknown") && !isNaN(t),
         h,
         a,
-        hs: text(n2, ".team-shortname-home"),
-        as: text(n2, ".team-shortname-away"),
+        hs: text2(n2, ".team-shortname-home"),
+        as: text2(n2, ".team-shortname-away"),
         c: comp,
         g: n2.getAttribute("data-gender") || "",
         u
@@ -1657,9 +1588,9 @@ This replaces what is saved now.`
       if (seen.has(id)) return;
       seen.add(id);
       if (!r.classList.contains("finished")) return;
-      const score = text(r, ".match-result a").match(/^(\d+):(\d+)$/);
+      const score = text2(r, ".match-result a").match(/^(\d+):(\d+)$/);
       const home = side(r, "home"), away = side(r, "away");
-      const date = isoFromDotted(text(r, ".match-date"));
+      const date = isoFromDotted(text2(r, ".match-date"));
       if (!score || !home || !away || !date) return;
       const t = Date.parse(r.getAttribute("data-datetime") || "");
       rows.push({
@@ -1671,7 +1602,7 @@ This replaces what is saved now.`
         away: away.id,
         hg: +score[1],
         ag: +score[2],
-        comp: text(r, ".season-name"),
+        comp: text2(r, ".season-name"),
         _names: [home, away]
       });
     });
@@ -1691,11 +1622,11 @@ This replaces what is saved now.`
 
   // src/domain/history/worldfootball-ui/review.js
   function worldfootballReview({ pairKey: pairKey2, saved }, onDecide) {
-    const { list, merge, key } = saved;
-    const [x, y] = list.teams;
+    const { list: list2, merge, key } = saved;
+    const [x, y] = list2.teams;
     const nameOf = { [x.id]: x.name, [y.id]: y.name };
     let names = merge.names;
-    const n2 = list.matches.length;
+    const n2 = list2.matches.length;
     const done = () => {
       const p = getPending();
       if (p && p.pairKey === pairKey2) clearPending();
@@ -1703,7 +1634,7 @@ This replaces what is saved now.`
     };
     const accept = () => {
       acceptHistory(key, pairKey2, names);
-      saveWfSettings({ include: true });
+      saveWorldfootballSettings({ include: true });
       done();
     };
     const reject = () => {
@@ -1720,7 +1651,7 @@ This replaces what is saved now.`
       names = { [x.id]: names[y.id], [y.id]: names[x.id] };
       drawPairing();
     };
-    const rows = [...list.matches].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0).flatMap((m) => [
+    const rows = [...list2.matches].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0).flatMap((m) => [
       el("div", { class: "fd-date" }, m.date),
       el("div", { class: "fd-teams" }, `${nameOf[m.home]} vs ${nameOf[m.away]}`),
       el("div", { class: "fd-score" }, `${m.hg}–${m.ag}`),
@@ -1797,7 +1728,7 @@ This replaces what is saved now.`
     const n2 = older.length;
     if (!n2) return el("span", { title }, "Worldfootball has no meetings FBref is missing.");
     const change = (e) => {
-      saveWfSettings({ include: e.target.checked });
+      saveWorldfootballSettings({ include: e.target.checked });
       onToggle();
     };
     const box2 = el("input", { type: "checkbox", checked: include, on: { change } });
@@ -1812,17 +1743,17 @@ This replaces what is saved now.`
     return el("span", { title }, "accepted by you · ", undo);
   }
   function savedParts(history2, trip, { onToggle, onDecide }) {
-    const { list, merge } = history2.saved;
+    const { list: list2, merge } = history2.saved;
     const tip = checkText(merge);
     const refresh = tripLink(
       "refresh ↗",
-      WF_ORIGIN + list.url,
+      WORLDFOOTBALL + list2.url,
       { ...trip, wfMatchId: null },
       "Open the worldfootball head-to-head page again to update the list"
     );
     return [
       includeBox(history2, tip, onToggle),
-      el("span", {}, `saved ${shortDate(list.at)} · `, refresh),
+      el("span", {}, `saved ${shortDate(list2.at)} · `, refresh),
       merge.byHand ? acceptedByYou(history2, tip, onDecide) : null
     ].filter(Boolean);
   }
@@ -1832,19 +1763,19 @@ This replaces what is saved now.`
         "span",
         {},
         "Older matches: open this game's head-to-head page on worldfootball.net, then come back. ",
-        tripLink("worldfootball today ↗", WF_ORIGIN + "/matches-today/", trip, "Find the game there and open its Head-to-Head tab")
+        tripLink("worldfootball today ↗", WORLDFOOTBALL + "/matches-today/", trip, "Find the game there and open its Head-to-Head tab")
       );
     const game = findGame(next);
     if (game)
       return tripLink(
         "Older matches on worldfootball →",
-        WF_ORIGIN + game.u + "head-to-head/",
+        WORLDFOOTBALL + game.u + "head-to-head/",
         { ...trip, wfMatchId: game.id },
         `${game.h} – ${game.a} (${game.c}). The list is saved there; use "← Back to FBref" to return.`
       );
     return tripLink(
       `Find ${next.home} v ${next.away} on worldfootball (${dottedDate(next.date)}) →`,
-      `${WF_ORIGIN}/matches-today/dn${next.date}/`,
+      `${WORLDFOOTBALL}/matches-today/dn${next.date}/`,
       trip,
       "Opens that day's list on worldfootball.net; the script then points you to the game."
     );
@@ -1855,9 +1786,8 @@ This replaces what is saved now.`
     const next = upcoming2.find((u) => u.date >= yesterday) || null;
     const trip = tripOf(pairKey2, next);
     if (saved && saved.ok) return savedParts(history2, trip, { onToggle, onDecide });
-    if (saved && saved.merge.names) return [worldfootballReview(history2, onDecide)];
-    const unreadable = () => el("span", { class: "fd-warn", title: saved.merge.reason }, "⚠️ Saved worldfootball list can't be read, not used.");
-    return [...saved ? [unreadable()] : [], findPart(next, trip)];
+    if (saved) return [worldfootballReview(history2, onDecide)];
+    return [findPart(next, trip)];
   }
 
   // src/domain/history/worldfootball-ui/styles.js
@@ -1912,9 +1842,9 @@ This replaces what is saved now.`
     const root = rootOf(dd);
     return { dd, sum: getDDDigitSum(dd), root, family: getMatchingDDs(root) };
   }
-  function readDay(text2) {
-    if (!/^\d{1,2}$/.test(text2)) return { error: "not a number" };
-    const dd = parseInt(text2, 10);
+  function readDay(text3) {
+    if (!/^\d{1,2}$/.test(text3)) return { error: "not a number" };
+    const dd = parseInt(text3, 10);
     return dd < 1 || dd > 31 ? { error: "out of range" } : { dd };
   }
   function powerDate(meetings2, dd, month) {
@@ -1926,10 +1856,10 @@ This replaces what is saved now.`
     for (const m of meetings2) {
       if (m.home !== team && m.away !== team) continue;
       rec.count++;
-      const list = m.winner === team ? rec.wins : m.winner === "Draw" ? rec.draws : rec.losses;
-      list.push({ date: m.dateStr, opp: m.home === team ? m.away : m.home, score: m.score });
+      const list2 = m.winner === team ? rec.wins : m.winner === "Draw" ? rec.draws : rec.losses;
+      list2.push({ date: m.dateStr, opp: m.home === team ? m.away : m.home, score: m.score });
     }
-    for (const list of [rec.wins, rec.draws, rec.losses]) list.sort((a, b) => a.date.localeCompare(b.date));
+    for (const list2 of [rec.wins, rec.draws, rec.losses]) list2.sort((a, b) => a.date.localeCompare(b.date));
     return rec;
   }
   var MARGIN = 10;
@@ -2073,10 +2003,10 @@ Saved: matching watchlist entries get ⚡.`;
             ${advice ? `<div class="fd-advice">${esc(advice)}</div>` : ""}
         `;
   }
-  var column = (title, icon, cls, list) => `
+  var column = (title, icon, cls, list2) => `
             <div class="fd-col fd-col-${cls}">
-                <div class="fd-col-title">${icon} ${title} (${list.length})</div>
-                ${list.length ? list.map(
+                <div class="fd-col-title">${icon} ${title} (${list2.length})</div>
+                ${list2.length ? list2.map(
     (e) => `
                     <div class="fd-col-item">
                         <strong>${esc(e.date)}</strong><br>
@@ -2101,10 +2031,9 @@ Saved: matching watchlist entries get ⚡.`;
   // src/domain/dd/power-store.js
   var TTL_MS = 7 * DAY;
   var Power = {
-    KEY: KEYS.power,
     // All unexpired entries.
     all() {
-      const v = readMap(KEYS.power);
+      const v = read("powerDates");
       const now = Date.now();
       const out = {};
       for (const [k, r] of Object.entries(v)) {
@@ -2118,7 +2047,7 @@ Saved: matching watchlist entries get ⚡.`;
     set(key, rec) {
       const map = Power.all();
       map[key] = rec;
-      write(KEYS.power, map);
+      write("powerDates", map);
     }
   };
 
@@ -2486,51 +2415,28 @@ ${worldfootballStyles(D, t, g)}
   var BOOKS = ["1xbet", "marathonbet"];
   var BOOK_NAMES = { "1xbet": "1xBet", marathonbet: "Marathonbet" };
   var bookOrder = () => {
-    const def = BOOKS.includes(settings().book) ? settings().book : "1xbet";
+    const def = settings2().book;
     return [def, ...BOOKS.filter((b) => b !== def)];
   };
-  function settings() {
-    const saved = readObj(KEYS.oddsSettings, {});
-    return {
-      enabled: true,
-      autoFetch: false,
-      apiKey: "",
-      // Bookmaker for both providers: '1xbet' or 'marathonbet' (the other is the fallback).
-      book: "1xbet",
-      // Exceptions: leagues never fetched, whatever the switches say.
-      disabled: [],
-      // "All leagues on the page": Fetch odds covers every covered league on the page (exceptions aside).
-      // Off: leagues are bought one at a time with the Odds button on their headings.
-      allLeagues: true,
-      // Women's competitions (e.g. the Women's Champions League) are fetched too, unless switched off.
-      includeWomen: true,
-      // OddsPapi key (kept in Violentmonkey only).
-      oddspapiKey: "",
-      ...saved,
-      // 2.13.0 kept one choice per provider; 2.13.1 has one for both (Marathonbet only if it was chosen first).
-      ...saved.book ? {} : { book: saved.bookmaker === "marathonbet" ? "marathonbet" : "1xbet" }
-    };
-  }
-  var OLD_KEYS = ["region", "bookmaker", "bookmakerFallback", "oddspapiBookmaker", "oddspapiFallback", "books213"];
+  var settings2 = () => read("oddsSettings");
   function saveSettings(patch) {
-    const next = { ...settings(), ...patch };
-    OLD_KEYS.forEach((k) => delete next[k]);
-    write(KEYS.oddsSettings, next);
+    const next = { ...settings2(), ...patch };
+    write("oddsSettings", next);
     return next;
   }
   var leagues = () => LEAGUES.slice().sort((a, b) => a.name.localeCompare(b.name));
-  var hasKey = (l) => !!l && !!(l.provider === "oddspapi" ? settings().oddspapiKey : settings().apiKey);
+  var hasKey = (l) => !!l && !!(l.provider === "oddspapi" ? settings2().oddspapiKey : settings2().apiKey);
   var leagueForComp2 = (compId) => {
     const l = leagueForComp(compId);
     return hasKey(l) ? l : null;
   };
-  var isTicked = (key) => !settings().disabled.includes(key);
+  var isTicked = (key) => !settings2().disabled.includes(key);
   var isException = (key) => {
     const l = leagueByKey(key);
-    return !isTicked(key) || !!(l && l.women && !settings().includeWomen);
+    return !isTicked(key) || !!(l && l.women && !settings2().includeWomen);
   };
   function setEnabled(key, on) {
-    const off = new Set(settings().disabled);
+    const off = new Set(settings2().disabled);
     if (on) off.delete(key);
     else off.add(key);
     saveSettings({ disabled: [...off] });
@@ -2550,18 +2456,17 @@ ${worldfootballStyles(D, t, g)}
   }
   var inWindow = (ev, { from, to }) => ev.start >= from && ev.start <= to;
   var notPlayed = (now) => (ev) => !ev.start || Date.parse(ev.start) > now - PLAYED_AFTER;
-  function keptOdds(now = Date.now()) {
-    const raw = readObj(KEYS.oddsLeagues, {});
+  function current(leagues3, now = Date.now()) {
     const today = new Date(now - PLAYED_AFTER).toISOString().slice(0, 10);
     const out = {};
-    for (const [key, lg] of Object.entries(raw)) {
-      if (!lg) continue;
-      const events = (lg.events || []).filter((e) => e.source).filter(notPlayed(now));
-      const dates = (lg.dates || []).filter((d) => d >= today);
-      if (events.length || dates.length) out[key] = { at: lg.at || 0, events, dates };
+    for (const [key, lg] of Object.entries(leagues3)) {
+      const events = lg.events.filter(notPlayed(now));
+      const dates = lg.dates.filter((d) => d >= today);
+      if (events.length || dates.length) out[key] = { at: lg.at, events, dates };
     }
     return out;
   }
+  var keptOdds = () => current(read("keptOdds"));
   var league = (key) => keptOdds()[key] || null;
   function isHeld(key, date) {
     const lg = league(key);
@@ -2583,7 +2488,25 @@ ${worldfootballStyles(D, t, g)}
     const kept = keptOdds();
     const old = kept[key] || { events: [], dates: [] };
     kept[key] = { at, events: mergeEvents(old.events, events), dates: [.../* @__PURE__ */ new Set([...old.dates, date])] };
-    write(KEYS.oddsLeagues, kept);
+    write("keptOdds", kept);
+  }
+  function addKeptOdds(leagues3) {
+    const kept = keptOdds();
+    for (const [key, theirs] of Object.entries(current(leagues3))) {
+      const ours = kept[key];
+      if (!ours) {
+        kept[key] = theirs;
+        continue;
+      }
+      const [newer, older] = ours.at >= theirs.at ? [ours, theirs] : [theirs, ours];
+      const known2 = new Set(newer.events.map((e) => e.id));
+      kept[key] = {
+        at: newer.at,
+        events: [...newer.events, ...older.events.filter((e) => !known2.has(e.id))],
+        dates: [.../* @__PURE__ */ new Set([...newer.dates, ...older.dates])]
+      };
+    }
+    write("keptOdds", kept);
   }
   function mergeEvents(old, fresh, now = Date.now()) {
     const started = (e) => e.start && Date.parse(e.start) <= now;
@@ -2607,7 +2530,7 @@ ${worldfootballStyles(D, t, g)}
     const lgInfo = leagueByKey(leagueKey);
     let dc = ev.dc || null;
     if (dc && swapped) dc = { homeDraw: dc.drawAway, homeAway: dc.homeAway, drawAway: dc.homeDraw };
-    return { league: lgInfo ? lgInfo.name : leagueKey, leagueKey, books: ev.books, source: ev.source || null, h2h, dc, at };
+    return { league: lgInfo ? lgInfo.name : leagueKey, leagueKey, source: ev.source, h2h, dc, at };
   }
   function matchFixture(date, leagueKey, game) {
     const day2 = oddsFor(date);
@@ -2656,9 +2579,9 @@ ${worldfootballStyles(D, t, g)}
       });
     });
   }
-  function parseJSON(text2) {
+  function parseJSON(text3) {
     try {
-      return JSON.parse(text2);
+      return JSON.parse(text3);
     } catch (err) {
       throw new Error("Unreadable response", { cause: err });
     }
@@ -2712,22 +2635,20 @@ ${worldfootballStyles(D, t, g)}
     const h = price(e.home_team), d = price("Draw"), a = price(e.away_team);
     return h && d && a ? { h, d, a } : null;
   }
-  function singleBook(base, { h, d, a }, book) {
-    const one = (p) => ({ avg: round2(p), best: { price: round2(p), book }, n: 1 });
+  function priced(game, { h, d, a }, source) {
     return {
-      ...base,
-      books: 1,
-      source: book,
-      h2h: { home: one(h), draw: one(d), away: one(a) },
-      dc: { homeDraw: one(dutch(h, d)), homeAway: one(dutch(h, a)), drawAway: one(dutch(d, a)) }
+      ...game,
+      source,
+      h2h: { home: round2(h), draw: round2(d), away: round2(a) },
+      dc: { homeDraw: round2(dutch(h, d)), homeAway: round2(dutch(h, a)), drawAway: round2(dutch(d, a)) }
     };
   }
   function summarize(e, order, names = {}) {
-    const base = { id: e.id, home: e.home_team, away: e.away_team, start: e.commence_time, books: 0 };
+    const base = { id: e.id, home: e.home_team, away: e.away_team, start: e.commence_time };
     for (const key of order) {
       const b = (e.bookmakers || []).find((x) => x.key === key);
       const p = b && bookPrices(e, b);
-      if (p) return singleBook(base, p, names[key] || b.title);
+      if (p) return priced(base, p, names[key] || b.title);
     }
     return base;
   }
@@ -2750,24 +2671,24 @@ ${worldfootballStyles(D, t, g)}
   var GAP = 250;
   var BOOK_KEYS = { "1xbet": "onexbet", marathonbet: "marathonbet" };
   var NAMES = Object.fromEntries(BOOKS.map((b) => [BOOK_KEYS[b], BOOK_NAMES[b]]));
-  var credits = () => readObj(KEYS.oddsCredits, null);
+  var credits = () => read("oddsCredits");
   function keepCredits(headers) {
     if (headers["x-requests-remaining"] === void 0) return;
-    write(KEYS.oddsCredits, {
+    write("oddsCredits", {
       remaining: Number(headers["x-requests-remaining"]),
       used: Number(headers["x-requests-used"]),
       at: Date.now()
     });
   }
-  function reasonOf(text2) {
+  function reasonOf(text3) {
     try {
-      return JSON.parse(text2) || {};
+      return JSON.parse(text3) || {};
     } catch (err) {
       return {};
     }
   }
   async function get(path, params) {
-    const key = settings().apiKey;
+    const key = settings2().apiKey;
     if (!key) throw new OddsError("no key", "No API key set");
     const answer = await request(`${API}${path}?${new URLSearchParams(params)}`, {
       headers: { "x-api-key": key, Accept: "application/json" }
@@ -2804,9 +2725,9 @@ ${worldfootballStyles(D, t, g)}
   var BATCH = 5;
   var GAP2 = 1100;
   var requestsFor = (leagueCount) => Math.ceil(leagueCount / BATCH);
-  var opCredits = () => readObj(KEYS.oddspapiCredits, null);
+  var opCredits = () => read("oddspapiCredits");
   async function get2(path, params = {}) {
-    const key = settings().oddspapiKey;
+    const key = settings2().oddspapiKey;
     if (!key) throw new OddsError("no key", "No OddsPapi key set");
     const answer = await request(`${API2}${path}?${new URLSearchParams({ ...params, apiKey: key })}`, {
       headers: { Accept: "application/json" },
@@ -2830,7 +2751,7 @@ ${worldfootballStyles(D, t, g)}
     const used = Number(sub.request_count);
     if (!Number.isFinite(limit) || !Number.isFinite(used)) throw new Error("No request counts in the account answer");
     const books = sub.bookmakers && typeof sub.bookmakers === "object" ? Object.keys(sub.bookmakers) : [];
-    write(KEYS.oddspapiCredits, { limit, used, at: Date.now(), books });
+    write("oddspapiCredits", { limit, used, at: Date.now(), books });
   }
   function summarizeOp(fx, slug) {
     const book = fx.bookmakerOdds && fx.bookmakerOdds[slug];
@@ -2842,8 +2763,8 @@ ${worldfootballStyles(D, t, g)}
     };
     const h = priceOf("101"), d = priceOf("102"), a = priceOf("103");
     const start = fx.startTime ? new Date(fx.startTime).toISOString().replace(/\.\d{3}Z$/, "Z") : "";
-    const base = { id: fx.fixtureId, home: fx.participant1Name || "", away: fx.participant2Name || "", start, books: 0 };
-    return h && d && a ? singleBook(base, { h, d, a }, BOOK_NAMES[slug] || slug) : base;
+    const base = { id: fx.fixtureId, home: fx.participant1Name || "", away: fx.participant2Name || "", start };
+    return h && d && a ? priced(base, { h, d, a }, BOOK_NAMES[slug] || slug) : base;
   }
   async function upcoming(leagues3, book) {
     const fixtures = await get2("/v4/odds-by-tournaments", {
@@ -2851,16 +2772,16 @@ ${worldfootballStyles(D, t, g)}
       bookmaker: book,
       verbosity: 3
     });
-    const list = Array.isArray(fixtures) ? fixtures : Object.values(fixtures || {});
-    return list.filter((f) => f.statusId === 0 || f.statusId === void 0);
+    const list2 = Array.isArray(fixtures) ? fixtures : Object.values(fixtures || {});
+    return list2.filter((f) => f.statusId === 0 || f.statusId === void 0);
   }
   async function buyBatch(batch, { save, onError }) {
     const [book, fallback] = bookOrder();
     const saveLeague = (l, events) => save(l.key, { at: Date.now(), events: events.filter((e) => e.h2h) });
-    const list = await upcoming(batch, book);
+    const list2 = await upcoming(batch, book);
     const gaps = [];
     for (const l of batch) {
-      const events = list.filter((f) => Number(f.tournamentId) === l.tid).map((f) => summarizeOp(f, book));
+      const events = list2.filter((f) => Number(f.tournamentId) === l.tid).map((f) => summarizeOp(f, book));
       if (events.some((e) => !e.h2h)) gaps.push({ l, events });
       else saveLeague(l, events);
     }
@@ -2914,7 +2835,7 @@ ${worldfootballStyles(D, t, g)}
   };
   async function fetchOdds(date, keys, { force = false, onProgress = () => {
   } } = {}) {
-    if (!settings().enabled) throw new Error("Odds are switched off in ⚙️ settings");
+    if (!settings2().enabled) throw new Error("Odds are switched off in ⚙️ settings");
     const asked = Date.now();
     const needed = (key) => !boughtSince(key, asked) && (force || !isHeld(key, date));
     return inTurn("fbref-tools:odds", () => buy(date, keys, needed, onProgress));
@@ -2942,7 +2863,7 @@ ${worldfootballStyles(D, t, g)}
   // src/domain/odds/odds.js
   var Odds = {
     // settings and leagues
-    settings,
+    settings: settings2,
     saveSettings,
     BOOK_NAMES,
     bookOrder,
@@ -2969,14 +2890,11 @@ ${worldfootballStyles(D, t, g)}
     checkOddspapi
   };
 
-  // src/domain/odds/picks.js
+  // src/domain/odds/selected-odds.js
   var KEEP_DAYS2 = 30;
-  var PICKS_KEY = KEYS.picks;
-  function picks() {
-    return readMap(KEYS.picks);
-  }
-  function togglePick(id, label) {
-    const p = picks();
+  var selectedOdds = () => read("selectedOdds");
+  function toggleSelectedOdd(id, label) {
+    const p = selectedOdds();
     if (p[id] === label) delete p[id];
     else p[id] = label;
     const cutoff = new Date(Date.now() - KEEP_DAYS2 * DAY).toISOString().slice(0, 10);
@@ -2984,7 +2902,7 @@ ${worldfootballStyles(D, t, g)}
       const d = k.slice(0, 10);
       if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d < cutoff) delete p[k];
     });
-    write(KEYS.picks, p);
+    write("selectedOdds", p);
     return p;
   }
 
@@ -2997,27 +2915,16 @@ ${worldfootballStyles(D, t, g)}
     { label: "12", get: (o) => o.dc && o.dc.homeAway, tip: "Home or away (double chance)" },
     { label: "X2", get: (o) => o.dc && o.dc.drawAway, tip: "Draw or away (double chance)" }
   ];
-  var fmt = (o) => o && o.avg ? o.avg.toFixed(2) : "–";
+  var fmt = (price) => price ? price.toFixed(2) : "–";
   function oddsTitle(o) {
-    if (!o) return "";
-    const top2 = (label, x) => x && x.best ? `${label} ${x.best.price.toFixed(2)} (${x.best.book})` : null;
-    const lines = [o.source ? `${o.source} · ${o.league}` : `Average of ${o.books} bookmaker${o.books === 1 ? "" : "s"} · ${o.league}`];
-    const b = (o.source ? [] : [
-      o.h2h && top2("1", o.h2h.home),
-      o.h2h && top2("X", o.h2h.draw),
-      o.h2h && top2("2", o.h2h.away),
-      o.dc && top2("1X", o.dc.homeDraw),
-      o.dc && top2("12", o.dc.homeAway),
-      o.dc && top2("X2", o.dc.drawAway)
-    ]).filter(Boolean);
+    const lines = [`${o.source} · ${o.league}`];
     if (o.dc) lines.push("Double chance = splitting a stake across both results at these 1X2 prices");
-    if (b.length) lines.push("Best: " + b.join(", "));
     if (o.at) lines.push("Fetched " + new Date(o.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" }));
     return lines.join("\n");
   }
   function oddsBoxes(o, picked, onPick) {
     const box2 = (k, v, dc) => {
-      const has = !!(v && v.avg);
+      const has = !!v;
       return el(
         "span",
         {
@@ -3101,7 +3008,7 @@ ${worldfootballStyles(D, t, g)}
     }
     function render() {
       const on = Odds.settings().enabled;
-      const pk = picks();
+      const pk = selectedOdds();
       scheduleTables().forEach((t) => {
         const compId = compIdOf(t);
         const lg = compId && Odds.leagueForComp(compId);
@@ -3116,8 +3023,8 @@ ${worldfootballStyles(D, t, g)}
           const odds = info ? oddsForInfo(info) : null;
           cells3.forEach((c, i) => {
             const v = odds ? OUTCOMES[i].get(odds) : null;
-            const has = !!(v && v.avg);
-            c.setAttribute("data-v", has ? v.avg.toFixed(2) : "");
+            const has = !!v;
+            c.setAttribute("data-v", has ? v.toFixed(2) : "");
             c.classList.toggle("fd-pickable", !!info && has);
             c.classList.toggle("fd-picked", !!info && has && pk[info.id] === OUTCOMES[i].label);
             c.title = !info ? "" : has ? `${OUTCOMES[i].label} · ${odds.source} · click to select` : odds ? "No price" : 'No odds yet — use "Fetch odds" in the 📋 watchlist';
@@ -3267,8 +3174,8 @@ ${worldfootballStyles(D, t, g)}
   }
 
   // src/domain/odds/odds-ui/settings-section.js
-  var heading = (text2) => el("h4", {}, text2);
-  var hint = (text2) => el("p", { class: "fd-hint", style: "margin:0 0 6px" }, text2);
+  var heading = (text3) => el("h4", {}, text3);
+  var hint = (text3) => el("p", { class: "fd-hint", style: "margin:0 0 6px" }, text3);
   var row = (...content) => el("div", { class: "fd-row" }, ...content);
   var button2 = (label, click, solid = "") => el("button", { class: `fd-small-btn${solid}`, type: "button", on: { click } }, label);
   var saveButton = (click) => button2("Save", click, " fd-solid");
@@ -3438,7 +3345,7 @@ ${worldfootballStyles(D, t, g)}
     const op = Odds.opCredits();
     const games = targets.reduce((n2, t) => n2 + t.games, 0);
     const past = isPastDate(pageDate);
-    const text2 = busy || `⚽ ${pageDate}: ${covered.length} of ${all.length} competitions have odds coverage · ${targets.length} enabled (${games} game${games === 1 ? "" : "s"}) · odds for ${targets.length - missing.length}/${targets.length}` + (past ? " · past date, nothing to fetch" : "") + (!s.allLeagues && !past ? ' · "All leagues on the page" is off: use Odds on a competition heading' : "") + (s.oddspapiKey && op ? ` · OddsPapi: ${op.limit - op.used} left` : "");
+    const text3 = busy || `⚽ ${pageDate}: ${covered.length} of ${all.length} competitions have odds coverage · ${targets.length} enabled (${games} game${games === 1 ? "" : "s"}) · odds for ${targets.length - missing.length}/${targets.length}` + (past ? " · past date, nothing to fetch" : "") + (!s.allLeagues && !past ? ' · "All leagues on the page" is off: use Odds on a competition heading' : "") + (s.oddspapiKey && op ? ` · OddsPapi: ${op.limit - op.used} left` : "");
     const tip = [
       "Enabled leagues with games:",
       ...targets.map((t) => `  ${t.name}: ${t.games}${held.has(t.key) ? " ✓ kept" : ""}`),
@@ -3449,7 +3356,7 @@ ${worldfootballStyles(D, t, g)}
     return el(
       "div",
       { class: "fd-odds-strip" },
-      el("span", { class: "fd-strip-text", title: tip }, text2),
+      el("span", { class: "fd-strip-text", title: tip }, text3),
       el(
         "button",
         {
@@ -3489,7 +3396,7 @@ ${worldfootballStyles(D, t, g)}
 
   // src/domain/odds/enable-league.js
   function enableOffer(key, pageDate, past) {
-    const s = settings();
+    const s = settings2();
     const league2 = key && leagueByKey(key);
     if (!league2 || !s.enabled || !isException(key)) return null;
     const held = isHeld(key, pageDate);
@@ -3509,23 +3416,19 @@ ${worldfootballStyles(D, t, g)}
   }
 
   // src/domain/odds/watchlist-store.js
-  var WATCHLIST_KEY = KEYS.watchlist;
   function loadWatchlist() {
     const seen = /* @__PURE__ */ new Set();
-    return readList(KEYS.watchlist).filter(
-      (m) => m && typeof m === "object" && typeof m.id === "string" && !seen.has(m.id) && seen.add(m.id)
-    );
+    return read("watchlist").filter((m) => !seen.has(m.id) && seen.add(m.id));
   }
-  function saveWatchlist(list) {
-    write(KEYS.watchlist, list);
+  function saveWatchlist(list2) {
+    write("watchlist", list2);
   }
 
   // src/domain/odds/watchlist/saved-matches.js
   function matchOf(row2) {
-    const { pageDate, comp, legacyComp, home, away, cellTexts, time, score, notes, url } = row2;
+    const { pageDate, comp, home, away, time, score, notes, url } = row2;
     return {
       id: `${pageDate}|${comp}|${home}|${away}`,
-      legacyId: `${pageDate}|${legacyComp}|${cellTexts[0]}|${cellTexts[1]}`,
       // women: shown as "(Women)" + W; not part of the id, so saved entries keep matching.
       record: { date: pageDate, comp, home, away, time, score, notes, url, ...row2.women ? { women: true } : {} },
       h2hKey: row2.h2hKey,
@@ -3535,15 +3438,15 @@ ${worldfootballStyles(D, t, g)}
       awayNames: row2.awayNames
     };
   }
-  function toggleMatch(list, info, look2, now = Date.now()) {
-    if (list.some((m) => m.id === info.id)) return { list: list.filter((m) => m.id !== info.id), added: false };
-    return { list: [...list, { id: info.id, ...info.record, savedAt: now, ...known(look2(info)) }], added: true };
+  function toggleMatch(list2, info, look2, now = Date.now()) {
+    if (list2.some((m) => m.id === info.id)) return { list: list2.filter((m) => m.id !== info.id), added: false };
+    return { list: [...list2, { id: info.id, ...info.record, savedAt: now, ...known(look2(info)) }], added: true };
   }
-  function updateMatches(list, infos, look2) {
-    const next = [...list];
+  function updateMatches(list2, infos, look2) {
+    const next = [...list2];
     let changed = false;
     for (const info of infos) {
-      const i = next.findIndex((m) => m.id === info.id || m.id === info.legacyId);
+      const i = next.findIndex((m) => m.id === info.id);
       if (i < 0) continue;
       const old = next[i];
       const merged = { ...old, ...info.record, id: info.id, url: info.record.url || old.url || "", ...known(look2(info)) };
@@ -3554,9 +3457,9 @@ ${worldfootballStyles(D, t, g)}
     return changed ? next : null;
   }
   var known = (found) => Object.fromEntries(Object.entries(found).filter(([, value]) => value));
-  function sortMatches(list) {
+  function sortMatches(list2) {
     const s = (v) => v || "";
-    return [...list].sort(
+    return [...list2].sort(
       (a, b) => s(a.date).localeCompare(s(b.date)) || s(a.time).localeCompare(s(b.time)) || s(a.comp).localeCompare(s(b.comp)) || s(a.home).localeCompare(s(b.home))
     );
   }
@@ -3566,7 +3469,7 @@ ${worldfootballStyles(D, t, g)}
     return isPastMatch(m, today) ? "No result recorded (open that day's page to refresh)" : null;
   }
   var isPastMatch = (m, today) => !!m.date && m.date < today;
-  var withoutPast = (list, today) => list.filter((m) => !isPastMatch(m, today));
+  var withoutPast = (list2, today) => list2.filter((m) => !isPastMatch(m, today));
 
   // src/domain/odds/watchlist/item.js
   function joinWithDots(parts) {
@@ -3615,7 +3518,7 @@ ${worldfootballStyles(D, t, g)}
     const leagues3 = body.querySelector(".fd-league-list");
     if (listTop && leagues3) leagues3.scrollTop = listTop;
   }
-  function createWatchlistPanel({ state: state2, update, onPick, matchBrowser: matchBrowser2, strip, settings: settings2 }) {
+  function createWatchlistPanel({ state: state2, update, onPick, matchBrowser: matchBrowser2, strip, settings: settings3 }) {
     const badge = el("span", { class: "fd-badge", hidden: true });
     const panel = el("div", { id: "fd-saved-list-panel" });
     const isOpen = () => panel.classList.contains("open");
@@ -3640,7 +3543,7 @@ ${worldfootballStyles(D, t, g)}
       render();
     }
     function removePast() {
-      if (confirm("Remove all saved matches from before today?")) update((list) => withoutPast(list, todayISO()));
+      if (confirm("Remove all saved matches from before today?")) update((list2) => withoutPast(list2, todayISO()));
     }
     function removeAll() {
       if (confirm("Clear all saved matches?")) update(() => []);
@@ -3654,28 +3557,28 @@ ${worldfootballStyles(D, t, g)}
       };
       return el("button", { type: "button", class: on ? "fd-mb-on" : "", title, on: { click } }, "⇆");
     }
-    function header(list, today) {
+    function header(list2, today) {
       const inSettings = state2.view === "settings";
-      const hasPast = list.some((m) => isPastMatch(m, today));
+      const hasPast = list2.some((m) => isPastMatch(m, today));
       return el(
         "div",
         { class: "fd-panel-header" },
-        el("span", {}, inSettings ? "⚙️ Settings" : `📋 Watchlist (${list.length})`),
+        el("span", {}, inSettings ? "⚙️ Settings" : `📋 Watchlist (${list2.length})`),
         el(
           "div",
           {},
           inSettings ? headerButton("📋", "Back to watchlist", () => show("list")) : headerButton("⚙️", "Settings (odds, leagues, backup)", () => show("settings")),
           matchBrowser2 ? matchBrowserButton() : null,
           headerButton("🧹", "Remove matches from before today", removePast, { disabled: !hasPast }),
-          headerButton("🗑️", "Clear all", removeAll, { disabled: list.length === 0 }),
+          headerButton("🗑️", "Clear all", removeAll, { disabled: list2.length === 0 }),
           headerButton("✕", "Close", close)
         )
       );
     }
-    function matches(list, today) {
-      if (!list.length) return el("div", { class: "fd-empty" }, "No matches saved.", el("br"), "Click the ☆ on any row to add one.");
-      const picked = picks();
-      return sortMatches(list).map(
+    function matches(list2, today) {
+      if (!list2.length) return el("div", { class: "fd-empty" }, "No matches saved.", el("br"), "Click the ☆ on any row to add one.");
+      const picked = selectedOdds();
+      return sortMatches(list2).map(
         (m) => matchItem(m, {
           today,
           picked: picked[m.id],
@@ -3684,15 +3587,15 @@ ${worldfootballStyles(D, t, g)}
         })
       );
     }
-    function render(list = loadWatchlist()) {
+    function render(list2 = loadWatchlist()) {
       const today = todayISO();
-      const content = state2.view === "settings" ? [settings2()] : [strip(), matches(list, today)].flat();
-      redraw(panel, state2.view, header(list, today), el("div", { class: "fd-panel-body" }, content));
+      const content = state2.view === "settings" ? [settings3()] : [strip(), matches(list2, today)].flat();
+      redraw(panel, state2.view, header(list2, today), el("div", { class: "fd-panel-body" }, content));
     }
     return {
       render,
-      renderIfOpen: (list) => {
-        if (isOpen()) render(list);
+      renderIfOpen: (list2) => {
+        if (isOpen()) render(list2);
       },
       // The count on the 📋 button.
       setCount: (n2) => {
@@ -3850,14 +3753,14 @@ ${worldfootballStyles(D, t, g)}
   var KEEP_TEAMS = 200;
   function saveLinks(key, rec) {
     if (!key || !rec.home || !rec.away) return;
-    const all = readMap(KEYS.formLinks);
+    const all = read("teamLinks");
     const now = Date.now();
     for (const [k, r] of Object.entries(all)) if (!r || now - (r.at || 0) > LINKS_TTL) delete all[k];
     all[key] = { ...rec, at: now };
-    write(KEYS.formLinks, all);
+    write("teamLinks", all);
   }
   function linksFor(key) {
-    const r = key ? readMap(KEYS.formLinks)[key] : null;
+    const r = key ? read("teamLinks")[key] : null;
     return r && r.home && r.away && Date.now() - (r.at || 0) <= LINKS_TTL ? r : null;
   }
   function isFresh(rec, now = Date.now()) {
@@ -3866,12 +3769,12 @@ ${worldfootballStyles(D, t, g)}
     if (done > rec.at) return now < done;
     return now - rec.at < RECHECK;
   }
-  var keptTeam = (id) => readMap(KEYS.formTeams)[id] || null;
+  var keptTeam = (id) => read("teamForm")[id] || null;
   function keepTeam(id, rec) {
-    const all = readMap(KEYS.formTeams);
+    const all = read("teamForm");
     all[id] = rec;
     Object.entries(all).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(KEEP_TEAMS).forEach(([k]) => delete all[k]);
-    write(KEYS.formTeams, all);
+    write("teamForm", all);
   }
   var FormError = class extends Error {
     /** @param {'paused'|'refused'|'failed'} kind */
@@ -3880,7 +3783,7 @@ ${worldfootballStyles(D, t, g)}
       this.kind = kind;
     }
   };
-  var state = () => readMap(KEYS.formState);
+  var state = () => read("fbrefRequests");
   var pausedUntil = () => Math.max(0, Number(state().pausedUntil) || 0);
   var chain = Promise.resolve();
   function queued2(ready, fn) {
@@ -3890,7 +3793,7 @@ ${worldfootballStyles(D, t, g)}
       const got = ready();
       if (got) return got;
       if (pausedUntil() > Date.now()) throw new FormError("paused", "FBref asked us to slow down; trying again later.");
-      write(KEYS.formState, { ...state(), lastAt: Date.now() });
+      write("fbrefRequests", { ...state(), lastAt: Date.now() });
       return fn();
     };
     const run = chain.then(() => inTurn("fbref-tools:team-pages", turn));
@@ -3907,13 +3810,13 @@ ${worldfootballStyles(D, t, g)}
     }
     const html = await res.text();
     if (res.status === 403 || res.status === 429 || res.status === 503 || isChallenge(html)) {
-      write(KEYS.formState, { ...state(), pausedUntil: Date.now() + PAUSE });
+      write("fbrefRequests", { ...state(), pausedUntil: Date.now() + PAUSE });
       throw new FormError("refused", "FBref refused the request (too many requests or a browser check). Paused for an hour.");
     }
     if (!res.ok) throw new FormError("failed", `FBref answered ${res.status}.`);
-    const read = readTeamGames(new DOMParser().parseFromString(html, "text/html"));
-    if (!read) throw new FormError("failed", "No Scores & Fixtures table on the team page.");
-    return read;
+    const results = readTeamGames(new DOMParser().parseFromString(html, "text/html"));
+    if (!results) throw new FormError("failed", "No Scores & Fixtures table on the team page.");
+    return results;
   }
   async function formOf(team) {
     const kept = keptTeam(team.id);
@@ -3925,8 +3828,8 @@ ${worldfootballStyles(D, t, g)}
     if (have) return have;
     try {
       return await queued2(ready, async () => {
-        const read = await readTeamPage(team.path);
-        const rec = { at: Date.now(), path: team.path, ...read };
+        const results = await readTeamPage(team.path);
+        const rec = { at: Date.now(), path: team.path, ...results };
         keepTeam(team.id, rec);
         return { rec, kept: false };
       });
@@ -4009,15 +3912,10 @@ ${worldfootballStyles(D, t, g)}
 
   // src/domain/form/xg.js
   var KEEP_DAYS3 = 7;
-  var DAY_V = 3;
   var MAX_PARTS = 4;
-  var XG_SHOW = ["full", "basic", "off"];
-  function xgSettings() {
-    const s = readMap(KEYS.xgSettings);
-    return { show: XG_SHOW.includes(s.show) ? s.show : "full" };
-  }
+  var xgSettings = () => read("xgSettings");
   function saveXgSettings(patch) {
-    write(KEYS.xgSettings, { ...xgSettings(), ...patch });
+    write("xgSettings", { ...xgSettings(), ...patch });
   }
   var xgDiff = (x) => Math.round((x.home - x.away) * 100) / 100;
   var fmtDiff = (d) => (d > 0 ? "+" : d < 0 ? "−" : "") + Math.abs(d).toFixed(2);
@@ -4031,29 +3929,29 @@ ${worldfootballStyles(D, t, g)}
     return [...set].sort();
   }
   function isFresh2(rec, date, now = Date.now()) {
-    if (!rec || !rec.at || rec.v !== DAY_V || !Array.isArray(rec.games)) return false;
+    if (!rec) return false;
     if (rec.next && rec.from !== dayUrl(date, now)) return false;
     return now - rec.at < (date < xgDateOf(now) ? FRESH_DONE : FRESH_OPEN);
   }
   function keepDay(date, rec) {
-    const all = readMap(KEYS.xgDays);
+    const all = read("xgDays");
     all[date] = rec;
     Object.keys(all).sort().reverse().slice(KEEP_DAYS3).forEach((d) => delete all[d]);
-    write(KEYS.xgDays, all);
+    write("xgDays", all);
   }
   var readPage = async (url) => readDay2(new DOMParser().parseFromString(await getText(url, { gapMs: GAP4 }), "text/html"));
   async function firstPart(date) {
-    const kept = readMap(KEYS.xgDays)[date];
+    const kept = read("xgDays")[date];
     if (isFresh2(kept, date)) return kept;
     try {
       const from = dayUrl(date);
-      const read = await readPage(from);
-      if (read.date && read.date !== date) throw new Error(`xGaura sent the list for ${read.date} instead of ${date}`);
-      const rec = { v: DAY_V, at: Date.now(), games: read.games, next: read.next, from };
+      const list2 = await readPage(from);
+      if (list2.date && list2.date !== date) throw new Error(`xGaura sent the list for ${list2.date} instead of ${date}`);
+      const rec = { at: Date.now(), games: list2.games, next: list2.next, from };
       keepDay(date, rec);
       return rec;
     } catch (err) {
-      if (kept && Array.isArray(kept.games)) return { ...kept, next: null };
+      if (kept) return { ...kept, next: null };
       throw err;
     }
   }
@@ -4161,10 +4059,10 @@ ${worldfootballStyles(D, t, g)}
     if (!o) return el("span", { class: "fd-xg-nodds" }, "No odds kept for this game: fetch them on the day’s matches page.");
     const vals = OUTCOMES.map((c) => {
       const v = c.get(o);
-      return v && v.avg ? v.avg.toFixed(2) : null;
+      return v ? v.toFixed(2) : null;
     });
-    const pickId = match.pickId || null;
-    const picked = pickId ? picks()[pickId] : null;
+    const matchId = match.matchId || null;
+    const picked = matchId ? selectedOdds()[matchId] : null;
     const at = o.at ? ` · fetched ${new Date(o.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : "";
     return el(
       "span",
@@ -4173,7 +4071,7 @@ ${worldfootballStyles(D, t, g)}
         "span",
         { class: "fd-xg-cells" },
         OUTCOMES.map((c, i) => {
-          const can = !!pickId && vals[i] !== null;
+          const can = !!matchId && vals[i] !== null;
           return el(
             "span",
             {
@@ -4181,7 +4079,7 @@ ${worldfootballStyles(D, t, g)}
               on: {
                 click: () => {
                   if (!can) return;
-                  togglePick(pickId, c.label);
+                  toggleSelectedOdd(matchId, c.label);
                   refreshOdds(match);
                 }
               }
@@ -4192,7 +4090,7 @@ ${worldfootballStyles(D, t, g)}
         })
       ),
       el("small", {}, o.source || "avg"),
-      pickId ? "" : el("small", { title: NO_PICK }, " (not selectable)")
+      matchId ? "" : el("small", { title: NO_PICK }, " (not selectable)")
     );
   }
   var NO_PICK = "Open this page from the day’s matches (its Head-to-Head link) to select an odd; then it counts as a pick everywhere.";
@@ -4254,12 +4152,12 @@ ${worldfootballStyles(D, t, g)}
     if (xgSettings().show === "off") return null;
     const box2 = el("div", { id: "fd-xg" });
     wrap.append(box2);
-    onChange(PICKS_KEY, (v, remote) => {
+    onChange("selectedOdds", (remote) => {
       if (remote) refreshOdds(match);
     });
-    const note = (text2) => box2.replaceChildren(
+    const note = (text3) => box2.replaceChildren(
       top(match ? `xG ${match.home} vs ${match.away}` : "xG (xGaura)", match && match.utc ? match : null),
-      el("p", { class: "fd-xg-note" }, text2)
+      el("p", { class: "fd-xg-note" }, text3)
     );
     if (!match || !match.utc) {
       note("No upcoming game found for this pair. Open the page from the day’s matches to see xGaura’s numbers.");
@@ -4312,7 +4210,7 @@ ${worldfootballStyles(D, t, g)}
         awayNames: side(links.away),
         compId: links.compId || null,
         date: links.date || null,
-        pickId: links.pickId || null,
+        matchId: links.matchId || null,
         women
       };
     }
@@ -4444,7 +4342,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
     if (!game) return;
     const { key, row: row2, home, away, utc, compId } = game;
     try {
-      saveLinks(key, { home, away, utc, compId, date: getPageDate(), pickId: idOf(row2) });
+      saveLinks(key, { home, away, utc, compId, date: getPageDate(), matchId: idOf(row2) });
     } catch (err) {
       console.warn("[FBref Tools] Could not save team links:", err);
     }
@@ -4986,7 +4884,7 @@ ${XG_ORIGIN}${g.path}`;
     cls: "fa-nowrap",
     title: r.ruler.retro ? "ᴿ retrograde" : r.ruler.station ? "ˢ stationary" : ""
   });
-  var n = (text2) => ({ text: text2, cls: "fa-num" });
+  var n = (text3) => ({ text: text3, cls: "fa-num" });
   function aspectsBox(merged) {
     const content = merged.rows.length ? table(
       ["Significator", "Aspect", ...merged.labels.map((l) => `Orb ${l}`)],
@@ -5271,42 +5169,42 @@ ${XG_ORIGIN}${g.path}`;
   }
   var bestName = (names, venue) => Math.max(0, ...names.map((n2) => venueSimilarity(n2, venue)));
   var vkey = (v) => String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
-  var geoSettings = () => ({ osm: true, ...readMap(KEYS.geoSettings) });
-  var saveGeoSettings = (patch) => write(KEYS.geoSettings, { ...geoSettings(), ...patch });
-  var manualPlaces = () => readMap(KEYS.geoManual);
+  var geoSettings = () => read("placeSettings");
+  var saveGeoSettings = (patch) => write("placeSettings", { ...geoSettings(), ...patch });
+  var manualPlaces = () => read("venueFixes");
   function setManualPlace(venue, place) {
     const all = manualPlaces();
     if (place) all[vkey(venue)] = { ...place, at: Date.now() };
     else delete all[vkey(venue)];
-    write(KEYS.geoManual, all);
-    const cache = readMap(KEYS.geoVenues);
+    write("venueFixes", all);
+    const cache = read("venues");
     Object.keys(cache).filter((k) => k.startsWith(vkey(venue) + "|")).forEach((k) => delete cache[k]);
-    write(KEYS.geoVenues, cache);
+    write("venues", cache);
   }
-  function parseCoordinates(text2) {
-    const s = String(text2 || "");
+  function parseCoordinates(text3) {
+    const s = String(text3 || "");
     const m = s.match(/(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)/) || s.match(/[?&]mlat=(-?[\d.]+)&mlon=(-?[\d.]+)/) || s.match(/@(-?[\d.]+),(-?[\d.]+)/);
     if (!m) return null;
     const lat = +m[1], lon = +m[2];
     return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
   }
   function readCoordinates(latText, lonText) {
-    const [lat, lon] = [latText, lonText].map((text2) => text2.trim() ? Number(text2.replace(",", ".")) : NaN);
+    const [lat, lon] = [latText, lonText].map((text3) => text3.trim() ? Number(text3.replace(",", ".")) : NaN);
     return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
   }
   var teamPromises = /* @__PURE__ */ new Map();
   function teamFor(squadId) {
     if (!squadId) return Promise.resolve(null);
-    const cache = readMap(KEYS.geoTeams);
+    const cache = read("venueTeams");
     const hit = cache[squadId];
     if (hit && Date.now() - hit.at < (hit.team ? TEAM_TTL : MISS_TTL)) return Promise.resolve(hit.team);
     if (!teamPromises.has(squadId)) {
       teamPromises.set(
         squadId,
         teamByFbrefId(squadId).then((team) => {
-          const c = readMap(KEYS.geoTeams);
+          const c = read("venueTeams");
           c[squadId] = { at: Date.now(), team };
-          write(KEYS.geoTeams, c);
+          write("venueTeams", c);
           return team;
         }).finally(() => teamPromises.delete(squadId))
       );
@@ -5335,7 +5233,7 @@ ${XG_ORIGIN}${g.path}`;
     };
   }
   var cachedTeam = (squadId) => {
-    const t = readMap(KEYS.geoTeams)[squadId];
+    const t = read("venueTeams")[squadId];
     return t ? t.team : null;
   };
   async function resolvePlace(row2) {
@@ -5344,7 +5242,7 @@ ${XG_ORIGIN}${g.path}`;
     if (fix) return { level: "high", lat: fix.lat, lon: fix.lon, label: fix.label || row2.venue, source: "manual", note: "Your fix" };
     if (!row2.venue) return { level: "none", note: "FBref gives no venue for this match." };
     const forDate = (base) => base.source === "ground" ? groundAnswer(cachedTeam(row2.homeSquad), row2.venue, row2.date) || { level: "none", note: "Home ground not known." } : base;
-    const hit = readMap(KEYS.geoVenues)[k];
+    const hit = read("venues")[k];
     const fresh = hit && (hit.level !== "none" || Date.now() - hit.at < MISS_TTL) && (hit.source !== "ground" || cachedTeam(row2.homeSquad));
     if (fresh) return forDate(hit);
     if (!rowPromises.has(k)) {
@@ -5352,9 +5250,9 @@ ${XG_ORIGIN}${g.path}`;
         k,
         lookUp(row2).then((res) => {
           if (!res.failed) {
-            const c = readMap(KEYS.geoVenues);
+            const c = read("venues");
             c[k] = res.source === "ground" ? { source: "ground", level: "medium", at: Date.now() } : { ...res, at: Date.now() };
-            write(KEYS.geoVenues, c);
+            write("venues", c);
           }
           return res;
         }).finally(() => rowPromises.delete(k))
@@ -5457,9 +5355,9 @@ ${XG_ORIGIN}${g.path}`;
       fill2(c);
     };
     [lat, lon].forEach((field) => field.addEventListener("paste", paste));
-    function say(text2, kind = "") {
+    function say(text3, kind = "") {
       message.className = kind ? `fa-msg fa-${kind}` : "fa-msg";
-      message.textContent = text2;
+      message.textContent = text3;
     }
     function show(place) {
       if (place.lat !== void 0) fill2(place);
@@ -5504,7 +5402,7 @@ ${XG_ORIGIN}${g.path}`;
   }
 
   // src/astro/panel/panel.js
-  var strong = (text2) => el("strong", {}, text2);
+  var strong = (text3) => el("strong", {}, text3);
   var yourTime = (ms) => new Date(ms).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
   function offsetOf({ utc, localTime }) {
     const offset = utc ? utcOffsetMinutes(utc, localTime) : null;
@@ -5632,6 +5530,138 @@ ${XG_ORIGIN}${g.path}`;
     ];
   }
 
+  // src/pages/backup.js
+  var BACKED_UP = [
+    "watchlist",
+    "selectedOdds",
+    "powerDates",
+    "oddsSettings",
+    "keptOdds",
+    "xgSettings",
+    "worldfootballSettings",
+    "worldfootballLists",
+    "teamNames",
+    "placeSettings",
+    "venueFixes"
+  ];
+  function exportData(version, { withKeys = true } = {}) {
+    const data = Object.fromEntries(BACKED_UP.map((name) => [name, read(name)]));
+    if (!withKeys) {
+      delete data.oddsSettings.apiKey;
+      delete data.oddsSettings.oddspapiKey;
+    }
+    return { app: "fbref-tools", schema: SCHEMA, version, exportedAt: (/* @__PURE__ */ new Date()).toISOString(), data };
+  }
+  var itemsIn = (data) => BACKED_UP.flatMap((name) => {
+    const value = data[name];
+    const good = fitting(name, value);
+    const sameKind = !!value && typeof value === "object" && Array.isArray(value) === Array.isArray(good);
+    return sameKind ? [[name, good]] : [];
+  });
+  function checkBackup(backup) {
+    if (!backup || backup.app !== "fbref-tools" || !backup.data || typeof backup.data !== "object")
+      throw new Error("This is not an FBref Tools backup file.");
+    if (backup.schema > SCHEMA) throw new Error("This backup is from a newer version. Update the script first.");
+    if (backup.schema !== SCHEMA) throw new Error("This backup was made before version 3.0.0 and can no longer be restored.");
+    const items = Object.fromEntries(itemsIn(backup.data));
+    const count = (name) => Object.keys(items[name] || {}).length;
+    return {
+      matches: count("watchlist"),
+      selectedOdds: count("selectedOdds"),
+      powerDates: count("powerDates"),
+      leagues: count("keptOdds"),
+      hasKeys: !!items.oddsSettings && !!(items.oddsSettings.apiKey || items.oddsSettings.oddspapiKey),
+      exportedAt: typeof backup.exportedAt === "string" ? backup.exportedAt : ""
+    };
+  }
+  function importData(backup) {
+    checkBackup(backup);
+    for (const [name, value] of itemsIn(backup.data)) {
+      if (name === "keptOdds") addKeptOdds(value);
+      else if (name === "oddsSettings") {
+        const { apiKey, oddspapiKey } = read(name);
+        write(name, { ...value, apiKey: value.apiKey || apiKey, oddspapiKey: value.oddspapiKey || oddspapiKey });
+      } else write(name, value);
+    }
+  }
+
+  // src/pages/backup-section.js
+  var PURGE = "Purge everything FBref Tools has saved?\n\nDeleted: watchlist, selected odds, power dates, fetched odds (buying them again costs credits), worldfootball lists, team names and venues you corrected, and all settings.\nKept: your API keys.\n\nThis cannot be undone: Export a backup first if you may want something back. The page then reloads.";
+  function backupSection({ version, onImported }) {
+    const status = el(
+      "p",
+      { class: "fd-hint" },
+      "Saves your watchlist, power dates, selected and fetched odds, and settings (including your API keys) to a file. To share your setup, use “Export without keys”."
+    );
+    function download(withKeys) {
+      const json = JSON.stringify(exportData(version, { withKeys }), null, 2);
+      const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+      const name = `fbref-tools-backup-${todayISO()}${withKeys ? "" : "-without-keys"}.json`;
+      const a = el("a", { href: url, download: name });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1e3);
+      status.className = "fd-ok";
+      status.textContent = withKeys ? "Backup downloaded. It contains your API keys: keep it private." : "Backup downloaded, without your API keys.";
+    }
+    function purgeAll() {
+      if (!confirm(PURGE)) return;
+      try {
+        purge();
+        location.reload();
+      } catch (err) {
+        status.className = "fd-err";
+        status.textContent = `⚠️ The purge stopped: ${err.message}. Your API keys are kept; try again.`;
+      }
+    }
+    const file = el("input", {
+      type: "file",
+      accept: "application/json,.json",
+      style: "display:none",
+      on: {
+        change: async (e) => {
+          const f = e.target.files && e.target.files[0];
+          e.target.value = "";
+          if (!f) return;
+          try {
+            const backup = JSON.parse(await f.text());
+            const s = checkBackup(backup);
+            const when = s.exportedAt ? ` from ${s.exportedAt.slice(0, 10)}` : "";
+            const question = `Restore this backup${when}?
+
+${s.matches} saved match(es), ${s.powerDates} power date(s), ${s.selectedOdds} selected odd(s), odds of ${s.leagues} league(s), settings${s.hasKeys ? " and API keys" : ""}.
+
+This replaces what is saved now. Fetched odds are added to yours; the newer prices stay.`;
+            if (!confirm(question)) return;
+            importData(backup);
+            onImported();
+          } catch (err) {
+            status.className = "fd-err";
+            status.textContent = `⚠️ ${err instanceof SyntaxError ? "That file is not valid JSON." : err.message}`;
+          }
+        }
+      }
+    });
+    return [
+      el("h4", {}, "Backup"),
+      el(
+        "div",
+        { class: "fd-row" },
+        el("button", { class: "fd-small-btn", type: "button", on: { click: () => download(true) } }, "Export"),
+        el("button", { class: "fd-small-btn", type: "button", on: { click: () => download(false) } }, "Export without keys"),
+        el("button", { class: "fd-small-btn", type: "button", on: { click: () => file.click() } }, "Import"),
+        el(
+          "button",
+          { class: "fd-small-btn", type: "button", title: "Delete everything saved except your API keys", on: { click: purgeAll } },
+          "Purge"
+        ),
+        file
+      ),
+      status
+    ];
+  }
+
   // src/pages/settings-view.js
   function settingsView({ version, rerender, applyOdds, applyXg = () => {
   }, back, onImported }) {
@@ -5686,9 +5716,9 @@ ${XG_ORIGIN}${g.path}`;
         if (women) markWomen(headingOf(table2));
         table2.querySelectorAll("tbody tr").forEach((row2) => {
           if (row2.querySelector(".fd-save-btn")) return;
-          const read = readRow(row2, { pageDate, ...compNames(table2), compId, women });
-          if (!read) return;
-          const info = { ...matchOf(read), leagueKey: league2 ? league2.key : null };
+          const read2 = readRow(row2, { pageDate, comp: compNameOf(table2), compId, women });
+          if (!read2) return;
+          const info = { ...matchOf(read2), leagueKey: league2 ? league2.key : null };
           addStar(row2, info);
           fresh.push(info);
         });
@@ -5733,8 +5763,8 @@ ${XG_ORIGIN}${g.path}`;
     const refreshAll = () => buy2(pageKeys(), { force: true });
     const buyLeague = (key) => buy2([key]);
     const refreshLeague = (key) => buy2([key], { force: true });
-    function showBusy(text2) {
-      state2.busy = text2;
+    function showBusy(text3) {
+      state2.busy = text3;
       onBusy();
     }
     async function buy2(keys, { force = false } = {}) {
@@ -5810,10 +5840,10 @@ ${XG_ORIGIN}${g.path}`;
         }
       })
     });
-    function showList(list = loadWatchlist()) {
-      stars.show(new Set(list.map((m) => m.id)));
-      panel.setCount(list.length);
-      panel.renderIfOpen(list);
+    function showList(list2 = loadWatchlist()) {
+      stars.show(new Set(list2.map((m) => m.id)));
+      panel.setCount(list2.length);
+      panel.renderIfOpen(list2);
     }
     function showColumns() {
       oddsColumns.render();
@@ -5832,9 +5862,9 @@ ${XG_ORIGIN}${g.path}`;
       showHeadings();
       panel.renderIfOpen();
     }
-    function save(list) {
-      saveWatchlist(list);
-      showList(list);
+    function save(list2) {
+      saveWatchlist(list2);
+      showList(list2);
     }
     function updateSaved(infos) {
       const saved = loadWatchlist();
@@ -5848,12 +5878,12 @@ ${XG_ORIGIN}${g.path}`;
       updateSaved(stars.infos());
     }
     function toggle(info) {
-      const { list, added } = toggleMatch(loadWatchlist(), info, look);
-      save(list);
+      const { list: list2, added } = toggleMatch(loadWatchlist(), info, look);
+      save(list2);
       if (added) buying.offerToEnable(info);
     }
     function pick(id, label) {
-      togglePick(id, label);
+      toggleSelectedOdd(id, label);
       showColumns();
       panel.renderIfOpen();
     }
@@ -5872,13 +5902,13 @@ ${XG_ORIGIN}${g.path}`;
     xgColumns.load(stars.infos()).catch((err) => console.warn(`${LOG2} xGaura:`, err));
     buying.fetchOnOpen();
     onLateTables(addStars);
-    onChange(WATCHLIST_KEY, (v, remote) => remote && showList());
-    onChange(PICKS_KEY, (v, remote) => {
+    onChange("watchlist", (remote) => remote && showList());
+    onChange("selectedOdds", (remote) => {
       if (!remote) return;
       showColumns();
       panel.renderIfOpen();
     });
-    onChange(Power.KEY, () => updateSaved(stars.infos()));
+    onChange("powerDates", () => updateSaved(stars.infos()));
   }
 
   // src/pages/tabs.js
@@ -6083,11 +6113,11 @@ ${XG_ORIGIN}${g.path}`;
   }
 
   // src/domain/h2h-summary/tally.js
-  function tally(entries, names) {
+  function tally(entries2, names) {
     const t = names.map((name) => ({ name, w: 0, d: 0, l: 0, goals: 0 }));
     const by = new Map(t.map((x) => [x.name, x]));
     let games = 0;
-    for (const e of entries) {
+    for (const e of entries2) {
       const H = by.get(e.home);
       const A = by.get(e.away);
       if (!e.goals || !H || !A || H === A) continue;
@@ -6258,7 +6288,7 @@ ${XG_ORIGIN}${g.path}`;
       );
       return;
     }
-    const picks2 = candidateGames(fx, games);
+    const picks = candidateGames(fx, games);
     const choose = (c) => {
       const [h, a] = c.swapped ? [
         [c.a, c.as],
@@ -6276,14 +6306,14 @@ ${XG_ORIGIN}${g.path}`;
     const near2 = [addDays(p.date, -1), addDays(p.date, 1)].filter((d) => d !== date);
     bar(
       el("div", { class: "fd-wf-warn" }, `Couldn't recognise ${p.teams.join(" v ")} in the ${dottedDate(date)} list.`),
-      picks2.length ? el(
+      picks.length ? el(
         "div",
         {},
         el("div", {}, `Is it one of these${kickoff2 ? ` (kick-off ${kickoff2})` : ""}? Your pick is remembered.`),
         el(
           "div",
           { class: "fd-wf-picks" },
-          picks2.map(
+          picks.map(
             (c) => el(
               "button",
               { class: "fd-wf-pick", type: "button", on: { click: () => choose(c) } },
@@ -6328,22 +6358,22 @@ ${XG_ORIGIN}${g.path}`;
     );
   }
   function runWorldfootball() {
-    if (WF_H2H_PAGES.test(location.pathname)) runH2H();
+    if (WORLDFOOTBALL_H2H_PAGES.test(location.pathname)) runH2H();
     else runDay();
   }
 
   // src/main.js
-  var VERSION = "2.36.0";
-  var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
+  var VERSION = "3.0.0";
+  var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
     { name: "DD Sum Predictor", host: "fbref.com", pages: MATCHUP_PAGES, run: () => runMatchup() },
-    { name: "Worldfootball capture", host: "www.worldfootball.net", pages: WF_PAGES, run: () => runWorldfootball() }
+    { name: "Worldfootball capture", host: "www.worldfootball.net", pages: WORLDFOOTBALL_PAGES, run: () => runWorldfootball() }
   ];
   console.info(`[FBref Tools] v${VERSION} loaded on ${location.pathname}`);
   try {
     try {
-      ensureSchema(VERSION);
+      startStorage(VERSION);
     } catch (err) {
       console.warn("[FBref Tools] Could not record the storage version:", err);
     }

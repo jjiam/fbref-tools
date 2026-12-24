@@ -3,9 +3,7 @@
 import { onChange } from '../infrastructure/storage/index.js';
 import { Power } from '../domain/dd/index.js';
 import {
-    PICKS_KEY,
-    togglePick,
-    WATCHLIST_KEY,
+    toggleSelectedOdd,
     loadWatchlist,
     saveWatchlist,
     toggleMatch,
@@ -129,7 +127,7 @@ export function runDaily({ version }) {
         if (added) buying.offerToEnable(info);
     }
     function pick(id, label) {
-        togglePick(id, label);
+        toggleSelectedOdd(id, label);
         showColumns();
         panel.renderIfOpen();
     }
@@ -153,12 +151,12 @@ export function runDaily({ version }) {
     onLateTables(addStars);
 
     // ── Other tabs ──
-    onChange(WATCHLIST_KEY, (v, remote) => remote && showList());
-    onChange(PICKS_KEY, (v, remote) => {
+    onChange('watchlist', remote => remote && showList());
+    onChange('selectedOdds', remote => {
         if (!remote) return;
         showColumns();
         panel.renderIfOpen();
     });
     // A power date found: ⚡ on matches already in the watchlist.
-    onChange(Power.KEY, () => updateSaved(stars.infos()));
+    onChange('powerDates', () => updateSaved(stars.infos()));
 }

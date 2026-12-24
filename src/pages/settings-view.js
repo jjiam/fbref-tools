@@ -3,7 +3,7 @@ import { el } from '../infrastructure/dom/index.js';
 import { oddsSection } from '../domain/odds/index.js';
 import { placesSection } from '../astro/index.js';
 import { xgSection } from '../domain/form/index.js';
-import { backupSection } from '../infrastructure/storage/index.js';
+import { backupSection } from './backup-section.js';
 
 // rerender(): redraw the panel; applyOdds(): refresh columns/entries; applyXg(): redraw the xG columns;
 // back(): return to the list;

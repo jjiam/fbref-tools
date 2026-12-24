@@ -2,10 +2,10 @@
 // worldfootball.net once they check out against FBref's. Every feature that needs past meetings asks here, so all of
 // them count the same meetings. Collecting only: what the meetings mean is up to the feature.
 import { readHistory, keyFromHref } from '../../adapters/fbref/index.js';
-import { KEYS, onChange } from '../../infrastructure/storage/index.js';
+import { onChange } from '../../infrastructure/storage/index.js';
 import { withAliases } from '../../shared/index.js';
 import { mergeHistory } from './history-merge.js';
-import { clearPending, getPending, historyFor, linkHistory, wfSettings } from './wf-store.js';
+import { clearPending, getPending, historyFor, linkHistory, worldfootballSettings } from './worldfootball-store.js';
 import { meeting } from './meeting.js';
 
 // FBref's part is read from the table once.
@@ -41,7 +41,7 @@ export function matchHistory(table) {
     const pairKey = keyFromHref(location.pathname);
     const { teams, fbref } = fbrefPart(table);
     const { older, saved } = savedPart(fbref, teams, pairKey);
-    const { include } = wfSettings();
+    const { include } = worldfootballSettings();
     return { pairKey, teams, fbref, older, include, meetings: include && older.length ? [...fbref, ...older] : fbref, saved };
 }
 
@@ -62,6 +62,6 @@ export const historyChanged = () => document.dispatchEvent(new Event(CHANGED));
 // Calls fn after a change here or in another tab.
 export function onHistoryChange(fn) {
     document.addEventListener(CHANGED, fn);
-    onChange(KEYS.wfSettings, () => fn());
-    onChange(KEYS.wfHistory, () => fn());
+    onChange('worldfootballSettings', () => fn());
+    onChange('worldfootballLists', () => fn());
 }

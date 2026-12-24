@@ -5,7 +5,7 @@
 import { el } from '../../../infrastructure/dom/index.js';
 import { loadDay, xgFor, xgSettings, xgDiff, fmtDiff } from '../xg.js';
 import { XG_ORIGIN, xgDateOf } from '../xgaura.js';
-import { Odds, OUTCOMES, picks, togglePick, PICKS_KEY } from '../../odds/index.js';
+import { Odds, OUTCOMES, selectedOdds, toggleSelectedOdd } from '../../odds/index.js';
 import { onChange } from '../../../infrastructure/storage/index.js';
 
 export const XG_CARD_CSS = `
@@ -74,10 +74,10 @@ function oddsRow(match) {
     if (!o) return el('span', { class: 'fd-xg-nodds' }, 'No odds kept for this game: fetch them on the day’s matches page.');
     const vals = OUTCOMES.map(c => {
         const v = c.get(o);
-        return v && v.avg ? v.avg.toFixed(2) : null;
+        return v ? v.toFixed(2) : null;
     });
-    const pickId = match.pickId || null;
-    const picked = pickId ? picks()[pickId] : null;
+    const matchId = match.matchId || null;
+    const picked = matchId ? selectedOdds()[matchId] : null;
     const at = o.at ? ` · fetched ${new Date(o.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}` : '';
     return el(
         'span',
@@ -86,7 +86,7 @@ function oddsRow(match) {
             'span',
             { class: 'fd-xg-cells' },
             OUTCOMES.map((c, i) => {
-                const can = !!pickId && vals[i] !== null;
+                const can = !!matchId && vals[i] !== null;
                 return el(
                     'span',
                     {
@@ -94,7 +94,7 @@ function oddsRow(match) {
                         on: {
                             click: () => {
                                 if (!can) return;
-                                togglePick(pickId, c.label); // the same pick as on the day's matches and in the watchlist
+                                toggleSelectedOdd(matchId, c.label); // the same pick as on the day's matches and in the watchlist
                                 refreshOdds(match);
                             },
                         },
@@ -105,7 +105,7 @@ function oddsRow(match) {
             }),
         ),
         el('small', {}, o.source || 'avg'),
-        pickId ? '' : el('small', { title: NO_PICK }, ' (not selectable)'),
+        matchId ? '' : el('small', { title: NO_PICK }, ' (not selectable)'),
     );
 }
 
@@ -179,7 +179,7 @@ export function showXgCard(wrap, match) {
     const box = el('div', { id: 'fd-xg' });
     wrap.append(box);
     // an odd picked in another tab or the watchlist
-    onChange(PICKS_KEY, (v, remote) => {
+    onChange('selectedOdds', remote => {
         if (remote) refreshOdds(match);
     });
     const note = text =>

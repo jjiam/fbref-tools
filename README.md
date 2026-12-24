@@ -162,11 +162,11 @@ Safety checks: meetings both sites have are kept as FBref's rows (same teams wit
 
 ## Backup
 
-⚙️ settings → **Backup** → **Export** downloads `fbref-tools-backup-YYYY-MM-DD.json` with your watchlist, power dates, selected odds, settings and saved worldfootball head-to-head lists. **Import** restores it after showing what it contains.
+⚙️ settings → **Backup** → **Export** downloads `fbref-tools-backup-YYYY-MM-DD.json` with your watchlist, power dates, selected odds, fetched odds, settings, taught team names, venue fixes and worldfootball head-to-head lists. It includes your API keys: keep it private. **Export without keys** leaves them out, for sharing your setup.
+
+**Import** restores a file after showing what it contains. It replaces what is saved, except that fetched odds are added to yours (the newer prices stay) and your API keys stay when the file has none. Backups made before 3.0.0 can't be restored. Credit counts are not included.
 
 **Purge** deletes everything saved except your API keys, after asking; it cannot be undone.
-
-The file includes your API key, so keep it private. Fetched odds and credit counts are not included; they are fetched again.
 
 ## Development
 
@@ -203,6 +203,8 @@ src/
     tabs.js               the tab row on head-to-head pages, and its replacement when FBref draws none
     worldfootball.js      saves lists on worldfootball.net and shows the small bar there
     settings-view.js      ⚙️ settings: puts together the Odds, xG, Places and Backup sections
+    backup-section.js     Export, Import, Purge
+    backup.js             the backup file: what goes in, what comes out, what a file must be
   domain/
     odds/                 odds, picks and the watchlist
       odds.js               what the rest of the script uses (puts the files below together)
@@ -216,7 +218,7 @@ src/
       find-odds.js          the kept odds of one game
       odds-leagues.js       FBref competition ID → The Odds API league or OddsPapi tournament (edit to add/remove)
       odds-summary.js       the chosen bookmaker's prices, double chance
-      picks.js              selected odds
+      selected-odds.js      selected odds
       watchlist-store.js    saved matches
       odds-ui/              columns, odds line, heading buttons, "Enable <league>?", Odds settings section
       watchlist/            📋 button, panel, styles
@@ -231,7 +233,7 @@ src/
       meeting.js            one meeting as plain data
       history-merge.js      merging worldfootball meetings into FBref's (with the safety checks)
       worldfootball.js      everything that reads worldfootball.net (day lists, head-to-head)
-      wf-store.js           saved day lists, head-to-head lists, learned team names, the trip in progress
+      worldfootball-store.js      saved day lists, head-to-head lists, learned team names, the trip in progress
       worldfootball-ui/     the worldfootball line in the DD panel, review of a list that fails the check
     dd/                   DD analysis
       analysis.js           exact, family and power numbers; team records; verdict
@@ -268,7 +270,7 @@ src/
                         team names are; team-names.js: names you taught it; same-match.js: is this the same match?
                         women.js: women's competitions and their W badge; time.js: lengths of time
   infrastructure/
-    storage/              storage.js: all keys, schema version, backup data; backup.js: Export / Import
+    storage/              items.js: everything saved, and what a good value is; storage.js: read, write, start, purge
     http/                 requests to other sites; in-turn.js: one tab at a time
     dom/                  page helpers, dates, kick-off times, the panels' theme
 test/
@@ -298,7 +300,8 @@ test/
   saved-matches.test.js the rules for the saved list and "Enable <league>?", without a page
   odds-spend.test.js    paid odds: saved after each request, bought once by several tabs, stop when credits run out
   same-match.test.js    the one rule for "is this the same match?"
-  safety.test.js        what the refactor must keep: 3 s between FBref requests, the 1 h pause, storage keys, the backup file
+  storage.test.js       reading, damaged data, first start after version 2, purge, the backup file
+  safety.test.js        what the refactor must keep: 3 s between FBref requests, the 1 h pause
   worldfootball.test.js day list, head-to-head capture, the full round trip, the merge
   geo.test.js           kick-off offsets, Wikidata/OpenStreetMap answers, the place look-up order
   astro.test.js         the Astro tab on the real Oxford–Doncaster and Helmond–Emmen pages; the board with a
@@ -333,32 +336,31 @@ Locally, `CHROME_PATH` can point at an installed Chrome; otherwise Playwright's 
 
 | Key | Holds |
 |---|---|
-| `fbref_watchlist_registry` | saved matches |
-| `fbref_power_dates` | matchup pages with a power date (7 days) |
-| `fbref_odds_settings` | odds options, API key, leagues |
-| `fbref_odds_leagues` | fetched odds per league; played games kept 7 days with their pre-match prices |
-| `fbref_odds_cache` | fetched odds per date (before 2.9.0; no longer read) |
-| `fbref_odds_credits` | credits left, from the last request |
-| `fbref_oddspapi_credits` | OddsPapi requests used / allowed this month (from its free account check) |
-| `fbref_odds_picks` | selected odd per match (30 days) |
-| `fbref_wf_days` | worldfootball day lists (last 7 days) |
-| `fbref_wf_history` | worldfootball head-to-head lists, linked to FBref pages |
-| `fbref_wf_pending` | the FBref page to return to (3 hours) |
-| `fbref_wf_settings` | include worldfootball meetings or not |
-| `fbref_team_aliases` | team names learned from your picks ("Braga" = "S.C. Braga") |
-| `fbref_geo_teams` | teams and their grounds from Wikidata (90 days) |
-| `fbref_geo_venues` | looked-up venues |
-| `fbref_geo_manual` | your venue fixes |
-| `fbref_geo_settings` | OpenStreetMap on/off |
-| `fbref_form_links` | both teams' links saved from a Head-to-Head link (7 days) |
-| `fbref_form_teams` | each team's last results from its FBref page, kept until it plays again |
-| `fbref_form_state` | time of the last team-page request; pause after a refusal |
-| `fbref_match_browser` | match browser on/off |
-| `fbref_xg_settings` | which xG columns are shown (all three, HxG · AxG, or off) |
-| `fbref_xg_days` | xGaura predictions lists per day (7 days) |
-| `fbref_tools_meta` | storage schema version |
+| `fbt_watchlist` | saved matches |
+| `fbt_powerDates` | matchup pages with a power date (7 days) |
+| `fbt_oddsSettings` | odds options, API key, leagues |
+| `fbt_keptOdds` | fetched odds per league; played games kept 7 days with their pre-match prices |
+| `fbt_oddsCredits` | credits left, from the last request |
+| `fbt_oddspapiCredits` | OddsPapi requests used / allowed this month (from its free account check) |
+| `fbt_selectedOdds` | selected odd per match (30 days) |
+| `fbt_worldfootballDays` | worldfootball day lists (last 7 days) |
+| `fbt_worldfootballLists` | worldfootball head-to-head lists, linked to FBref pages |
+| `fbt_worldfootballTrip` | the FBref page to return to (3 hours) |
+| `fbt_worldfootballSettings` | include worldfootball meetings or not |
+| `fbt_teamNames` | team names learned from your picks ("Braga" = "S.C. Braga") |
+| `fbt_venueTeams` | teams and their grounds from Wikidata (90 days) |
+| `fbt_venues` | looked-up venues |
+| `fbt_venueFixes` | your venue fixes |
+| `fbt_placeSettings` | OpenStreetMap on/off |
+| `fbt_teamLinks` | both teams' links saved from a Head-to-Head link (7 days) |
+| `fbt_teamForm` | each team's last results from its FBref page, kept until it plays again |
+| `fbt_fbrefRequests` | time of the last team-page request; pause after a refusal |
+| `fbt_matchBrowser` | match browser on/off |
+| `fbt_xgSettings` | which xG columns are shown (all three, HxG · AxG, or off) |
+| `fbt_xgDays` | xGaura predictions lists per day (7 days) |
+| `fbt_install` | storage schema version |
 
-`src/infrastructure/storage/storage.js` is the only file that lists them. Future changes to stored data get a migration step there.
+`src/infrastructure/storage/items.js` describes each item and what a good value is; what doesn't fit is left out when it is read. Version 2 saved under names starting with `fbref_`: version 3 takes over the API keys and leaves the rest unread (**Purge** deletes it).
 
 ## Licence
 

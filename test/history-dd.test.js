@@ -108,6 +108,6 @@ test('goal averages leave out meetings without a plain score', () => {
 
 test('history knows nothing about the features that use it', () => {
     const src = f => readFileSync(new URL(`../src/domain/history/${f}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
-    for (const f of ['meeting.js', 'match-history.js', 'history-merge.js', 'wf-store.js'])
+    for (const f of ['meeting.js', 'match-history.js', 'history-merge.js', 'worldfootball-store.js'])
         assert.doesNotMatch(src(f), /digit|ddSum|ddRoot|power|dateCell|querySelector|advice/i, f);
 });

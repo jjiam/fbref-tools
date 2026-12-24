@@ -14,7 +14,7 @@ const OP = {
     9: [opFixture('K Beerschot VA', 'Club NXT', 9, '2026-12-16T19:00:00Z', [1.8, 3.8, 4.0])],
 };
 const API = { soccer_japan_j_league: [event('Gamba Osaka', 'Kashiwa Reysol', 0, '2026-12-16T10:00:00Z')] };
-const keys = extra => p => gmSet(p, 'fbref_odds_settings', { apiKey: 'test-key', oddspapiKey: 'op-test-key', ...extra });
+const keys = extra => p => gmSet(p, 'fbt_oddsSettings', { apiKey: 'test-key', oddspapiKey: 'op-test-key', ...extra });
 const oddsOf = (page, comp, i = 0) =>
     page.$$eval(
         `#sched_2026-2027_${comp} tbody tr`,
@@ -85,7 +85,7 @@ test('with a key: 5 OddsPapi leagues cost 1 request; the table fills with the bo
         'Beerschot Wilrijk v Club NXT (OddsPapi: "K Beerschot VA", same kick-off)',
     );
     assert.match(await page.locator('.fd-odds-strip .fd-strip-text').textContent(), /OddsPapi: 249 left/);
-    assert.deepEqual(await gmGet(page, 'fbref_oddspapi_credits').then(c => [c.limit, c.used]), [250, 1]);
+    assert.deepEqual(await gmGet(page, 'fbt_oddspapiCredits').then(c => [c.limit, c.used]), [250, 1]);
 
     // ↻ on an OddsPapi heading names its cost in requests.
     assert.match(await page.locator('#all_sched_2026-2027_52 .fd-league-refresh').getAttribute('title'), /1 OddsPapi request/);
@@ -159,7 +159,6 @@ test('same kick-off rule: a loose team name is accepted only at the same time, w
     globalThis.GM_getValue = (k, d) => (store.has(k) ? structuredClone(store.get(k)) : d);
     globalThis.GM_setValue = (k, v) => store.set(k, structuredClone(v));
     const { Odds } = await import('../src/domain/odds/odds.js');
-    const { KEYS } = await import('../src/infrastructure/storage/storage.js');
     // Tomorrow 19:00 UTC, so the game is never "played" whenever the test runs.
     const ko = new Date(Date.now() + 864e5);
     ko.setUTCHours(19, 0, 0, 0);
@@ -171,11 +170,10 @@ test('same kick-off rule: a loose team name is accepted only at the same time, w
         home,
         away,
         start: iso(start),
-        books: 1,
         source: '1xBet',
-        h2h: { home: { avg: 1.3 }, draw: { avg: 6 }, away: { avg: 8 } },
+        h2h: { home: 1.3, draw: 6, away: 8 },
     });
-    GM_setValue(KEYS.oddsLeagues, {
+    GM_setValue('fbt_keptOdds', {
         op_9: {
             at: Date.now(),
             dates: [],

@@ -1,5 +1,5 @@
 // Odds settings: keys, the bookmaker, and which leagues may be bought (exceptions).
-import { KEYS, readObj, write } from '../../infrastructure/storage/index.js';
+import { read, write } from '../../infrastructure/storage/index.js';
 import { LEAGUES, leagueForComp as anyLeagueForComp, leagueByKey } from './odds-leagues.js';
 
 // The two bookmakers, the same on both providers so prices are uniform: the chosen one is the default, the other
@@ -7,39 +7,15 @@ import { LEAGUES, leagueForComp as anyLeagueForComp, leagueByKey } from './odds-
 export const BOOKS = ['1xbet', 'marathonbet'];
 export const BOOK_NAMES = { '1xbet': '1xBet', marathonbet: 'Marathonbet' };
 export const bookOrder = () => {
-    const def = BOOKS.includes(settings().book) ? settings().book : '1xbet';
+    const def = settings().book;
     return [def, ...BOOKS.filter(b => b !== def)];
 };
 
 // ── Settings ──
-export function settings() {
-    const saved = readObj(KEYS.oddsSettings, {});
-    return {
-        enabled: true,
-        autoFetch: false,
-        apiKey: '',
-        // Bookmaker for both providers: '1xbet' or 'marathonbet' (the other is the fallback).
-        book: '1xbet',
-        // Exceptions: leagues never fetched, whatever the switches say.
-        disabled: [],
-        // "All leagues on the page": Fetch odds covers every covered league on the page (exceptions aside).
-        // Off: leagues are bought one at a time with the Odds button on their headings.
-        allLeagues: true,
-        // Women's competitions (e.g. the Women's Champions League) are fetched too, unless switched off.
-        includeWomen: true,
-        // OddsPapi key (kept in Violentmonkey only).
-        oddspapiKey: '',
-        ...saved,
-        // 2.13.0 kept one choice per provider; 2.13.1 has one for both (Marathonbet only if it was chosen first).
-        ...(saved.book ? {} : { book: saved.bookmaker === 'marathonbet' ? 'marathonbet' : '1xbet' }),
-    };
-}
-// Keys of earlier versions, no longer used: region (≤ 2.12), per-provider bookmakers (2.13.0).
-const OLD_KEYS = ['region', 'bookmaker', 'bookmakerFallback', 'oddspapiBookmaker', 'oddspapiFallback', 'books213'];
+export const settings = () => read('oddsSettings');
 export function saveSettings(patch) {
     const next = { ...settings(), ...patch };
-    OLD_KEYS.forEach(k => delete next[k]);
-    write(KEYS.oddsSettings, next);
+    write('oddsSettings', next);
     return next;
 }
 export const leagues = () => LEAGUES.slice().sort((a, b) => a.name.localeCompare(b.name));

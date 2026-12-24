@@ -98,16 +98,15 @@ const SCENARIOS = {
     },
     'both providers': { keys: [...TOA.slice(0, 2), ...op(0, 2)] },
     'both providers: OddsPapi used up, The Odds API goes on': { keys: [...op(0, 7), ...TOA.slice(0, 2)], reply: at(1, OP_USED_UP) },
-    'settings of 2.13.0, with a bookmaker per provider': { keys: TOA.slice(0, 1), settings: { ...both, bookmaker: 'marathonbet' } },
 };
 
 async function run({ keys, settings = both, held = [], force = false, reply = () => null }) {
     mock.timers.enable({ apis: ['Date', 'setTimeout'], now: NOW });
     shareLocks();
-    const old = { id: 'old', home: 'Home', away: 'Away', start: '2026-12-24T18:00:00Z', source: '1xBet', books: 1 };
+    const old = { id: 'old', home: 'Home', away: 'Away', start: '2026-12-24T18:00:00Z', source: '1xBet' };
     const store = gmMemory({
-        fbref_odds_settings: settings,
-        fbref_odds_leagues: Object.fromEntries(held.map(k => [k, { at: NOW - 3600e3, dates: [DATE], events: [old] }])),
+        fbt_oddsSettings: settings,
+        fbt_keptOdds: Object.fromEntries(held.map(k => [k, { at: NOW - 3600e3, dates: [DATE], events: [old] }])),
     });
     const sent = [];
     let paid = 0;
@@ -141,7 +140,7 @@ async function run({ keys, settings = both, held = [], force = false, reply = ()
     await pass(20000, 50);
     const result = await done;
     const saved = Object.fromEntries([...store].map(([k, v]) => [k, JSON.parse(v)]));
-    delete saved.fbref_odds_settings;
+    delete saved.fbt_oddsSettings;
     return JSON.parse(JSON.stringify({ sent, progress, result, saved }));
 }
 

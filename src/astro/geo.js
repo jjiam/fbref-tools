@@ -8,7 +8,7 @@
 //      e.g. a sponsor name such as "SolarUnie Stadion")                    → medium
 //   5. OpenStreetMap (Nominatim) search, if allowed in ⚙️                  → medium (a stadium) / low
 // Results are cached; a venue is looked up once.
-import { KEYS, readMap, write } from '../infrastructure/storage/index.js';
+import { read, write } from '../infrastructure/storage/index.js';
 import { DAY, similarity } from '../shared/index.js';
 import { teamByFbrefId, searchVenue, searchPlace, OSM_CREDIT } from '../adapters/sources/index.js';
 
@@ -35,22 +35,22 @@ const vkey = v =>
         .toLowerCase()
         .replace(/\s+/g, ' ');
 
-export const geoSettings = () => ({ osm: true, ...readMap(KEYS.geoSettings) });
-export const saveGeoSettings = patch => write(KEYS.geoSettings, { ...geoSettings(), ...patch });
+export const geoSettings = () => read('placeSettings');
+export const saveGeoSettings = patch => write('placeSettings', { ...geoSettings(), ...patch });
 
 // ── Your fixes ──
-export const manualPlaces = () => readMap(KEYS.geoManual);
+export const manualPlaces = () => read('venueFixes');
 export function setManualPlace(venue, place) {
     const all = manualPlaces();
     if (place) all[vkey(venue)] = { ...place, at: Date.now() };
     else delete all[vkey(venue)];
-    write(KEYS.geoManual, all);
+    write('venueFixes', all);
     // Forget cached answers for that name so the fix is used everywhere.
-    const cache = readMap(KEYS.geoVenues);
+    const cache = read('venues');
     Object.keys(cache)
         .filter(k => k.startsWith(vkey(venue) + '|'))
         .forEach(k => delete cache[k]); // "<venue>|<squad>"
-    write(KEYS.geoVenues, cache);
+    write('venues', cache);
 }
 
 // "52.78, 6.90" or a Wikidata/OSM/Google Maps link with coordinates → { lat, lon } or null.
@@ -76,7 +76,7 @@ export function readCoordinates(latText, lonText) {
 const teamPromises = new Map();
 function teamFor(squadId) {
     if (!squadId) return Promise.resolve(null);
-    const cache = readMap(KEYS.geoTeams);
+    const cache = read('venueTeams');
     const hit = cache[squadId];
     if (hit && Date.now() - hit.at < (hit.team ? TEAM_TTL : MISS_TTL)) return Promise.resolve(hit.team);
     if (!teamPromises.has(squadId)) {
@@ -84,9 +84,9 @@ function teamFor(squadId) {
             squadId,
             teamByFbrefId(squadId)
                 .then(team => {
-                    const c = readMap(KEYS.geoTeams);
+                    const c = read('venueTeams');
                     c[squadId] = { at: Date.now(), team };
-                    write(KEYS.geoTeams, c);
+                    write('venueTeams', c);
                     return team;
                 })
                 .finally(() => teamPromises.delete(squadId)),
@@ -125,7 +125,7 @@ function groundAnswer(team, venue, date) {
     };
 }
 const cachedTeam = squadId => {
-    const t = readMap(KEYS.geoTeams)[squadId];
+    const t = read('venueTeams')[squadId];
     return t ? t.team : null;
 };
 
@@ -141,7 +141,7 @@ export async function resolvePlace(row) {
             ? groundAnswer(cachedTeam(row.homeSquad), row.venue, row.date) || { level: 'none', note: 'Home ground not known.' }
             : base;
 
-    const hit = readMap(KEYS.geoVenues)[k];
+    const hit = read('venues')[k];
     const fresh = hit && (hit.level !== 'none' || Date.now() - hit.at < MISS_TTL) && (hit.source !== 'ground' || cachedTeam(row.homeSquad));
     if (fresh) return forDate(hit);
 
@@ -151,10 +151,10 @@ export async function resolvePlace(row) {
             lookUp(row)
                 .then(res => {
                     if (!res.failed) {
-                        const c = readMap(KEYS.geoVenues);
+                        const c = read('venues');
                         // For the home-ground answer only the decision is kept; the ground is picked per date.
                         c[k] = res.source === 'ground' ? { source: 'ground', level: 'medium', at: Date.now() } : { ...res, at: Date.now() };
-                        write(KEYS.geoVenues, c);
+                        write('venues', c);
                     }
                     return res;
                 })

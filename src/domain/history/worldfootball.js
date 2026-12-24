@@ -4,9 +4,9 @@
 
 import { clean } from '../../infrastructure/dom/index.js';
 
-export const WF_ORIGIN = 'https://www.worldfootball.net';
-export const WF_DAY_PAGES = /^\/matches-today(\/.*)?$/;
-export const WF_H2H_PAGES = /^\/match-report\/[^/]+\/[^/]+\/ma\d+\/[^/]+\/head-to-head\/?$/;
+export const WORLDFOOTBALL = 'https://www.worldfootball.net';
+export const WORLDFOOTBALL_DAY_PAGES = /^\/matches-today(\/.*)?$/;
+export const WORLDFOOTBALL_H2H_PAGES = /^\/match-report\/[^/]+\/[^/]+\/ma\d+\/[^/]+\/head-to-head\/?$/;
 
 const text = (root, sel) => {
     const n = root.querySelector(sel);

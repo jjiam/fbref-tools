@@ -29,10 +29,10 @@ test('summary: the first bookmaker in the order that prices 1·X·2; none of the
     const ev = event('Gamba Osaka', 'Kashiwa Reysol', 0);
     const order = ['onexbet', 'marathonbet'];
     assert.equal(summarize(ev, order).source, '1xBet');
-    assert.equal(summarize(ev, order).h2h.home.avg, 2);
+    assert.equal(summarize(ev, order).h2h.home, 2);
     const noOnex = onlyBooks(ev, ['marathonbet', 'betfair']);
     assert.equal(summarize(noOnex, order).source, 'Marathon Bet');
-    assert.equal(summarize(noOnex, order).h2h.home.avg, 2.05);
+    assert.equal(summarize(noOnex, order).h2h.home, 2.05);
     assert.equal(summarize(onlyBooks(ev, ['betfair']), order).h2h, undefined);
 });
 
@@ -53,7 +53,7 @@ test('The Odds API: asks for 1xBet + Marathonbet by name (no region); Marathonbe
     const cups = ['soccer_italy_coppa_italia', 'soccer_spain_copa_del_rey', 'soccer_england_efl_cup'];
     const { page, errors } = await open(ctx, PAGE, {
         api,
-        before: p => gmSet(p, 'fbref_odds_settings', { apiKey: 'test-key', disabled: [...others, ...cups] }),
+        before: p => gmSet(p, 'fbt_oddsSettings', { apiKey: 'test-key', disabled: [...others, ...cups] }),
     });
     await page.click('#fd-watchlist-trigger');
     await page.locator('.fd-odds-strip button').first().click();
@@ -78,7 +78,7 @@ test('OddsPapi: 1xBet first; one more request, Marathonbet, only for leagues wit
     const more = ['soccer_uefa_champs_league_women', 'soccer_italy_coppa_italia', 'soccer_spain_copa_del_rey', 'soccer_england_efl_cup'];
     const { page, errors } = await open(ctx, PAGE, {
         oddspapi: op,
-        before: p => gmSet(p, 'fbref_odds_settings', { apiKey: 'test-key', oddspapiKey: 'op-key', disabled: [...toa, ...more] }),
+        before: p => gmSet(p, 'fbt_oddsSettings', { apiKey: 'test-key', oddspapiKey: 'op-key', disabled: [...toa, ...more] }),
     });
     await page.click('#fd-watchlist-trigger');
     assert.equal(await page.locator('.fd-odds-strip button').first().textContent(), 'Fetch odds (1 req)');
@@ -100,9 +100,7 @@ test('OddsPapi: 1xBet first; one more request, Marathonbet, only for leagues wit
 
 test('one bookmaker for both: "1xBet (default)" shown; choosing Marathonbet makes it the default and 1xBet the fallback', async () => {
     const ctx = await fbrefContext(browser, ROUTES, { now: '2026-12-15T12:00:00' });
-    // Settings saved by earlier versions: a region, then per-provider bookmakers (2.13.0).
-    const old = { apiKey: 'k', region: 'uk', oddspapiKey: 'x', bookmaker: 'onexbet', oddspapiBookmaker: 'pinnacle', books213: true };
-    const { page, errors } = await open(ctx, PAGE, { before: p => gmSet(p, 'fbref_odds_settings', old) });
+    const { page, errors } = await open(ctx, PAGE, { before: p => gmSet(p, 'fbt_oddsSettings', { apiKey: 'k', oddspapiKey: 'x' }) });
     await page.click('#fd-watchlist-trigger');
     await page.click('[title="Settings (odds, leagues, backup)"]');
     const select = page.locator('#fd-saved-list-panel select.fd-book');
@@ -115,9 +113,8 @@ test('one bookmaker for both: "1xBet (default)" shown; choosing Marathonbet make
         'Marathonbet (default)',
         '1xBet',
     ]);
-    const saved = await gmGet(page, 'fbref_odds_settings');
+    const saved = await gmGet(page, 'fbt_oddsSettings');
     assert.equal(saved.book, 'marathonbet');
-    for (const k of ['region', 'bookmaker', 'oddspapiBookmaker', 'books213']) assert.equal(saved[k], undefined, `${k} dropped`);
     assert.deepEqual(errors, []);
     await ctx.close();
 });
@@ -136,8 +133,7 @@ test('Marathonbet as default: both providers ask Marathonbet first, 1xBet as the
     const { page, errors } = await open(ctx, PAGE, {
         api,
         oddspapi: op,
-        before: p =>
-            gmSet(p, 'fbref_odds_settings', { apiKey: 'k', oddspapiKey: 'x', book: 'marathonbet', disabled: [...others, ...cups] }),
+        before: p => gmSet(p, 'fbt_oddsSettings', { apiKey: 'k', oddspapiKey: 'x', book: 'marathonbet', disabled: [...others, ...cups] }),
     });
     await page.click('#fd-watchlist-trigger');
     await page.locator('.fd-odds-strip button').first().click();

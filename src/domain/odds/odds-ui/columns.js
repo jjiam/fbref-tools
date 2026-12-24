@@ -1,7 +1,7 @@
 // Odds columns 1 · X · 2 · 1X · 12 · X2 added after FBref's last column.
 // Values are drawn from data attributes, so FBref's cell text and CSV export stay unchanged.
 import { Odds } from '../odds.js';
-import { picks } from '../picks.js';
+import { selectedOdds } from '../selected-odds.js';
 import { scheduleTables, compIdOf, isHeaderRow } from '../../../adapters/fbref/index.js';
 import { OUTCOMES } from './format.js';
 import { oddsForInfo } from './targets.js';
@@ -45,7 +45,7 @@ export function createOddsColumns({ infoOf, onPick }) {
     // Adds, fills or removes the columns to match the settings and the odds fetched.
     function render() {
         const on = Odds.settings().enabled;
-        const pk = picks();
+        const pk = selectedOdds();
         scheduleTables().forEach(t => {
             const compId = compIdOf(t);
             const lg = compId && Odds.leagueForComp(compId);
@@ -60,8 +60,8 @@ export function createOddsColumns({ infoOf, onPick }) {
                 const odds = info ? oddsForInfo(info) : null;
                 cells.forEach((c, i) => {
                     const v = odds ? OUTCOMES[i].get(odds) : null;
-                    const has = !!(v && v.avg);
-                    c.setAttribute('data-v', has ? v.avg.toFixed(2) : '');
+                    const has = !!v;
+                    c.setAttribute('data-v', has ? v.toFixed(2) : '');
                     c.classList.toggle('fd-pickable', !!info && has);
                     c.classList.toggle('fd-picked', !!info && has && pk[info.id] === OUTCOMES[i].label);
                     c.title = !info

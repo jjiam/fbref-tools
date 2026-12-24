@@ -1,12 +1,12 @@
 // Learned team names ("Braga" = "S.C. Braga"), saved when you pick a game by hand on worldfootball.net.
 // They count wherever team names are compared: odds, xG and worldfootball.
-import { KEYS, readMap, write } from '../infrastructure/storage/index.js';
+import { read, write } from '../infrastructure/storage/index.js';
 
 const aliasKey = n =>
     String(n || '')
         .trim()
         .toLowerCase();
-const teamAliases = () => readMap(KEYS.teamAliases);
+const teamAliases = () => read('teamNames');
 
 // The names plus any learned names for them.
 export function withAliases(names) {
@@ -23,5 +23,5 @@ export function learnAlias(fbrefName, otherNames) {
     const list = new Set(map[k] || []);
     otherNames.filter(Boolean).forEach(n => list.add(n));
     map[k] = [...list];
-    write(KEYS.teamAliases, map);
+    write('teamNames', map);
 }

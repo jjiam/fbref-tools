@@ -1,8 +1,8 @@
 // worldfootball.net pages: save day lists and head-to-head lists for use on FBref.
 import { el, addDays, dottedDate } from '../infrastructure/dom/index.js';
 import {
-    WF_DAY_PAGES,
-    WF_H2H_PAGES,
+    WORLDFOOTBALL_DAY_PAGES,
+    WORLDFOOTBALL_H2H_PAGES,
     readDayPage,
     readH2HPage,
     saveDay,
@@ -14,7 +14,7 @@ import {
 } from '../domain/history/index.js';
 import { learnAlias, withAliases, pairTeams, BOTH_TEAMS } from '../shared/index.js';
 
-export { WF_DAY_PAGES, WF_H2H_PAGES };
+export { WORLDFOOTBALL_DAY_PAGES, WORLDFOOTBALL_H2H_PAGES };
 
 const LOG = '[FBref Tools · worldfootball]';
 
@@ -195,6 +195,6 @@ function runH2H() {
 }
 
 export function runWorldfootball() {
-    if (WF_H2H_PAGES.test(location.pathname)) runH2H();
+    if (WORLDFOOTBALL_H2H_PAGES.test(location.pathname)) runH2H();
     else runDay();
 }

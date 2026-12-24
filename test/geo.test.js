@@ -188,7 +188,7 @@ test('a failed look-up is not remembered as "not found"', async () => {
     const r = await geo.resolvePlace({ venue: 'Somewhere Arena', homeSquad: 'cccccccc', date: '2020-01-01' });
     assert.equal(r.level, 'none');
     assert.match(r.note, /Look-up failed/);
-    assert.equal(Object.keys(store.get('fbref_geo_venues') || {}).length, 0);
+    assert.equal(Object.keys(store.get('fbt_venues') || {}).length, 0);
 });
 
 test('coordinates typed or pasted when fixing a place', async () => {

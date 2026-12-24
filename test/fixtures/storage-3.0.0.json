@@ -1,0 +1,313 @@
+{
+  "watchlist": [
+    {
+      "id": "2026-12-26|Premier League|Crystal Palace|Manchester Utd",
+      "date": "2026-12-26",
+      "comp": "Premier League",
+      "home": "Crystal Palace",
+      "away": "Manchester Utd",
+      "time": "15:00",
+      "score": "",
+      "notes": "“derby” – ø ł ß",
+      "url": "/en/x",
+      "savedAt": 1797494400000,
+      "power": {
+        "date": "12-26",
+        "count": 2,
+        "url": "/x"
+      },
+      "odds": {
+        "league": "Premier League",
+        "leagueKey": "soccer_epl",
+        "source": "1xBet",
+        "h2h": {
+          "home": 2.5,
+          "draw": 3.3,
+          "away": 2.8
+        },
+        "dc": {
+          "homeDraw": 1.42,
+          "homeAway": 1.32,
+          "drawAway": 1.51
+        },
+        "at": 1797494400000
+      }
+    }
+  ],
+  "selectedOdds": {
+    "2026-12-26|Premier League|Crystal Palace|Manchester Utd": "1X"
+  },
+  "powerDates": {
+    "19538871/47c64c55": {
+      "url": "/x",
+      "powerDate": "12-26",
+      "count": 2,
+      "dates": [
+        "2019-12-26"
+      ],
+      "savedAt": 1797494400000
+    }
+  },
+  "oddsSettings": {
+    "enabled": true,
+    "autoFetch": false,
+    "apiKey": "test-key",
+    "oddspapiKey": "test-op-key",
+    "book": "marathonbet",
+    "disabled": [
+      "soccer_epl"
+    ],
+    "allLeagues": false,
+    "includeWomen": false
+  },
+  "xgSettings": {
+    "show": "basic"
+  },
+  "worldfootballSettings": {
+    "include": false
+  },
+  "placeSettings": {
+    "osm": false
+  },
+  "matchBrowser": {
+    "on": true
+  },
+  "teamNames": {
+    "manchester utd": [
+      "Manchester United"
+    ]
+  },
+  "venueFixes": {
+    "selhurst park": {
+      "lat": 51.3983,
+      "lon": -0.0855,
+      "label": "Selhurst Park",
+      "at": 1797494400000
+    }
+  },
+  "keptOdds": {
+    "soccer_epl": {
+      "at": 1797494400000,
+      "events": [
+        {
+          "id": "e1",
+          "home": "Crystal Palace",
+          "away": "Manchester United",
+          "start": "2026-12-26T15:00:00Z",
+          "source": "1xBet",
+          "h2h": {
+            "home": 2.5,
+            "draw": 3.3,
+            "away": 2.8
+          },
+          "dc": {
+            "homeDraw": 1.42,
+            "homeAway": 1.32,
+            "drawAway": 1.51
+          }
+        }
+      ],
+      "dates": [
+        "2026-12-26"
+      ]
+    }
+  },
+  "oddsCredits": {
+    "remaining": 480,
+    "used": 20,
+    "at": 1797494400000
+  },
+  "oddspapiCredits": {
+    "limit": 250,
+    "used": 3,
+    "at": 1797494400000,
+    "books": [
+      "1xbet",
+      "marathonbet"
+    ]
+  },
+  "worldfootballDays": {
+    "2026-12-26": {
+      "at": 1797494400000,
+      "games": [
+        {
+          "id": "12",
+          "t": 1797494400000,
+          "tk": true,
+          "h": "Crystal Palace",
+          "a": "Manchester United",
+          "hs": "C. Palace",
+          "as": "Man United",
+          "c": "Premier League 2026/2027",
+          "g": "male",
+          "u": "/match-report/co91/x/ma12/a_b/"
+        }
+      ]
+    }
+  },
+  "worldfootballLists": {
+    "te1/te2": {
+      "teams": [
+        {
+          "id": "te1",
+          "name": "Crystal Palace"
+        },
+        {
+          "id": "te2",
+          "name": "Manchester United"
+        }
+      ],
+      "matches": [
+        {
+          "id": "1",
+          "date": "1990-05-12",
+          "t": null,
+          "rec": false,
+          "home": "te1",
+          "away": "te2",
+          "hg": 3,
+          "ag": 3,
+          "comp": "FA Cup"
+        }
+      ],
+      "url": "/match-report/x",
+      "at": 1797494400000,
+      "fbrefPairs": [
+        "19538871/47c64c55"
+      ],
+      "accepted": {
+        "19538871/47c64c55": {
+          "te1": "Crystal Palace",
+          "te2": "Manchester Utd"
+        }
+      }
+    }
+  },
+  "worldfootballTrip": {
+    "pairKey": "19538871/47c64c55",
+    "teams": [
+      "Crystal Palace",
+      "Manchester Utd"
+    ],
+    "homeNames": [
+      "Crystal Palace"
+    ],
+    "awayNames": [
+      "Manchester Utd"
+    ],
+    "date": "2026-12-26",
+    "utc": 1797494400000,
+    "fbrefUrl": "/x",
+    "at": 1797494400000
+  },
+  "xgDays": {
+    "2026-12-26": {
+      "at": 1797494400000,
+      "games": [
+        {
+          "id": "7",
+          "path": "/match/7",
+          "h": "Crystal Palace",
+          "a": "Man United",
+          "xh": 1.2,
+          "xa": 1.6,
+          "t": 1797494400000,
+          "p": [
+            30,
+            26,
+            44
+          ],
+          "o25": 52,
+          "btts": 55,
+          "pick": null,
+          "league": "",
+          "country": "",
+          "status": "",
+          "score": null,
+          "note": ""
+        }
+      ],
+      "next": null,
+      "from": "https://www.xgaura.com/predictions/2026-12-26?all=1"
+    }
+  },
+  "teamLinks": {
+    "19538871/47c64c55": {
+      "home": {
+        "id": "47c64c55",
+        "name": "Crystal Palace",
+        "path": "/en/squads/47c64c55/Crystal-Palace-Stats"
+      },
+      "away": {
+        "id": "19538871",
+        "name": "Manchester Utd",
+        "path": "/en/squads/19538871/Manchester-United-Stats"
+      },
+      "utc": 1797494400000,
+      "compId": "9",
+      "date": "2026-12-26",
+      "matchId": "2026-12-26|Premier League|Crystal Palace|Manchester Utd",
+      "at": 1797494400000
+    }
+  },
+  "teamForm": {
+    "47c64c55": {
+      "at": 1797494400000,
+      "path": "/en/squads/47c64c55/Crystal-Palace-Stats",
+      "games": [
+        {
+          "date": "2026-12-16",
+          "utc": 1797494400000,
+          "comp": "Premier League",
+          "venue": "H",
+          "result": "W",
+          "gf": "2",
+          "ga": "1",
+          "opp": "Sunderland"
+        }
+      ],
+      "next": 1797494400000
+    }
+  },
+  "venueTeams": {
+    "47c64c55": {
+      "at": 1797494400000,
+      "team": {
+        "qid": "Q19467",
+        "name": "Crystal Palace F.C.",
+        "grounds": [
+          {
+            "qid": "Q1",
+            "label": "Selhurst Park",
+            "names": [
+              "Selhurst Park"
+            ],
+            "lat": 51.398,
+            "lon": -0.0855,
+            "start": null,
+            "end": null
+          }
+        ]
+      }
+    }
+  },
+  "venues": {
+    "selhurst park|47c64c55": {
+      "level": "high",
+      "lat": 51.398,
+      "lon": -0.0855,
+      "label": "Selhurst Park",
+      "source": "wikidata",
+      "note": "x",
+      "at": 1797494400000
+    }
+  },
+  "fbrefRequests": {
+    "lastAt": 1797494400000,
+    "pausedUntil": 0
+  },
+  "install": {
+    "schema": 2,
+    "version": "3.0.0"
+  }
+}

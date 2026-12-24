@@ -13,7 +13,7 @@ const API = {
     [COPA]: [event('Castellon', 'Albacete', 1, '2026-12-16T18:00:00Z')],
 };
 const ALL = LEAGUES.map(l => l.key);
-const settings = extra => p => gmSet(p, 'fbref_odds_settings', { apiKey: 'test-key', allLeagues: true, disabled: [], ...extra });
+const settings = extra => p => gmSet(p, 'fbt_oddsSettings', { apiKey: 'test-key', allLeagues: true, disabled: [], ...extra });
 const oddsOf = (page, comp, i = 0) =>
     page.$$eval(
         `#sched_2026-2027_${comp} tbody tr`,
@@ -51,8 +51,8 @@ test('exception with kept odds: the popup says so; Enable fills the table from t
     await page.locator('#sched_2026-2027_529 td.fd-odds-col').first().waitFor();
     assert.equal((await oddsOf(page, 529)).filter(Boolean).length, 6);
     assert.deepEqual(await reqs(page), [], 'nothing bought');
-    assert.ok(!(await gmGet(page, 'fbref_odds_settings')).disabled.includes(COPPA), 'no longer an exception');
-    const [saved] = await gmGet(page, 'fbref_watchlist_registry');
+    assert.ok(!(await gmGet(page, 'fbt_oddsSettings')).disabled.includes(COPPA), 'no longer an exception');
+    const [saved] = await gmGet(page, 'fbt_watchlist');
     assert.ok(saved.odds, 'the watchlist entry has the odds');
     assert.deepEqual([...first.errors, ...errors], []);
     await ctx.close();
@@ -69,8 +69,8 @@ test('exception without kept odds: "Not now" keeps it an exception; "Enable" buy
     await dialog.locator('.fd-enable-no').click();
     assert.equal(await dialog.count(), 0);
     assert.deepEqual(await reqs(page), []);
-    assert.deepEqual((await gmGet(page, 'fbref_odds_settings')).disabled, [COPA]);
-    const list = await gmGet(page, 'fbref_watchlist_registry');
+    assert.deepEqual((await gmGet(page, 'fbt_oddsSettings')).disabled, [COPA]);
+    const list = await gmGet(page, 'fbt_watchlist');
     assert.equal(list.length, 1, 'the game is saved anyway');
     assert.equal(list[0].odds, undefined);
 
@@ -81,7 +81,7 @@ test('exception without kept odds: "Not now" keeps it an exception; "Enable" buy
     assert.deepEqual(await reqs(page), [COPA]);
     await page.locator('#sched_2026-2027_569 td.fd-odds-col[data-v]:not([data-v=""])').first().waitFor();
     assert.equal((await oddsOf(page, 569, 0)).filter(Boolean).length, 6, 'Castellón v Albacete');
-    assert.deepEqual((await gmGet(page, 'fbref_odds_settings')).disabled, []);
+    assert.deepEqual((await gmGet(page, 'fbt_oddsSettings')).disabled, []);
     assert.deepEqual(errors, []);
     await ctx.close();
 });
@@ -93,7 +93,7 @@ test('a league that is not an exception: the star adds no fetch and no popup (th
     await page.waitForTimeout(300);
     assert.deepEqual(await reqs(page), []);
     assert.equal(await page.locator('.fd-enable-dialog').count(), 0);
-    assert.equal((await gmGet(page, 'fbref_watchlist_registry')).length, 1);
+    assert.equal((await gmGet(page, 'fbt_watchlist')).length, 1);
     assert.deepEqual(errors, []);
     await ctx.close();
 });

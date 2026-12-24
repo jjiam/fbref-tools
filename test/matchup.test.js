@@ -65,13 +65,13 @@ test('a power date found on the matchup page shows ⚡ in the daily watchlist', 
     await m.page.click('#fd-btn');
     await m.page.fill('#fd-input', '13');
     await m.page.click('#fd-analyze-exact-btn');
-    const power = await gmGet(m.page, 'fbref_power_dates');
+    const power = await gmGet(m.page, 'fbt_powerDates');
     assert.deepEqual(Object.keys(power), ['8ef52968/e4a775cb']);
     assert.equal(power['8ef52968/e4a775cb'].powerDate, '12-13');
     // A later analysis with no hits must not erase it.
     await m.page.fill('#fd-input', '20');
     await m.page.click('#fd-analyze-exact-btn');
-    assert.equal((await gmGet(m.page, 'fbref_power_dates'))['8ef52968/e4a775cb'].powerDate, '12-13');
+    assert.equal((await gmGet(m.page, 'fbt_powerDates'))['8ef52968/e4a775cb'].powerDate, '12-13');
     await m.page.close();
 
     const daily2 = await open(ctx, 'https://fbref.com/en/matches/2026-12-13');

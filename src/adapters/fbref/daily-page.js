@@ -46,15 +46,12 @@ export function compIdOf(table) {
     return m ? m[1] : null;
 }
 
-// Competition name and the older caption-based name (used by v4 ids) for a table.
-export function compNames(table) {
+// Competition name of a table: from the caption's link, so FBref's flag text ("eng", "es"…) isn't included.
+export function compNameOf(table) {
     const caption = table.querySelector('caption');
-    const rawCaption = caption ? caption.textContent.trim() : '';
-    // Name from the caption's link, so FBref's flag text ("eng", "es"…) isn't included.
-    const capLink = caption && caption.querySelector('a');
-    const comp = clean(capLink ? capLink.textContent : rawCaption.replace(/\s*Table$/i, '')) || 'Unknown Competition';
-    const legacyComp = caption ? rawCaption.replace(' Table', '') : 'Unknown Competition';
-    return { comp, legacyComp };
+    const link = caption && caption.querySelector('a');
+    const text = link ? link.textContent : caption ? caption.textContent.trim().replace(/\s*Table$/i, '') : '';
+    return clean(text) || 'Unknown Competition';
 }
 
 // Games still to play in a table: no score yet, and not postponed, cancelled or awarded.
@@ -82,10 +79,9 @@ export function pageCompetitions() {
 // Use the team link's text so country codes / flags beside the name are left out.
 const teamName = cell => cellText(cell.querySelector('a') || cell);
 
-// One fixture row, as it is on the page, or null for rows that aren't fixtures. about: { pageDate, comp, legacyComp,
+// One fixture row, as it is on the page, or null for rows that aren't fixtures. about: { pageDate, comp,
 // compId, women } of its table; they come back with the row.
 //   home, away              short names; homeNames / awayNames: short name + full name (for matching with other sites)
-//   cellTexts               the whole text of both team cells, country codes included
 //   utc, time               kick-off as a moment (ms), and as shown
 //   score, notes, url       as shown; url: the match report link, or what FBref shows in its place
 //   h2hKey                  which head-to-head page the row leads to
@@ -107,7 +103,6 @@ export function readRow(row, about) {
         away,
         homeNames: [home, fullNameOf(homeCell)],
         awayNames: [away, fullNameOf(awayCell)],
-        cellTexts: [homeCell.textContent.trim(), awayCell.textContent.trim()],
         utc: kickOffOf(timeCell),
         time: timeCell ? cellText(timeCell.querySelector('.venuetime') || timeCell) : '',
         score: cellText(row.querySelector('[data-stat="score"]')),

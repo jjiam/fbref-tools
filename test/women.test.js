@@ -14,7 +14,7 @@ const API = {
     ].map(([h, a], i) => event(h, a, i, '2026-12-16T20:00:00Z')),
     soccer_england_efl_cup: [['Crystal Palace', 'Sunderland']].map(([h, a], i) => event(h, a, i, '2026-12-16T19:30:00Z')),
 };
-const settings = extra => page => gmSet(page, 'fbref_odds_settings', { apiKey: 'test-key', ...extra });
+const settings = extra => page => gmSet(page, 'fbt_oddsSettings', { apiKey: 'test-key', ...extra });
 const UWCL = '#sched_2026-2027_181';
 
 let browser;
@@ -36,7 +36,7 @@ test('daily page: W on the women\'s headings only; a starred game reads "Champio
     assert.deepEqual(await badged(page), ['Champions LeagueW', 'es Liga FW']);
 
     await page.locator(`${UWCL} .fd-save-btn`).first().click();
-    const [saved] = await gmGet(page, 'fbref_watchlist_registry');
+    const [saved] = await gmGet(page, 'fbt_watchlist');
     assert.equal(saved.id, '2026-12-16|Champions League|Manchester City|Landhaus', 'the id is unchanged');
     assert.equal(saved.women, true);
     await page.click('#fd-watchlist-trigger');
@@ -47,7 +47,7 @@ test('daily page: W on the women\'s headings only; a starred game reads "Champio
     const p13 = await open(ctx, 'https://fbref.com/en/matches/2026-12-13');
     await p13.page.locator('#sched_2026-2027_208 .fd-save-btn').first().click();
     await p13.page.locator('#sched_2026-2027_11 .fd-save-btn').first().click();
-    const flags = (await gmGet(p13.page, 'fbref_watchlist_registry')).filter(m => m.date === '2026-12-13').map(m => !!m.women);
+    const flags = (await gmGet(p13.page, 'fbt_watchlist')).filter(m => m.date === '2026-12-13').map(m => !!m.women);
     assert.deepEqual(flags, [true, false]);
     assert.deepEqual([...errors, ...p13.errors], []);
     await ctx.close();
@@ -117,13 +117,12 @@ test("head-to-head page: W on the DD and Astro titles for a women's matchup only
 
 test("head-to-head page: the men's kept odds are not shown on the women's page of the same clubs", async () => {
     // Both games kick off at 19:45 UTC on 15 December 2026.
-    const price = p => ({ avg: p, best: { price: p, book: '1xBet' }, n: 1 });
-    const h2h = { home: price(2), draw: price(3), away: price(4) };
-    const men = { id: '1', home: 'Doncaster Rovers', away: 'Oxford United', start: '2026-12-15T19:45:00Z', source: '1xBet', books: 1, h2h };
+    const h2h = { home: 2, draw: 3, away: 4 };
+    const men = { id: '1', home: 'Doncaster Rovers', away: 'Oxford United', start: '2026-12-15T19:45:00Z', source: '1xBet', h2h };
     const oddsOn = async file => {
         const path = '/en/stathead/matchup/teams/aaaaaaaa/bbbbbbbb/x';
         const ctx = await fbrefContext(browser, { [path]: file }, { now: '2026-12-14T09:00:00' });
-        ctx.__gm.fbref_odds_leagues = JSON.stringify({ soccer_england_league1: { at: 1, dates: ['2026-12-15'], events: [men] } });
+        ctx.__gm.fbt_keptOdds = JSON.stringify({ soccer_england_league1: { at: 1, dates: ['2026-12-15'], events: [men] } });
         const { page, errors } = await open(ctx, 'https://fbref.com' + path);
         await page.locator('#fd-xg .fd-xg-top').waitFor();
         const shown = await page.locator('#fd-xg .fd-xg-odds').count();

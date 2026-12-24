@@ -69,13 +69,12 @@ test('a name learned on worldfootball counts for odds and xG too', async () => {
     gmMemory();
     const { learnAlias } = await import('../src/shared/team-names.js');
     const { Odds } = await import('../src/domain/odds/odds.js');
-    const { findGame } = await import('../src/domain/history/wf-store.js');
+    const { findGame } = await import('../src/domain/history/worldfootball-store.js');
     const utc = Date.now() + 864e5;
     const start = new Date(utc).toISOString();
-    const price = p => ({ avg: p, best: null, n: 1 });
-    const h2h = { home: price(2), draw: price(3), away: price(4) };
-    const event = { id: '1', home: 'FK Crvena Zvezda', away: 'Trabzonspor', start, source: '1xBet', books: 1, h2h };
-    GM_setValue('fbref_odds_leagues', { soccer_epl: { at: Date.now(), events: [event], dates: [] } });
+    const h2h = { home: 2, draw: 3, away: 4 };
+    const event = { id: '1', home: 'FK Crvena Zvezda', away: 'Trabzonspor', start, source: '1xBet', h2h };
+    GM_setValue('fbt_keptOdds', { soccer_epl: { at: Date.now(), events: [event], dates: [] } });
     const row = { utc, date: start.slice(0, 10), homeNames: ['Red Star'], awayNames: ['Trabzonspor'] };
     const listed = [{ h: 'FK Crvena Zvezda', a: 'Trabzonspor', t: utc, tk: true }];
     assert.equal(Odds.findKept(row), null);
@@ -89,10 +88,9 @@ test("kept odds: a women's page doesn't get the men's odds", async () => {
     gmMemory();
     const { Odds } = await import('../src/domain/odds/odds.js');
     const utc = Date.now() + 864e5;
-    const price = p => ({ avg: p, best: null, n: 1 });
-    const h2h = { home: price(2), draw: price(3), away: price(4) };
-    const event = { id: '1', home: 'Arsenal', away: 'Chelsea', start: new Date(utc).toISOString(), source: '1xBet', books: 1, h2h };
-    GM_setValue('fbref_odds_leagues', { soccer_epl: { at: Date.now(), events: [event], dates: [] } });
+    const h2h = { home: 2, draw: 3, away: 4 };
+    const event = { id: '1', home: 'Arsenal', away: 'Chelsea', start: new Date(utc).toISOString(), source: '1xBet', h2h };
+    GM_setValue('fbt_keptOdds', { soccer_epl: { at: Date.now(), events: [event], dates: [] } });
     const page = { utc, homeNames: ['Arsenal'], awayNames: ['Chelsea'] };
     assert.equal(Odds.findKept({ ...page, women: true }), null);
     assert.ok(Odds.findKept({ ...page, women: false }));
@@ -103,23 +101,21 @@ test('odds: one clear team is enough in the game’s own league only, and only w
     const { Odds } = await import('../src/domain/odds/odds.js');
     const utc = Date.now() + 864e5;
     const start = new Date(utc).toISOString();
-    const price = p => ({ avg: p, best: null, n: 1 });
     const event = (home, away) => ({
         id: home + away,
         home,
         away,
         start,
         source: '1xBet',
-        books: 1,
-        h2h: { home: price(2), draw: price(3), away: price(4) },
+        h2h: { home: 2, draw: 3, away: 4 },
     });
-    const keep = events => GM_setValue('fbref_odds_leagues', { soccer_epl: { at: Date.now(), events, dates: [] } });
+    const keep = events => GM_setValue('fbt_keptOdds', { soccer_epl: { at: Date.now(), events, dates: [] } });
     const row = { utc, homeNames: ['Trabzonspor'], awayNames: ['Red Star'], women: false };
     keep([event('FK Crvena Zvezda', 'Trabzonspor')]);
     assert.equal(Odds.findKept(row), null, 'competition not known');
     assert.equal(Odds.findKept({ ...row, compId: '12' }), null, 'another competition');
     const odds = Odds.findKept({ ...row, compId: '9' });
-    assert.deepEqual([odds.h2h.home.avg, odds.h2h.away.avg], [4, 2], 'listed the other way round: prices follow the teams');
+    assert.deepEqual([odds.h2h.home, odds.h2h.away], [4, 2], 'listed the other way round: prices follow the teams');
     assert.equal(Odds.findKept({ ...row, compId: '9', utc: utc + 6 * 60e3 }), null, 'another kick-off');
     keep([event('FK Crvena Zvezda', 'Trabzonspor'), event('Trabzonspor', 'Rizespor')]);
     assert.equal(Odds.findKept({ ...row, compId: '9' }), null, 'two games fit: not guessed');

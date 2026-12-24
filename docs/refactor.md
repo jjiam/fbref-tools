@@ -144,11 +144,12 @@ Order and contents follow the Leiden, Clean Architecture and Clean Code audits (
 - [x] Fast-test coverage, looked at again: 33.5% in 2.34.0 (any test: 94.7%). Most of the rest builds page elements, which
       needs a browser, so the aim of 50% is dropped
 
-### 6. Storage and names
+### 6. Storage and names (3.0.0)
 
-- [ ] Build and test a migration step, then split `storage.js`
-- [ ] `wf` → worldfootball, `picks` → selected odds; storage keys unchanged
-- [ ] Decide whether `backup.js` belongs with the settings view
+- [x] No conversion: the owner purges first, and only the API keys are taken over (decided Dec 2026)
+- [x] `storage.js` split: `items.js` describes everything saved and leaves out damaged data when reading
+- [x] `wf` → worldfootball, `picks` → selected odds, in the code and in storage; old formats dropped
+- [x] The backup moved to the settings pages; with fetched odds; "Export without keys"
 
 ### Decided (owner, Dec 2026)
 

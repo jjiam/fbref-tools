@@ -51,7 +51,7 @@ function gameOfPage(links, table) {
             awayNames: side(links.away),
             compId: links.compId || null,
             date: links.date || null,
-            pickId: links.pickId || null,
+            matchId: links.matchId || null,
             women,
         };
     }

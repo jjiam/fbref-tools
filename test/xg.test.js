@@ -191,13 +191,13 @@ test('⚙️ xG: all three columns, HxG · AxG only, or off (then nothing is ask
     // Opened with xG off: nothing asked; switching it on reads the lists then.
     const off = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', {
         mock,
-        before: p => gmSet(p, 'fbref_xg_settings', { show: 'off' }),
+        before: p => gmSet(p, 'fbt_xgSettings', { show: 'off' }),
     });
     await off.page.waitForTimeout(500);
     assert.deepEqual(await xgRequests(off.page), []);
     assert.equal(await off.page.locator('.fd-xg-col').count(), 0);
     await off.page.evaluate(() => {
-        window.__gm.fbref_xg_days = 'null'; // forget the kept lists, so the switch has to read them
+        window.__gm.fbt_xgDays = 'null'; // forget the kept lists, so the switch has to read them
     });
     await setShow(off.page, 'full');
     await xgSettled(off.page, 2);

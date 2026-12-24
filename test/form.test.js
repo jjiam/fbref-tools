@@ -46,7 +46,7 @@ const rowText = (page, i) => page.locator('#fd-form .fd-form-row').nth(i).innerT
 test('Head-to-Head click saves both teams; the head-to-head page shows each team’s last 5', async () => {
     const ctx = await fbrefContext(browser, ROUTES, NOW);
     const daily = await saveLinksFromDaily(ctx);
-    const links = await gmGet(daily.page, 'fbref_form_links');
+    const links = await gmGet(daily.page, 'fbt_teamLinks');
     const rec = links['19538871/47c64c55'];
     assert.deepEqual(rec.home, { id: '47c64c55', name: 'Crystal Palace', path: PALACE });
     assert.deepEqual(rec.away, { id: '19538871', name: 'Manchester Utd', path: UNITED });
@@ -82,7 +82,7 @@ test('Head-to-Head click saves both teams; the head-to-head page shows each team
     assert.match(rec.date, /^\d{4}-\d{2}-\d{2}$/);
     assert.equal(await page.locator('#fd-form > .fd-form-h small').count(), 0);
 
-    const teams = await gmGet(page, 'fbref_form_teams');
+    const teams = await gmGet(page, 'fbt_teamForm');
     assert.equal(teams['47c64c55'].games.length, 10, 'last 10 played kept');
     assert.equal(teams['47c64c55'].next, 1797449400000, 'next game: EFL Cup v Sunderland');
     assert.equal(teams['19538871'].next, 1797775200000);
@@ -119,7 +119,7 @@ test('FBref refusing a team page pauses further requests', async () => {
     await page.locator('#fd-form .fd-form-row').nth(1).locator('.fd-form-err').waitFor({ timeout: 8000 });
     assert.match(await rowText(page, 0), /FBref refused the request/);
     assert.match(await rowText(page, 1), /slow down/, 'second team not asked');
-    const st = await gmGet(page, 'fbref_form_state');
+    const st = await gmGet(page, 'fbt_fbrefRequests');
     assert.ok(st.pausedUntil > Date.parse(NOW.now), 'paused');
     assert.deepEqual(errors, []);
     await ctx.close();

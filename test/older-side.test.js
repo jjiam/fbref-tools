@@ -40,7 +40,7 @@ const GOOD = [
 ];
 const seeded = async list => {
     const ctx = await fbrefContext(browser, ROUTES, NOW);
-    if (list) ctx.__gm.fbref_wf_history = JSON.stringify(SAVED(list));
+    if (list) ctx.__gm.fbt_worldfootballLists = JSON.stringify(SAVED(list));
     return ctx;
 };
 const side = (page, n) => page.$$eval(`#sb_team_${n} .fd-sb-new`, s => s.map(x => x.textContent));
@@ -100,7 +100,7 @@ test('unticking "include older matches" takes the new numbers away; ticking brin
     const { page } = await open(ctx, 'https://fbref.com' + PATH);
     const off = on =>
         page.evaluate(include => {
-            window.GM_setValue('fbref_wf_settings', { include });
+            window.GM_setValue('fbt_worldfootballSettings', { include });
             document.dispatchEvent(new window.Event('fbref-tools:wf-changed'));
         }, on);
     await off(false);
@@ -166,7 +166,7 @@ test('FBref has no meeting: worldfootball’s counts stand in the side column, F
 
     const set = include =>
         page.evaluate(on => {
-            window.GM_setValue('fbref_wf_settings', { include: on });
+            window.GM_setValue('fbt_worldfootballSettings', { include: on });
             document.dispatchEvent(new window.Event('fbref-tools:wf-changed'));
         }, include);
     await set(false);

@@ -25,7 +25,7 @@ const API = {
     ].map(([h, a], i) => event(h, a, i)),
 };
 // disabled = exceptions; "All leagues on the page" on.
-const withKey = disabled => page => gmSet(page, 'fbref_odds_settings', { apiKey: 'test-key', disabled, allLeagues: true });
+const withKey = disabled => page => gmSet(page, 'fbt_oddsSettings', { apiKey: 'test-key', disabled, allLeagues: true });
 
 let browser;
 before(async () => {
@@ -49,7 +49,7 @@ test('stars every fixture row and keeps the watchlist', async () => {
     assert.equal((await notes.textContent()).trim(), '');
 
     await page.locator('#sched_2026-2027_9 .fd-save-btn').nth(2).click();
-    const list = await gmGet(page, 'fbref_watchlist_registry');
+    const list = await gmGet(page, 'fbt_watchlist');
     assert.equal(list.length, 1);
     assert.equal(list[0].id, '2026-12-13|Premier League|Arsenal|Bournemouth', 'competition name has no flag text');
     assert.match(list[0].time, /^\d{1,2}:\d{2}/, 'kick-off time saved');
@@ -61,7 +61,7 @@ test('stars every fixture row and keeps the watchlist', async () => {
     assert.equal(await page.locator('.fd-watch-item').getByText('Upcoming').count(), 0, '"Upcoming" was removed');
 
     await page.locator('.fd-remove-btn').click();
-    assert.equal((await gmGet(page, 'fbref_watchlist_registry')).length, 0);
+    assert.equal((await gmGet(page, 'fbt_watchlist')).length, 0);
     assert.deepEqual(errors, []);
     await ctx.close();
 });
@@ -93,7 +93,7 @@ test('fetches odds only for enabled leagues with games, then fills six columns',
     for (const id of ['208', '63', '25']) assert.equal(await page.locator(`#sched_2026-2027_${id} .fd-odds-col`).count(), 0, `table ${id}`);
     // Values are drawn by CSS, so the cells hold no text.
     assert.equal(await page.locator('#sched_2026-2027_9 td.fd-odds-col').first().textContent(), '');
-    assert.equal((await gmGet(page, 'fbref_odds_credits')).remaining < 500, true);
+    assert.equal((await gmGet(page, 'fbt_oddsCredits')).remaining < 500, true);
     assert.deepEqual(errors, []);
     await ctx.close();
 });
@@ -111,16 +111,16 @@ test('selecting an odd: one per match, shared by table and watchlist', async () 
     await row.locator('.fd-save-btn').click();
     await row.locator('td.fd-odds-col').nth(3).click(); // 1X
     const id = '2026-12-13|Premier League|Arsenal|Bournemouth';
-    assert.deepEqual(await gmGet(page, 'fbref_odds_picks'), { [id]: '1X' });
+    assert.deepEqual(await gmGet(page, 'fbt_selectedOdds'), { [id]: '1X' });
     assert.equal(await row.locator('td.fd-picked').count(), 1);
     assert.equal(await page.locator('.fd-watch-item .fd-pill.fd-picked .fd-pill-k').textContent(), '1X');
 
     await page.locator('.fd-watch-item .fd-pill').first().click(); // switch to 1 from the watchlist
-    assert.deepEqual(await gmGet(page, 'fbref_odds_picks'), { [id]: '1' });
+    assert.deepEqual(await gmGet(page, 'fbt_selectedOdds'), { [id]: '1' });
     assert.equal(await row.locator('td.fd-odds-col').first().getAttribute('class'), 'fd-odds-col fd-pickable fd-picked');
 
     await row.locator('td.fd-odds-col').first().click(); // click again: deselect
-    assert.deepEqual(await gmGet(page, 'fbref_odds_picks'), {});
+    assert.deepEqual(await gmGet(page, 'fbt_selectedOdds'), {});
     await ctx.close();
 });
 
@@ -134,19 +134,8 @@ test('an exception stays off even with "All leagues on the page" on', async () =
     const epl = page.locator('.fd-league-list label').filter({ hasText: /^Premier League/ });
     assert.equal(await epl.locator('.fd-exception').count(), 1);
     await epl.locator('input').check();
-    assert.deepEqual((await gmGet(page, 'fbref_odds_settings')).disabled, []);
+    assert.deepEqual((await gmGet(page, 'fbt_oddsSettings')).disabled, []);
     assert.ok((await page.locator('#sched_2026-2027_9 .fd-odds-col').count()) > 0, 'EPL columns back');
     assert.equal(await page.locator('.fd-league-list input:disabled').count(), 0, 'the list is never greyed out');
-    await ctx.close();
-});
-
-test('old saves are migrated to the new id', async () => {
-    const ctx = await fbrefContext(browser, ROUTES);
-    const legacy = { id: '2026-12-13|eng Premier League|Arsenal|Bournemouth', date: '2026-12-13', home: 'Arsenal', away: 'Bournemouth' };
-    const { page } = await open(ctx, URL, { before: p => gmSet(p, 'fbref_watchlist_registry', JSON.stringify([legacy])) });
-    const list = await gmGet(page, 'fbref_watchlist_registry');
-    assert.equal(list.length, 1);
-    assert.equal(list[0].id, '2026-12-13|Premier League|Arsenal|Bournemouth');
-    assert.equal(list[0].comp, 'Premier League');
     await ctx.close();
 });

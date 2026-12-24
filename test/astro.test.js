@@ -84,12 +84,12 @@ test('Astro tab: Doncaster v Oxford United, 19:45 venue time, UTC±0', async () 
     await page.click('#fd-astro button:text("Save")');
     await page.waitForFunction(() => /Your fix/.test(document.querySelector('#fd-astro .fa-place').textContent));
     assert.match(await field(page, 'Location').textContent(), /^53\.5100, -1\.1150 sure/);
-    assert.deepEqual(Object.keys(await gmGet(page, 'fbref_geo_manual')), ['eco-power stadium']);
+    assert.deepEqual(Object.keys(await gmGet(page, 'fbt_venueFixes')), ['eco-power stadium']);
 
     // Back to the looked-up place.
     await page.click('#fd-astro button:text("Use looked-up")');
     await page.waitForFunction(() => /home ground of Doncaster/.test(document.querySelector('#fd-astro .fa-place').textContent));
-    assert.deepEqual(await gmGet(page, 'fbref_geo_manual'), {});
+    assert.deepEqual(await gmGet(page, 'fbt_venueFixes'), {});
 
     // Nonsense is refused.
     await page.fill('#fd-astro input[aria-label=Latitude]', '123');

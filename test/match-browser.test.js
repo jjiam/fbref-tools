@@ -45,7 +45,7 @@ async function pair({ on = true, viewerHidden = false } = {}) {
     const viewer = await open(ctx, 'https://fbref.com/en/matches/#match-browser');
     if (viewerHidden) await hide(viewer.page);
     const opener = await open(ctx, 'https://fbref.com/en/matches/2026-12-17', {
-        before: on ? p => p.evaluate(() => window.GM_setValue('fbref_match_browser', { on: true })) : undefined,
+        before: on ? p => p.evaluate(() => window.GM_setValue('fbt_matchBrowser', { on: true })) : undefined,
     });
     await watchClicks(opener.page);
     return { ctx, viewer, opener };
@@ -82,7 +82,7 @@ test('the ⇆ button turns it on: the second tab is opened in the background and
     assert.equal(tabs[0].u, 'https://fbref.com/en/matches/#match-browser');
     assert.deepEqual(tabs[0].o, { active: false, insert: true });
     assert.match(await page.locator('#fd-mb').innerText(), /open Split View/i);
-    assert.deepEqual(await gmGet(page, 'fbref_match_browser'), { on: true });
+    assert.deepEqual(await gmGet(page, 'fbt_matchBrowser'), { on: true });
     assert.equal(await page.locator('.fd-panel-header button.fd-mb-on').count(), 1);
     assert.deepEqual(errors, []);
 });
@@ -144,7 +144,7 @@ test('Ctrl, Shift, Alt and middle clicks are left alone', async () => {
 test('no second tab answers: the link is opened in a new background tab', async () => {
     const ctx = await fbrefContext(browser, ROUTES, NOW);
     const opener = await open(ctx, 'https://fbref.com/en/matches/2026-12-17', {
-        before: p => p.evaluate(() => window.GM_setValue('fbref_match_browser', { on: true })),
+        before: p => p.evaluate(() => window.GM_setValue('fbt_matchBrowser', { on: true })),
     });
     await watchClicks(opener.page);
     await opener.page.locator(LINK).first().click();
@@ -162,7 +162,7 @@ test('turned off: clicks go their own way and the message is gone', async () => 
         .first()
         .click();
     assert.equal(await opener.page.locator('#fd-mb').isHidden(), true);
-    assert.deepEqual(await gmGet(opener.page, 'fbref_match_browser'), { on: false });
+    assert.deepEqual(await gmGet(opener.page, 'fbt_matchBrowser'), { on: false });
     await opener.page.evaluate(() => (window.__seen = []));
     await opener.page.locator(LINK).first().click();
     assert.deepEqual(await opener.page.evaluate(() => window.__seen), [false]);

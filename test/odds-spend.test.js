@@ -50,7 +50,7 @@ const opGame = (tid, slug) => ({
 async function shop(copy, { tabs = 1, answer = () => null } = {}) {
     mock.timers.enable({ apis: ['Date', 'setTimeout'], now: NOW });
     shareLocks();
-    const store = gmMemory({ fbref_odds_settings: { apiKey: 'k', oddspapiKey: 'o', book: '1xbet' } });
+    const store = gmMemory({ fbt_oddsSettings: { apiKey: 'k', oddspapiKey: 'o', book: '1xbet' } });
     const bought = [];
     globalThis.GM_xmlhttpRequest = o => {
         const u = new URL(o.url);
@@ -73,7 +73,7 @@ async function shop(copy, { tabs = 1, answer = () => null } = {}) {
     };
     const Odds = [];
     for (let i = 0; i < tabs; i++) Odds.push((await import(`../src/domain/odds/odds.js?${copy}-${i}`)).Odds);
-    const saved = () => Object.keys(JSON.parse(store.get('fbref_odds_leagues') || '{}'));
+    const saved = () => Object.keys(JSON.parse(store.get('fbt_keptOdds') || '{}'));
     return { Odds, bought, saved, store };
 }
 
@@ -168,9 +168,9 @@ test('↻ in two tabs at the same time buys once; ↻ later buys again', async (
 
 test('reading kept odds never writes to storage', async () => {
     const { Odds, store } = await shop('read');
-    const event = { id: '1', home: 'A', away: 'B', start: START, source: '1xBet', books: 1 };
+    const event = { id: '1', home: 'A', away: 'B', start: START, source: '1xBet' };
     const old = { ...event, id: '2', start: '2026-12-01T15:00:00Z' };
-    GM_setValue('fbref_odds_leagues', { [TOA[0]]: { at: 1, events: [event, old], dates: [] } });
+    GM_setValue('fbt_keptOdds', { [TOA[0]]: { at: 1, events: [event, old], dates: [] } });
     GM_setValue('fbref_odds_cache', { [DATE]: { [TOA[1]]: { at: 1, events: [event] } } });
     const before = JSON.stringify([...store]);
     assert.equal(Odds[0].isHeld(TOA[0], DATE), true);

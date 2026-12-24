@@ -1,24 +1,17 @@
 // xG from xGaura.com for the day's matches page: the day lists FBref's games fall on (xGaura's days run on
 // UTC+1, so a late kick-off can be on the next day's list), kept for a while, and each FBref row paired
 // with its xGaura game.
-import { KEYS, readMap, write } from '../../infrastructure/storage/index.js';
+import { read, write } from '../../infrastructure/storage/index.js';
 import { getText } from '../../infrastructure/http/index.js';
 import { dayUrl, readDay, xgDateOf } from './xgaura.js';
 import { withAliases, findSameMatch, DAY, MINUTE } from '../../shared/index.js';
 
 const KEEP_DAYS = 7;
-const DAY_V = 3; // kept lists from before 2.26.0 may be short without saying so: read again
 const MAX_PARTS = 4; // further parts of one day's list, at most
 
-// Which xG columns the day's matches page shows: 'full' = HxG, AxG, xGdiff; 'basic' = HxG, AxG; 'off' = none
-// (and nothing is asked from xGaura).
-export const XG_SHOW = ['full', 'basic', 'off'];
-export function xgSettings() {
-    const s = readMap(KEYS.xgSettings);
-    return { show: XG_SHOW.includes(s.show) ? s.show : 'full' };
-}
+export const xgSettings = () => read('xgSettings'); // { show: 'full' | 'basic' | 'off' }
 export function saveXgSettings(patch) {
-    write(KEYS.xgSettings, { ...xgSettings(), ...patch });
+    write('xgSettings', { ...xgSettings(), ...patch });
 }
 
 // xGdiff = HxG − AxG: positive = home team better, negative = away team better.
@@ -39,38 +32,38 @@ function datesFor(infos, pageDate) {
 }
 
 function isFresh(rec, date, now = Date.now()) {
-    if (!rec || !rec.at || rec.v !== DAY_V || !Array.isArray(rec.games)) return false;
+    if (!rec) return false;
     // The rest of a named page ("today") belongs to another day once the date has changed.
     if (rec.next && rec.from !== dayUrl(date, now)) return false;
     return now - rec.at < (date < xgDateOf(now) ? FRESH_DONE : FRESH_OPEN);
 }
 
 function keepDay(date, rec) {
-    const all = readMap(KEYS.xgDays);
+    const all = read('xgDays');
     all[date] = rec;
     Object.keys(all)
         .sort()
         .reverse()
         .slice(KEEP_DAYS)
         .forEach(d => delete all[d]);
-    write(KEYS.xgDays, all);
+    write('xgDays', all);
 }
 
 const readPage = async url => readDay(new DOMParser().parseFromString(await getText(url, { gapMs: GAP }), 'text/html'));
 
 // The first part of a day's list: kept while fresh, else read from xGaura (the older kept one if that fails).
 async function firstPart(date) {
-    const kept = readMap(KEYS.xgDays)[date];
+    const kept = read('xgDays')[date];
     if (isFresh(kept, date)) return kept;
     try {
         const from = dayUrl(date);
-        const read = await readPage(from);
-        if (read.date && read.date !== date) throw new Error(`xGaura sent the list for ${read.date} instead of ${date}`);
-        const rec = { v: DAY_V, at: Date.now(), games: read.games, next: read.next, from };
+        const list = await readPage(from);
+        if (list.date && list.date !== date) throw new Error(`xGaura sent the list for ${list.date} instead of ${date}`);
+        const rec = { at: Date.now(), games: list.games, next: list.next, from };
         keepDay(date, rec);
         return rec;
     } catch (err) {
-        if (kept && Array.isArray(kept.games)) return { ...kept, next: null };
+        if (kept) return { ...kept, next: null };
         throw err;
     }
 }

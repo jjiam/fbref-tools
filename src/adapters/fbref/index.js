@@ -3,7 +3,7 @@ export { DAILY_PAGES, FBREF, MATCHUP_PAGES, dateOfDayPath, dayPath, keyFromHref,
 export {
     SPARE_COLUMNS,
     compIdOf,
-    compNames,
+    compNameOf,
     gameOfMatchupLink,
     gamesToPlay,
     getPageDate,

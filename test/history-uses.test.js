@@ -59,7 +59,7 @@ function collect() {
         }
     }
     out.after = sides();
-    out.power = JSON.parse(window.__gm.fbref_power_dates || 'null');
+    out.power = JSON.parse(window.__gm.fbt_powerDates || 'null');
     return out;
 }
 

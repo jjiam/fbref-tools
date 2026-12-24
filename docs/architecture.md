@@ -15,7 +15,7 @@ holds no logic. Files inside a module import each other directly.
 | `match-browser` | the second tab beside the day's matches | infrastructure, shared, adapters |
 | `adapters/fbref`, `adapters/sources` | read FBref's pages; Wikidata and OpenStreetMap | infrastructure, shared |
 | `shared` | head-to-head page keys; team names, learned names, and the one "same match" rule; women's competitions | infrastructure |
-| `infrastructure/storage`, `/http`, `/dom` | saved data and backup, requests, page helpers and dates | other infrastructure modules |
+| `infrastructure/storage`, `/http`, `/dom` | saved data, requests, page helpers and dates | other infrastructure modules |
 
 `npm run lint` checks this with `tools/mdg.js --check`: no import cycles, no import against the table, none that goes past an
 `index.js`. ESLint's own import patterns are not used because they compare the text of the path and miss `../sibling/file.js`.
@@ -36,7 +36,9 @@ Changing one side breaks the other without any import error:
   nothing about them (`npm run lint` checks this). Collecting, checking and merging belong to it, analysis does not.
 - **DD has three functions**, in `domain/dd/analysis.js`: exact numbers (that day of the month), family numbers (days with the
   same reduced digit sum) and power numbers (that day of the current month, any year). The panel only draws.
-- **The settings view is in `pages/`**: it puts together sections from odds, xG, astro and backup.
+- **The settings view is in `pages/`**: it puts together sections from odds, xG and astro, and holds the backup.
+- **Saved data is checked when it is read** (`infrastructure/storage/items.js`), so the rest of the code can rely on its shape.
+  A change of shape gets a new `SCHEMA` and a step in `startStorage`, or a new item name.
 - **The worldfootball and xGaura readers are in `domain/history` and `domain/form`**, next to their only users.
 - **Astro is a folder, not a separate package**: this script is its only user.
 - **Each odds provider keeps its own bookmaker fallback**: The Odds API is asked for both bookmakers in one request; OddsPapi

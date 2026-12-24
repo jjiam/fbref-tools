@@ -16,7 +16,7 @@ function onActivate(e) {
     const { key, row, home, away, utc, compId } = game;
     try {
         // compId and date: to find the odds kept for this game (xGaura card on the head-to-head page).
-        saveLinks(key, { home, away, utc, compId, date: getPageDate(), pickId: idOf(row) });
+        saveLinks(key, { home, away, utc, compId, date: getPageDate(), matchId: idOf(row) });
     } catch (err) {
         console.warn('[FBref Tools] Could not save team links:', err);
     }

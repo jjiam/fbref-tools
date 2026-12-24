@@ -65,10 +65,10 @@ test('double chance is the dutched 1X2 price', () => {
         ],
     };
     const s = summarize(ev, ['book']);
-    assert.equal(s.h2h.home.avg, 2);
-    assert.equal(s.dc.homeDraw.avg, 1.33);
-    assert.equal(s.dc.drawAway.avg, 2);
-    assert.equal(s.books, 1);
+    assert.equal(s.h2h.home, 2);
+    assert.equal(s.dc.homeDraw, 1.33);
+    assert.equal(s.dc.drawAway, 2);
+    assert.equal(s.source, 'Book');
 });
 
 test('league list: unique ids, left-out competitions stay out', () => {
@@ -89,41 +89,6 @@ test('power dates: keyed by sorted team ids, expire after 7 days', () => {
     assert.equal(Power.get(k).powerDate, '12-13');
     Power.set('old/old', { savedAt: Date.now() - 8 * 864e5 });
     assert.equal(Power.get('old/old'), null);
-});
-
-test('backup: export, check and import', async () => {
-    const store = gmMemory();
-    const { exportData, checkBackup, importData, KEYS } = await import('../src/infrastructure/storage/storage.js');
-    GM_setValue(KEYS.watchlist, [{ id: '2026-12-13|Premier League|Arsenal|Bournemouth' }]);
-    GM_setValue(KEYS.picks, { '2026-12-13|Premier League|Arsenal|Bournemouth': '1' });
-    GM_setValue(KEYS.oddsCache, { '2026-12-13': {} });
-    const backup = exportData('2.0.0');
-    assert.equal(backup.app, 'fbref-tools');
-    assert.equal(backup.data.oddsCache, undefined, 'fetched odds are not backed up');
-    assert.deepEqual(checkBackup(backup), {
-        matches: 1,
-        powerDates: 0,
-        picks: 1,
-        histories: 0,
-        hasSettings: false,
-        exportedAt: backup.exportedAt,
-    });
-
-    store.clear();
-    importData(JSON.parse(JSON.stringify(backup)));
-    assert.equal(GM_getValue(KEYS.watchlist).length, 1);
-    assert.throws(() => checkBackup({ hello: 1 }), /not an FBref Tools backup/);
-    assert.throws(() => checkBackup({ ...backup, schema: 99 }), /newer version/);
-});
-
-test('storage reads values saved as JSON strings by older versions', async () => {
-    gmMemory();
-    const { readList, readMap } = await import('../src/infrastructure/storage/storage.js');
-    GM_setValue('a', JSON.stringify([{ id: 'x' }]));
-    GM_setValue('b', 'not json');
-    assert.deepEqual(readList('a'), [{ id: 'x' }]);
-    assert.deepEqual(readMap('b'), {});
-    assert.deepEqual(readMap('a'), {}, 'an array is not a map');
 });
 
 test('history merge: adds only missing meetings, and refuses a list for other teams', async () => {
@@ -182,7 +147,7 @@ test('history merge: adds only missing meetings, and refuses a list for other te
 
 test('finding an FBref fixture in a worldfootball day list', async () => {
     gmMemory();
-    const { findGame } = await import('../src/domain/history/wf-store.js');
+    const { findGame } = await import('../src/domain/history/worldfootball-store.js');
     const t = Date.parse('2026-12-14T19:00:00Z');
     const games = [
         { id: '1', t, tk: true, h: 'FC Volendam', a: 'FC Eindhoven', hs: 'FC Volendam', as: 'FC Eindhoven' },
@@ -213,7 +178,7 @@ test('names with dotted initials and club prefixes', () => {
 
 test('worldfootball lookup: Benfica v Braga, same-kick-off rule, learned names', async () => {
     gmMemory();
-    const { findGame, candidateGames } = await import('../src/domain/history/wf-store.js');
+    const { findGame, candidateGames } = await import('../src/domain/history/worldfootball-store.js');
     const { learnAlias } = await import('../src/shared/team-names.js');
     const at = iso => Date.parse(iso);
     const games = [

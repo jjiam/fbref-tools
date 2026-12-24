@@ -6,7 +6,7 @@ import { launch, fbrefContext, open, gmGet, gmSet, fromOtherTab } from './helper
 
 const URL = 'https://fbref.com/en/matches/2026-12-13';
 const ROUTES = { '/en/matches/2026-12-13': 'daily-2026-12-13.html', '/en/matches/': 'daily-2026-12-13.html' };
-const LIST = 'fbref_watchlist_registry';
+const LIST = 'fbt_watchlist';
 const EPL = '#sched_2026-2027_9';
 const ARSENAL = '2026-12-13|Premier League|Arsenal|Bournemouth'; // third row
 const match = (id, more = {}) => {
@@ -109,9 +109,8 @@ for (const [how, prepare, date] of [
 
 test('another tab changes the watchlist or a selected odd: stars, count, panel and odds follow', async () => {
     const at = Date.parse('2026-12-13T08:00:00');
-    const price = p => ({ avg: p, best: { price: p, book: '1xBet' }, n: 1 });
-    const h2h = { home: price(2), draw: price(3), away: price(4) };
-    const kept = { id: '1', home: 'Arsenal', away: 'Bournemouth', start: '2026-12-13T14:00:00Z', source: '1xBet', books: 1, h2h };
+    const h2h = { home: 2, draw: 3, away: 4 };
+    const kept = { id: '1', home: 'Arsenal', away: 'Bournemouth', start: '2026-12-13T14:00:00Z', source: '1xBet', h2h };
     await onPage(
         async ({ page, star, count }) => {
             await page.click('#fd-watchlist-trigger');
@@ -125,12 +124,12 @@ test('another tab changes the watchlist or a selected odd: stars, count, panel a
 
             const cells = page.locator(`${EPL} tbody tr`).nth(2).locator('td.fd-odds-col');
             assert.match(await cells.nth(1).getAttribute('class'), /fd-pickable/);
-            await fromOtherTab(page, 'fbref_odds_picks', { [ARSENAL]: 'X' });
+            await fromOtherTab(page, 'fbt_selectedOdds', { [ARSENAL]: 'X' });
             assert.match(await cells.nth(1).getAttribute('class'), /fd-picked/);
-            await fromOtherTab(page, 'fbref_odds_picks', {});
+            await fromOtherTab(page, 'fbt_selectedOdds', {});
             assert.doesNotMatch(await cells.nth(1).getAttribute('class'), /fd-picked/);
         },
-        { store: { fbref_odds_settings: KEY, fbref_odds_leagues: { soccer_epl: { at, events: [kept], dates: [] } } } },
+        { store: { fbt_oddsSettings: KEY, fbt_keptOdds: { soccer_epl: { at, events: [kept], dates: [] } } } },
     );
 });
 
@@ -151,7 +150,7 @@ test('a power date found in another tab puts ⚡ on the saved match', async () =
                 .sort()
                 .join('/');
             const found = { url: '/x', powerDate: '12-13', count: 2, savedAt: Date.parse('2026-12-13T09:00:00') };
-            await fromOtherTab(page, 'fbref_power_dates', { [pair]: found });
+            await fromOtherTab(page, 'fbt_powerDates', { [pair]: found });
             assert.equal(await page.locator('.fd-power').count(), 1);
             assert.deepEqual((await list())[0].power, { date: '12-13', count: 2, url: '/x' });
         },
@@ -206,7 +205,7 @@ test('tables and rows FBref adds later get their stars, once', async () => {
 test('⚙️ odds switches: show odds, women, all leagues, and fetch when the page opens', async () => {
     await onPage(
         async ({ page }) => {
-            const settings = () => gmGet(page, 'fbref_odds_settings');
+            const settings = () => gmGet(page, 'fbt_oddsSettings');
             const box = text => page.locator('#fd-saved-list-panel label', { hasText: text }).locator('input').first();
             const columns = () => page.locator(`${EPL} th.fd-odds-col`).count();
             await openSettings(page);
@@ -226,7 +225,7 @@ test('⚙️ odds switches: show odds, women, all leagues, and fetch when the pa
             assert.deepEqual(await page.evaluate(() => window.__reqs), [], 'a switch buys nothing');
         },
         {
-            store: { fbref_odds_settings: KEY },
+            store: { fbt_oddsSettings: KEY },
             // The saved page has no competition headings.
             prepare: () =>
                 document
@@ -235,9 +234,9 @@ test('⚙️ odds switches: show odds, women, all leagues, and fetch when the pa
         },
     );
     const buys = ({ page }) => page.waitForFunction(() => window.__reqs.length > 0);
-    await onPage(buys, { api: {}, store: { fbref_odds_settings: { ...KEY, autoFetch: true } } });
+    await onPage(buys, { api: {}, store: { fbt_oddsSettings: { ...KEY, autoFetch: true } } });
     const buysNothing = async ({ page }) => assert.deepEqual(await page.evaluate(() => window.__reqs), []);
-    await onPage(buysNothing, { api: {}, now: '2026-12-14T09:00:00', store: { fbref_odds_settings: { ...KEY, autoFetch: true } } });
+    await onPage(buysNothing, { api: {}, now: '2026-12-14T09:00:00', store: { fbt_oddsSettings: { ...KEY, autoFetch: true } } });
 });
 
 test('a failed fetch is reported in the odds line, and the page can try again', async () => {
@@ -254,7 +253,7 @@ test('a failed fetch is reported in the odds line, and the page can try again', 
             assert.match(await line.getAttribute('title'), /Premier League: Network error/);
             assert.equal(await fetchOdds.isDisabled(), false);
         },
-        { store: { fbref_odds_settings: KEY } },
+        { store: { fbt_oddsSettings: KEY } },
     );
 });
 
@@ -267,6 +266,6 @@ test('a page left open past midnight buys nothing for the day that is over', asy
             await page.waitForTimeout(300);
             assert.deepEqual(await page.evaluate(() => window.__reqs), []);
         },
-        { api: {}, store: { fbref_odds_settings: KEY } },
+        { api: {}, store: { fbt_oddsSettings: KEY } },
     );
 });

@@ -22,7 +22,7 @@ export const daily = () => {
     const pageDate = fbref.getPageDate();
     const rows = fbref.scheduleTables().flatMap(table => {
         const compId = fbref.compIdOf(table);
-        const about = { pageDate, ...fbref.compNames(table), compId, women: fbref.isWomenTable(table, compId) };
+        const about = { pageDate, comp: fbref.compNameOf(table), compId, women: fbref.isWomenTable(table, compId) };
         return [...table.querySelectorAll('tbody tr')].map(row => {
             const read = fbref.readRow(row, about);
             return read && matchOf(read);

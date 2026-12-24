@@ -18,12 +18,11 @@ const localDate = ms => {
 
 test('kept odds: played games stay 7 days, then drop; a league is held for days it has games or was bought for', async () => {
     gmMemory();
-    const { KEYS } = await import('../src/infrastructure/storage/storage.js');
     const { Odds } = await import('../src/domain/odds/odds.js');
     const { mergeEvents } = await import('../src/domain/odds/kept-odds.js');
     const now = Date.now();
-    const ev = (home, start) => ({ id: home, home, away: 'X', start: iso(start), books: 3, source: '1xBet' });
-    GM_setValue(KEYS.oddsLeagues, {
+    const ev = (home, start) => ({ id: home, home, away: 'X', start: iso(start), source: '1xBet' });
+    GM_setValue('fbt_keptOdds', {
         soccer_epl: {
             at: now - 864e5,
             events: [ev('LastWeek', now - 8 * 864e5), ev('Played', now - 10 * 3600e3), ev('Ahead', now + 48 * 3600e3)],
@@ -62,7 +61,7 @@ const API = {
 };
 // Every league but J1 is an exception, so the requests are easy to count.
 const onlyJ1 = page =>
-    gmSet(page, 'fbref_odds_settings', { apiKey: 'test-key', allLeagues: true, disabled: LEAGUES.map(l => l.key).filter(k => k !== J1) });
+    gmSet(page, 'fbt_oddsSettings', { apiKey: 'test-key', allLeagues: true, disabled: LEAGUES.map(l => l.key).filter(k => k !== J1) });
 const j1Odds = (page, i) =>
     page.$$eval(
         '#sched_2026-2027_25 tbody tr',
@@ -91,7 +90,7 @@ test('one request covers every day: Wednesday reuses Sunday’s J1 purchase; ↻
     assert.equal(reqs[0].path, `/v4/sports/${J1}/odds`);
     assert.equal(reqs[0].params.commenceTimeFrom, undefined, 'no date window: the whole league');
     assert.equal((await j1Odds(sun.page, 0)).filter(Boolean).length, 6, 'Sanf. Hiroshima v Kashima Antlers');
-    const kept = await gmGet(sun.page, 'fbref_odds_leagues');
+    const kept = await gmGet(sun.page, 'fbt_keptOdds');
     assert.equal(kept[J1].events.length, 3);
 
     // Wednesday: nothing to buy; the odds are already there.
@@ -119,7 +118,7 @@ test('played games drop out: after Sunday, a Sunday-only purchase no longer coun
         api: API,
         before: async p => {
             await onlyJ1(p);
-            await gmSet(p, 'fbref_odds_leagues', sunday);
+            await gmSet(p, 'fbt_keptOdds', sunday);
         },
     });
     await page.click('#fd-watchlist-trigger');
@@ -133,7 +132,7 @@ test('switch off: headings get "Odds · 1 cr" (not exceptions); after buying, it
     const ctx = await fbrefContext(browser, PAGES, { now: '2026-12-15T12:00:00' });
     const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', {
         api: API,
-        before: p => gmSet(p, 'fbref_odds_settings', { apiKey: 'test-key', allLeagues: false, disabled: ['soccer_england_efl_cup'] }),
+        before: p => gmSet(p, 'fbt_oddsSettings', { apiKey: 'test-key', allLeagues: false, disabled: ['soccer_england_efl_cup'] }),
     });
     const heading = id => page.locator(`#all_sched_2026-2027_${id} .section_heading h2`);
     await page.click('#fd-watchlist-trigger');
@@ -162,37 +161,11 @@ test('switch off: headings get "Odds · 1 cr" (not exceptions); after buying, it
     await ctx.close();
 });
 
-test('kept odds without a named source (averages kept before 2.13.0) are not used', async () => {
-    gmMemory();
-    const { KEYS } = await import('../src/infrastructure/storage/storage.js');
-    const { Odds } = await import('../src/domain/odds/odds.js');
-    const now = Date.now();
-    const ev = (home, source) => ({
-        id: home,
-        home,
-        away: 'X',
-        start: iso(now + 48 * 3600e3),
-        books: 3,
-        ...(source ? { source } : {}),
-        h2h: { home: { avg: 2 }, draw: { avg: 3 }, away: { avg: 4 } },
-    });
-    GM_setValue(KEYS.oddsLeagues, {
-        soccer_epl: { at: now - 864e5, events: [ev('Old average'), ev('Named', '1xBet'), ev('Other', 'Marathonbet')], dates: [] },
-    });
-    const kept = Odds.league('soccer_epl');
-    assert.deepEqual(
-        kept.events.map(e => e.home),
-        ['Named', 'Other'],
-    );
-    assert.equal(Odds.findKept({ homeNames: ['Old average'], awayNames: ['X'], utc: now + 48 * 3600e3 }), null);
-    assert.equal(Odds.findKept({ homeNames: ['Named'], awayNames: ['X'], utc: now + 48 * 3600e3 }).source, '1xBet');
-});
-
 test('"Refresh all" buys every enabled league again after asking; the exceptions buttons clear and tick them all', async () => {
     const ctx = await fbrefContext(browser, PAGES, { now: '2026-12-15T12:00:00' });
     const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', {
         api: {},
-        before: p => gmSet(p, 'fbref_odds_settings', { apiKey: 'test-key' }),
+        before: p => gmSet(p, 'fbt_oddsSettings', { apiKey: 'test-key' }),
     });
     const paths = async () => (await page.evaluate(() => window.__reqs.map(r => r.path))).sort();
     const button = name => page.locator('#fd-saved-list-panel button', { hasText: name });
@@ -215,9 +188,9 @@ test('"Refresh all" buys every enabled league again after asking; the exceptions
 
     await page.click('[title="Settings (odds, leagues, backup)"]');
     await button('Make all exceptions').click();
-    assert.equal((await gmGet(page, 'fbref_odds_settings')).disabled.length, LEAGUES.length);
+    assert.equal((await gmGet(page, 'fbt_oddsSettings')).disabled.length, LEAGUES.length);
     await button('Clear exceptions').click();
-    assert.deepEqual((await gmGet(page, 'fbref_odds_settings')).disabled, []);
+    assert.deepEqual((await gmGet(page, 'fbt_oddsSettings')).disabled, []);
     assert.deepEqual(errors, []);
     await ctx.close();
 });
@@ -226,7 +199,7 @@ test('the Odds button on a heading: not when every game left is postponed, cance
     const ctx = await fbrefContext(browser, PAGES, { now: '2026-12-15T12:00:00' });
     const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', {
         before: async p => {
-            await gmSet(p, 'fbref_odds_settings', { apiKey: 'test-key', allLeagues: false });
+            await gmSet(p, 'fbt_oddsSettings', { apiKey: 'test-key', allLeagues: false });
             await p.evaluate(() => {
                 const note = (table, from) =>
                     [...document.querySelectorAll(`#sched_2026-2027_${table} tbody tr [data-stat="notes"]`)]

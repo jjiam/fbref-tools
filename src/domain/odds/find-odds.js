@@ -20,7 +20,7 @@ function oddsOf(ev, swapped, leagueKey, at) {
     const lgInfo = leagueByKey(leagueKey);
     let dc = ev.dc || null;
     if (dc && swapped) dc = { homeDraw: dc.drawAway, homeAway: dc.homeAway, drawAway: dc.homeDraw };
-    return { league: lgInfo ? lgInfo.name : leagueKey, leagueKey, books: ev.books, source: ev.source || null, h2h, dc, at };
+    return { league: lgInfo ? lgInfo.name : leagueKey, leagueKey, source: ev.source, h2h, dc, at };
 }
 
 // Odds for one FBref fixture, from FBref's home/away point of view: looked for among its league's games of that day.

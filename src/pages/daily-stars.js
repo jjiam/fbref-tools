@@ -1,7 +1,7 @@
 // The ☆ on every fixture row of the daily page, and what was read from each row.
 import { el } from '../infrastructure/dom/index.js';
 import { Odds, matchOf } from '../domain/odds/index.js';
-import { scheduleTables, compIdOf, compNames, readRow, starCell, isWomenTable, headingOf } from '../adapters/fbref/index.js';
+import { scheduleTables, compIdOf, compNameOf, readRow, starCell, isWomenTable, headingOf } from '../adapters/fbref/index.js';
 import { womenBadge } from '../shared/index.js';
 
 const LATE = 250; // ms: tables FBref adds together are handled together
@@ -45,7 +45,7 @@ export function createStars({ pageDate, onToggle }) {
 
             table.querySelectorAll('tbody tr').forEach(row => {
                 if (row.querySelector('.fd-save-btn')) return;
-                const read = readRow(row, { pageDate, ...compNames(table), compId, women });
+                const read = readRow(row, { pageDate, comp: compNameOf(table), compId, women });
                 if (!read) return;
                 const info = { ...matchOf(read), leagueKey: league ? league.key : null };
                 addStar(row, info);

@@ -1,6 +1,6 @@
 // The Odds API (the-odds-api.com): 1 request = 1 league, all its upcoming games, from both bookmakers at once.
 // It costs 1 credit (1 market, up to 10 bookmakers); free when the league has no games.
-import { KEYS, readObj, write } from '../../infrastructure/storage/index.js';
+import { read, write } from '../../infrastructure/storage/index.js';
 import { request, parseJSON, sleep } from '../../infrastructure/http/index.js';
 import { leagueByKey } from './odds-leagues.js';
 import { settings, bookOrder, BOOKS, BOOK_NAMES } from './odds-settings.js';
@@ -13,11 +13,11 @@ const BOOK_KEYS = { '1xbet': 'onexbet', marathonbet: 'marathonbet' }; // our nam
 const NAMES = Object.fromEntries(BOOKS.map(b => [BOOK_KEYS[b], BOOK_NAMES[b]]));
 
 // Credits left, from the last answer: { remaining, used, at } or null.
-export const credits = () => readObj(KEYS.oddsCredits, null);
+export const credits = () => read('oddsCredits');
 
 function keepCredits(headers) {
     if (headers['x-requests-remaining'] === undefined) return;
-    write(KEYS.oddsCredits, {
+    write('oddsCredits', {
         remaining: Number(headers['x-requests-remaining']),
         used: Number(headers['x-requests-used']),
         at: Date.now(),

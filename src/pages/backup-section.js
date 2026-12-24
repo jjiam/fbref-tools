@@ -1,8 +1,7 @@
-// Backup section of ⚙️ settings: download everything saved as a JSON file, restore one, or purge everything.
-// Backed up: watchlist, power dates, odds settings (including the API key) and selected odds.
-// Not backed up: fetched odds and credit counts (they are fetched again).
-import { el, todayISO } from '../dom/index.js';
-import { exportData, importData, checkBackup, purge } from './storage.js';
+// Backup section of ⚙️ settings: download everything worth keeping as a JSON file, restore one, or purge everything.
+import { el, todayISO } from '../infrastructure/dom/index.js';
+import { purge } from '../infrastructure/storage/index.js';
+import { exportData, importData, checkBackup } from './backup.js';
 
 const PURGE =
     'Purge everything FBref Tools has saved?\n\n' +
@@ -15,19 +14,23 @@ export function backupSection({ version, onImported }) {
     const status = el(
         'p',
         { class: 'fd-hint' },
-        'Saves your watchlist, power dates, selected odds and settings (including your API key) to a file.',
+        'Saves your watchlist, power dates, selected and fetched odds, and settings (including your API keys) to a file. ' +
+            'To share your setup, use “Export without keys”.',
     );
 
-    function download() {
-        const blob = new Blob([JSON.stringify(exportData(version), null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = el('a', { href: url, download: `fbref-tools-backup-${todayISO()}.json` });
+    function download(withKeys) {
+        const json = JSON.stringify(exportData(version, { withKeys }), null, 2);
+        const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+        const name = `fbref-tools-backup-${todayISO()}${withKeys ? '' : '-without-keys'}.json`;
+        const a = el('a', { href: url, download: name });
         document.body.append(a);
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         status.className = 'fd-ok';
-        status.textContent = 'Backup downloaded. It contains your API key: keep it private.';
+        status.textContent = withKeys
+            ? 'Backup downloaded. It contains your API keys: keep it private.'
+            : 'Backup downloaded, without your API keys.';
     }
 
     function purgeAll() {
@@ -54,13 +57,11 @@ export function backupSection({ version, onImported }) {
                     const backup = JSON.parse(await f.text());
                     const s = checkBackup(backup);
                     const when = s.exportedAt ? ` from ${s.exportedAt.slice(0, 10)}` : '';
-                    if (
-                        !confirm(
-                            `Restore this backup${when}?\n\n${s.matches} saved match(es), ${s.powerDates} power date(s), ` +
-                                `${s.picks} selected odd(s)${s.hasSettings ? ', settings' : ''}.\n\nThis replaces what is saved now.`,
-                        )
-                    )
-                        return;
+                    const question =
+                        `Restore this backup${when}?\n\n${s.matches} saved match(es), ${s.powerDates} power date(s), ` +
+                        `${s.selectedOdds} selected odd(s), odds of ${s.leagues} league(s), settings${s.hasKeys ? ' and API keys' : ''}.\n\n` +
+                        'This replaces what is saved now. Fetched odds are added to yours; the newer prices stay.';
+                    if (!confirm(question)) return;
                     importData(backup);
                     onImported();
                 } catch (err) {
@@ -76,7 +77,8 @@ export function backupSection({ version, onImported }) {
         el(
             'div',
             { class: 'fd-row' },
-            el('button', { class: 'fd-small-btn', type: 'button', on: { click: download } }, 'Export'),
+            el('button', { class: 'fd-small-btn', type: 'button', on: { click: () => download(true) } }, 'Export'),
+            el('button', { class: 'fd-small-btn', type: 'button', on: { click: () => download(false) } }, 'Export without keys'),
             el('button', { class: 'fd-small-btn', type: 'button', on: { click: () => file.click() } }, 'Import'),
             el(
                 'button',

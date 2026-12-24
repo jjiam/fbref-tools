@@ -20,26 +20,24 @@ function bookPrices(e, b) {
     return h && d && a ? { h, d, a } : null;
 }
 
-// Single-bookmaker form (also used for OddsPapi): avg = best = the price, n = 1.
-export function singleBook(base, { h, d, a }, book) {
-    const one = p => ({ avg: round2(p), best: { price: round2(p), book }, n: 1 });
+// The stored form (also used for OddsPapi): one bookmaker's prices, 1X2 and double chance.
+export function priced(game, { h, d, a }, source) {
     return {
-        ...base,
-        books: 1,
-        source: book,
-        h2h: { home: one(h), draw: one(d), away: one(a) },
-        dc: { homeDraw: one(dutch(h, d)), homeAway: one(dutch(h, a)), drawAway: one(dutch(d, a)) },
+        ...game,
+        source,
+        h2h: { home: round2(h), draw: round2(d), away: round2(a) },
+        dc: { homeDraw: round2(dutch(h, d)), homeAway: round2(dutch(h, a)), drawAway: round2(dutch(d, a)) },
     };
 }
 
 // order: bookmaker keys, first choice first. names: key → name shown (so both providers name a bookmaker the same way).
 // → the stored form, without h2h when none of them prices the game.
 export function summarize(e, order, names = {}) {
-    const base = { id: e.id, home: e.home_team, away: e.away_team, start: e.commence_time, books: 0 };
+    const base = { id: e.id, home: e.home_team, away: e.away_team, start: e.commence_time };
     for (const key of order) {
         const b = (e.bookmakers || []).find(x => x.key === key);
         const p = b && bookPrices(e, b);
-        if (p) return singleBook(base, p, names[key] || b.title);
+        if (p) return priced(base, p, names[key] || b.title);
     }
     return base;
 }

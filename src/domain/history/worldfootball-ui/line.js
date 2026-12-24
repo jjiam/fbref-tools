@@ -7,8 +7,8 @@
 //   4. Back here: the meetings FBref doesn't have join the match history.
 // The line is drawn inside the DD panel.
 import { el, todayISO, addDays, dottedDate } from '../../../infrastructure/dom/index.js';
-import { findGame, setPending, saveWfSettings, acceptHistory } from '../wf-store.js';
-import { WF_ORIGIN } from '../worldfootball.js';
+import { findGame, setPending, saveWorldfootballSettings, acceptHistory } from '../worldfootball-store.js';
+import { WORLDFOOTBALL } from '../worldfootball.js';
 import { worldfootballReview } from './review.js';
 
 export const RETURN_HASH = '#fbref-tools-dd';
@@ -51,7 +51,7 @@ function includeBox({ older, include }, title, onToggle) {
     const n = older.length;
     if (!n) return el('span', { title }, 'Worldfootball has no meetings FBref is missing.');
     const change = e => {
-        saveWfSettings({ include: e.target.checked });
+        saveWorldfootballSettings({ include: e.target.checked });
         onToggle();
     };
     const box = el('input', { type: 'checkbox', checked: include, on: { change } });
@@ -73,7 +73,7 @@ function savedParts(history, trip, { onToggle, onDecide }) {
     const tip = checkText(merge);
     const refresh = tripLink(
         'refresh ↗',
-        WF_ORIGIN + list.url,
+        WORLDFOOTBALL + list.url,
         { ...trip, wfMatchId: null },
         'Open the worldfootball head-to-head page again to update the list',
     );
@@ -91,19 +91,19 @@ function findPart(next, trip) {
             'span',
             {},
             "Older matches: open this game's head-to-head page on worldfootball.net, then come back. ",
-            tripLink('worldfootball today ↗', WF_ORIGIN + '/matches-today/', trip, 'Find the game there and open its Head-to-Head tab'),
+            tripLink('worldfootball today ↗', WORLDFOOTBALL + '/matches-today/', trip, 'Find the game there and open its Head-to-Head tab'),
         );
     const game = findGame(next);
     if (game)
         return tripLink(
             'Older matches on worldfootball →',
-            WF_ORIGIN + game.u + 'head-to-head/',
+            WORLDFOOTBALL + game.u + 'head-to-head/',
             { ...trip, wfMatchId: game.id },
             `${game.h} – ${game.a} (${game.c}). The list is saved there; use "← Back to FBref" to return.`,
         );
     return tripLink(
         `Find ${next.home} v ${next.away} on worldfootball (${dottedDate(next.date)}) →`,
-        `${WF_ORIGIN}/matches-today/dn${next.date}/`,
+        `${WORLDFOOTBALL}/matches-today/dn${next.date}/`,
         trip,
         "Opens that day's list on worldfootball.net; the script then points you to the game.",
     );
@@ -120,8 +120,6 @@ export function worldfootballLine(history, { upcoming, onToggle, onDecide }) {
     const trip = tripOf(pairKey, next);
 
     if (saved && saved.ok) return savedParts(history, trip, { onToggle, onDecide });
-    if (saved && saved.merge.names) return [worldfootballReview(history, onDecide)];
-    const unreadable = () =>
-        el('span', { class: 'fd-warn', title: saved.merge.reason }, "⚠️ Saved worldfootball list can't be read, not used.");
-    return [...(saved ? [unreadable()] : []), findPart(next, trip)];
+    if (saved) return [worldfootballReview(history, onDecide)];
+    return [findPart(next, trip)];
 }

@@ -96,7 +96,7 @@ test('not on xGaura’s list: a note; ⚙️ xG Off: no card and no request', as
     assert.equal(c.note, 'This game is not on xGaura’s list.');
     assert.deepEqual(a.errors, []);
 
-    const b = await open(ctx, 'https://fbref.com' + MATCHUP, { mock: MOCK, before: p => gmSet(p, 'fbref_xg_settings', { show: 'off' }) });
+    const b = await open(ctx, 'https://fbref.com' + MATCHUP, { mock: MOCK, before: p => gmSet(p, 'fbt_xgSettings', { show: 'off' }) });
     await b.page.waitForTimeout(500);
     assert.equal(await b.page.locator('#fd-xg').count(), 0);
     assert.equal(await b.page.locator('#fd-form').count(), 1, 'Recent form stays');
@@ -108,7 +108,7 @@ test('not on xGaura’s list: a note; ⚙️ xG Off: no card and no request', as
 test('the card shows the odds already fetched on the day’s matches page (1xBet), without buying any', async () => {
     const ctx = await fbrefContext(browser, ROUTES, NOW);
     const api = { soccer_uefa_europa_conference_league: [event('Braga', 'FK Egnatia', 0, '2026-12-17T20:00:00Z')] };
-    const settings = p => gmSet(p, 'fbref_odds_settings', { apiKey: 'k', allLeagues: true, autoFetch: true });
+    const settings = p => gmSet(p, 'fbt_oddsSettings', { apiKey: 'k', allLeagues: true, autoFetch: true });
     const daily = await open(ctx, 'https://fbref.com/en/matches/2026-12-17', { mock: MOCK, api, before: settings });
     await daily.page.waitForFunction(() => document.querySelector('td.fd-odds-col[data-v]:not([data-v=""])'), null, { timeout: 8000 });
     await daily.page.evaluate(() => document.addEventListener('click', e => e.preventDefault()));
@@ -129,17 +129,17 @@ test('the card shows the odds already fetched on the day’s matches page (1xBet
 
     // A link saved before 2.18.0 (no competition or date), and the page opened directly: still found.
     await page.evaluate(() => {
-        const links = JSON.parse(window.__gm.fbref_form_links);
+        const links = JSON.parse(window.__gm.fbt_teamLinks);
         for (const k of Object.keys(links)) {
             delete links[k].compId;
             delete links[k].date;
         }
-        window.GM_setValue('fbref_form_links', links);
+        window.GM_setValue('fbt_teamLinks', links);
     });
     const old = await open(ctx, 'https://fbref.com' + MATCHUP, { mock: MOCK });
     await readCard(old.page);
     assert.deepEqual(await old.page.$$eval('#fd-xg .fd-xg-odds b', b => b.slice(0, 3).map(x => x.textContent)), ['2.00', '3.30', '3.50']);
-    await old.page.evaluate(() => window.GM_setValue('fbref_form_links', {}));
+    await old.page.evaluate(() => window.GM_setValue('fbt_teamLinks', {}));
     const direct = await open(ctx, 'https://fbref.com' + MATCHUP, { mock: MOCK });
     await readCard(direct.page);
     assert.deepEqual(await direct.page.$$eval('#fd-xg .fd-xg-odds b', b => b.slice(0, 3).map(x => x.textContent)), [
@@ -166,7 +166,7 @@ test('no kept odds: a short note instead', async () => {
 test('an odd clicked on the card is the same pick as on the day’s matches and in the watchlist; clicking again removes it', async () => {
     const ctx = await fbrefContext(browser, ROUTES, NOW);
     const api = { soccer_uefa_europa_conference_league: [event('Braga', 'FK Egnatia', 0, '2026-12-17T20:00:00Z')] };
-    const settings = p => gmSet(p, 'fbref_odds_settings', { apiKey: 'k', allLeagues: true, autoFetch: true });
+    const settings = p => gmSet(p, 'fbt_oddsSettings', { apiKey: 'k', allLeagues: true, autoFetch: true });
     const daily = await open(ctx, 'https://fbref.com/en/matches/2026-12-17', { mock: MOCK, api, before: settings });
     await daily.page.waitForFunction(() => document.querySelector('td.fd-odds-col[data-v]:not([data-v=""])'), null, { timeout: 8000 });
     await daily.page.evaluate(() => document.addEventListener('click', e => e.preventDefault()));
@@ -179,12 +179,12 @@ test('an odd clicked on the card is the same pick as on the day’s matches and 
     assert.match(await cell(0).getAttribute('class'), /fd-pickable/);
     await cell(0).click();
     assert.match(await cell(0).getAttribute('class'), /fd-picked/);
-    const picks = await page.evaluate(() => JSON.parse(window.__gm.fbref_odds_picks));
+    const picks = await page.evaluate(() => JSON.parse(window.__gm.fbt_selectedOdds));
     assert.deepEqual(Object.values(picks), ['1']);
     assert.match(Object.keys(picks)[0], /^2026-12-17\|.+\|Braga\|FK Egnatia$/, 'the id the matches page and watchlist use');
     // another odd replaces it, like on the matches page
     await cell(2).click();
-    assert.deepEqual(Object.values(await page.evaluate(() => JSON.parse(window.__gm.fbref_odds_picks))), ['2']);
+    assert.deepEqual(Object.values(await page.evaluate(() => JSON.parse(window.__gm.fbt_selectedOdds))), ['2']);
     assert.doesNotMatch(await cell(0).getAttribute('class'), /fd-picked/);
     assert.match(await cell(2).getAttribute('class'), /fd-picked/);
 
@@ -198,7 +198,7 @@ test('an odd clicked on the card is the same pick as on the day’s matches and 
 
     // clicking the same odd again deselects it
     await cell(2).click();
-    assert.deepEqual(await page.evaluate(() => JSON.parse(window.__gm.fbref_odds_picks)), {});
+    assert.deepEqual(await page.evaluate(() => JSON.parse(window.__gm.fbt_selectedOdds)), {});
     assert.doesNotMatch(await cell(2).getAttribute('class'), /fd-picked/);
     assert.deepEqual([...errors, ...again.errors], []);
     await ctx.close();
@@ -207,7 +207,7 @@ test('an odd clicked on the card is the same pick as on the day’s matches and 
 test('opened without the day’s matches (no pick id): the odds show but are not selectable, with a hint', async () => {
     const ctx = await fbrefContext(browser, ROUTES, NOW);
     const api = { soccer_uefa_europa_conference_league: [event('Braga', 'FK Egnatia', 0, '2026-12-17T20:00:00Z')] };
-    const settings = p => gmSet(p, 'fbref_odds_settings', { apiKey: 'k', allLeagues: true, autoFetch: true });
+    const settings = p => gmSet(p, 'fbt_oddsSettings', { apiKey: 'k', allLeagues: true, autoFetch: true });
     const daily = await open(ctx, 'https://fbref.com/en/matches/2026-12-17', { mock: MOCK, api, before: settings });
     await daily.page.waitForFunction(() => document.querySelector('td.fd-odds-col[data-v]:not([data-v=""])'), null, { timeout: 8000 });
     const direct = await open(ctx, 'https://fbref.com' + MATCHUP, { mock: MOCK });
@@ -215,6 +215,6 @@ test('opened without the day’s matches (no pick id): the odds show but are not
     assert.equal(await direct.page.locator('#fd-xg .fd-xg-odds .fd-pickable').count(), 0);
     assert.match(await direct.page.locator('#fd-xg .fd-xg-odds small[title]').innerText(), /not selectable/);
     await direct.page.locator('#fd-xg .fd-xg-odds .fd-xg-c').first().click();
-    assert.equal(await direct.page.evaluate(() => window.__gm.fbref_odds_picks || null), null);
+    assert.equal(await direct.page.evaluate(() => window.__gm.fbt_selectedOdds || null), null);
     await ctx.close();
 });
