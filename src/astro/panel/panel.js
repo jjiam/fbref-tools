@@ -1,23 +1,70 @@
-// Astro tab: the next game's when and where — the input for the astro calculations.
+// Astro tab: the next game's when and where — the input for the astro calculations — and the two boards.
 //   When:  FBref's venue time (local kick-off) and the UTC moment → UTC offset at the venue that day.
-//   Where: the venue looked up (your fix → Wikidata → OpenStreetMap), with fields to correct it.
-// Display only for now; the calculations come later.
+//   Where: place-form.js.
 import { el, todayISO, longDate, utcOffsetMinutes, formatOffset, utcClock, utcStamp, readTheme } from '../../infrastructure/dom/index.js';
-import { historyTable, readUpcoming, nextGame, isWomenMatchup } from '../../adapters/fbref/index.js';
-import { resolvePlace, setManualPlace, parseCoordinates } from '../geo.js';
+import { historyTable, readUpcoming, nextGame } from '../../adapters/fbref/index.js';
+import { womenBadge } from '../../shared/index.js';
 import { injectAstroStyles } from './styles.js';
 import { showWholeSignBoard, showSripatiBoard } from './board.js';
-import { womenBadge } from '../../shared/index.js';
+import { createPlaceForm } from './place-form.js';
 
-const LEVEL = { high: 'sure', medium: 'likely', low: 'uncertain', none: 'not found' };
-// "Tue 15 Dec 2026"
+const strong = text => el('strong', {}, text);
 const yourTime = ms => new Date(ms).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
-const mapLink = (lat, lon) => `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`;
 
-// When: { localTime, utc, offset } for a fixture.
-function kickoffOf(game) {
-    const offset = game.utc ? utcOffsetMinutes(game.utc, game.localTime) : null;
-    return { localTime: game.localTime || null, utc: game.utc || null, offset };
+function offsetOf({ utc, localTime }) {
+    const offset = utc ? utcOffsetMinutes(utc, localTime) : null;
+    if (offset === null) return 'unknown (no kick-off time)';
+    const title = `FBref: venue time ${localTime} = ${utcClock(utc)}`;
+    return el('span', { title }, strong(formatOffset(offset)), ' at the venue that day');
+}
+
+// What FBref says about the game: [name, value] pairs.
+const aboutGame = game => [
+    ['Game', strong(`${game.home} v ${game.away}`)],
+    ['Competition', [game.comp, game.round !== game.comp && game.round].filter(Boolean).join(' · ') || '—'],
+    ['Date', `${longDate(game.date)} (${game.date})`],
+    ['Venue', game.venue || '—'],
+    ['Local kick-off', game.localTime ? el('span', {}, strong(game.localTime), ' venue time') : 'not on FBref yet'],
+    ['UTC offset', offsetOf(game)],
+    ['Kick-off (UTC)', game.utc ? strong(utcStamp(game.utc)) : '—'],
+    ['Your time', game.utc ? yourTime(game.utc) : '—'],
+];
+
+// Page 1: the next game and its place. Page 2: whole-sign board. Page 3: Sripati board.
+function gamePages(game) {
+    const [first, wholeSign, sripati] = [false, true, true].map(hidden => el('div', { class: 'fa-page', hidden }));
+    const pages = [first, wholeSign, sripati];
+    const show = page => pages.forEach(p => (p.hidden = p !== page));
+
+    const form = createPlaceForm(game, () => {
+        if (!game.utc) return form.say('No kick-off time on FBref yet, so there is nothing to calculate.', 'err');
+        const place = form.coordinates();
+        if (!place) return form.say('Enter a latitude and longitude first.', 'err');
+        show(wholeSign);
+        showWholeSignBoard(wholeSign, {
+            game,
+            utc: game.utc,
+            ...place,
+            back: () => show(first),
+            sripati: charts => {
+                show(sripati);
+                showSripatiBoard(sripati, { game, charts, back: () => show(wholeSign) });
+            },
+        });
+    });
+
+    first.append(
+        el('h3', { class: 'fa-title' }, '🔭 Astro — next game', game.women ? womenBadge() : null),
+        el(
+            'dl',
+            { class: 'fa-grid' },
+            aboutGame(game).flatMap(([name, value]) => [el('dt', {}, name), el('dd', {}, value)]),
+            el('dt', {}, 'Location'),
+            form.found,
+        ),
+        form.fields,
+    );
+    return { pages, lookUp: form.lookUp };
 }
 
 export function openAstroPanel() {
@@ -28,14 +75,12 @@ export function openAstroPanel() {
         return;
     }
     injectAstroStyles(readTheme(table));
-
-    const game = nextGame(readUpcoming(table), todayISO());
-    if (game) game.women = isWomenMatchup(table);
     const panel = el('div', { id: 'fd-astro' });
     const close = el('button', { class: 'fa-close', type: 'button', title: 'Close', on: { click: () => panel.remove() } }, '✕');
     const anchor = document.getElementById('fd-dashboard') || table;
     anchor.parentNode.insertBefore(panel, anchor);
 
+    const game = nextGame(readUpcoming(table), todayISO());
     if (!game) {
         panel.append(
             close,
@@ -44,158 +89,7 @@ export function openAstroPanel() {
         );
         return;
     }
-
-    const k = kickoffOf(game);
-    const rows = [
-        ['Game', el('strong', {}, `${game.home} v ${game.away}`)],
-        ['Competition', [game.comp, game.round && game.round !== game.comp ? game.round : ''].filter(Boolean).join(' · ') || '—'],
-        ['Date', `${longDate(game.date)} (${game.date})`],
-        ['Venue', game.venue || '—'],
-        ['Local kick-off', k.localTime ? el('span', {}, el('strong', {}, k.localTime), ' venue time') : 'not on FBref yet'],
-        [
-            'UTC offset',
-            k.offset !== null
-                ? el(
-                      'span',
-                      { title: `FBref: venue time ${k.localTime} = ${utcClock(k.utc)}` },
-                      el('strong', {}, formatOffset(k.offset)),
-                      ' at the venue that day',
-                  )
-                : 'unknown (no kick-off time)',
-        ],
-        ['Kick-off (UTC)', k.utc ? el('strong', {}, utcStamp(k.utc)) : '—'],
-        ['Your time', k.utc ? yourTime(k.utc) : '—'],
-    ];
-    const place = el('dd', { class: 'fa-place' }, 'Looking up…');
-
-    // Fields to correct the location (the fix is kept for this venue name).
-    const lat = el('input', { type: 'text', inputMode: 'decimal', placeholder: 'e.g. 53.5096', 'aria-label': 'Latitude' });
-    const lon = el('input', { type: 'text', inputMode: 'decimal', placeholder: 'e.g. -1.1139', 'aria-label': 'Longitude' });
-    const msg = el('span', { class: 'fa-msg' });
-    // Pasting "53.51, -1.11" or a map link into either field fills both.
-    [lat, lon].forEach(f =>
-        f.addEventListener('paste', e => {
-            const c = parseCoordinates(e.clipboardData.getData('text'));
-            if (c) {
-                e.preventDefault();
-                lat.value = c.lat;
-                lon.value = c.lon;
-            }
-        }),
-    );
-    const save = () => {
-        const la = Number(String(lat.value).replace(',', '.')),
-            lo = Number(String(lon.value).replace(',', '.'));
-        if (!lat.value.trim() || !lon.value.trim() || !isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) {
-            msg.className = 'fa-msg fa-err';
-            msg.textContent = 'Enter a latitude (−90 to 90) and a longitude (−180 to 180).';
-            return;
-        }
-        setManualPlace(game.venue || `${game.home} home`, { lat: la, lon: lo, label: game.venue || '' });
-        msg.className = 'fa-msg fa-ok';
-        msg.textContent = 'Saved for this venue.';
-        lookUp();
-    };
-    const reset = () => {
-        setManualPlace(game.venue || `${game.home} home`, null);
-        msg.className = 'fa-msg';
-        msg.textContent = 'Your fix removed.';
-        lookUp();
-    };
-
-    function showPlace(p) {
-        if (p.lat === undefined) {
-            place.replaceChildren(el('span', { class: 'fa-warn' }, '⚠️ ' + p.note), ' Enter the coordinates below.');
-            return;
-        }
-        lat.value = p.lat;
-        lon.value = p.lon;
-        place.replaceChildren(
-            el('strong', {}, `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`),
-            ' ',
-            el('span', { class: `fa-level fa-${p.level}` }, LEVEL[p.level]),
-            ' ',
-            el('a', { href: mapLink(p.lat, p.lon), target: '_blank', rel: 'noopener', title: 'Check on the map' }, 'map ↗'),
-            el('div', { class: 'fa-note' }, p.note),
-        );
-    }
-    function lookUp() {
-        place.textContent = 'Looking up…';
-        resolvePlace({ venue: game.venue || `${game.home} home`, homeSquad: game.homeSquad, date: game.date }).then(showPlace, e =>
-            showPlace({ level: 'none', note: `Look-up failed: ${e.message}` }),
-        );
-    }
-
-    // Page 1: the next game and its place. Page 2: whole-sign board. Page 3: Sripati board.
-    const page1 = el('div', { class: 'fa-page' });
-    const page2 = el('div', { class: 'fa-page', hidden: true });
-    const page3 = el('div', { class: 'fa-page', hidden: true });
-    const show = page => [page1, page2, page3].forEach(p => (p.hidden = p !== page));
-    const goNext = () => {
-        const la = Number(String(lat.value).replace(',', '.')),
-            lo = Number(String(lon.value).replace(',', '.'));
-        if (!k.utc) {
-            msg.className = 'fa-msg fa-err';
-            msg.textContent = 'No kick-off time on FBref yet, so there is nothing to calculate.';
-            return;
-        }
-        if (!lat.value.trim() || !lon.value.trim() || !isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) {
-            msg.className = 'fa-msg fa-err';
-            msg.textContent = 'Enter a latitude and longitude first.';
-            return;
-        }
-        show(page2);
-        showWholeSignBoard(page2, {
-            game,
-            utc: k.utc,
-            lat: la,
-            lon: lo,
-            back: () => show(page1),
-            sripati: charts => {
-                show(page3);
-                showSripatiBoard(page3, { game, charts, back: () => show(page2) });
-            },
-        });
-    };
-
-    page1.append(
-        el('h3', { class: 'fa-title' }, '🔭 Astro — next game', game.women ? womenBadge() : null),
-        el(
-            'dl',
-            { class: 'fa-grid' },
-            rows.flatMap(([dt, dd]) => [el('dt', {}, dt), el('dd', {}, dd)]),
-            el('dt', {}, 'Location'),
-            place,
-        ),
-        el(
-            'div',
-            { class: 'fa-fix' },
-            el('div', { class: 'fa-fix-title' }, 'Location wrong? Enter it here (kept for this venue):'),
-            el(
-                'div',
-                { class: 'fa-fix-row' },
-                el('label', {}, 'Latitude', lat),
-                el('label', {}, 'Longitude', lon),
-                el('button', { class: 'fa-btn fa-solid', type: 'button', on: { click: save } }, 'Save'),
-                el(
-                    'button',
-                    { class: 'fa-btn', type: 'button', title: 'Forget your fix and look the venue up again', on: { click: reset } },
-                    'Use looked-up',
-                ),
-                el(
-                    'button',
-                    {
-                        class: 'fa-btn fa-solid fa-next',
-                        type: 'button',
-                        title: 'Calculate the positions for this kick-off and place',
-                        on: { click: goNext },
-                    },
-                    'Continue →',
-                ),
-            ),
-            msg,
-        ),
-    );
-    panel.append(close, page1, page2, page3);
+    const { pages, lookUp } = gamePages(game);
+    panel.append(close, ...pages);
     lookUp();
 }

@@ -66,6 +66,12 @@ export function parseCoordinates(text) {
     return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
 }
 
+// What is typed in the two coordinate fields ("53,5" is fine too) → { lat, lon } or null.
+export function readCoordinates(latText, lonText) {
+    const [lat, lon] = [latText, lonText].map(text => (text.trim() ? Number(text.replace(',', '.')) : NaN));
+    return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
+}
+
 // ── Teams (cached) ──
 const teamPromises = new Map();
 function teamFor(squadId) {

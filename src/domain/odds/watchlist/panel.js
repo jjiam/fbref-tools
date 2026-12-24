@@ -2,232 +2,114 @@
 import { el, todayISO } from '../../../infrastructure/dom/index.js';
 import { loadWatchlist } from '../watchlist-store.js';
 import { picks } from '../picks.js';
-import { isPastMatch, withoutPast } from './saved-matches.js';
-import { oddsBoxes } from '../odds-ui/format.js';
-import { dayPath } from '../../../adapters/fbref/index.js';
-import { womenLabel } from '../../../shared/index.js';
+import { isPastMatch, sortMatches, withoutPast } from './saved-matches.js';
+import { matchItem } from './item.js';
 
-function sortMatches(list) {
-    const s = v => v || '';
-    return [...list].sort(
-        (a, b) =>
-            s(a.date).localeCompare(s(b.date)) ||
-            s(a.time).localeCompare(s(b.time)) ||
-            s(a.comp).localeCompare(s(b.comp)) ||
-            s(a.home).localeCompare(s(b.home)),
-    );
-}
+const headerButton = (label, title, click, more = {}) => el('button', { type: 'button', title, on: { click }, ...more }, label);
 
-function joinWithDots(parts) {
-    const out = [];
-    parts.filter(Boolean).forEach((p, i) => {
-        if (i) out.push(' • ');
-        out.push(p);
-    });
-    return out;
+// Replaces the panel's content, keeping the scroll position (panel and league list) when the same view is drawn again,
+// e.g. after ticking a league.
+function redraw(panel, view, header, body) {
+    const same = panel.dataset.view === view;
+    const topOf = selector => (same && panel.querySelector(selector)?.scrollTop) || 0;
+    const top = topOf('.fd-panel-body');
+    const listTop = topOf('.fd-league-list');
+    panel.replaceChildren(header, body);
+    panel.dataset.view = view;
+    if (top) body.scrollTop = top;
+    const leagues = body.querySelector('.fd-league-list');
+    if (listTop && leagues) leagues.scrollTop = listTop;
 }
 
 // deps:
 //   state                  { view: 'list'|'settings', busy, lastErrors }
 //   update(fn)             change the saved list (fn gets and returns the list)
 //   onPick(id, label)      select/deselect an odd
+//   matchBrowser           { isOn(), toggle() } or null
 //   strip()                odds strip element (or null)
 //   settings()             settings view element
-export function createWatchlistPanel(deps) {
-    const { state, update, onPick } = deps;
-
+export function createWatchlistPanel({ state, update, onPick, matchBrowser, strip, settings }) {
     const badge = el('span', { class: 'fd-badge', hidden: true });
     const panel = el('div', { id: 'fd-saved-list-panel' });
     const isOpen = () => panel.classList.contains('open');
+    const close = () => panel.classList.remove('open');
+    const openOrClose = () => {
+        const open = !isOpen();
+        if (open) render();
+        panel.classList.toggle('open', open);
+    };
     const trigger = el(
         'button',
-        {
-            id: 'fd-watchlist-trigger',
-            type: 'button',
-            title: 'Open watchlist',
-            on: {
-                click: () => {
-                    const open = !isOpen();
-                    if (open) render();
-                    panel.classList.toggle('open', open);
-                },
-            },
-        },
+        { id: 'fd-watchlist-trigger', type: 'button', title: 'Open watchlist', on: { click: openOrClose } },
         '📋',
         badge,
     );
     document.body.append(trigger, panel);
-
     document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') panel.classList.remove('open');
+        if (e.key === 'Escape') close();
     });
 
-    function renderItem(m, today, pk) {
-        const title = `${m.home || '?'} vs ${m.away || '?'}`;
-        let status;
-        if (m.score) status = `Score: ${m.score}` + (m.notes ? ` · ${m.notes}` : '');
-        else if (m.notes) status = m.notes;
-        else if (isPastMatch(m, today)) status = "No result recorded (open that day's page to refresh)";
-        else status = null; // upcoming: nothing to say
+    function show(view) {
+        state.view = view;
+        render();
+    }
+    function removePast() {
+        if (confirm('Remove all saved matches from before today?')) update(list => withoutPast(list, todayISO()));
+    }
+    function removeAll() {
+        if (confirm('Clear all saved matches?')) update(() => []);
+    }
 
-        const dateLink = m.date ? el('a', { href: dayPath(m.date) }, m.date) : null;
+    function matchBrowserButton() {
+        const on = matchBrowser.isOn();
+        const title = on
+            ? 'Match browser is on: Head-to-Head links open in the second tab (click to turn off)'
+            : 'Match browser: open Head-to-Head links in a second tab beside this one';
+        const click = () => {
+            matchBrowser.toggle();
+            render();
+        };
+        return el('button', { type: 'button', class: on ? 'fd-mb-on' : '', title, on: { click } }, '⇆');
+    }
 
-        const powerIcon = m.power
-            ? el(
-                  'span',
-                  {
-                      class: 'fd-power',
-                      title:
-                          `Power date ${m.power.date}: ${m.power.count} match${m.power.count === 1 ? '' : 'es'} ` +
-                          `on that day in the head-to-head`,
-                  },
-                  '⚡',
-              )
-            : null;
-
+    function header(list, today) {
+        const inSettings = state.view === 'settings';
+        const hasPast = list.some(m => isPastMatch(m, today));
         return el(
             'div',
-            { class: 'fd-watch-item' },
+            { class: 'fd-panel-header' },
+            el('span', {}, inSettings ? '⚙️ Settings' : `📋 Watchlist (${list.length})`),
             el(
                 'div',
-                { class: 'fd-match-info' },
-                m.url ? el('a', { class: 'fd-match-title', href: m.url }, title) : el('span', { class: 'fd-match-title' }, title),
-                powerIcon,
-                el(
-                    'div',
-                    { class: 'fd-match-meta' },
-                    joinWithDots([dateLink, m.time, m.women ? el('span', {}, ...womenLabel(m.comp)) : m.comp]),
-                ),
-                status ? el('div', { class: 'fd-match-meta' }, status) : null,
-                m.odds ? oddsBoxes(m.odds, pk[m.id], label => onPick(m.id, label)) : null,
+                {},
+                inSettings
+                    ? headerButton('📋', 'Back to watchlist', () => show('list'))
+                    : headerButton('⚙️', 'Settings (odds, leagues, backup)', () => show('settings')),
+                matchBrowser ? matchBrowserButton() : null,
+                headerButton('🧹', 'Remove matches from before today', removePast, { disabled: !hasPast }),
+                headerButton('🗑️', 'Clear all', removeAll, { disabled: list.length === 0 }),
+                headerButton('✕', 'Close', close),
             ),
-            el(
-                'button',
-                {
-                    type: 'button',
-                    class: 'fd-remove-btn',
-                    title: 'Remove',
-                    on: { click: () => update(list => list.filter(x => x.id !== m.id)) },
-                },
-                '✕',
-            ),
+        );
+    }
+
+    function matches(list, today) {
+        if (!list.length) return el('div', { class: 'fd-empty' }, 'No matches saved.', el('br'), 'Click the ☆ on any row to add one.');
+        const picked = picks();
+        return sortMatches(list).map(m =>
+            matchItem(m, {
+                today,
+                picked: picked[m.id],
+                onPick: label => onPick(m.id, label),
+                onRemove: () => update(all => all.filter(x => x.id !== m.id)),
+            }),
         );
     }
 
     function render(list = loadWatchlist()) {
         const today = todayISO();
-        const hasPast = list.some(m => isPastMatch(m, today));
-        const settingsOpen = state.view === 'settings';
-
-        const header = el(
-            'div',
-            { class: 'fd-panel-header' },
-            el('span', {}, settingsOpen ? '⚙️ Settings' : `📋 Watchlist (${list.length})`),
-            el(
-                'div',
-                {},
-                el(
-                    'button',
-                    {
-                        type: 'button',
-                        title: settingsOpen ? 'Back to watchlist' : 'Settings (odds, leagues, backup)',
-                        on: {
-                            click: () => {
-                                state.view = settingsOpen ? 'list' : 'settings';
-                                render();
-                            },
-                        },
-                    },
-                    settingsOpen ? '📋' : '⚙️',
-                ),
-                deps.matchBrowser
-                    ? el(
-                          'button',
-                          {
-                              type: 'button',
-                              class: deps.matchBrowser.isOn() ? 'fd-mb-on' : '',
-                              title: deps.matchBrowser.isOn()
-                                  ? 'Match browser is on: Head-to-Head links open in the second tab (click to turn off)'
-                                  : 'Match browser: open Head-to-Head links in a second tab beside this one',
-                              on: {
-                                  click: () => {
-                                      deps.matchBrowser.toggle();
-                                      render();
-                                  },
-                              },
-                          },
-                          '⇆',
-                      )
-                    : null,
-                el(
-                    'button',
-                    {
-                        type: 'button',
-                        title: 'Remove matches from before today',
-                        disabled: !hasPast,
-                        on: {
-                            click: () => {
-                                if (confirm('Remove all saved matches from before today?')) update(l => withoutPast(l, todayISO()));
-                            },
-                        },
-                    },
-                    '🧹',
-                ),
-                el(
-                    'button',
-                    {
-                        type: 'button',
-                        title: 'Clear all',
-                        disabled: list.length === 0,
-                        on: {
-                            click: () => {
-                                if (confirm('Clear all saved matches?')) update(() => []);
-                            },
-                        },
-                    },
-                    '🗑️',
-                ),
-                el(
-                    'button',
-                    {
-                        type: 'button',
-                        title: 'Close',
-                        on: { click: () => panel.classList.remove('open') },
-                    },
-                    '✕',
-                ),
-            ),
-        );
-
-        const pk = picks();
-        const body = settingsOpen
-            ? el('div', { class: 'fd-panel-body' }, deps.settings())
-            : el(
-                  'div',
-                  { class: 'fd-panel-body' },
-                  deps.strip(),
-                  list.length
-                      ? sortMatches(list).map(m => renderItem(m, today, pk))
-                      : el('div', { class: 'fd-empty' }, 'No matches saved.', el('br'), 'Click the ☆ on any row to add one.'),
-              );
-
-        // Keep the scroll position (panel and league list) when the same view is redrawn, e.g. after ticking a league.
-        const same = panel.dataset.view === state.view;
-        const oldBody = panel.querySelector('.fd-panel-body');
-        const oldList = panel.querySelector('.fd-league-list');
-        const top = same && oldBody ? oldBody.scrollTop : 0;
-        const listTop = same && oldList ? oldList.scrollTop : 0;
-        panel.replaceChildren(header, body);
-        panel.dataset.view = state.view;
-        if (top) body.scrollTop = top;
-        const newList = body.querySelector('.fd-league-list');
-        if (listTop && newList) newList.scrollTop = listTop;
-    }
-
-    // Count badge on the 📋 button.
-    function setCount(n) {
-        badge.textContent = String(n);
-        badge.hidden = n === 0;
+        const content = state.view === 'settings' ? [settings()] : [strip(), matches(list, today)].flat();
+        redraw(panel, state.view, header(list, today), el('div', { class: 'fd-panel-body' }, content));
     }
 
     return {
@@ -235,11 +117,12 @@ export function createWatchlistPanel(deps) {
         renderIfOpen: list => {
             if (isOpen()) render(list);
         },
-        setCount,
-        isOpen,
-        showList: () => {
-            state.view = 'list';
-            render();
+        // The count on the 📋 button.
+        setCount: n => {
+            badge.textContent = String(n);
+            badge.hidden = n === 0;
         },
+        isOpen,
+        showList: () => show('list'),
     };
 }

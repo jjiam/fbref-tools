@@ -235,7 +235,8 @@ src/
       analysis.js           exact, family and power numbers; team records; verdict
       numbers.js            digit sums
       power-store.js        saved power dates (⚡)
-      panel.js, styles.js   the panel: drawing only
+      texts.js, draw.js     what the panel says; its markup
+      panel.js, styles.js   the panel: clicks, and what is saved
     h2h-summary/          head-to-head average, and the older meetings beside FBref's scorebox
   astro/
     ephemeris.js          loads @swisseph/browser from jsDelivr; whole-sign chart for 7 planets
@@ -243,7 +244,8 @@ src/
     sripati.js            Sripati houses
     zodiac.js             signs, degrees, houses
     geo.js                where a match was played: look-up order, caches, your fixes
-    panel/                Astro tab: next game, kick-off, UTC offset, location and its fix; the board; Places settings
+    panel/                Astro tab: next game, kick-off, UTC offset; place-form.js: location and its fix; the board;
+                          Places settings
   match-browser/        ⇆ Match browser: channel name, allowed pages, split check
     ui/                   the matches page side (click → second tab) and the second tab
   adapters/
@@ -267,6 +269,7 @@ src/
     dom/                  page helpers, dates, kick-off times, the panels' theme
 test/
   unit.test.js          pure functions (no browser)
+  panel-texts.test.js   what the panels say and decide, without a page
   readers.test.js       what every reader gets from its saved pages
   fbref-addresses.test.js  FBref's addresses and the ids in them
   daily.test.js         stars, watchlist, odds, picks, settings

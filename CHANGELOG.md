@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.34.0 — 2026-12-24
+
+**The code of four panels split up; they look and work as before.**
+
+- DD, watchlist, Astro and odds settings: what is shown is decided apart from the drawing, and has fast tests.
+- Drawing the worldfootball line no longer saves anything; the DD panel links the saved list when it opens.
+- Functions over 100 lines: 10 → 4. Tests: 230 → 238.
+
 ## 2.33.0 — 2026-12-24
 
 - Odds are found for games whose other team has a different name on the odds site (Red Star = FK Crvena Zvezda, AGF =

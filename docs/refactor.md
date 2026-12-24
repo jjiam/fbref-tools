@@ -138,8 +138,11 @@ Order and contents follow the Leiden, Clean Architecture and Clean Code audits (
 
 ### 5. Display code
 
-- [ ] Split `openDDPanel`, `createMatchBrowser`, the watchlist panel, the Astro panel and the odds settings
-- [ ] The worldfootball line draws only; saving the link moves out
+- [x] Split `openDDPanel`, the watchlist panel, the Astro panel and the odds settings (2.34.0)
+- [x] The worldfootball line draws only; saving the link moved out (2.34.0)
+- [ ] Split `createMatchBrowser`, as a release of its own
+- [ ] Fast-test coverage, looked at again: 33.5% in 2.34.0 (any test: 94.7%). Most of the rest builds page elements, which
+      needs a browser, so 50% may not be a sensible aim
 
 ### 6. Storage and names
 

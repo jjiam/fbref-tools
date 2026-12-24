@@ -48,5 +48,24 @@ export function updateMatches(list, infos, look) {
 
 const known = found => Object.fromEntries(Object.entries(found).filter(([, value]) => value));
 
+// By date, time, competition and home team.
+export function sortMatches(list) {
+    const s = v => v || '';
+    return [...list].sort(
+        (a, b) =>
+            s(a.date).localeCompare(s(b.date)) ||
+            s(a.time).localeCompare(s(b.time)) ||
+            s(a.comp).localeCompare(s(b.comp)) ||
+            s(a.home).localeCompare(s(b.home)),
+    );
+}
+
+// What is known of the result, or null for a game still to come.
+export function resultText(m, today) {
+    if (m.score) return `Score: ${m.score}` + (m.notes ? ` · ${m.notes}` : '');
+    if (m.notes) return m.notes;
+    return isPastMatch(m, today) ? "No result recorded (open that day's page to refresh)" : null;
+}
+
 export const isPastMatch = (m, today) => !!m.date && m.date < today;
 export const withoutPast = (list, today) => list.filter(m => !isPastMatch(m, today));

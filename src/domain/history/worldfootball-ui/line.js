@@ -7,20 +7,13 @@
 //   4. Back here: the meetings FBref doesn't have join the match history.
 // The line is drawn inside the DD panel.
 import { el, todayISO, addDays, dottedDate } from '../../../infrastructure/dom/index.js';
-import { findGame, linkHistory, setPending, getPending, clearPending, saveWfSettings, acceptHistory } from '../wf-store.js';
+import { findGame, setPending, saveWfSettings, acceptHistory } from '../wf-store.js';
 import { WF_ORIGIN } from '../worldfootball.js';
 import { worldfootballReview } from './review.js';
 
 export const RETURN_HASH = '#fbref-tools-dd';
 
 const shortDate = ms => new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short' });
-
-// The saved list is good: link it to this page, and end the trip that fetched it.
-function settle({ pairKey, saved }) {
-    if (!saved.linked) linkHistory(saved.key, pairKey);
-    const p = getPending();
-    if (p && p.pairKey === pairKey && (saved.list.at || 0) >= p.at) clearPending();
-}
 
 // Link that remembers where to come back to before leaving for worldfootball.
 function tripLink(label, href, pending, title) {
@@ -35,122 +28,100 @@ function tripLink(label, href, pending, title) {
     );
 }
 
-// The line under "Parsed … matches": toggle for saved meetings and/or the link to worldfootball.
+// What a trip has to remember of the page: its pair of teams and the next fixture, if any.
+const tripOf = (pairKey, next) => ({
+    pairKey,
+    teams: next ? [next.home, next.away] : [],
+    homeNames: next ? next.homeNames : [],
+    awayNames: next ? next.awayNames : [],
+    date: next ? next.date : null,
+    utc: next ? next.utc : null,
+    women: next ? next.women : undefined,
+});
+
+// How the saved list was checked, for the hover text. merge: mergeHistory().
+export function checkText({ byHand, reason, overlap }) {
+    if (byHand) return `Accepted by you. ${reason}`;
+    if (!overlap.checked) return 'No meetings in common to check; matched by team names.';
+    const differ = overlap.disagree ? `; ${overlap.disagree} differ (FBref's kept)` : '';
+    return `Checked: ${overlap.found} of FBref's ${overlap.checked} meetings in the same period match worldfootball${differ}.`;
+}
+
+function includeBox({ older, include }, title, onToggle) {
+    const n = older.length;
+    if (!n) return el('span', { title }, 'Worldfootball has no meetings FBref is missing.');
+    const change = e => {
+        saveWfSettings({ include: e.target.checked });
+        onToggle();
+    };
+    const box = el('input', { type: 'checkbox', checked: include, on: { change } });
+    return el('label', { title }, box, `Include ${n} older match${n === 1 ? '' : 'es'} from worldfootball`);
+}
+
+function acceptedByYou({ pairKey, saved }, title, onDecide) {
+    const click = () => {
+        acceptHistory(saved.key, pairKey, null);
+        onDecide();
+    };
+    const undo = el('button', { type: 'button', class: 'fd-link', title: 'Review this list again', on: { click } }, 'undo');
+    return el('span', { title }, 'accepted by you · ', undo);
+}
+
+// A saved list that checks out.
+function savedParts(history, trip, { onToggle, onDecide }) {
+    const { list, merge } = history.saved;
+    const tip = checkText(merge);
+    const refresh = tripLink(
+        'refresh ↗',
+        WF_ORIGIN + list.url,
+        { ...trip, wfMatchId: null },
+        'Open the worldfootball head-to-head page again to update the list',
+    );
+    return [
+        includeBox(history, tip, onToggle),
+        el('span', {}, `saved ${shortDate(list.at)} · `, refresh),
+        merge.byHand ? acceptedByYou(history, tip, onDecide) : null,
+    ].filter(Boolean);
+}
+
+// Nothing saved yet: the link to the game's head-to-head page if we know it, else to its day list.
+function findPart(next, trip) {
+    if (!next)
+        return el(
+            'span',
+            {},
+            "Older matches: open this game's head-to-head page on worldfootball.net, then come back. ",
+            tripLink('worldfootball today ↗', WF_ORIGIN + '/matches-today/', trip, 'Find the game there and open its Head-to-Head tab'),
+        );
+    const game = findGame(next);
+    if (game)
+        return tripLink(
+            'Older matches on worldfootball →',
+            WF_ORIGIN + game.u + 'head-to-head/',
+            { ...trip, wfMatchId: game.id },
+            `${game.h} – ${game.a} (${game.c}). The list is saved there; use "← Back to FBref" to return.`,
+        );
+    return tripLink(
+        `Find ${next.home} v ${next.away} on worldfootball (${dottedDate(next.date)}) →`,
+        `${WF_ORIGIN}/matches-today/dn${next.date}/`,
+        trip,
+        "Opens that day's list on worldfootball.net; the script then points you to the game.",
+    );
+}
+
+// The line under "Parsed … matches": toggle for saved meetings and/or the link to worldfootball. Drawing only.
 // history: matchHistory(). onToggle: after older meetings were switched on or off.
 // onDecide: after a saved list was accepted, rejected, or an acceptance was taken back.
 export function worldfootballLine(history, { upcoming, onToggle, onDecide }) {
-    const { pairKey, saved, older, include } = history;
-    const parts = [];
+    const { pairKey, saved } = history;
     // The next fixture (one left unplayed long ago, e.g. postponed, is skipped).
     const yesterday = addDays(todayISO(), -1);
     const next = upcoming.find(u => u.date >= yesterday) || null;
-    const pending = {
-        pairKey,
-        teams: next ? [next.home, next.away] : [],
-        homeNames: next ? next.homeNames : [],
-        awayNames: next ? next.awayNames : [],
-        date: next ? next.date : null,
-        utc: next ? next.utc : null,
-        women: next ? next.women : undefined,
-    };
+    const trip = tripOf(pairKey, next);
 
-    if (saved && saved.ok) {
-        settle(history);
-        const n = older.length;
-        const m = saved.merge;
-        const checkTip = m.byHand
-            ? `Accepted by you. ${m.reason}`
-            : m.overlap.checked
-              ? `Checked: ${m.overlap.found} of FBref's ${m.overlap.checked} meetings in the same period match worldfootball` +
-                (m.overlap.disagree ? `; ${m.overlap.disagree} differ (FBref's kept)` : '') +
-                '.'
-              : 'No meetings in common to check; matched by team names.';
-        if (n) {
-            const box = el('input', {
-                type: 'checkbox',
-                checked: include,
-                on: {
-                    change: e => {
-                        saveWfSettings({ include: e.target.checked });
-                        onToggle();
-                    },
-                },
-            });
-            parts.push(el('label', { title: checkTip }, box, `Include ${n} older match${n === 1 ? '' : 'es'} from worldfootball`));
-        } else {
-            parts.push(el('span', { title: checkTip }, 'Worldfootball has no meetings FBref is missing.'));
-        }
-        parts.push(
-            el(
-                'span',
-                {},
-                `saved ${shortDate(saved.list.at)} · `,
-                tripLink(
-                    'refresh ↗',
-                    WF_ORIGIN + saved.list.url,
-                    { ...pending, wfMatchId: null },
-                    'Open the worldfootball head-to-head page again to update the list',
-                ),
-            ),
-        );
-        if (m.byHand) {
-            const undo = () => {
-                acceptHistory(saved.key, pairKey, null);
-                onDecide();
-            };
-            parts.push(
-                el(
-                    'span',
-                    { title: checkTip },
-                    'accepted by you · ',
-                    el('button', { type: 'button', class: 'fd-link', title: 'Review this list again', on: { click: undo } }, 'undo'),
-                ),
-            );
-        }
-        return parts;
-    }
-
-    if (saved && !saved.ok) {
-        if (saved.merge.names) return [worldfootballReview(history, onDecide)];
-        parts.push(el('span', { class: 'fd-warn', title: saved.merge.reason }, "⚠️ Saved worldfootball list can't be read, not used."));
-    }
-
-    // Not saved yet: link to the game's head-to-head page if we know it, else to its day list.
-    if (!next) {
-        parts.push(
-            el(
-                'span',
-                {},
-                "Older matches: open this game's head-to-head page on worldfootball.net, then come back. ",
-                tripLink(
-                    'worldfootball today ↗',
-                    WF_ORIGIN + '/matches-today/',
-                    pending,
-                    'Find the game there and open its Head-to-Head tab',
-                ),
-            ),
-        );
-        return parts;
-    }
-    const game = findGame(next);
-    if (game) {
-        parts.push(
-            tripLink(
-                'Older matches on worldfootball →',
-                WF_ORIGIN + game.u + 'head-to-head/',
-                { ...pending, wfMatchId: game.id },
-                `${game.h} – ${game.a} (${game.c}). The list is saved there; use "← Back to FBref" to return.`,
-            ),
-        );
-    } else {
-        parts.push(
-            tripLink(
-                `Find ${next.home} v ${next.away} on worldfootball (${dottedDate(next.date)}) →`,
-                `${WF_ORIGIN}/matches-today/dn${next.date}/`,
-                pending,
-                "Opens that day's list on worldfootball.net; the script then points you to the game.",
-            ),
-        );
-    }
-    return parts;
+    if (saved && saved.ok) return savedParts(history, trip, { onToggle, onDecide });
+    if (saved && saved.merge.names) return [worldfootballReview(history, onDecide)];
+    const unreadable = () =>
+        el('span', { class: 'fd-warn', title: saved.merge.reason }, "⚠️ Saved worldfootball list can't be read, not used.");
+    return [...(saved ? [unreadable()] : []), findPart(next, trip)];
 }
