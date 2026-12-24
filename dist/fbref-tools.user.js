@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      3.0.2
+// @version      3.0.3
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -2445,12 +2445,9 @@ ${worldfootballStyles(D, t, g)}
   // src/domain/odds/kept-odds.js
   var PLAYED_AFTER = 7 * DAY;
   function dayWindow(date) {
-    const [y, m, d] = date.split("-").map(Number);
+    const midnight = Date.parse(`${date}T00:00:00Z`);
     const iso = (t) => new Date(t).toISOString().replace(/\.\d{3}Z$/, "Z");
-    return {
-      from: iso(new Date(y, m - 1, d).getTime() - 3 * HOUR),
-      to: iso(new Date(y, m - 1, d + 1).getTime() + 3 * HOUR)
-    };
+    return { from: iso(midnight - 4 * HOUR), to: iso(midnight + DAY + 8 * HOUR) };
   }
   var inWindow = (ev, { from, to }) => ev.start >= from && ev.start <= to;
   var notPlayed = (now) => (ev) => !ev.start || Date.parse(ev.start) > now - PLAYED_AFTER;
@@ -4034,6 +4031,7 @@ ${worldfootballStyles(D, t, g)}
 `;
   var pct = (n2) => n2 === null || n2 === void 0 ? "–" : `${n2}`;
   var kickoff = (utc) => utc ? new Date(utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+  var whenText = (fbref, xgaura) => kickoff(fbref) + (xgaura && xgaura !== fbref ? ` (xGaura: ${kickoff(xgaura)})` : "");
   function cells2(labels, values, cls, top2 = -1) {
     return el(
       "span",
@@ -4104,7 +4102,7 @@ ${worldfootballStyles(D, t, g)}
     const { g, p, score } = view(x);
     const d = xgDiff(x);
     const fav = p.length === 3 ? p.indexOf(Math.max(...p)) : -1;
-    const when = g.status || kickoff(g.t || match.utc);
+    const when = g.status || whenText(match.utc, g.t);
     const pk = g.pick;
     box2.replaceChildren(
       top(`xG ${match.home} vs ${match.away}`, match),
@@ -6364,7 +6362,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.0.2";
+  var VERSION = "3.0.3";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

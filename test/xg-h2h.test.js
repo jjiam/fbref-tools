@@ -218,3 +218,24 @@ test('opened without the day’s matches (no pick id): the odds show but are not
     assert.equal(await direct.page.evaluate(() => window.__gm.fbt_selectedOdds || null), null);
     await ctx.close();
 });
+
+test('the card shows FBref’s kick-off, and xGaura’s beside it only when it differs', async () => {
+    const UTC = Date.parse('2026-12-17T20:00:00Z');
+    const league = async utc => {
+        const ctx = await fbrefContext(browser, ROUTES, NOW);
+        const link = (id, name, path) => ({ id, name, path: `/en/squads/${id}/${path}-Stats` });
+        const links = { home: link('69d84c29', 'Braga', 'Braga'), away: link('3ae11b52', 'FK Egnatia', 'FK-Egnatia') };
+        const { page } = await open(ctx, 'https://fbref.com' + MATCHUP, {
+            mock: MOCK,
+            before: p => gmSet(p, 'fbt_teamLinks', { '3ae11b52/69d84c29': { ...links, utc, at: Date.parse(NOW.now) } }),
+        });
+        const text = (await readCard(page)).league;
+        await ctx.close();
+        return text;
+    };
+    assert.doesNotMatch(await league(UTC), /xGaura:/);
+    const off = await league(UTC - 15 * 60e3);
+    const [, fbref, xgaura] = off.match(/· (\S.*?) \(xGaura: (.*?)\)/);
+    assert.match(fbref, /45/);
+    assert.match(xgaura, /00/);
+});

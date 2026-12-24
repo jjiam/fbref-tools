@@ -6,14 +6,13 @@ import { DAY, HOUR } from '../../shared/index.js';
 
 const PLAYED_AFTER = 7 * DAY; // a game's odds are kept 7 days after kick-off (results, the ledger)
 
-// The page date as a local day, widened by 3 h each side for kick-offs near midnight.
+// The moments a page date can cover. FBref files a game under the date at its venue, so this must not depend on the
+// visitor's time zone: from early games in New Zealand (the evening before, in UTC) to late ones on the American west
+// coast (the next morning).
 function dayWindow(date) {
-    const [y, m, d] = date.split('-').map(Number);
+    const midnight = Date.parse(`${date}T00:00:00Z`);
     const iso = t => new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z');
-    return {
-        from: iso(new Date(y, m - 1, d).getTime() - 3 * HOUR),
-        to: iso(new Date(y, m - 1, d + 1).getTime() + 3 * HOUR),
-    };
+    return { from: iso(midnight - 4 * HOUR), to: iso(midnight + DAY + 8 * HOUR) };
 }
 
 const inWindow = (ev, { from, to }) => ev.start >= from && ev.start <= to;

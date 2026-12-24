@@ -218,3 +218,29 @@ test('the Odds button on a heading: not when every game left is postponed, cance
     assert.deepEqual(errors, []);
     await ctx.close();
 });
+
+test('the odds of a day do not depend on the visitor’s time zone: FBref files a game under the date at its venue', async () => {
+    gmMemory();
+    const { matchFixture } = await import('../src/domain/odds/find-odds.js');
+    const { isHeld } = await import('../src/domain/odds/kept-odds.js');
+    const zone = process.env.TZ;
+    const shown = start => {
+        const h2h = { home: 2, draw: 3, away: 4 };
+        GM_setValue('fbt_keptOdds', {
+            soccer_epl: { at: 1, dates: [], events: [{ id: '1', home: 'A', away: 'B', start, source: 'x', h2h }] },
+        });
+        const odds = matchFixture('2099-12-16', 'soccer_epl', { homeNames: ['A'], awayNames: ['B'], utc: Date.parse(start) });
+        assert.equal(isHeld('soccer_epl', '2099-12-16'), !!odds);
+        return !!odds;
+    };
+    for (const tz of ['UTC', 'Africa/Lagos', 'Asia/Tokyo', 'Australia/Sydney', 'America/Los_Angeles']) {
+        process.env.TZ = tz;
+        assert.equal(shown('2099-12-15T21:00:00Z'), true, `Auckland, 10:00 on the 16th (${tz})`);
+        assert.equal(shown('2099-12-16T20:00:00Z'), true, `Madrid, 21:00 (${tz})`);
+        assert.equal(shown('2099-12-17T06:30:00Z'), true, `Los Angeles, 22:30 (${tz})`);
+        assert.equal(shown('2099-12-15T19:00:00Z'), false, `the day before (${tz})`);
+        assert.equal(shown('2099-12-17T12:00:00Z'), false, `the day after (${tz})`);
+    }
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+});

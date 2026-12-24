@@ -42,6 +42,8 @@ export const XG_CARD_CSS = `
 
 const pct = n => (n === null || n === undefined ? '–' : `${n}`);
 const kickoff = utc => (utc ? new Date(utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
+// FBref's kick-off, as on the rest of the page; xGaura's beside it when it says another.
+const whenText = (fbref, xgaura) => kickoff(fbref) + (xgaura && xgaura !== fbref ? ` (xGaura: ${kickoff(xgaura)})` : '');
 
 function cells(labels, values, cls, top = -1) {
     return el(
@@ -123,7 +125,7 @@ function card(box, match, x) {
     const { g, p, score } = view(x);
     const d = xgDiff(x);
     const fav = p.length === 3 ? p.indexOf(Math.max(...p)) : -1;
-    const when = g.status || kickoff(g.t || match.utc);
+    const when = g.status || whenText(match.utc, g.t);
     const pk = g.pick;
     box.replaceChildren(
         top(`xG ${match.home} vs ${match.away}`, match),

@@ -1,7 +1,9 @@
 # Changelog
 
-## 3.0.2 — 2026-12-24
+## 3.0.3 — 2026-12-24
 
+- The odds of a day no longer depend on your time zone. In Asia and Australia, many were hidden on the matches page.
+- The xGaura card shows FBref's kick-off, and xGaura's beside it when it says another: `13:45 (xGaura: 14:00)`.
 - Head-to-head pages look up kept odds the way the matches page does (same league, same day), so both show the same,
   whatever the two sites say about the kick-off. A test compares them for every game on the saved pages.
 
