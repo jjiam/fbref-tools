@@ -147,10 +147,10 @@ Order and contents follow the Leiden, Clean Architecture and Clean Code audits (
 - [ ] `wf` → worldfootball, `picks` → selected odds; storage keys unchanged
 - [ ] Decide whether `backup.js` belongs with the settings view
 
-### To decide (owner)
+### Decided (owner, Dec 2026)
 
-- Should odds accept a match on one clearly matching team at the same kick-off, as xG does? It would add games such as
-  Red Star v Trabzonspor ("Crvena Zvezda") without teaching the name first. Off today: a wrong match shows wrong odds.
+- Odds accept a match on one clearly matching team at the same kick-off, within the game's own league (2.33.0).
+- The Odds button on a heading ignores postponed games, as "Fetch odds" does (2.32.1).
 
 ### Decided against
 

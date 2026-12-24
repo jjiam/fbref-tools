@@ -97,3 +97,33 @@ test("kept odds: a women's page doesn't get the men's odds", async () => {
     assert.equal(Odds.findKept({ ...page, women: true }), null);
     assert.ok(Odds.findKept({ ...page, women: false }));
 });
+
+test('odds: one clear team is enough in the game’s own league only, and only when a single game fits', async () => {
+    gmMemory();
+    const { Odds } = await import('../src/domain/odds/odds.js');
+    const utc = Date.now() + 864e5;
+    const start = new Date(utc).toISOString();
+    const price = p => ({ avg: p, best: null, n: 1 });
+    const event = (home, away) => ({
+        id: home + away,
+        home,
+        away,
+        start,
+        source: '1xBet',
+        books: 1,
+        h2h: { home: price(2), draw: price(3), away: price(4) },
+    });
+    const keep = events => GM_setValue('fbref_odds_leagues', { soccer_epl: { at: Date.now(), events, dates: [] } });
+    const row = { utc, homeNames: ['Trabzonspor'], awayNames: ['Red Star'], women: false };
+    keep([event('FK Crvena Zvezda', 'Trabzonspor')]);
+    assert.equal(Odds.findKept(row), null, 'competition not known');
+    assert.equal(Odds.findKept({ ...row, compId: '12' }), null, 'another competition');
+    const odds = Odds.findKept({ ...row, compId: '9' });
+    assert.deepEqual([odds.h2h.home.avg, odds.h2h.away.avg], [4, 2], 'listed the other way round: prices follow the teams');
+    assert.equal(Odds.findKept({ ...row, compId: '9', utc: utc + 6 * 60e3 }), null, 'another kick-off');
+    keep([event('FK Crvena Zvezda', 'Trabzonspor'), event('Trabzonspor', 'Rizespor')]);
+    assert.equal(Odds.findKept({ ...row, compId: '9' }), null, 'two games fit: not guessed');
+    keep([event('Red Star', 'Trabzonspor'), event('Trabzonspor', 'Rizespor')]);
+    assert.ok(Odds.findKept({ ...row, compId: '9' }), 'both teams fit: that game');
+    assert.ok(Odds.findKept({ ...row, compId: '12' }), 'both teams fit: any league');
+});

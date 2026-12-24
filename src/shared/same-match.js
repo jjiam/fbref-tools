@@ -9,8 +9,8 @@
 //   both teams     match (≥ 0.6), or
 //   the kick-off   is the same (±5 min), one team matches clearly (≥ 0.9) and the other loosely (≥ 0.4 or one word), or
 //   one team       (only with `oneTeam`) matches clearly at the same kick-off and in no other game then: a team plays
-//                  once at a time ("Red Star" = "Crvena Zvezda"). Used for xG only: for odds and past meetings a
-//                  wrong match costs more than a missing one.
+//                  once at a time ("Red Star" = "Crvena Zvezda"). For xG, and for odds within the game's own league.
+//                  Not for past meetings, nor across leagues: "Barcelona" is also a club in Ecuador.
 // A women's game is never a men's game.
 import { bestSimilarity, norm } from './team-match.js';
 import { HOUR, MINUTE } from './time.js';

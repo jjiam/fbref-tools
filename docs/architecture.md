@@ -41,6 +41,7 @@ Changing one side breaks the other without any import error:
 - **Astro is a folder, not a separate package**: this script is its only user.
 - **Each odds provider keeps its own bookmaker fallback**: The Odds API is asked for both bookmakers in one request; OddsPapi
   gets a second request only for leagues with gaps. One generic fallback could cost extra credits.
-- **One "same match" rule** (`shared/same-match.js`) pairs FBref fixtures with every other site. Only xG accepts a match on one
-  team alone: for odds and past meetings a wrong match costs more than a missing one.
+- **One "same match" rule** (`shared/same-match.js`) pairs FBref fixtures with every other site. xG, and odds within
+  the game's own league, accept a match on one team alone; past meetings and a search across leagues don't, because another
+  country may have a club of the same name.
 - **Tests import files directly**, not through `index.js`.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.32.1
+// @version      2.33.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -2584,14 +2584,16 @@ ${worldfootballStyles(D, t, g)}
     const day2 = oddsFor(date);
     const lg = day2 && day2[leagueKey];
     if (!lg) return null;
-    const hit = findSameMatch(fixtureOf2(game), candidatesOf(lg.events, leagueKey), { anyTime: true });
+    const hit = findSameMatch(fixtureOf2(game), candidatesOf(lg.events, leagueKey), { anyTime: true, oneTeam: true });
     return hit ? oddsOf(hit.candidate.ev, hit.swapped, leagueKey, lg.at) : null;
   }
   function findKept(game) {
     if (!game.utc) return null;
     const kept = keptOdds();
     const near2 = Object.entries(kept).flatMap(([key, lg]) => candidatesOf(lg.events, key)).filter((c) => c.utc && Math.abs(c.utc - game.utc) <= SAME_KICKOFF);
-    const hit = findSameMatch(fixtureOf2(game), near2);
+    const own = leagueForComp(game.compId);
+    const inOwn = own ? near2.filter((c) => c.leagueKey === own.key) : [];
+    const hit = findSameMatch(fixtureOf2(game), inOwn, { oneTeam: true }) || findSameMatch(fixtureOf2(game), near2);
     if (!hit) return null;
     const { ev, leagueKey } = hit.candidate;
     return oddsOf(ev, hit.swapped, leagueKey, kept[leagueKey].at);
@@ -6390,7 +6392,7 @@ ${XG_ORIGIN}${g.path}`;
   }
 
   // src/main.js
-  var VERSION = "2.32.1";
+  var VERSION = "2.33.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

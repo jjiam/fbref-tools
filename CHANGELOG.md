@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.33.0 — 2026-12-24
+
+- Odds are found for games whose other team has a different name on the odds site (Red Star = FK Crvena Zvezda, AGF =
+  Aarhus): one clearly matching team is enough at the same kick-off (±5 minutes) in the same league, if only one game
+  fits. As xG already does. On head-to-head pages this needs the competition to be known; otherwise both teams must fit.
+
 ## 2.32.1 — 2026-12-24
 
 - The **Odds** button on a competition heading ignores postponed, cancelled and awarded games, as "Fetch odds" does: no

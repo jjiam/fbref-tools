@@ -188,6 +188,8 @@ test('same kick-off rule: a loose team name is accepted only at the same time, w
     assert.ok(find(home, away, ko.getTime()), 'same kick-off: accepted');
     assert.equal(find(home, away, null), null, 'no kick-off time: names alone are not enough');
     assert.equal(find(home, away, ko.getTime() + 3600e3), null, 'other kick-off: not accepted');
-    assert.equal(find(['Patro Eisden'], away, ko.getTime()), null, 'a different team at that time: not taken');
+    assert.equal(find(['Patro Eisden'], ['Seraing'], ko.getTime()), null, 'neither team at that time: not taken');
+    assert.ok(find(['Patro Eisden'], away, ko.getTime()), 'one team clear in its own league at that time: enough');
+    assert.equal(find(['Patro Eisden'], away, ko.getTime() + 3600e3), null, 'one team clear at another time: not taken');
     assert.ok(find(['Lommel'], ['RSCA Futures'], ko.getTime() + 2 * 3600e3), 'clear names still match as before');
 });
