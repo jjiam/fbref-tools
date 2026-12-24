@@ -21,6 +21,6 @@ export function parsePlaces(res) {
             name: r.display_name || r.name || '',
             stadium: (r.category || r.class) === 'leisure' && /stadium|sports_centre|pitch/.test(r.type || ''),
         }))
-        .filter(r => isFinite(r.lat) && isFinite(r.lon))
+        .filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lon))
         .sort((a, b) => Number(b.stadium) - Number(a.stadium));
 }

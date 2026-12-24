@@ -74,7 +74,7 @@ function gameOfPage(links, table) {
 
 const fmtDate = d => {
     const t = new Date(d + 'T12:00:00Z');
-    return isNaN(t.getTime())
+    return Number.isNaN(t.getTime())
         ? d
         : t.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 };
@@ -133,9 +133,8 @@ function fixturesLink(game) {
                     if (!isViewer() || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
                     e.preventDefault();
                     const to = /** @type {HTMLAnchorElement} */ (e.currentTarget).href;
-                    askMatchesPageToShow(to).then(ok => {
-                        if (!ok) location.assign(to);
-                    });
+                    const goHere = () => location.assign(to);
+                    askMatchesPageToShow(to).then(shown => shown || goHere(), goHere);
                 },
             },
         },
@@ -159,12 +158,7 @@ export function showForm() {
     const game = gameOfPage(links, table);
     box.firstChild.append(fixturesLink(game));
     const shown = { box, table, game };
-    try {
-        const xg = showXgCard(wrap, game);
-        if (xg) xg.catch(err => console.warn('[FBref Tools] xGaura card:', err));
-    } catch (err) {
-        console.warn('[FBref Tools] xGaura card:', err);
-    }
+    showXgCard(wrap, game).catch(err => console.warn('[FBref Tools] xGaura card:', err));
     if (!links) {
         box.append(
             el(

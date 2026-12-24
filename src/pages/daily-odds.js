@@ -38,7 +38,8 @@ export function createOddsBuying({ pageDate, state, onBusy, onChange }) {
     // "Fetch odds when the page opens" (off by default; see ⚙️).
     function fetchOnOpen() {
         const s = Odds.settings();
-        if (s.enabled && s.autoFetch && (s.apiKey || s.oddspapiKey)) fetchMissing();
+        if (s.enabled && s.autoFetch && (s.apiKey || s.oddspapiKey))
+            fetchMissing().catch(err => console.warn('[FBref Tools] Fetching odds:', err));
     }
 
     // A star in an exception league asks "Enable <league>?". Yes: taken off the exceptions; odds kept from before

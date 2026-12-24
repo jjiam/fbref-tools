@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      3.2.2
+// @version      3.2.3
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -41,13 +41,13 @@
   var flag = (v) => typeof v === "boolean";
   var optional = (fits) => (v) => v === void 0 || v === null || fits(v);
   var oneOf = (...values) => (v) => values.includes(v);
-  var listOf = (fits) => (v) => Array.isArray(v) && v.every(fits);
-  var mapOf = (fits) => (v) => isMap(v) && Object.values(v).every(fits);
+  var listOf = (fits) => (v) => Array.isArray(v) && v.every((entry) => fits(entry));
+  var mapOf = (fits) => (v) => isMap(v) && Object.values(v).every((entry) => fits(entry));
   var shape = (fields) => (v) => isMap(v) && Object.entries(fields).every(([name, fits]) => fits(v[name]));
   var entries = (fits) => ({
     read: (v) => isMap(v) ? Object.fromEntries(Object.entries(v).filter(([, entry]) => fits(entry))) : {}
   });
-  var list = (fits) => ({ read: (v) => Array.isArray(v) ? v.filter(fits) : [] });
+  var list = (fits) => ({ read: (v) => Array.isArray(v) ? v.filter((entry) => fits(entry)) : [] });
   var fresh = (standard) => Array.isArray(standard) ? [...standard] : standard;
   var settings = (fields) => ({
     read: (v) => Object.fromEntries(
@@ -517,7 +517,7 @@
   function borderOf(table2) {
     const td = table2.querySelector("tbody td");
     const s = td && getComputedStyle(td);
-    return s && parseFloat(s.borderBottomWidth) > 0 ? opaque(s.borderBottomColor) : null;
+    return s && Number.parseFloat(s.borderBottomWidth) > 0 ? opaque(s.borderBottomColor) : null;
   }
   function themeOf(table2) {
     const bg = bgOf(table2);
@@ -674,7 +674,7 @@
   // src/adapters/fbref/kick-off.js
   function kickOffOf(node) {
     const time = node && node.querySelector("[data-venue-epoch]");
-    const epoch = time ? Number(time.getAttribute("data-venue-epoch")) : NaN;
+    const epoch = time ? Number(time.getAttribute("data-venue-epoch")) : Number.NaN;
     return epoch > 0 ? epoch * 1e3 : null;
   }
 
@@ -1489,13 +1489,13 @@
 
   // src/domain/history/meeting.js
   function goalsOf(score) {
-    const [h, a] = String(score || "").replace(/[–—]/g, "-").split("-").map((x) => parseInt(x, 10));
-    return isNaN(h) || isNaN(a) ? null : [h, a];
+    const [h, a] = String(score || "").replace(/[–—]/g, "-").split("-").map((x) => Number.parseInt(x, 10));
+    return Number.isInteger(h) && Number.isInteger(a) ? [h, a] : null;
   }
   function meeting({ dateStr, home, away, score, venue = "", comp = "", source = "fbref" }) {
     const m = dateStr.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-    const day2 = parseInt(m ? m[3] : dateStr.split(/[-/]/).pop().replace(/\D/g, ""), 10);
-    if (isNaN(day2)) return null;
+    const day2 = Number.parseInt(m ? m[3] : dateStr.split(/[-/]/).pop().replace(/\D/g, ""), 10);
+    if (Number.isNaN(day2)) return null;
     const date = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(dateStr);
     const goals = goalsOf(score);
     return {
@@ -1601,8 +1601,8 @@
       if (!u || !h || !a) return;
       games.push({
         id: n2.getAttribute("data-match_id"),
-        t: isNaN(t) ? null : t,
-        tk: !n2.querySelector(".match-time-unknown") && !isNaN(t),
+        t: Number.isNaN(t) ? null : t,
+        tk: !n2.querySelector(".match-time-unknown") && !Number.isNaN(t),
         h,
         a,
         hs: text2(n2, ".team-shortname-home"),
@@ -1636,7 +1636,7 @@
       rows.push({
         id,
         date,
-        t: isNaN(t) ? null : t,
+        t: Number.isNaN(t) ? null : t,
         rec: r.hasAttribute("data-datetime_end"),
         home: home.id,
         away: away.id,
@@ -1851,14 +1851,14 @@
   // src/domain/dd/numbers.js
   function reduceToRoot(n2) {
     while (n2 > 9) {
-      n2 = String(n2).split("").reduce((a, b) => a + parseInt(b, 10), 0);
+      n2 = String(n2).split("").reduce((a, b) => a + Number.parseInt(b, 10), 0);
     }
     return n2;
   }
   function getDDDigitSum(ddStr) {
     const digits = String(ddStr).replace(/\D/g, "");
     if (digits.length === 0) return null;
-    return digits.split("").reduce((a, b) => a + parseInt(b, 10), 0);
+    return digits.split("").reduce((a, b) => a + Number.parseInt(b, 10), 0);
   }
   function getMatchingDDs(targetRoot) {
     const matches = [];
@@ -1884,7 +1884,7 @@
   }
   function readDay(text3) {
     if (!/^\d{1,2}$/.test(text3)) return { error: "not a number" };
-    const dd = parseInt(text3, 10);
+    const dd = Number.parseInt(text3, 10);
     return dd < 1 || dd > 31 ? { error: "out of range" } : { dd };
   }
   function powerDate(meetings2, dd, month) {
@@ -2909,7 +2909,7 @@ ${worldfootballStyles(D, t, g)}
     return inTurn("fbref-tools:odds", () => buy(date, keys, needed, onProgress));
   }
   async function buy(date, keys, needed, onProgress) {
-    const wanted = [...new Set(keys)].filter(needed);
+    const wanted = [...new Set(keys)].filter((key) => needed(key));
     const { op, toa } = byProvider(wanted);
     const steps2 = requestsFor(op.length) + toa.length;
     let step = 0;
@@ -3938,8 +3938,8 @@ ${worldfootballStyles(D, t, g)}
     return mi < 0 ? null : `${m[3]}-${String(mi + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
   }
   var num = (s) => {
-    const n2 = parseFloat(String(s || "").replace(/[^\d.+-]/g, ""));
-    return isNaN(n2) ? null : n2;
+    const n2 = Number.parseFloat(String(s || "").replace(/[^\d.+-]/g, ""));
+    return Number.isNaN(n2) ? null : n2;
   };
   function restOf(doc) {
     const more = doc.querySelector(".more-wrap[data-src]");
@@ -3960,10 +3960,10 @@ ${worldfootballStyles(D, t, g)}
       const q = (sel) => a.querySelector(sel);
       const all = (sel) => [...a.querySelectorAll(sel)].map((b) => clean(b.textContent));
       const names = all(".fm-fx-m .fm-fx-r b");
-      const xg = all(".xgr-xg b").map(parseFloat);
-      if (names.length < 2 || xg.length < 2 || xg.some(isNaN)) return;
+      const xg = all(".xgr-xg b").map(Number.parseFloat);
+      if (names.length < 2 || xg.length < 2 || xg.some(Number.isNaN)) return;
       const ts = q("time[data-ts]");
-      const sec = ts ? Number(ts.getAttribute("data-ts")) : NaN;
+      const sec = ts ? Number(ts.getAttribute("data-ts")) : Number.NaN;
       const id = a.getAttribute("data-id");
       const sc = all(".fm-fx-m .fm-fx-r em.sc").map(num);
       const gl = all(".xgr-gl b").map(num);
@@ -4265,8 +4265,8 @@ ${worldfootballStyles(D, t, g)}
       el("div", { class: "fd-xg-foot" }, el("a", { href: XG_ORIGIN + g.path, target: "_blank", rel: "noopener" }, "Open on xGaura ↗"))
     );
   }
-  function showXgCard(wrap, match) {
-    if (xgSettings().show === "off") return null;
+  async function showXgCard(wrap, match) {
+    if (xgSettings().show === "off") return;
     const box2 = el("div", { id: "fd-xg" });
     wrap.append(box2);
     onChange("selectedOdds", (remote) => {
@@ -4278,21 +4278,21 @@ ${worldfootballStyles(D, t, g)}
     );
     if (!match) {
       note("No upcoming game found for this pair. Open the page from the day’s matches to see xGaura’s numbers.");
-      return null;
+      return;
     }
     note("Loading…");
     const utc = match.utc || (keptKickOff(match) || {}).utc || null;
     const date = utc ? xgDateOf(utc) : match.date;
     const info = { utc, homeNames: match.homeNames, awayNames: match.awayNames };
-    return loadDay(date, [info]).then(
-      ({ games, short }) => {
-        const x = xgFor(info, date, games);
-        if (x) card(box2, match, x);
-        else if (short) note("Not found: part of xGaura’s list could not be read. Reload the page to try again.");
-        else note("This game is not on xGaura’s list.");
-      },
-      (err) => note(`Could not read xGaura’s list: ${err.message}`)
-    );
+    try {
+      const { games, short } = await loadDay(date, [info]);
+      const x = xgFor(info, date, games);
+      if (x) card(box2, match, x);
+      else if (short) note("Not found: part of xGaura’s list could not be read. Reload the page to try again.");
+      else note("This game is not on xGaura’s list.");
+    } catch (err) {
+      note(`Could not read xGaura’s list: ${err.message}`);
+    }
   }
 
   // src/domain/form/form-ui/box.js
@@ -4347,7 +4347,7 @@ ${worldfootballStyles(D, t, g)}
   }
   var fmtDate = (d) => {
     const t = /* @__PURE__ */ new Date(d + "T12:00:00Z");
-    return isNaN(t.getTime()) ? d : t.toLocaleDateString(void 0, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+    return Number.isNaN(t.getTime()) ? d : t.toLocaleDateString(void 0, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   };
   function chip(g) {
     const where = VENUE[g.venue] ? `${VENUE[g.venue]} v ` : "v ";
@@ -4399,9 +4399,8 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
               /** @type {HTMLAnchorElement} */
               e.currentTarget.href
             );
-            askMatchesPageToShow(to).then((ok) => {
-              if (!ok) location.assign(to);
-            });
+            const goHere = () => location.assign(to);
+            askMatchesPageToShow(to).then((shown3) => shown3 || goHere(), goHere);
           }
         }
       },
@@ -4421,12 +4420,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
     const game = gameOfPage(links, table2);
     box2.firstChild.append(fixturesLink(game));
     const shown3 = { box: box2, table: table2, game };
-    try {
-      const xg = showXgCard(wrap, game);
-      if (xg) xg.catch((err) => console.warn("[FBref Tools] xGaura card:", err));
-    } catch (err) {
-      console.warn("[FBref Tools] xGaura card:", err);
-    }
+    showXgCard(wrap, game).catch((err) => console.warn("[FBref Tools] xGaura card:", err));
     if (!links) {
       box2.append(
         el(
@@ -4453,8 +4447,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
   }
 
   // src/domain/form/form-ui/capture.js
-  var idOf = () => null;
-  function onActivate(e) {
+  function saveGame(e, idOf) {
     const link = matchupLinkAt(e.target);
     const game = link && gameOfMatchupLink(link);
     if (!game) return;
@@ -4465,8 +4458,8 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
       console.warn("[FBref Tools] Could not save team links:", err);
     }
   }
-  function captureFormLinks(opts = {}) {
-    if (opts.idOf) idOf = opts.idOf;
+  function captureFormLinks({ idOf }) {
+    const onActivate = (e) => saveGame(e, idOf);
     document.addEventListener("mousedown", onActivate, true);
     document.addEventListener("click", onActivate, true);
   }
@@ -4967,7 +4960,7 @@ ${sourceOf(x)}` };
   }
 
   // src/astro/panel/board.js
-  var num2 = (x, d = 4) => typeof x === "number" && isFinite(x) ? x.toFixed(d) : "—";
+  var num2 = (x, d = 4) => typeof x === "number" && Number.isFinite(x) ? x.toFixed(d) : "—";
   var teamNames = (game) => ({
     teamA: game.homeNames && game.homeNames[1] || game.home,
     teamB: game.awayNames && game.awayNames[1] || game.away
@@ -5189,7 +5182,7 @@ ${sourceOf(x)}` };
       lon: +r.lon,
       name: r.display_name || r.name || "",
       stadium: (r.category || r.class) === "leisure" && /stadium|sports_centre|pitch/.test(r.type || "")
-    })).filter((r) => isFinite(r.lat) && isFinite(r.lon)).sort((a, b) => Number(b.stadium) - Number(a.stadium));
+    })).filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lon)).sort((a, b) => Number(b.stadium) - Number(a.stadium));
   }
 
   // src/adapters/sources/wikidata.js
@@ -5324,7 +5317,7 @@ ${sourceOf(x)}` };
     return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
   }
   function readCoordinates(latText, lonText) {
-    const [lat, lon] = [latText, lonText].map((text3) => text3.trim() ? Number(text3.replace(",", ".")) : NaN);
+    const [lat, lon] = [latText, lonText].map((text3) => text3.trim() ? Number(text3.replace(",", ".")) : Number.NaN);
     return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
   }
   var teamPromises = /* @__PURE__ */ new Map();
@@ -5919,7 +5912,8 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     }
     function fetchOnOpen() {
       const s = Odds.settings();
-      if (s.enabled && s.autoFetch && (s.apiKey || s.oddspapiKey)) fetchMissing();
+      if (s.enabled && s.autoFetch && (s.apiKey || s.oddspapiKey))
+        fetchMissing().catch((err) => console.warn("[FBref Tools] Fetching odds:", err));
     }
     async function offerToEnable({ leagueKey }) {
       const offer = enableOffer(leagueKey, pageDate, past());
@@ -6014,7 +6008,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     function toggle(info) {
       const { list: list2, added } = toggleMatch(loadWatchlist(), info, look);
       save(list2);
-      if (added) buying.offerToEnable(info);
+      if (added) buying.offerToEnable(info).catch((err) => console.warn(`${LOG2} Enable a league:`, err));
     }
     function pick(id, label) {
       toggleSelectedOdd(id, label);
@@ -6506,7 +6500,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.2.2";
+  var VERSION = "3.2.3";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

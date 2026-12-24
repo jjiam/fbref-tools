@@ -8,7 +8,7 @@ import { significatorTable, mergeAspects, MAX_ORB } from '../significators.js';
 import { sripatiTable, signDegree } from '../sripati.js';
 import { HOUR, womenBadge } from '../../shared/index.js';
 
-const num = (x, d = 4) => (typeof x === 'number' && isFinite(x) ? x.toFixed(d) : '—');
+const num = (x, d = 4) => (typeof x === 'number' && Number.isFinite(x) ? x.toFixed(d) : '—');
 const teamNames = game => ({
     teamA: (game.homeNames && game.homeNames[1]) || game.home,
     teamB: (game.awayNames && game.awayNames[1]) || game.away,

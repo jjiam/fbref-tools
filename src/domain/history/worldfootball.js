@@ -62,8 +62,8 @@ export function readDayPage(doc = document, path = location.pathname) {
         if (!u || !h || !a) return;
         games.push({
             id: n.getAttribute('data-match_id'),
-            t: isNaN(t) ? null : t,
-            tk: !n.querySelector('.match-time-unknown') && !isNaN(t),
+            t: Number.isNaN(t) ? null : t,
+            tk: !n.querySelector('.match-time-unknown') && !Number.isNaN(t),
             h,
             a,
             hs: text(n, '.team-shortname-home'),
@@ -102,7 +102,7 @@ export function readH2HPage(doc = document, path = location.pathname) {
         rows.push({
             id,
             date,
-            t: isNaN(t) ? null : t,
+            t: Number.isNaN(t) ? null : t,
             rec: r.hasAttribute('data-datetime_end'),
             home: home.id,
             away: away.id,

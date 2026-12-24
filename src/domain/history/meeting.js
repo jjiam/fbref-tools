@@ -13,15 +13,15 @@ function goalsOf(score) {
     const [h, a] = String(score || '')
         .replace(/[–—]/g, '-')
         .split('-')
-        .map(x => parseInt(x, 10));
-    return isNaN(h) || isNaN(a) ? null : [h, a];
+        .map(x => Number.parseInt(x, 10));
+    return Number.isInteger(h) && Number.isInteger(a) ? [h, a] : null;
 }
 
 // → the meeting, or null when the date has no day in it.
 export function meeting({ dateStr, home, away, score, venue = '', comp = '', source = 'fbref' }) {
     const m = dateStr.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-    const day = parseInt(m ? m[3] : dateStr.split(/[-/]/).pop().replace(/\D/g, ''), 10);
-    if (isNaN(day)) return null;
+    const day = Number.parseInt(m ? m[3] : dateStr.split(/[-/]/).pop().replace(/\D/g, ''), 10);
+    if (Number.isNaN(day)) return null;
     const date = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(dateStr);
     const goals = goalsOf(score);
     return {

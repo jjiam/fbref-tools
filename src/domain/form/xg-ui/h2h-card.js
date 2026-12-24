@@ -201,8 +201,8 @@ function card(box, match, x) {
 }
 
 // match: { utc, home, away, homeNames, awayNames } — the game this head-to-head page is about.
-export function showXgCard(wrap, match) {
-    if (xgSettings().show === 'off') return null;
+export async function showXgCard(wrap, match) {
+    if (xgSettings().show === 'off') return;
     const box = el('div', { id: 'fd-xg' });
     wrap.append(box);
     // an odd picked in another tab or the watchlist
@@ -216,20 +216,20 @@ export function showXgCard(wrap, match) {
         );
     if (!match) {
         note('No upcoming game found for this pair. Open the page from the day’s matches to see xGaura’s numbers.');
-        return null;
+        return;
     }
     note('Loading…');
     // Without a kick-off on FBref: the odds site's, else by names within the day.
     const utc = match.utc || (keptKickOff(match) || {}).utc || null;
     const date = utc ? xgDateOf(utc) : match.date;
     const info = { utc, homeNames: match.homeNames, awayNames: match.awayNames };
-    return loadDay(date, [info]).then(
-        ({ games, short }) => {
-            const x = xgFor(info, date, games);
-            if (x) card(box, match, x);
-            else if (short) note('Not found: part of xGaura’s list could not be read. Reload the page to try again.');
-            else note('This game is not on xGaura’s list.');
-        },
-        err => note(`Could not read xGaura’s list: ${err.message}`),
-    );
+    try {
+        const { games, short } = await loadDay(date, [info]);
+        const x = xgFor(info, date, games);
+        if (x) card(box, match, x);
+        else if (short) note('Not found: part of xGaura’s list could not be read. Reload the page to try again.');
+        else note('This game is not on xGaura’s list.');
+    } catch (err) {
+        note(`Could not read xGaura’s list: ${err.message}`);
+    }
 }

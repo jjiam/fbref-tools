@@ -37,8 +37,8 @@ export function titleDate(title) {
  */
 
 const num = s => {
-    const n = parseFloat(String(s || '').replace(/[^\d.+-]/g, ''));
-    return isNaN(n) ? null : n;
+    const n = Number.parseFloat(String(s || '').replace(/[^\d.+-]/g, ''));
+    return Number.isNaN(n) ? null : n;
 };
 
 // The address of the games xGaura leaves out until "Show all N matches" is clicked, or null when the list is whole.
@@ -73,10 +73,10 @@ export function readDay(doc) {
         const q = sel => a.querySelector(sel);
         const all = sel => [...a.querySelectorAll(sel)].map(b => clean(b.textContent));
         const names = all('.fm-fx-m .fm-fx-r b');
-        const xg = all('.xgr-xg b').map(parseFloat);
-        if (names.length < 2 || xg.length < 2 || xg.some(isNaN)) return;
+        const xg = all('.xgr-xg b').map(Number.parseFloat);
+        if (names.length < 2 || xg.length < 2 || xg.some(Number.isNaN)) return;
         const ts = q('time[data-ts]');
-        const sec = ts ? Number(ts.getAttribute('data-ts')) : NaN;
+        const sec = ts ? Number(ts.getAttribute('data-ts')) : Number.NaN;
         const id = a.getAttribute('data-id');
         const sc = all('.fm-fx-m .fm-fx-r em.sc').map(num);
         const gl = all('.xgr-gl b').map(num);

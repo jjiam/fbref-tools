@@ -124,7 +124,7 @@ export function runDaily({ version }) {
     function toggle(info) {
         const { list, added } = toggleMatch(loadWatchlist(), info, look);
         save(list);
-        if (added) buying.offerToEnable(info);
+        if (added) buying.offerToEnable(info).catch(err => console.warn(`${LOG} Enable a league:`, err));
     }
     function pick(id, label) {
         toggleSelectedOdd(id, label);

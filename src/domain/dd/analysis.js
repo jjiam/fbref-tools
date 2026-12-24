@@ -28,7 +28,7 @@ export function dayNumber(dd) {
 // What was typed → { dd } or { error: 'not a number' | 'out of range' }.
 export function readDay(text) {
     if (!/^\d{1,2}$/.test(text)) return { error: 'not a number' };
-    const dd = parseInt(text, 10);
+    const dd = Number.parseInt(text, 10);
     return dd < 1 || dd > 31 ? { error: 'out of range' } : { dd };
 }
 

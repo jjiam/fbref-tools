@@ -6,7 +6,7 @@ export function reduceToRoot(n) {
     while (n > 9) {
         n = String(n)
             .split('')
-            .reduce((a, b) => a + parseInt(b, 10), 0);
+            .reduce((a, b) => a + Number.parseInt(b, 10), 0);
     }
     return n;
 }
@@ -15,7 +15,7 @@ export function reduceToRoot(n) {
 export function getDDDigitSum(ddStr) {
     const digits = String(ddStr).replace(/\D/g, '');
     if (digits.length === 0) return null;
-    return digits.split('').reduce((a, b) => a + parseInt(b, 10), 0);
+    return digits.split('').reduce((a, b) => a + Number.parseInt(b, 10), 0);
 }
 
 // Days 1–31 whose fully reduced digit sum equals targetRoot.

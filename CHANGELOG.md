@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.2.3 — 2026-12-24
+
+**Tidied after the first SonarQube Cloud results; it works as before.**
+
+- An unexpected error while fetching odds, enabling a league or drawing the xG card is reported in the browser console; for
+  the card, the page says so too.
+- Tests: 307 → 308.
+- `npm run metrics` shows the code quality as SonarQube Cloud measured it, now and over time.
+
 ## 3.2.2 — 2026-12-24
 
 - A game that can't be read in an odds answer is left out. Before, it cost the whole league, or up to 5 leagues with

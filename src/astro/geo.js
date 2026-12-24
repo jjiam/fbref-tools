@@ -44,7 +44,7 @@ export function parseCoordinates(text) {
 
 // What is typed in the two coordinate fields ("53,5" is fine too) → { lat, lon } or null.
 export function readCoordinates(latText, lonText) {
-    const [lat, lon] = [latText, lonText].map(text => (text.trim() ? Number(text.replace(',', '.')) : NaN));
+    const [lat, lon] = [latText, lonText].map(text => (text.trim() ? Number(text.replace(',', '.')) : Number.NaN));
     return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
 }
 

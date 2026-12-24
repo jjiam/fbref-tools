@@ -111,3 +111,10 @@ test('history knows nothing about the features that use it', () => {
     for (const f of ['meeting.js', 'match-history.js', 'history-merge.js', 'worldfootball-store.js'])
         assert.doesNotMatch(src(f), /digit|ddSum|ddRoot|power|dateCell|querySelector|advice/i, f);
 });
+
+test('a meeting has goals only when the score is two numbers', async () => {
+    const { meeting: read } = await import('../src/domain/history/meeting.js');
+    const goals = score => read({ dateStr: '2020-01-13', home: 'A', away: 'B', score }).goals;
+    assert.deepEqual(['2–1', '0-0', '10—2'].map(goals), [[2, 1], [0, 0], [10, 2]]); // prettier-ignore
+    assert.deepEqual(['', '2', '2–', '–1', 'Awarded', null].map(goals), [null, null, null, null, null, null]);
+});

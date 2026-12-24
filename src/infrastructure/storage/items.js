@@ -12,8 +12,8 @@ const oneOf =
     (...values) =>
     v =>
         values.includes(v);
-const listOf = fits => v => Array.isArray(v) && v.every(fits);
-const mapOf = fits => v => isMap(v) && Object.values(v).every(fits);
+const listOf = fits => v => Array.isArray(v) && v.every(entry => fits(entry));
+const mapOf = fits => v => isMap(v) && Object.values(v).every(entry => fits(entry));
 // An object with at least these fields.
 const shape = fields => v => isMap(v) && Object.entries(fields).every(([name, fits]) => fits(v[name]));
 
@@ -23,7 +23,7 @@ const entries = fits => ({
     read: v => (isMap(v) ? Object.fromEntries(Object.entries(v).filter(([, entry]) => fits(entry))) : {}),
 });
 // A list; a bad entry is left out.
-const list = fits => ({ read: v => (Array.isArray(v) ? v.filter(fits) : []) });
+const list = fits => ({ read: v => (Array.isArray(v) ? v.filter(entry => fits(entry)) : []) });
 // A default that is a list is copied, so nobody changes the original. (Not structuredClone: in Firefox a script may get
 // an object of the page back from it, which it is not allowed to use.)
 const fresh = standard => (Array.isArray(standard) ? [...standard] : standard);

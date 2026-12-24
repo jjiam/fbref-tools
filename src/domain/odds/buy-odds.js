@@ -37,7 +37,7 @@ export async function fetchOdds(date, keys, { force = false, onProgress = () => 
 }
 
 async function buy(date, keys, needed, onProgress) {
-    const wanted = [...new Set(keys)].filter(needed);
+    const wanted = [...new Set(keys)].filter(key => needed(key));
     const { op, toa } = byProvider(wanted);
     const steps = requestsFor(op.length) + toa.length;
     let step = 0;

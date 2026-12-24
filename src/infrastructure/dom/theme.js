@@ -74,7 +74,7 @@ function headOf(table) {
 function borderOf(table) {
     const td = table.querySelector('tbody td');
     const s = td && getComputedStyle(td);
-    return s && parseFloat(s.borderBottomWidth) > 0 ? opaque(s.borderBottomColor) : null;
+    return s && Number.parseFloat(s.borderBottomWidth) > 0 ? opaque(s.borderBottomColor) : null;
 }
 
 function themeOf(table) {

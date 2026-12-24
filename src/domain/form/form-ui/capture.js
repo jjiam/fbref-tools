@@ -4,12 +4,7 @@
 import { saveLinks } from '../form-store.js';
 import { gameOfMatchupLink, getPageDate, matchupLinkAt } from '../../../adapters/fbref/index.js';
 
-// idOf(row) → the id the watchlist and the odds columns use for that game, so an odd picked on the head-to-head page
-// is the same pick as one picked on the day's matches or in the watchlist.
-/** @type {(row: Element) => string | null} */
-let idOf = () => null;
-
-function onActivate(e) {
+function saveGame(e, idOf) {
     const link = matchupLinkAt(e.target);
     const game = link && gameOfMatchupLink(link);
     if (!game) return;
@@ -22,8 +17,11 @@ function onActivate(e) {
     }
 }
 
-export function captureFormLinks(opts = {}) {
-    if (opts.idOf) idOf = opts.idOf;
+// idOf(row) → the id the watchlist and the odds columns use for that game, so an odd picked on the head-to-head page
+// is the same pick as one picked on the day's matches or in the watchlist.
+/** @param {{ idOf: (row: Element) => string | null }} opts */
+export function captureFormLinks({ idOf }) {
+    const onActivate = e => saveGame(e, idOf);
     document.addEventListener('mousedown', onActivate, true); // also right-click → "Open in new tab"
     document.addEventListener('click', onActivate, true); // keyboard and plain clicks
 }

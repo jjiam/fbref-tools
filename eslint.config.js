@@ -43,7 +43,7 @@ const browser = Object.fromEntries(
     ].map(n => [n, 'readonly']),
 );
 const node = Object.fromEntries(
-    ['process', 'console', 'setTimeout', 'URL', 'structuredClone', 'globalThis', 'setImmediate'].map(n => [n, 'readonly']),
+    ['process', 'console', 'setTimeout', 'AbortSignal', 'URL', 'structuredClone', 'globalThis', 'setImmediate'].map(n => [n, 'readonly']),
 );
 
 const rules = {
@@ -127,7 +127,12 @@ export default [
     {
         files: ['src/**/*.js'],
         languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: { ...browser, __VERSION__: 'readonly' } },
-        rules: { ...rules, complexity: ['error', 20], 'max-params': ['error', 4] },
+        rules: {
+            ...rules,
+            complexity: ['error', 20],
+            'max-params': ['error', 4],
+            'no-restricted-globals': ['error', 'isNaN', 'isFinite', 'parseInt', 'parseFloat'],
+        },
     },
     {
         files: ['test/**/*.js', 'test/**/*.mjs', 'build/**/*.mjs', 'tools/**/*.{js,mjs}', 'eslint.config.js'],
