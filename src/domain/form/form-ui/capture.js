@@ -1,7 +1,7 @@
 // Day's matches page: when a Head-to-Head link is opened (any button, Ctrl/middle-click, keyboard),
 // both teams' links from that row are saved for the recent-form box on the head-to-head page.
 // Nothing is requested from FBref here.
-import { saveLinks } from '../form.js';
+import { saveLinks } from '../form-store.js';
 import { gameOfMatchupLink, getPageDate, matchupLinkAt } from '../../../adapters/fbref/index.js';
 
 // idOf(row) → the id the watchlist and the odds columns use for that game, so an odd picked on the head-to-head page

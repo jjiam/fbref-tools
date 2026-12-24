@@ -1,6 +1,6 @@
 // ⚙️ settings — Places for the Astro tab: OpenStreetMap on/off, your fixed venues.
 import { el } from '../../infrastructure/dom/index.js';
-import { geoSettings, saveGeoSettings, manualPlaces, setManualPlace } from '../geo.js';
+import { geoSettings, saveGeoSettings, manualPlaces, setManualPlace } from '../place-store.js';
 
 export function placesSection(rerender) {
     const g = geoSettings();

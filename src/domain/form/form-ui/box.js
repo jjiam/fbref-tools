@@ -2,7 +2,8 @@
 // (all competitions) from its FBref team page, using the links saved on the day's matches page — and,
 // beside it, xGaura's card for the game (domain/form/xg-ui/h2h-card.js).
 import { el } from '../../../infrastructure/dom/index.js';
-import { FORM_GAMES, FormError, formOf, linksFor, pairKeyOfPage } from '../form.js';
+import { FORM_GAMES, FormError, formOf, pairKeyOfPage } from '../form.js';
+import { linksFor } from '../form-store.js';
 import {
     historyTable,
     readUpcoming,

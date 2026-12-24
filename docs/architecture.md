@@ -39,6 +39,8 @@ Changing one side breaks the other without any import error:
 - **The settings view is in `pages/`**: it puts together sections from odds, xG and astro, and holds the backup.
 - **Saved data is checked when it is read** (`infrastructure/storage/items.js`), so the rest of the code can rely on its shape.
   A change of shape gets a new `SCHEMA` and a step in `startStorage`, or a new item name.
+- **Each saved item has one file that reads and writes it**, usually a `…-store.js`; other code asks that file. `npm run
+  lint` checks this. Two exceptions work on all items at once: `pages/backup.js`, and the start and purge in `storage.js`.
 - **The worldfootball and xGaura readers are in `domain/history` and `domain/form`**, next to their only users.
 - **Astro is a folder, not a separate package**: this script is its only user.
 - **Each odds provider keeps its own bookmaker fallback**: The Odds API is asked for both bookmakers in one request; OddsPapi

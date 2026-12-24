@@ -6,7 +6,8 @@ import { soon } from './helpers/tabs.js';
 
 import { utcOffsetMinutes, formatOffset, utcClock } from '../src/infrastructure/dom/time.js';
 import { parsePoint, parseTeam, parseVenues } from '../src/adapters/sources/wikidata.js';
-import { resolvePlace, setManualPlace } from '../src/astro/geo.js';
+import { resolvePlace } from '../src/astro/geo.js';
+import { setManualPlace } from '../src/astro/place-store.js';
 import { parsePlaces } from '../src/adapters/sources/nominatim.js';
 
 // The pauses between requests pass on a stopped clock.

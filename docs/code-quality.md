@@ -43,7 +43,7 @@ In 3.2.2: cognitive complexity 1,253, no function over 15 (most: 14).
 | FBref's page details spread around               | No: only in `adapters/fbref`, checked by `npm run lint`                  |
 | Large `switch` statements                        | No: there are none; aspects and rulers are tables                        |
 | Long argument lists                              | One with 5, now 2; `npm run lint` allows 4                               |
-| One storage class doing everything               | No: `items.js` says what is saved, `storage.js` reads and writes         |
+| One storage class doing everything               | No: each saved item has one file for it, checked by `npm run lint`       |
 
 Not done on purpose: automatic retries (they could spend credits, or bring on FBref's one-hour pause); classes for angles
 and coordinates (`{ lat, lon }` and numbers in degrees are clear here); a domain folder with no page code at all (each

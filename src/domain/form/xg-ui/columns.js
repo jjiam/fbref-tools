@@ -2,7 +2,8 @@
 // ⚙️ xG decides which are shown: all three, HxG and AxG only, or none (then nothing is asked from xGaura).
 // Values are drawn from data attributes, so FBref's cell text and CSV export stay unchanged.
 import { scheduleTables, isHeaderRow } from '../../../adapters/fbref/index.js';
-import { loadDays, xgFor, xgSettings, xgDiff, fmtDiff } from '../xg.js';
+import { loadDays, xgFor, xgDiff, fmtDiff } from '../xg.js';
+import { xgSettings } from '../xg-store.js';
 import { XG_ORIGIN } from '../xgaura.js';
 
 const ALL = [

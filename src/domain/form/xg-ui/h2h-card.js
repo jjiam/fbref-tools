@@ -3,7 +3,8 @@
 // day's matches page (1xBet, Marathonbet where 1xBet has none; nothing is bought here). Read from xGaura's day list (the one the day's matches page
 // reads for its xG columns), so usually nothing new is asked. Hidden while ⚙️ xG is Off.
 import { el } from '../../../infrastructure/dom/index.js';
-import { loadDay, xgFor, xgSettings, xgDiff, fmtDiff } from '../xg.js';
+import { loadDay, xgFor, xgDiff, fmtDiff } from '../xg.js';
+import { xgSettings } from '../xg-store.js';
 import { XG_ORIGIN, xgDateOf } from '../xgaura.js';
 import { Odds, OUTCOMES, ago, keptKickOff, selectedOdds, toggleSelectedOdd } from '../../odds/index.js';
 import { onChange } from '../../../infrastructure/storage/index.js';

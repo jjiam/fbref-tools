@@ -8,9 +8,9 @@
 //      e.g. a sponsor name such as "SolarUnie Stadion")                    → medium
 //   5. OpenStreetMap (Nominatim) search, if allowed in ⚙️                  → medium (a stadium) / low
 // Results are cached; a venue is looked up once.
-import { read, write } from '../infrastructure/storage/index.js';
 import { DAY, similarity } from '../shared/index.js';
 import { teamByFbrefId, searchVenue, searchPlace, OSM_CREDIT } from '../adapters/sources/index.js';
+import { geoSettings, fixFor, keptTeam, keepTeam, placeKey, keptPlace, keepPlace } from './place-store.js';
 
 const TEAM_TTL = 90 * DAY;
 const MISS_TTL = 7 * DAY;
@@ -29,30 +29,6 @@ function venueSimilarity(a, b) {
     return Math.max(similarity(strip(a), strip(b)), similarity(a, b) === 1 ? 1 : 0);
 }
 const bestName = (names, venue) => Math.max(0, ...names.map(n => venueSimilarity(n, venue)));
-const vkey = v =>
-    String(v || '')
-        .trim()
-        .toLowerCase()
-        .replace(/\s+/g, ' ');
-
-export const geoSettings = () => read('placeSettings');
-export const saveGeoSettings = patch => write('placeSettings', { ...geoSettings(), ...patch });
-
-// ── Your fixes ──
-export const manualPlaces = () => read('venueFixes');
-export function setManualPlace(venue, place) {
-    const all = manualPlaces();
-    if (place) all[vkey(venue)] = { ...place, at: Date.now() };
-    else delete all[vkey(venue)];
-    write('venueFixes', all);
-    // Forget cached answers for that name so the fix is used everywhere.
-    const cache = read('venues');
-    Object.keys(cache)
-        .filter(k => k.startsWith(vkey(venue) + '|'))
-        .forEach(k => delete cache[k]); // "<venue>|<squad>"
-    write('venues', cache);
-}
-
 // "52.78, 6.90" or a Wikidata/OSM/Google Maps link with coordinates → { lat, lon } or null.
 export function parseCoordinates(text) {
     const s = String(text || '');
@@ -76,17 +52,14 @@ export function readCoordinates(latText, lonText) {
 const teamPromises = new Map();
 function teamFor(squadId) {
     if (!squadId) return Promise.resolve(null);
-    const cache = read('venueTeams');
-    const hit = cache[squadId];
+    const hit = keptTeam(squadId);
     if (hit && Date.now() - hit.at < (hit.team ? TEAM_TTL : MISS_TTL)) return Promise.resolve(hit.team);
     if (!teamPromises.has(squadId)) {
         teamPromises.set(
             squadId,
             teamByFbrefId(squadId)
                 .then(team => {
-                    const c = read('venueTeams');
-                    c[squadId] = { at: Date.now(), team };
-                    write('venueTeams', c);
+                    keepTeam(squadId, team);
                     return team;
                 })
                 .finally(() => teamPromises.delete(squadId)),
@@ -124,15 +97,12 @@ function groundAnswer(team, venue, date) {
             '.',
     };
 }
-const cachedTeam = squadId => {
-    const t = read('venueTeams')[squadId];
-    return t ? t.team : null;
-};
+const cachedTeam = squadId => (keptTeam(squadId) || { team: null }).team;
 
 // { venue, homeSquad, date } → { level: 'high'|'medium'|'low'|'none', lat, lon, label, source, note }
 export async function resolvePlace(row) {
-    const k = `${vkey(row.venue)}|${row.homeSquad || ''}`;
-    const fix = manualPlaces()[vkey(row.venue)];
+    const k = placeKey(row.venue, row.homeSquad);
+    const fix = fixFor(row.venue);
     if (fix) return { level: 'high', lat: fix.lat, lon: fix.lon, label: fix.label || row.venue, source: 'manual', note: 'Your fix' };
     if (!row.venue) return { level: 'none', note: 'FBref gives no venue for this match.' };
 
@@ -141,7 +111,7 @@ export async function resolvePlace(row) {
             ? groundAnswer(cachedTeam(row.homeSquad), row.venue, row.date) || { level: 'none', note: 'Home ground not known.' }
             : base;
 
-    const hit = read('venues')[k];
+    const hit = keptPlace(k);
     const fresh = hit && (hit.level !== 'none' || Date.now() - hit.at < MISS_TTL) && (hit.source !== 'ground' || cachedTeam(row.homeSquad));
     if (fresh) return forDate(hit);
 
@@ -150,12 +120,8 @@ export async function resolvePlace(row) {
             k,
             lookUp(row)
                 .then(res => {
-                    if (!res.failed) {
-                        const c = read('venues');
-                        // For the home-ground answer only the decision is kept; the ground is picked per date.
-                        c[k] = res.source === 'ground' ? { source: 'ground', level: 'medium', at: Date.now() } : { ...res, at: Date.now() };
-                        write('venues', c);
-                    }
+                    // For the home-ground answer only the decision is kept; the ground is picked per date.
+                    if (!res.failed) keepPlace(k, res.source === 'ground' ? { source: 'ground', level: 'medium' } : res);
                     return res;
                 })
                 .finally(() => rowPromises.delete(k)),

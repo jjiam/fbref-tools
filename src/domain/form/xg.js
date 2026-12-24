@@ -1,18 +1,12 @@
 // xG from xGaura.com for the day's matches page: the day lists FBref's games fall on (xGaura's days run on
 // UTC+1, so a late kick-off can be on the next day's list), kept for a while, and each FBref row paired
 // with its xGaura game.
-import { read, write } from '../../infrastructure/storage/index.js';
 import { getText } from '../../infrastructure/http/index.js';
 import { dayUrl, readDay, xgDateOf } from './xgaura.js';
+import { keptDay, keepDay } from './xg-store.js';
 import { withAliases, findSameMatch, DAY, MINUTE } from '../../shared/index.js';
 
-const KEEP_DAYS = 7;
 const MAX_PARTS = 4; // further parts of one day's list, at most
-
-export const xgSettings = () => read('xgSettings'); // { show: 'full' | 'basic' | 'off' }
-export function saveXgSettings(patch) {
-    write('xgSettings', { ...xgSettings(), ...patch });
-}
 
 // xGdiff = HxG − AxG: positive = home team better, negative = away team better.
 export const xgDiff = x => Math.round((x.home - x.away) * 100) / 100;
@@ -38,22 +32,11 @@ function isFresh(rec, date, now = Date.now()) {
     return now - rec.at < (date < xgDateOf(now) ? FRESH_DONE : FRESH_OPEN);
 }
 
-function keepDay(date, rec) {
-    const all = read('xgDays');
-    all[date] = rec;
-    Object.keys(all)
-        .sort()
-        .reverse()
-        .slice(KEEP_DAYS)
-        .forEach(d => delete all[d]);
-    write('xgDays', all);
-}
-
 const readPage = async url => readDay(new DOMParser().parseFromString(await getText(url, { gapMs: GAP }), 'text/html'));
 
 // The first part of a day's list: kept while fresh, else read from xGaura (the older kept one if that fails).
 async function firstPart(date) {
-    const kept = read('xgDays')[date];
+    const kept = keptDay(date);
     if (isFresh(kept, date)) return kept;
     try {
         const from = dayUrl(date);
@@ -128,7 +111,7 @@ export function xgFor(info, pageDate, games) {
 // info: { date, homeNames, awayNames, utc: when it is played, as far as known }
 export function keptXgKickOff(info) {
     const date = info.utc ? xgDateOf(info.utc) : info.date;
-    const list = read('xgDays')[date];
+    const list = keptDay(date);
     const found =
         list &&
         xgFor(

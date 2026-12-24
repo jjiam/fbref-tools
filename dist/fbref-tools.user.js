@@ -2547,9 +2547,9 @@ ${worldfootballStyles(D, t, g)}
   }
   function mergeEvents(old, fresh2, now = Date.now()) {
     const started = (e) => e.start && Date.parse(e.start) <= now;
-    const keep = old.filter(started);
-    const ids = new Set(keep.map((e) => e.id));
-    return [...keep, ...fresh2.filter((e) => !ids.has(e.id) && !(started(e) && keep.some((k) => k.home === e.home && k.away === e.away)))];
+    const keep2 = old.filter(started);
+    const ids = new Set(keep2.map((e) => e.id));
+    return [...keep2, ...fresh2.filter((e) => !ids.has(e.id) && !(started(e) && keep2.some((k) => k.home === e.home && k.away === e.away)))];
   }
 
   // src/domain/odds/find-odds.js
@@ -3393,7 +3393,7 @@ ${worldfootballStyles(D, t, g)}
   }
 
   // src/domain/odds/odds-ui/strip.js
-  function oddsStrip({ pageDate, state: state2, fetchMissing, refreshAll }) {
+  function oddsStrip({ pageDate, state, fetchMissing, refreshAll }) {
     const s = Odds.settings();
     if (!s.enabled) return null;
     if (!s.apiKey && !s.oddspapiKey) {
@@ -3403,7 +3403,7 @@ ${worldfootballStyles(D, t, g)}
         el("span", { class: "fd-strip-text" }, "⚽ Odds: add your The Odds API key (and/or OddsPapi key) in ⚙️ settings.")
       );
     }
-    const busy = state2.busy;
+    const busy = state.busy;
     const all = pageLeagues();
     const covered = all.filter((p) => p.league && p.games);
     const targets = oddsTargets(pageDate);
@@ -3454,10 +3454,10 @@ ${worldfootballStyles(D, t, g)}
         },
         "Refresh all"
       ),
-      state2.lastErrors.length ? el(
+      state.lastErrors.length ? el(
         "div",
-        { class: "fd-err", title: state2.lastErrors.join("\n") },
-        `⚠️ ${state2.lastErrors.length} error(s) — hover for details`
+        { class: "fd-err", title: state.lastErrors.join("\n") },
+        `⚠️ ${state.lastErrors.length} error(s) — hover for details`
       ) : null
     );
   }
@@ -3586,7 +3586,7 @@ ${worldfootballStyles(D, t, g)}
     const leagues3 = body.querySelector(".fd-league-list");
     if (listTop && leagues3) leagues3.scrollTop = listTop;
   }
-  function createWatchlistPanel({ state: state2, update, onPick, matchBrowser: matchBrowser2, strip, settings: settings3 }) {
+  function createWatchlistPanel({ state, update, onPick, matchBrowser: matchBrowser2, strip, settings: settings3 }) {
     const badge = el("span", { class: "fd-badge", hidden: true });
     const panel = el("div", { id: "fd-saved-list-panel" });
     const isOpen = () => panel.classList.contains("open");
@@ -3607,7 +3607,7 @@ ${worldfootballStyles(D, t, g)}
       if (e.key === "Escape") close();
     });
     function show(view2) {
-      state2.view = view2;
+      state.view = view2;
       render();
     }
     function removePast() {
@@ -3626,7 +3626,7 @@ ${worldfootballStyles(D, t, g)}
       return el("button", { type: "button", class: on ? "fd-mb-on" : "", title, on: { click } }, "⇆");
     }
     function header(list2, today) {
-      const inSettings = state2.view === "settings";
+      const inSettings = state.view === "settings";
       const hasPast = list2.some((m) => isPastMatch(m, today));
       return el(
         "div",
@@ -3657,8 +3657,8 @@ ${worldfootballStyles(D, t, g)}
     }
     function render(list2 = loadWatchlist()) {
       const today = todayISO();
-      const content = state2.view === "settings" ? [settings3()] : [strip(), matches(list2, today)].flat();
-      redraw(panel, state2.view, header(list2, today), el("div", { class: "fd-panel-body" }, content));
+      const content = state.view === "settings" ? [settings3()] : [strip(), matches(list2, today)].flat();
+      redraw(panel, state.view, header(list2, today), el("div", { class: "fd-panel-body" }, content));
     }
     return {
       render,
@@ -3811,14 +3811,8 @@ ${worldfootballStyles(D, t, g)}
     .fd-settings .fd-ok { color: #1d6b40; font-size: 11px; margin: 4px 0 0; }
 `;
 
-  // src/domain/form/form.js
-  var FORM_GAMES = 5;
+  // src/domain/form/form-store.js
   var LINKS_TTL = 7 * DAY;
-  var AFTER_KICKOFF = 3 * HOUR;
-  var RECHECK = 6 * HOUR;
-  var GAP3 = 3e3;
-  var TIMEOUT = 2e4;
-  var PAUSE = HOUR;
   var KEEP_TEAMS = 200;
   function saveLinks(key, rec) {
     if (!key || !rec.home || !rec.away) return;
@@ -3832,18 +3826,31 @@ ${worldfootballStyles(D, t, g)}
     const r = key ? read("teamLinks")[key] : null;
     return r && r.home && r.away && Date.now() - (r.at || 0) <= LINKS_TTL ? r : null;
   }
-  function isFresh(rec, now = Date.now()) {
-    if (!rec || !rec.at) return false;
-    const done = rec.next ? rec.next + AFTER_KICKOFF : 0;
-    if (done > rec.at) return now < done;
-    return now - rec.at < RECHECK;
-  }
   var keptTeam = (id) => read("teamForm")[id] || null;
   function keepTeam(id, rec) {
     const all = read("teamForm");
     all[id] = rec;
     Object.entries(all).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(KEEP_TEAMS).forEach(([k]) => delete all[k]);
     write("teamForm", all);
+  }
+  var requests = () => read("fbrefRequests");
+  var lastRequest = () => Number(requests().lastAt) || 0;
+  var pausedUntil = () => Math.max(0, Number(requests().pausedUntil) || 0);
+  var noteRequest = () => write("fbrefRequests", { ...requests(), lastAt: Date.now() });
+  var pauseUntil = (time) => write("fbrefRequests", { ...requests(), pausedUntil: time });
+
+  // src/domain/form/form.js
+  var FORM_GAMES = 5;
+  var AFTER_KICKOFF = 3 * HOUR;
+  var RECHECK = 6 * HOUR;
+  var GAP3 = 3e3;
+  var TIMEOUT = 2e4;
+  var PAUSE = HOUR;
+  function isFresh(rec, now = Date.now()) {
+    if (!rec || !rec.at) return false;
+    const done = rec.next ? rec.next + AFTER_KICKOFF : 0;
+    if (done > rec.at) return now < done;
+    return now - rec.at < RECHECK;
   }
   var FormError = class extends Error {
     /** @param {'paused'|'refused'|'failed'} kind */
@@ -3852,17 +3859,15 @@ ${worldfootballStyles(D, t, g)}
       this.kind = kind;
     }
   };
-  var state = () => read("fbrefRequests");
-  var pausedUntil = () => Math.max(0, Number(state().pausedUntil) || 0);
   var chain = Promise.resolve();
   function queued2(ready, fn) {
     const turn = async () => {
-      const wait = ready() ? 0 : (Number(state().lastAt) || 0) + GAP3 - Date.now();
+      const wait = ready() ? 0 : lastRequest() + GAP3 - Date.now();
       if (wait > 0) await sleep(Math.min(wait, GAP3));
       const got = ready();
       if (got) return got;
       if (pausedUntil() > Date.now()) throw new FormError("paused", "FBref asked us to slow down; trying again later.");
-      write("fbrefRequests", { ...state(), lastAt: Date.now() });
+      noteRequest();
       return fn();
     };
     const run = chain.then(() => inTurn("fbref-tools:team-pages", turn));
@@ -3885,7 +3890,7 @@ ${worldfootballStyles(D, t, g)}
   async function readTeamPage(path) {
     const { html, ...res } = await fetchPage(path);
     if (res.status === 403 || res.status === 429 || res.status === 503 || isChallenge(html)) {
-      write("fbrefRequests", { ...state(), pausedUntil: Date.now() + PAUSE });
+      pauseUntil(Date.now() + PAUSE);
       throw new FormError("refused", "FBref refused the request (too many requests or a browser check). Paused for an hour.");
     }
     if (!res.ok) throw new FormError("failed", `FBref answered ${res.status}.`);
@@ -3986,13 +3991,22 @@ ${worldfootballStyles(D, t, g)}
     return { date: titleDate(doc.title), games: [...games.values()], next: restOf(doc) };
   }
 
-  // src/domain/form/xg.js
+  // src/domain/form/xg-store.js
   var KEEP_DAYS3 = 7;
-  var MAX_PARTS = 4;
   var xgSettings = () => read("xgSettings");
   function saveXgSettings(patch) {
     write("xgSettings", { ...xgSettings(), ...patch });
   }
+  var keptDay = (date) => read("xgDays")[date];
+  function keepDay(date, rec) {
+    const all = read("xgDays");
+    all[date] = rec;
+    Object.keys(all).sort().reverse().slice(KEEP_DAYS3).forEach((d) => delete all[d]);
+    write("xgDays", all);
+  }
+
+  // src/domain/form/xg.js
+  var MAX_PARTS = 4;
   var xgDiff = (x) => Math.round((x.home - x.away) * 100) / 100;
   var fmtDiff = (d) => (d > 0 ? "+" : d < 0 ? "−" : "") + Math.abs(d).toFixed(2);
   var FRESH_OPEN = 30 * MINUTE;
@@ -4009,15 +4023,9 @@ ${worldfootballStyles(D, t, g)}
     if (rec.next && rec.from !== dayUrl(date, now)) return false;
     return now - rec.at < (date < xgDateOf(now) ? FRESH_DONE : FRESH_OPEN);
   }
-  function keepDay(date, rec) {
-    const all = read("xgDays");
-    all[date] = rec;
-    Object.keys(all).sort().reverse().slice(KEEP_DAYS3).forEach((d) => delete all[d]);
-    write("xgDays", all);
-  }
   var readPage = async (url) => readDay2(new DOMParser().parseFromString(await getText(url, { gapMs: GAP4 }), "text/html"));
   async function firstPart(date) {
-    const kept = read("xgDays")[date];
+    const kept = keptDay(date);
     if (isFresh2(kept, date)) return kept;
     try {
       const from = dayUrl(date);
@@ -4076,7 +4084,7 @@ ${worldfootballStyles(D, t, g)}
   }
   function keptXgKickOff(info) {
     const date = info.utc ? xgDateOf(info.utc) : info.date;
-    const list2 = read("xgDays")[date];
+    const list2 = keptDay(date);
     const found = list2 && xgFor(
       info,
       date,
@@ -5269,6 +5277,32 @@ ${sourceOf(x)}` };
     return out;
   }
 
+  // src/astro/place-store.js
+  var vkey = (v) => String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
+  var geoSettings = () => read("placeSettings");
+  var saveGeoSettings = (patch) => write("placeSettings", { ...geoSettings(), ...patch });
+  var manualPlaces = () => read("venueFixes");
+  var fixFor = (venue) => manualPlaces()[vkey(venue)];
+  function setManualPlace(venue, place) {
+    const all = manualPlaces();
+    if (place) all[vkey(venue)] = { ...place, at: Date.now() };
+    else delete all[vkey(venue)];
+    write("venueFixes", all);
+    const cache = read("venues");
+    Object.keys(cache).filter((k) => k.startsWith(vkey(venue) + "|")).forEach((k) => delete cache[k]);
+    write("venues", cache);
+  }
+  function keep(item, key, found) {
+    const all = read(item);
+    all[key] = { ...found, at: Date.now() };
+    write(item, all);
+  }
+  var keptTeam2 = (squadId) => read("venueTeams")[squadId];
+  var keepTeam2 = (squadId, team) => keep("venueTeams", squadId, { team });
+  var placeKey = (venue, squadId) => `${vkey(venue)}|${squadId || ""}`;
+  var keptPlace = (key) => read("venues")[key];
+  var keepPlace = (key, place) => keep("venues", key, place);
+
   // src/astro/geo.js
   var TEAM_TTL = 90 * DAY;
   var MISS_TTL = 7 * DAY;
@@ -5282,19 +5316,6 @@ ${sourceOf(x)}` };
     return Math.max(similarity(strip(a), strip(b)), similarity(a, b) === 1 ? 1 : 0);
   }
   var bestName = (names, venue) => Math.max(0, ...names.map((n2) => venueSimilarity(n2, venue)));
-  var vkey = (v) => String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
-  var geoSettings = () => read("placeSettings");
-  var saveGeoSettings = (patch) => write("placeSettings", { ...geoSettings(), ...patch });
-  var manualPlaces = () => read("venueFixes");
-  function setManualPlace(venue, place) {
-    const all = manualPlaces();
-    if (place) all[vkey(venue)] = { ...place, at: Date.now() };
-    else delete all[vkey(venue)];
-    write("venueFixes", all);
-    const cache = read("venues");
-    Object.keys(cache).filter((k) => k.startsWith(vkey(venue) + "|")).forEach((k) => delete cache[k]);
-    write("venues", cache);
-  }
   function parseCoordinates(text3) {
     const s = String(text3 || "");
     const m = s.match(/(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)/) || s.match(/[?&]mlat=(-?[\d.]+)&mlon=(-?[\d.]+)/) || s.match(/@(-?[\d.]+),(-?[\d.]+)/);
@@ -5309,16 +5330,13 @@ ${sourceOf(x)}` };
   var teamPromises = /* @__PURE__ */ new Map();
   function teamFor(squadId) {
     if (!squadId) return Promise.resolve(null);
-    const cache = read("venueTeams");
-    const hit = cache[squadId];
+    const hit = keptTeam2(squadId);
     if (hit && Date.now() - hit.at < (hit.team ? TEAM_TTL : MISS_TTL)) return Promise.resolve(hit.team);
     if (!teamPromises.has(squadId)) {
       teamPromises.set(
         squadId,
         teamByFbrefId(squadId).then((team) => {
-          const c = read("venueTeams");
-          c[squadId] = { at: Date.now(), team };
-          write("venueTeams", c);
+          keepTeam2(squadId, team);
           return team;
         }).finally(() => teamPromises.delete(squadId))
       );
@@ -5346,28 +5364,21 @@ ${sourceOf(x)}` };
       note: `FBref calls it "${venue}". Wikidata: ${team.name}'s home ground ${on.ground.label}` + (on.dated ? "" : " (no dates in Wikidata, may be a former ground)") + "."
     };
   }
-  var cachedTeam = (squadId) => {
-    const t = read("venueTeams")[squadId];
-    return t ? t.team : null;
-  };
+  var cachedTeam = (squadId) => (keptTeam2(squadId) || { team: null }).team;
   async function resolvePlace(row2) {
-    const k = `${vkey(row2.venue)}|${row2.homeSquad || ""}`;
-    const fix = manualPlaces()[vkey(row2.venue)];
+    const k = placeKey(row2.venue, row2.homeSquad);
+    const fix = fixFor(row2.venue);
     if (fix) return { level: "high", lat: fix.lat, lon: fix.lon, label: fix.label || row2.venue, source: "manual", note: "Your fix" };
     if (!row2.venue) return { level: "none", note: "FBref gives no venue for this match." };
     const forDate = (base) => base.source === "ground" ? groundAnswer(cachedTeam(row2.homeSquad), row2.venue, row2.date) || { level: "none", note: "Home ground not known." } : base;
-    const hit = read("venues")[k];
+    const hit = keptPlace(k);
     const fresh2 = hit && (hit.level !== "none" || Date.now() - hit.at < MISS_TTL) && (hit.source !== "ground" || cachedTeam(row2.homeSquad));
     if (fresh2) return forDate(hit);
     if (!rowPromises.has(k)) {
       rowPromises.set(
         k,
         lookUp(row2).then((res) => {
-          if (!res.failed) {
-            const c = read("venues");
-            c[k] = res.source === "ground" ? { source: "ground", level: "medium", at: Date.now() } : { ...res, at: Date.now() };
-            write("venues", c);
-          }
+          if (!res.failed) keepPlace(k, res.source === "ground" ? { source: "ground", level: "medium" } : res);
           return res;
         }).finally(() => rowPromises.delete(k))
       );
@@ -5879,7 +5890,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/pages/daily-odds.js
-  function createOddsBuying({ pageDate, state: state2, onBusy, onChange: onChange2 }) {
+  function createOddsBuying({ pageDate, state, onBusy, onChange: onChange2 }) {
     const past = () => isPastDate(pageDate);
     const pageKeys = () => oddsTargets(pageDate).map((t) => t.key);
     const fetchMissing = () => buy2(pageKeys());
@@ -5887,23 +5898,23 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     const buyLeague = (key) => buy2([key]);
     const refreshLeague = (key) => buy2([key], { force: true });
     function showBusy(text3) {
-      state2.busy = text3;
+      state.busy = text3;
       onBusy();
     }
     async function buy2(keys, { force = false } = {}) {
-      if (state2.busy || past() || !keys.length) return;
-      state2.lastErrors = [];
+      if (state.busy || past() || !keys.length) return;
+      state.lastErrors = [];
       showBusy("Fetching odds…");
       try {
         const { errors } = await Odds.fetchOdds(pageDate, keys, {
           force,
           onProgress: (i, n2, name) => showBusy(`Fetching odds ${i}/${n2}: ${name}…`)
         });
-        state2.lastErrors = errors;
+        state.lastErrors = errors;
       } catch (err) {
-        state2.lastErrors = [err.message];
+        state.lastErrors = [err.message];
       }
-      state2.busy = "";
+      state.busy = "";
       onChange2();
     }
     function fetchOnOpen() {
@@ -5941,16 +5952,16 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     const { infoOf } = stars;
     captureFormLinks({ idOf: (tr) => (infoOf(tr) || {}).id || null });
     const matchBrowser2 = isViewer() ? null : createMatchBrowser();
-    const state2 = { view: "list", busy: "", lastErrors: [] };
-    const buying = createOddsBuying({ pageDate, state: state2, onBusy: showBuying, onChange: applyOdds });
+    const state = { view: "list", busy: "", lastErrors: [] };
+    const buying = createOddsBuying({ pageDate, state, onBusy: showBuying, onChange: applyOdds });
     const oddsColumns = createOddsColumns({ infoOf, onPick: (info, label) => pick(info.id, label) });
     const xgColumns = createXgColumns({ infoOf, pageDate });
     const panel = createWatchlistPanel({
-      state: state2,
+      state,
       update: (fn) => save(fn(loadWatchlist())),
       onPick: pick,
       matchBrowser: matchBrowser2,
-      strip: () => oddsStrip({ pageDate, state: state2, fetchMissing: buying.fetchMissing, refreshAll: buying.refreshAll }),
+      strip: () => oddsStrip({ pageDate, state, fetchMissing: buying.fetchMissing, refreshAll: buying.refreshAll }),
       settings: () => settingsView({
         version,
         rerender: () => panel.render(),
@@ -5975,7 +5986,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     function showHeadings() {
       renderHeadingRefresh({
         pageDate,
-        busy: state2.busy,
+        busy: state.busy,
         past: isPastDate(pageDate),
         refresh: buying.refreshLeague,
         buy: buying.buyLeague

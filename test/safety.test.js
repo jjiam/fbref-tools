@@ -2,6 +2,7 @@
 // No browser: time, storage and requests are stand-ins.
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { pausedUntil } from '../src/domain/form/form-store.js';
 import { gmMemory, shareLocks, settle, pass, keepGlobals } from './helpers/tabs.js';
 
 const NOW = Date.parse('2026-12-17T09:00:00Z');
@@ -78,9 +79,9 @@ for (const [name, answer] of [
     ['browser check', { status: 200, body: '<title>Just a moment...</title>' }],
 ]) {
     test(`FBref refuses (${name}): nothing is asked for exactly one hour`, async () => {
-        const { form, asked, ask } = await formAt(`pause-${name.replace(' ', '-')}`, () => answer);
+        const { asked, ask } = await formAt(`pause-${name.replace(' ', '-')}`, () => answer);
         assert.equal(await ask(PALACE), 'refused');
-        assert.equal(form.pausedUntil(), NOW + 3600e3);
+        assert.equal(pausedUntil(), NOW + 3600e3);
 
         mock.timers.tick(3600e3 - 1);
         assert.equal(await ask(UNITED), 'paused');

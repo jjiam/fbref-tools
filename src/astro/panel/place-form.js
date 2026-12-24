@@ -1,6 +1,7 @@
 // Where the next game is played: the venue looked up (your fix → Wikidata → OpenStreetMap), with fields to correct it.
 import { el } from '../../infrastructure/dom/index.js';
-import { resolvePlace, setManualPlace, parseCoordinates, readCoordinates } from '../geo.js';
+import { resolvePlace, parseCoordinates, readCoordinates } from '../geo.js';
+import { setManualPlace } from '../place-store.js';
 
 const LEVEL = { high: 'sure', medium: 'likely', low: 'uncertain', none: 'not found' };
 const mapLink = (lat, lon) => `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`;

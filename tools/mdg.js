@@ -176,6 +176,17 @@ for (const f of real) {
     if (found) problems.push(`${f} knows a detail of FBref's pages (${found[0]}): it belongs in adapters/fbref`);
 }
 
+// Each saved item has one file that reads and writes it; the others ask that file.
+const savedIn = new Map();
+for (const f of real) {
+    if (groupOf(moduleOf(f)) === 'infrastructure') continue;
+    // read('…'), write('…'), and keep('…'), place-store.js's own way to write
+    for (const [, item] of withoutComments(text.get(f)).matchAll(/(?<![.\w])(?:read|write|keep)\(\s*'(\w+)'/g))
+        savedIn.set(item, (savedIn.get(item) || new Set()).add(f));
+}
+for (const [item, users] of savedIn)
+    if (users.size > 1) problems.push(`"${item}" is read or saved by ${[...users].join(' and ')}: one file should, for the others`);
+
 // ── Report ──
 const sign = n => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(3)}`;
 const split = [...modules]

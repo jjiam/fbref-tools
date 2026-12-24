@@ -224,8 +224,10 @@ src/
       odds-ui/              columns, odds line, heading buttons, "Enable <league>?", Odds settings section
       watchlist/            📋 button, panel, styles
     form/                 recent form and xG
-      form.js               saved team links, team pages read and kept, request spacing
-      xg.js                 xGaura lists read and kept, paired with FBref rows
+      form.js               team pages: when to read them, request spacing
+      form-store.js         saved team links and results, the last request to FBref
+      xg.js                 xGaura lists: when to read them; paired with FBref rows
+      xg-store.js           saved xGaura lists, which columns to show
       xgaura.js             reads xGaura day lists: each game's model xG; xGaura's day of a kick-off; list addresses
       form-ui/              Head-to-Head link capture (daily pages); Recent form box (head-to-head pages)
       xg-ui/                HxG · AxG · xGdiff columns and the ⚙️ xG section (daily pages); xGaura card (head-to-head)
@@ -248,7 +250,8 @@ src/
     significators.js      Tables of Significators and Significator Aspects (rulers, aspects, merge, sort)
     sripati.js            Sripati houses
     zodiac.js             signs, degrees, houses
-    geo.js                where a match was played: look-up order, caches, your fixes
+    geo.js                where a match was played: look-up order
+    place-store.js        your fixes and the places found
     panel/                Astro tab: next game, kick-off, UTC offset; place-form.js: location and its fix; the board;
                           Places settings
   match-browser/        ⇆ Match browser: channel name, allowed pages, split check

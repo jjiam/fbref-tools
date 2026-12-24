@@ -7,6 +7,7 @@
 - Recent form: a team page that doesn't answer within 20 seconds is given up. Before, one that hung could keep the other
   tabs waiting for minutes.
 - The eight functions that were hardest to follow are split up; they work as before. `npm run lint` now sets a limit.
+- What recent form, xG and Astro save has its own file, as for the other features. What is saved stays the same.
 - Tests: 305 → 307.
 
 ## 3.2.1 — 2026-12-24
