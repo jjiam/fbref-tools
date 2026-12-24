@@ -6,8 +6,7 @@ import { signOf, houseFromCusps } from '../zodiac.js';
 import { wholeSignChart, SWE_VERSION } from '../ephemeris.js';
 import { significatorTable, mergeAspects, MAX_ORB } from '../significators.js';
 import { sripatiTable, signDegree } from '../sripati.js';
-import { womenBadge } from '../../adapters/fbref/index.js';
-import { HOUR } from '../../shared/index.js';
+import { HOUR, womenBadge } from '../../shared/index.js';
 
 const num = (x, d = 4) => (typeof x === 'number' && isFinite(x) ? x.toFixed(d) : '—');
 const teamNames = game => ({

@@ -1,7 +1,26 @@
 // The rules for the saved list, on plain data: nothing is read from the page or written to storage here.
 //   list   saved matches: { id, date, comp, home, away, time, score, notes, url, women?, savedAt?, power?, odds? }
-//   info   a fixture row as read from the page: { id, legacyId, record }
+//   info   a fixture row, as matchOf() gives it
 //   look   info → { power, odds } known for it now (null when there is none)
+
+// A fixture row as the reader gives it (adapters/fbref, readRow) → what the page's features need:
+//   id, legacyId            the saved match's id, now and as version 4 built it (so earlier saves are still recognised)
+//   record                  what is saved of it
+//   h2hKey, compId, utc, homeNames, awayNames   for its power date, odds and xG
+export function matchOf(row) {
+    const { pageDate, comp, legacyComp, home, away, cellTexts, time, score, notes, url } = row;
+    return {
+        id: `${pageDate}|${comp}|${home}|${away}`,
+        legacyId: `${pageDate}|${legacyComp}|${cellTexts[0]}|${cellTexts[1]}`,
+        // women: shown as "(Women)" + W; not part of the id, so saved entries keep matching.
+        record: { date: pageDate, comp, home, away, time, score, notes, url, ...(row.women ? { women: true } : {}) },
+        h2hKey: row.h2hKey,
+        compId: row.compId,
+        utc: row.utc,
+        homeNames: row.homeNames,
+        awayNames: row.awayNames,
+    };
+}
 
 // The list with the match added, or without it if it was saved. → { list, added }
 export function toggleMatch(list, info, look, now = Date.now()) {

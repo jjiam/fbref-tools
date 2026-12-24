@@ -2,7 +2,7 @@
 // Values are drawn from data attributes, so FBref's cell text and CSV export stay unchanged.
 import { Odds } from '../odds.js';
 import { picks } from '../picks.js';
-import { scheduleTables, compIdOf } from '../../../adapters/fbref/index.js';
+import { scheduleTables, compIdOf, isHeaderRow } from '../../../adapters/fbref/index.js';
 import { OUTCOMES } from './format.js';
 import { oddsForInfo } from './targets.js';
 
@@ -13,7 +13,7 @@ export function createOddsColumns({ infoOf, onPick }) {
         const cells = tr.querySelectorAll(':scope > .fd-odds-col');
         if (cells.length === OUTCOMES.length) return cells;
         cells.forEach(c => c.remove());
-        const tag = header || tr.classList.contains('thead') ? 'th' : 'td';
+        const tag = header || isHeaderRow(tr) ? 'th' : 'td';
         OUTCOMES.forEach(({ label, tip }, i) => {
             const c = document.createElement(tag);
             c.className = 'fd-odds-col';

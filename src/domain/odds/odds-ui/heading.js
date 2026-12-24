@@ -4,7 +4,7 @@
 // Exceptions get neither.
 import { el } from '../../../infrastructure/dom/index.js';
 import { Odds } from '../odds.js';
-import { scheduleTables, compIdOf } from '../../../adapters/fbref/index.js';
+import { scheduleTables, compIdOf, hasUnplayed, headingOf } from '../../../adapters/fbref/index.js';
 
 export const ago = ms => {
     const m = Math.round((Date.now() - ms) / 60000);
@@ -19,20 +19,16 @@ const STYLE =
 export function renderHeadingRefresh({ pageDate, refresh, buy, busy, past }) {
     const s = Odds.settings();
     scheduleTables().forEach(table => {
-        const wrap = document.getElementById(`all_${table.id}`) || table.closest('.table_wrapper');
-        const h2 = wrap && wrap.querySelector('.section_heading h2');
+        const h2 = headingOf(table);
         if (!h2) return;
         const old = h2.querySelector('.fd-league-refresh, .fd-league-buy');
         const league = Odds.leagueForComp(compIdOf(table));
         const usable = league && s.enabled && Odds.hasKey(league) && !past && !Odds.isException(league.key);
         const kept = usable && Odds.isHeld(league.key, pageDate) ? Odds.league(league.key) : null;
         const cost = Odds.costText(Odds.costOf([league ? league.key : '']));
-        const unplayed = [...table.querySelectorAll('tbody tr')].some(
-            r => r.querySelector('[data-stat="home_team"]') && !r.querySelector('[data-stat="score"]')?.textContent.trim(),
-        );
         let btn = null;
         if (kept) btn = refreshButton(league, kept, cost, busy, refresh);
-        else if (usable && !s.allLeagues && unplayed) btn = buyButton(league, cost, busy, buy);
+        else if (usable && !s.allLeagues && hasUnplayed(table)) btn = buyButton(league, cost, busy, buy);
         if (!btn) {
             if (old) old.remove();
             return;

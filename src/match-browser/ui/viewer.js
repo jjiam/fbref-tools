@@ -2,6 +2,7 @@
 // matches page which page it now shows. The matches page opened it with #match-browser; the mark is kept in
 // window.name so it survives the pages loaded after.
 import { CHANNEL, TAG, TAB_NAME, isAllowedTarget, withTag } from '../match-browser.js';
+import { DAILY_PAGES } from '../../adapters/fbref/index.js';
 
 // The tab keeps its role in three ways, because a trip to another site (the worldfootball.net h2h list and back)
 // drops the first two: the mark in the address, window.name (Firefox clears it on leaving the site), and a flag in
@@ -21,7 +22,7 @@ export function isViewer() {
 
 // Is this the empty first page (the day's matches page opened with the mark)?
 export function isPlaceholder() {
-    return location.hash === TAG && /^\/en\/matches\/?(\d{4}-\d{2}-\d{2}\/?)?$/.test(location.pathname);
+    return location.hash === TAG && DAILY_PAGES.test(location.pathname);
 }
 
 function showPlaceholder() {

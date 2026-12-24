@@ -1,9 +1,15 @@
 // The ☆ on every fixture row of the daily page, and what was read from each row.
 import { el } from '../infrastructure/dom/index.js';
-import { Odds } from '../domain/odds/index.js';
-import { scheduleTables, compIdOf, compNames, readRow, starCell, markWomenHeading, isWomenTable } from '../adapters/fbref/index.js';
+import { Odds, matchOf } from '../domain/odds/index.js';
+import { scheduleTables, compIdOf, compNames, readRow, starCell, isWomenTable, headingOf } from '../adapters/fbref/index.js';
+import { womenBadge } from '../shared/index.js';
 
 const LATE = 250; // ms: tables FBref adds together are handled together
+
+// Puts the W badge on FBref's own heading of a women's competition (once).
+function markWomen(heading) {
+    if (heading && !heading.querySelector('.fbt-women')) heading.append(womenBadge());
+}
 
 // onToggle(info): a star was clicked.
 export function createStars({ pageDate, onToggle }) {
@@ -35,13 +41,13 @@ export function createStars({ pageDate, onToggle }) {
             const compId = compIdOf(table);
             const league = Odds.leagueForComp(compId);
             const women = isWomenTable(table, compId);
-            if (women) markWomenHeading(table);
+            if (women) markWomen(headingOf(table));
 
             table.querySelectorAll('tbody tr').forEach(row => {
                 if (row.querySelector('.fd-save-btn')) return;
-                const info = readRow(row, { pageDate, ...compNames(table), compId, women });
-                if (!info) return;
-                info.leagueKey = league ? league.key : null;
+                const read = readRow(row, { pageDate, ...compNames(table), compId, women });
+                if (!read) return;
+                const info = { ...matchOf(read), leagueKey: league ? league.key : null };
                 addStar(row, info);
                 fresh.push(info);
             });

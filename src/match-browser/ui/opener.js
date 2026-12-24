@@ -5,11 +5,11 @@
 // What a page can see is whether it is on screen: a tab in the background reports "hidden", the two sides of a split
 // both report "visible". So the second tab is pinged over the channel and the answer is compared.
 import { el } from '../../infrastructure/dom/index.js';
-import { keyFromHref, MINUTE } from '../../shared/index.js';
+import { MINUTE } from '../../shared/index.js';
 import { CHANNEL, matchBrowser, splitState, withTag } from '../match-browser.js';
+import { FBREF, SPARE_COLUMNS, dateOfDayPath, dayPath, keyFromHref, matchupLinkAt, matchupLinks } from '../../adapters/fbref/index.js';
 
-const H2H = 'a[href*="/en/stathead/matchup/teams/"]';
-const DAY_URL = /^https:\/\/fbref\.com\/en\/matches\/\d{4}-\d{2}-\d{2}$/;
+const isDayUrl = url => typeof url === 'string' && url.startsWith(`${FBREF}/`) && !!dateOfDayPath(url.slice(FBREF.length));
 const BEAT = 1500; // ping every 1.5 s while on
 const ACK_WAIT = 700; // no answer to a link within this: the second tab is closed
 const STALE = 4000; // an older answer no longer counts
@@ -18,9 +18,7 @@ export const MATCH_BROWSER_CSS = `
     #fd-saved-list-panel .fd-panel-header button.fd-mb-on { background: #d4af37; color: #01371a; border-radius: 4px; }
     tr.fd-mb-row td, tr.fd-mb-row th { box-shadow: inset 0 -2px 0 #1565c0; background-color: #e3f0ff !important; }
     /* Room for the split: the columns that matter least while games are opened beside the table. */
-    body.fd-mb-compact table [data-stat="score"], body.fd-mb-compact table [data-stat="attendance"],
-    body.fd-mb-compact table [data-stat="referee"], body.fd-mb-compact table [data-stat="gameweek"],
-    body.fd-mb-compact table [data-stat="round"] { display: none !important; }
+    ${SPARE_COLUMNS.map(column => `body.fd-mb-compact table ${column}`).join(', ')} { display: none !important; }
     #fd-mb { position: fixed; left: 20px; bottom: 20px; z-index: 99997; font: 13px sans-serif; color: #01371a;
         background: #fff; border: 2px solid #01371a; border-radius: 8px; box-shadow: 0 6px 14px rgba(0,0,0,.25);
         max-width: 340px; padding: 10px 12px; }
@@ -64,7 +62,7 @@ export function createMatchBrowser() {
         openedAt = Date.now();
         awayAt = 0;
         try {
-            GM_openInTab(withTag(url || `${location.origin}/en/matches/`), { active: false, insert: true });
+            GM_openInTab(withTag(url || location.origin + dayPath()), { active: false, insert: true });
         } catch (err) {
             console.warn('[FBref Tools] Could not open the match browser tab:', err);
         }
@@ -75,7 +73,7 @@ export function createMatchBrowser() {
         const key = keyFromHref(href);
         document.querySelectorAll('tr.fd-mb-row').forEach(r => r.classList.remove('fd-mb-row'));
         if (!key) return;
-        for (const a of document.querySelectorAll(H2H)) {
+        for (const a of matchupLinks()) {
             if (keyFromHref(a.getAttribute('href')) !== key) continue;
             const row = a.closest('tr');
             if (row) row.classList.add('fd-mb-row');
@@ -94,7 +92,7 @@ export function createMatchBrowser() {
             } else if (m.type === 'ack') {
                 clearTimeout(waiting.get(m.n));
                 waiting.delete(m.n);
-            } else if (m.type === 'day' && DAY_URL.test(m.url)) {
+            } else if (m.type === 'day' && isDayUrl(m.url)) {
                 // "OTHER FIXTURES" in the second tab: show that day here
                 send({ type: 'dayack' });
                 if (location.href.split('#')[0] !== m.url) location.assign(m.url);
@@ -113,10 +111,10 @@ export function createMatchBrowser() {
     function onClick(e) {
         if (!on) return;
         if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-        const a = e.target instanceof Element ? e.target.closest(H2H) : null;
+        const a = matchupLinkAt(e.target);
         if (!a) return;
         e.preventDefault();
-        go(/** @type {HTMLAnchorElement} */ (a).href);
+        go(a.href);
         highlight(a.getAttribute('href'));
     }
 

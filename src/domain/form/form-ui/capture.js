@@ -1,19 +1,8 @@
 // Day's matches page: when a Head-to-Head link is opened (any button, Ctrl/middle-click, keyboard),
 // both teams' links from that row are saved for the recent-form box on the head-to-head page.
 // Nothing is requested from FBref here.
-import { cellText } from '../../../infrastructure/dom/index.js';
-import { keyFromHref } from '../../../shared/index.js';
 import { saveLinks } from '../form.js';
-import { squadIdOf, compIdOf, getPageDate } from '../../../adapters/fbref/index.js';
-
-const H2H = 'a[href*="/en/stathead/matchup/teams/"]';
-
-function teamOf(cell) {
-    const link = cell && cell.querySelector('a[href*="/en/squads/"]');
-    const id = squadIdOf(cell);
-    if (!link || !id) return null;
-    return { id, name: cellText(link), path: new URL(link.getAttribute('href'), location.origin).pathname };
-}
+import { gameOfMatchupLink, getPageDate, matchupLinkAt } from '../../../adapters/fbref/index.js';
 
 // idOf(row) → the id the watchlist and the odds columns use for that game, so an odd picked on the head-to-head page
 // is the same pick as one picked on the day's matches or in the watchlist.
@@ -21,26 +10,13 @@ function teamOf(cell) {
 let idOf = () => null;
 
 function onActivate(e) {
-    const a = e.target instanceof Element ? e.target.closest(H2H) : null;
-    const row = a && a.closest('tr');
-    if (!row) return;
-    const home = teamOf(row.querySelector('[data-stat="home_team"]'));
-    const away = teamOf(row.querySelector('[data-stat="away_team"]'));
-    const key = keyFromHref(a.getAttribute('href'));
-    if (!home || !away || !key) return;
-    const vt = row.querySelector('[data-venue-epoch]');
-    const epoch = vt ? Number(vt.getAttribute('data-venue-epoch')) : NaN;
+    const link = matchupLinkAt(e.target);
+    const game = link && gameOfMatchupLink(link);
+    if (!game) return;
+    const { key, row, home, away, utc, compId } = game;
     try {
-        const table = row.closest('table');
         // compId and date: to find the odds kept for this game (xGaura card on the head-to-head page).
-        saveLinks(key, {
-            home,
-            away,
-            utc: epoch > 0 ? epoch * 1000 : null,
-            compId: table ? compIdOf(table) : null,
-            date: getPageDate(),
-            pickId: idOf(row),
-        });
+        saveLinks(key, { home, away, utc, compId, date: getPageDate(), pickId: idOf(row) });
     } catch (err) {
         console.warn('[FBref Tools] Could not save team links:', err);
     }

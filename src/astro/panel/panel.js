@@ -3,10 +3,11 @@
 //   Where: the venue looked up (your fix → Wikidata → OpenStreetMap), with fields to correct it.
 // Display only for now; the calculations come later.
 import { el, todayISO, longDate, utcOffsetMinutes, formatOffset, utcClock, utcStamp, readTheme } from '../../infrastructure/dom/index.js';
-import { historyTable, readUpcoming, nextGame, isWomenMatchup, womenBadge } from '../../adapters/fbref/index.js';
+import { historyTable, readUpcoming, nextGame, isWomenMatchup } from '../../adapters/fbref/index.js';
 import { resolvePlace, setManualPlace, parseCoordinates } from '../geo.js';
 import { injectAstroStyles } from './styles.js';
 import { showWholeSignBoard, showSripatiBoard } from './board.js';
+import { womenBadge } from '../../shared/index.js';
 
 const LEVEL = { high: 'sure', medium: 'likely', low: 'uncertain', none: 'not found' };
 // "Tue 15 Dec 2026"

@@ -130,10 +130,11 @@ Order and contents follow the Leiden, Clean Architecture and Clean Code audits (
 
 ### 4. FBref details in one place
 
-- [ ] Page details from `match-browser/ui/opener`, `form/team-page`, `form-ui/box`, `form-ui/capture`,
-      `h2h-summary/scorebox`, `odds-ui/heading`
-- [ ] The list of women's competitions moves out of the FBref reader; the reader no longer decides the saved watchlist format
-- [ ] Each source reader tested against its saved pages
+- [x] Page details from `match-browser/ui/opener`, `form/team-page`, `form-ui/box`, `form-ui/capture`,
+      `h2h-summary/scorebox`, `odds-ui/heading`; also found: tabs, match browser, watchlist links. `npm run lint` keeps it so
+- [x] The list of women's competitions moves out of the FBref reader; the reader no longer decides the saved watchlist format
+- [x] Each source reader tested against its saved pages (`test/readers.test.js`; not Wikidata and OpenStreetMap: no saved
+      answers)
 
 ### 5. Display code
 
@@ -174,4 +175,5 @@ See `docs/architecture.md` for the modules, the links that imports don't show, a
 
 ## Later
 
+- The Odds button on a heading counts postponed games as still to play; "Fetch odds" doesn't. One rule for both?
 - (new ideas go here)

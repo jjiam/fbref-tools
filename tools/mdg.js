@@ -26,7 +26,7 @@ const MAY_USE = {
     infrastructure: ['infrastructure'],
     shared: ['infrastructure'],
     adapters: ['infrastructure', 'shared'],
-    'match-browser': ['infrastructure', 'shared'],
+    'match-browser': ['infrastructure', 'shared', 'adapters'],
     'domain/history': ['infrastructure', 'shared', 'adapters'],
     'domain/dd': ['infrastructure', 'shared', 'adapters', 'domain/history'],
     'domain/h2h-summary': ['infrastructure', 'shared', 'adapters', 'domain/history'],
@@ -35,6 +35,11 @@ const MAY_USE = {
     pages: ['infrastructure', 'shared', 'adapters', 'match-browser', 'domain', 'astro'],
 };
 const groupOf = module => module.split('/')[0];
+
+// FBref's addresses and markup are known to adapters/fbref only, so a change on their side is one place to fix.
+const FBREF_ONLY =
+    /data-stat|data-venue|stats_table|table_wrapper|section_heading|scorebox_|sb_h2h|matchlogs_for|\/en\\?\/(?:matches|squads|comps|stathead)/;
+const withoutComments = code => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
 
 // ── Read the files ──
 const files = readdirSync(src, { recursive: true })
@@ -164,6 +169,11 @@ for (const [a, b] of edges) {
     if (allowed && MAY_USE[groupOf(to)] && !allowed.includes(groupOf(to)) && !allowed.includes(to))
         problems.push(`${a} may not import ${b}`);
     if (known.has(`${to}/index.js`) && b !== `${to}/index.js`) problems.push(`${a} must import ${to}/index.js, not ${b}`);
+}
+for (const f of real) {
+    if (moduleOf(f) === 'adapters/fbref') continue;
+    const found = withoutComments(text.get(f)).match(FBREF_ONLY);
+    if (found) problems.push(`${f} knows a detail of FBref's pages (${found[0]}): it belongs in adapters/fbref`);
 }
 
 // ── Report ──

@@ -3,7 +3,16 @@
 // beside it, xGaura's card for the game (domain/form/xg-ui/h2h-card.js).
 import { el } from '../../../infrastructure/dom/index.js';
 import { FORM_GAMES, FormError, formOf, linksFor, pairKeyOfPage } from '../form.js';
-import { historyTable, readUpcoming, nextGame, isWomenMatchup } from '../../../adapters/fbref/index.js';
+import {
+    historyTable,
+    readUpcoming,
+    nextGame,
+    isWomenMatchup,
+    FBREF,
+    blockOf,
+    dayPath,
+    fullNameOfPath,
+} from '../../../adapters/fbref/index.js';
 import { showXgCard, XG_CARD_CSS } from '../xg-ui/h2h-card.js';
 import { isViewer, askMatchesPageToShow } from '../../../match-browser/index.js';
 
@@ -29,14 +38,11 @@ const CSS = `
 
 const VENUE = { H: 'Home', A: 'Away', N: 'Neutral' };
 
-// "/en/squads/69d84c29/Braga-Stats" → "Braga".
-const nameOfPath = path => decodeURIComponent((String(path).match(/\/([^/]+)-Stats$/) || [])[1] || '').replace(/-/g, ' ');
-
 // The game this page is about: the one opened from the day's matches (saved links), else the page's next fixture.
 function gameOfPage(links, table) {
     const women = isWomenMatchup(table);
     if (links && links.utc) {
-        const side = t => [t.name, nameOfPath(t.path)].filter(Boolean);
+        const side = t => [t.name, fullNameOfPath(t.path)].filter(Boolean);
         return {
             utc: links.utc,
             home: links.home.name,
@@ -113,7 +119,7 @@ function failed(row, team, side, err) {
 // OTHER FIXTURES: the day's matches page for the game's date (FBref's own date for it, as on the page it was opened from).
 function fixturesLink(game) {
     const date = (game && game.date) || new Date().toISOString().slice(0, 10);
-    const href = `https://fbref.com/en/matches/${date}`;
+    const href = FBREF + dayPath(date);
     return el(
         'a',
         {
@@ -141,7 +147,7 @@ export function showForm() {
     if (document.getElementById('fd-form')) return null;
     const table = historyTable();
     if (!table) return null;
-    const anchor = table.closest('.table_wrapper') || table;
+    const anchor = blockOf(table);
 
     if (!document.getElementById('fd-form-css')) document.head.append(el('style', { id: 'fd-form-css' }, CSS + XG_CARD_CSS));
     const box = el('div', { id: 'fd-form' }, el('div', { class: 'fd-form-h' }, 'Recent form'));

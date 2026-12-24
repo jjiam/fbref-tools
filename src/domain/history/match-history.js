@@ -1,9 +1,9 @@
 // The match history of the two teams on a head-to-head page: FBref's own meetings, plus the older ones saved from
 // worldfootball.net once they check out against FBref's. Every feature that needs past meetings asks here, so all of
 // them count the same meetings. Collecting only: what the meetings mean is up to the feature.
-import { readHistory } from '../../adapters/fbref/index.js';
+import { readHistory, keyFromHref } from '../../adapters/fbref/index.js';
 import { KEYS, onChange } from '../../infrastructure/storage/index.js';
-import { keyFromHref, withAliases } from '../../shared/index.js';
+import { withAliases } from '../../shared/index.js';
 import { mergeHistory } from './history-merge.js';
 import { historyFor, wfSettings } from './wf-store.js';
 import { meeting } from './meeting.js';

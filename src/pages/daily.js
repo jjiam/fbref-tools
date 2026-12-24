@@ -18,7 +18,7 @@ import {
     isPastDate,
     renderHeadingRefresh,
 } from '../domain/odds/index.js';
-import { getPageDate } from '../adapters/fbref/index.js';
+import { getPageDate, DAILY_PAGES } from '../adapters/fbref/index.js';
 import { captureFormLinks, createXgColumns } from '../domain/form/index.js';
 import { isViewer, createMatchBrowser, MATCH_BROWSER_CSS } from '../match-browser/index.js';
 import { settingsView } from './settings-view.js';
@@ -27,7 +27,7 @@ import { createOddsBuying } from './daily-odds.js';
 
 const LOG = '[FBref Watchlist]';
 
-export const DAILY_PAGES = /^\/en\/matches\/?(\d{4}-\d{2}-\d{2}\/?)?$/;
+export { DAILY_PAGES };
 
 // What is known about a row's match now: its power date (from the head-to-head page) and its kept odds.
 function look(info) {

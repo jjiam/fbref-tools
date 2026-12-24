@@ -5,7 +5,7 @@
 //      would be (FBref leaves its own out when a head-to-head has only a few games);
 //   3. only when there is no table at all: floating buttons.
 // The tab links keep their ids, so everything that looks for them keeps working.
-import { SWITCHER, fbrefSwitcher, historyTable, switcherSpot } from '../adapters/fbref/index.js';
+import { fbrefSwitcher, historyTable, switcherSpot, SWITCHER_LINK, makeSwitcher } from '../adapters/fbref/index.js';
 
 const tabs = []; // { id, wrapId, label, panelId, open }
 
@@ -65,13 +65,9 @@ export function mountTabs() {
 
     const spot = switcherSpot(table);
     if (spot) {
-        // Same element, classes and structure as FBref's. Its data-hide / data-show are left out on purpose:
-        // those are what FBref's own code uses to show and hide its tables.
         let own = document.querySelector('[data-fd-switcher]');
         if (!own) {
-            own = document.createElement('div');
-            own.className = 'filter switcher';
-            own.setAttribute('data-controls', SWITCHER.match(/"(.*)"/)[1]);
+            own = makeSwitcher();
             own.setAttribute('data-fd-switcher', '1');
             spot.parent.insertBefore(own, spot.before);
         }
@@ -79,7 +75,7 @@ export function mountTabs() {
             const wrap = document.createElement('div');
             wrap.id = t.wrapId;
             const a = makeLink(t);
-            a.className = 'sr_preset';
+            a.className = SWITCHER_LINK;
             wrap.appendChild(a);
             own.appendChild(wrap);
         }

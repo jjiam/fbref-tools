@@ -4,7 +4,8 @@ import { loadWatchlist } from '../watchlist-store.js';
 import { picks } from '../picks.js';
 import { isPastMatch, withoutPast } from './saved-matches.js';
 import { oddsBoxes } from '../odds-ui/format.js';
-import { womenLabel } from '../../../adapters/fbref/index.js';
+import { dayPath } from '../../../adapters/fbref/index.js';
+import { womenLabel } from '../../../shared/index.js';
 
 function sortMatches(list) {
     const s = v => v || '';
@@ -69,7 +70,7 @@ export function createWatchlistPanel(deps) {
         else if (isPastMatch(m, today)) status = "No result recorded (open that day's page to refresh)";
         else status = null; // upcoming: nothing to say
 
-        const dateLink = m.date ? el('a', { href: `/en/matches/${m.date}` }, m.date) : null;
+        const dateLink = m.date ? el('a', { href: dayPath(m.date) }, m.date) : null;
 
         const powerIcon = m.power
             ? el(

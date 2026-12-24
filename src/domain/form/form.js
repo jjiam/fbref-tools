@@ -3,8 +3,8 @@
 // until that team plays again.
 import { KEYS, readMap, write } from '../../infrastructure/storage/index.js';
 import { inTurn, sleep } from '../../infrastructure/http/index.js';
-import { keyFromHref, DAY, HOUR } from '../../shared/index.js';
-import { readTeamGames } from './team-page.js';
+import { DAY, HOUR } from '../../shared/index.js';
+import { isChallenge, keyFromHref, readTeamGames } from '../../adapters/fbref/index.js';
 
 export const FORM_GAMES = 5; // results shown per team
 
@@ -89,8 +89,6 @@ function queued(ready, fn) {
     return run;
 }
 
-const looksLikeChallenge = html => !html.includes('matchlogs_for') && /challenge-platform|cf-chl|Just a moment|rate limit/i.test(html);
-
 async function readTeamPage(path) {
     let res;
     try {
@@ -99,7 +97,7 @@ async function readTeamPage(path) {
         throw new FormError('failed', 'Could not reach FBref.');
     }
     const html = await res.text();
-    if (res.status === 403 || res.status === 429 || res.status === 503 || looksLikeChallenge(html)) {
+    if (res.status === 403 || res.status === 429 || res.status === 503 || isChallenge(html)) {
         write(KEYS.formState, { ...state(), pausedUntil: Date.now() + PAUSE });
         throw new FormError('refused', 'FBref refused the request (too many requests or a browser check). Paused for an hour.');
     }

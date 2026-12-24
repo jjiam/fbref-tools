@@ -1,7 +1,7 @@
 // HxG · AxG · xGdiff columns (xGaura model) after the odds columns on the day's matches page.
 // ⚙️ xG decides which are shown: all three, HxG and AxG only, or none (then nothing is asked from xGaura).
 // Values are drawn from data attributes, so FBref's cell text and CSV export stay unchanged.
-import { scheduleTables } from '../../../adapters/fbref/index.js';
+import { scheduleTables, isHeaderRow } from '../../../adapters/fbref/index.js';
 import { loadDays, xgFor, xgSettings, xgDiff, fmtDiff } from '../xg.js';
 import { XG_ORIGIN } from '../xgaura.js';
 
@@ -26,7 +26,7 @@ export function createXgColumns({ infoOf, pageDate }) {
         const want = cols.map(c => c.label).join('|');
         if (cells.map(c => c.getAttribute('data-col')).join('|') !== want) {
             cells.forEach(c => c.remove());
-            const tag = header || tr.classList.contains('thead') ? 'th' : 'td';
+            const tag = header || isHeaderRow(tr) ? 'th' : 'td';
             cells = cols.map(({ label, tip }) => {
                 const c = document.createElement(tag);
                 c.className = 'fd-xg-col';

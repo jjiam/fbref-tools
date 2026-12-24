@@ -1,15 +1,32 @@
 // What other modules may import from adapters/fbref/ (re-exports only).
-export { compIdOf, compNames, getPageDate, markWomenHeading, pageCompetitions, readRow, scheduleTables, starCell } from './daily-page.js';
+export { DAILY_PAGES, FBREF, MATCHUP_PAGES, dateOfDayPath, dayPath, keyFromHref, matchupLinkAt, matchupLinks } from './addresses.js';
 export {
-    MATCHUP_PAGES,
-    SWITCHER,
+    SPARE_COLUMNS,
+    compIdOf,
+    compNames,
+    gameOfMatchupLink,
+    getPageDate,
+    hasUnplayed,
+    headingOf,
+    isHeaderRow,
+    pageCompetitions,
+    readRow,
+    scheduleTables,
+    starCell,
+} from './daily-page.js';
+export {
+    SWITCHER_LINK,
+    blockOf,
     fbrefSwitcher,
-    historyTable,
     historyDates,
+    historyTable,
+    makeSwitcher,
     nextGame,
     readHistory,
     readUpcoming,
     switcherSpot,
 } from './matchup-page.js';
-export { squadIdOf } from './team-links.js';
-export { WOMEN_COMPS, isWomenMatchup, isWomenTable, womenBadge, womenLabel } from './women.js';
+export { readScorebox } from './scorebox.js';
+export { fullNameOfPath, squadIdOf } from './team-links.js';
+export { isChallenge, readTeamGames } from './team-page.js';
+export { isWomenMatchup, isWomenTable } from './women.js';

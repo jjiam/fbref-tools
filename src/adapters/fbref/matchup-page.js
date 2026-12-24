@@ -1,18 +1,33 @@
 // Reading FBref head-to-head pages (/en/stathead/matchup/teams/<id>/<id>/...).
+import { COMP_LINK, compIdOfHref } from './addresses.js';
+import { kickOffOf } from './kick-off.js';
+import { scoreboxTeamNames } from './scorebox.js';
 import { squadIdOf, fullNameOf } from './team-links.js';
 import { isWomenMatchup } from './women.js';
-
-export const MATCHUP_PAGES = /^\/en\/stathead\/matchup\/teams\/[A-Za-z0-9]{8}\/[A-Za-z0-9]{8}(\/|$)/;
 
 // The match history table.
 export const historyTable = () => document.querySelector('table.stats_table') || document.querySelector('table');
 
+// The outermost element of a table with its heading: what goes above the table goes before this.
+export const blockOf = table => table.closest('.table_wrapper') || table;
+
 // FBref's own tab switcher ("All Matches / <team> / Draws / <team>") above the history table.
 // FBref leaves it out when there are only a few games. Returns the element only when it is displayed.
-export const SWITCHER = '.filter.switcher[data-controls="#switcher_games_history"]';
+const SWITCHED = '#switcher_games_history';
+const SWITCHER = `.filter.switcher[data-controls="${SWITCHED}"]`;
 export function fbrefSwitcher() {
     const el = document.querySelector(SWITCHER);
     return el && el.getClientRects().length > 0 ? el : null;
+}
+
+// A copy of that element, with the same classes and structure. Its data-hide / data-show are left out on purpose:
+// those are what FBref's own code uses to show and hide its tables. Links in it take the class SWITCHER_LINK.
+export const SWITCHER_LINK = 'sr_preset';
+export function makeSwitcher() {
+    const own = document.createElement('div');
+    own.className = 'filter switcher';
+    own.setAttribute('data-controls', SWITCHED);
+    return own;
 }
 
 // Where a switcher belongs: right before the tables. FBref's own sits before #switcher_games_history; small pages have no
@@ -44,7 +59,7 @@ function namesWithoutMeetings(table) {
     const m = heading && heading.textContent.match(/^\s*(.+?)\s+vs\.?\s+(.+?)\s+(?:Historical|Head-to-Head)/i);
     return (
         two(fixtures.flatMap(c => [c.homeCell.textContent, c.awayCell.textContent])) ||
-        two([...document.querySelectorAll('#sb_h2h .scorebox_team strong a')].map(a => a.textContent)) ||
+        two(scoreboxTeamNames()) ||
         two(m ? [m[1], m[2]] : []) ||
         []
     );
@@ -96,10 +111,9 @@ export function readUpcoming(table) {
             away = awayCell.textContent.trim();
         if (!date || !home || !away || (scoreCell && /\d/.test(scoreCell.textContent))) return;
         const vt = row.querySelector('.venuetime[data-venue-epoch]');
-        const epoch = vt ? Number(vt.getAttribute('data-venue-epoch')) : NaN;
         out.push({
             date,
-            utc: epoch > 0 ? epoch * 1000 : null,
+            utc: kickOffOf(row),
             localTime: vt ? vt.getAttribute('data-venue-time') || '' : '',
             home,
             away,
@@ -108,10 +122,7 @@ export function readUpcoming(table) {
             homeSquad: squadIdOf(homeCell),
             awaySquad: squadIdOf(awayCell),
             comp: txt(row, 'comp'),
-            compId:
-                ((row.querySelector('[data-stat="comp"] a[href*="/en/comps/"]') || {}).getAttribute?.('href') || '').match(
-                    /\/en\/comps\/(\d+)\//,
-                )?.[1] || null,
+            compId: compIdOfHref(row.querySelector(`[data-stat="comp"] ${COMP_LINK}`)?.getAttribute('href')),
             round: txt(row, 'round'),
             day: txt(row, 'dayofweek'),
             venue: txt(row, 'venue'),

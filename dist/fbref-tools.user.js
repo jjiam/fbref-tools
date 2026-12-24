@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.31.0
+// @version      2.32.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -405,10 +405,6 @@ This replaces what is saved now.`
 
   // src/shared/pair-key.js
   var pairKey = (a, b) => a && b ? [a, b].sort().join("/") : null;
-  function keyFromHref(href) {
-    const m = String(href || "").match(/\/en\/stathead\/matchup\/teams\/([A-Za-z0-9]{8})\/([A-Za-z0-9]{8})/);
-    return m ? pairKey(m[1], m[2]) : null;
-  }
 
   // src/shared/team-match.js
   var STOP = /* @__PURE__ */ new Set([
@@ -597,26 +593,372 @@ This replaces what is saved now.`
     write(KEYS.teamAliases, map);
   }
 
+  // src/shared/women.js
+  var WOMEN_COMPS = new Set(
+    [
+      // International
+      106,
+      180,
+      161,
+      162,
+      158,
+      157,
+      156,
+      181,
+      // England, Spain, France, Germany, Italy
+      189,
+      230,
+      193,
+      183,
+      520,
+      208,
+      // Other leagues
+      196,
+      286,
+      296,
+      206,
+      893,
+      195,
+      185,
+      894,
+      187,
+      182,
+      884,
+      340
+    ].map(String)
+  );
+  var womenName = (name) => /\b(women|womens|ladies|femenin[ao]|feminin[ao]|frauen|dames)\b|\(w\)/i.test(name) ? name : `${name} (Women)`;
+  var womenBadge = () => el(
+    "span",
+    {
+      class: "fbt-women",
+      title: "Women's competition",
+      style: "display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;background:#ad1457;color:#fff;font:bold 11px/17px system-ui,sans-serif;vertical-align:middle;letter-spacing:0;text-transform:none"
+    },
+    "W"
+  );
+  var womenLabel = (name) => [womenName(name), womenBadge()];
+
+  // src/adapters/fbref/addresses.js
+  var FBREF = "https://fbref.com";
+  var DAILY_PAGES = /^\/en\/matches\/?(\d{4}-\d{2}-\d{2}\/?)?$/;
+  var dayPath = (date = "") => `/en/matches/${date}`;
+  var dateOfDayPath = (path) => (String(path || "").match(/^\/en\/matches\/(\d{4}-\d{2}-\d{2})\/?$/) || [])[1] || null;
+  var MATCHUP_PAGES = /^\/en\/stathead\/matchup\/teams\/[A-Za-z0-9]{8}\/[A-Za-z0-9]{8}(\/|$)/;
+  var MATCHUP_LINK = 'a[href*="/en/stathead/matchup/teams/"]';
+  var matchupLinks = (root = document) => (
+    /** @type {any} */
+    [...root.querySelectorAll(MATCHUP_LINK)]
+  );
+  var matchupLinkAt = (target) => target instanceof Element ? target.closest(MATCHUP_LINK) : null;
+  function keyFromHref(href) {
+    const m = String(href || "").match(/\/en\/stathead\/matchup\/teams\/([A-Za-z0-9]{8})\/([A-Za-z0-9]{8})/);
+    return m ? pairKey(m[1], m[2]) : null;
+  }
+  var COMP_LINK = 'a[href*="/en/comps/"]';
+  var compIdOfHref = (href) => (String(href || "").match(/\/en\/comps\/(\d+)\//) || [])[1] || null;
+
+  // src/adapters/fbref/kick-off.js
+  function kickOffOf(node) {
+    const time = node && node.querySelector("[data-venue-epoch]");
+    const epoch = time ? Number(time.getAttribute("data-venue-epoch")) : NaN;
+    return epoch > 0 ? epoch * 1e3 : null;
+  }
+
+  // src/adapters/fbref/team-links.js
+  var teamLink = (cell) => cell && cell.querySelector('a[href*="/en/squads/"]');
+  function squadIdOf(cell) {
+    const a = teamLink(cell);
+    const m = a && a.getAttribute("href").match(/\/en\/squads\/([A-Za-z0-9]{8})\//);
+    return m ? m[1] : null;
+  }
+  function fullNameOfPath(path) {
+    const m = String(path || "").match(/\/([^/]+)-Stats(?:$|[?#])/);
+    return m ? decodeURIComponent(m[1]).replace(/-/g, " ") : "";
+  }
+  var fullNameOf = (cell) => fullNameOfPath(teamLink(cell)?.getAttribute("href"));
+  function teamOf(cell) {
+    const link = teamLink(cell);
+    const id = squadIdOf(cell);
+    if (!link || !id) return null;
+    return { id, name: cellText(link), path: new URL(link.getAttribute("href"), location.origin).pathname };
+  }
+
+  // src/adapters/fbref/women.js
+  var WOMEN_SQUAD = /\/en\/squads\/[0-9a-f]{8}\/[^/?#]*-Women-Stats/;
+  var SQUAD = /\/en\/squads\/[0-9a-f]{8}\//;
+  function mostlyWomenSquads(root) {
+    const links = [...root.querySelectorAll('a[href*="/en/squads/"]')].map((a) => a.getAttribute("href") || "").filter((h) => SQUAD.test(h));
+    return links.length >= 2 && links.filter((h) => WOMEN_SQUAD.test(h)).length * 2 >= links.length;
+  }
+  var isWomenTable = (table2, compId) => WOMEN_COMPS.has(String(compId)) || mostlyWomenSquads(table2);
+  function isWomenMatchup(root) {
+    const comps = [...root.querySelectorAll(COMP_LINK)].map((a) => compIdOfHref(a.getAttribute("href")));
+    return comps.some((id) => id && WOMEN_COMPS.has(id)) || mostlyWomenSquads(root);
+  }
+
+  // src/adapters/fbref/daily-page.js
+  var LOG = "[FBref Watchlist]";
+  var UNPLAYABLE = /postponed|cancel|abandon|suspend|awarded/i;
+  function getPageDate() {
+    const path = location.pathname;
+    if (!DAILY_PAGES.test(path)) return null;
+    const direct = dateOfDayPath(path);
+    if (direct) return direct;
+    const h1 = document.querySelector("h1");
+    const hm = h1 && h1.textContent.match(/([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
+    if (hm) {
+      const mi = MONTHS.indexOf(hm[1].toLowerCase());
+      if (mi >= 0) return isoFromParts(hm[3], mi + 1, Number(hm[2]));
+    }
+    const dayOf2 = (sel) => dateOfDayPath(document.querySelector(sel)?.getAttribute("href"));
+    const prev2 = dayOf2(".prevnext a.prev");
+    if (prev2) return addDays(prev2, 1);
+    const next = dayOf2(".prevnext a.next");
+    if (next) return addDays(next, -1);
+    console.warn(`${LOG} Could not read the page date; using your local date.`);
+    return todayISO();
+  }
+  var scheduleTables = () => [...document.querySelectorAll("table.stats_table")];
+  function compIdOf(table2) {
+    const m = (table2.id || "").match(/^sched_.+_(\d+)$/);
+    return m ? m[1] : null;
+  }
+  function compNames(table2) {
+    const caption = table2.querySelector("caption");
+    const rawCaption = caption ? caption.textContent.trim() : "";
+    const capLink = caption && caption.querySelector("a");
+    const comp = clean(capLink ? capLink.textContent : rawCaption.replace(/\s*Table$/i, "")) || "Unknown Competition";
+    const legacyComp = caption ? rawCaption.replace(" Table", "") : "Unknown Competition";
+    return { comp, legacyComp };
+  }
+  function pageCompetitions() {
+    const out = [];
+    scheduleTables().forEach((t) => {
+      const compId = compIdOf(t);
+      if (!compId) return;
+      const cap = t.querySelector("caption a") || t.querySelector("caption");
+      const name = clean(cap ? cap.textContent.replace(/\s*Table$/, "") : t.id);
+      let games = 0;
+      t.querySelectorAll("tbody tr").forEach((r) => {
+        if (!r.querySelector('[data-stat="home_team"]')) return;
+        const score = cellText(r.querySelector('[data-stat="score"]'));
+        const notes = cellText(r.querySelector('[data-stat="notes"]'));
+        if (!score && !UNPLAYABLE.test(notes)) games++;
+      });
+      out.push({ compId, name, games, women: isWomenTable(t, compId) });
+    });
+    return out;
+  }
+  var teamName = (cell) => cellText(cell.querySelector("a") || cell);
+  function readRow(row, about) {
+    const homeCell = row.querySelector('[data-stat="home_team"]');
+    const awayCell = row.querySelector('[data-stat="away_team"]');
+    if (!homeCell || !awayCell) return null;
+    const home = teamName(homeCell);
+    const away = teamName(awayCell);
+    if (!home || !away) return null;
+    const timeCell = row.querySelector('[data-stat="start_time"]');
+    const reportLink = row.querySelector('[data-stat="match_report"] a[href]');
+    const h2hLink = matchupLinks(row)[0];
+    return {
+      ...about,
+      home,
+      away,
+      homeNames: [home, fullNameOf(homeCell)],
+      awayNames: [away, fullNameOf(awayCell)],
+      cellTexts: [homeCell.textContent.trim(), awayCell.textContent.trim()],
+      utc: kickOffOf(timeCell),
+      time: timeCell ? cellText(timeCell.querySelector(".venuetime") || timeCell) : "",
+      score: cellText(row.querySelector('[data-stat="score"]')),
+      notes: cellText(row.querySelector('[data-stat="notes"]')),
+      url: reportLink ? reportLink.href : "",
+      // Its head-to-head link, else its two team IDs.
+      h2hKey: h2hLink && keyFromHref(h2hLink.getAttribute("href")) || pairKey(squadIdOf(homeCell), squadIdOf(awayCell))
+    };
+  }
+  function gameOfMatchupLink(link) {
+    const row = link.closest("tr");
+    if (!row) return null;
+    const home = teamOf(row.querySelector('[data-stat="home_team"]'));
+    const away = teamOf(row.querySelector('[data-stat="away_team"]'));
+    const key = keyFromHref(link.getAttribute("href"));
+    if (!home || !away || !key) return null;
+    const table2 = row.closest("table");
+    return { key, row, home, away, utc: kickOffOf(row), compId: table2 ? compIdOf(table2) : null };
+  }
+  var hasUnplayed = (table2) => [...table2.querySelectorAll("tbody tr")].some(
+    (r) => r.querySelector('[data-stat="home_team"]') && !r.querySelector('[data-stat="score"]')?.textContent.trim()
+  );
+  function headingOf(table2) {
+    const wrap = document.getElementById(`all_${table2.id}`) || table2.closest(".table_wrapper");
+    return wrap && wrap.querySelector(".section_heading h2");
+  }
+  var isHeaderRow = (tr) => tr.classList.contains("thead");
+  var SPARE_COLUMNS = ["score", "attendance", "referee", "gameweek", "round"].map((name) => `[data-stat="${name}"]`);
+  var starCell = (row) => row.querySelector('[data-stat="notes"]') || row.querySelector('[data-stat="match_report"]') || row.lastElementChild;
+
+  // src/adapters/fbref/scorebox.js
+  var KINDS = { win: "w", draw: "d", loss: "l", goal: "goals" };
+  var scoreboxTeamNames = () => [...document.querySelectorAll("#sb_h2h .scorebox_team strong a")].map((a) => a.textContent);
+  function readScorebox() {
+    const boxes = [...document.querySelectorAll("#sb_h2h .scorebox_team")].flatMap((box2) => {
+      const link = box2.querySelector("strong a");
+      return link ? [{ box: box2, name: link.textContent.trim(), counts: countsOf(box2) }] : [];
+    });
+    return { boxes, meta: document.querySelector("#sb_h2h .scorebox_meta") };
+  }
+  function countsOf(box2) {
+    return [...box2.children].flatMap((line) => {
+      const m = line.tagName === "DIV" && line.textContent.trim().match(/^(\d+)\s+(win|draw|loss|goal)/);
+      return m ? [{ line, kind: KINDS[m[2]], n: Number(m[1]) }] : [];
+    });
+  }
+
+  // src/adapters/fbref/matchup-page.js
+  var historyTable = () => document.querySelector("table.stats_table") || document.querySelector("table");
+  var blockOf = (table2) => table2.closest(".table_wrapper") || table2;
+  var SWITCHED = "#switcher_games_history";
+  var SWITCHER = `.filter.switcher[data-controls="${SWITCHED}"]`;
+  function fbrefSwitcher() {
+    const el2 = document.querySelector(SWITCHER);
+    return el2 && el2.getClientRects().length > 0 ? el2 : null;
+  }
+  var SWITCHER_LINK = "sr_preset";
+  function makeSwitcher() {
+    const own = document.createElement("div");
+    own.className = "filter switcher";
+    own.setAttribute("data-controls", SWITCHED);
+    return own;
+  }
+  function switcherSpot(table2) {
+    const before = document.getElementById("switcher_games_history") || document.getElementById("div_games_history_all") || table2 && table2.closest(".table_container");
+    return before && before.parentElement ? { parent: before.parentElement, before } : null;
+  }
+  var cells = (row) => ({
+    dateCell: row.querySelector('td[data-stat="date"]') || row.querySelector('th[data-stat="date"]') || row.querySelector("td"),
+    scoreCell: row.querySelector('td[data-stat="score"]'),
+    homeCell: row.querySelector('td[data-stat="home_team"]') || row.querySelector('td[data-stat="home"]'),
+    awayCell: row.querySelector('td[data-stat="away_team"]') || row.querySelector('td[data-stat="away"]')
+  });
+  function namesWithoutMeetings(table2) {
+    const two = (list) => {
+      const names = [...new Set(list.map((s) => s.trim()).filter(Boolean))];
+      return names.length === 2 ? names : null;
+    };
+    const fixtures = [...table2.querySelectorAll("tbody tr")].map(cells).filter((c) => c.dateCell && c.homeCell && c.awayCell);
+    const heading = document.querySelector("h1");
+    const m = heading && heading.textContent.match(/^\s*(.+?)\s+vs\.?\s+(.+?)\s+(?:Historical|Head-to-Head)/i);
+    return two(fixtures.flatMap((c) => [c.homeCell.textContent, c.awayCell.textContent])) || two(scoreboxTeamNames()) || two(m ? [m[1], m[2]] : []) || [];
+  }
+  var playedRows = (table2) => [...table2.querySelectorAll("tbody tr")].map((row) => ({ row, ...cells(row) })).filter((c) => c.dateCell && c.scoreCell && c.homeCell && c.awayCell && /[–-]/.test(c.scoreCell.textContent));
+  var dateText = (cell) => (cell.textContent.match(/\d{4}[-/]\d{1,2}[-/]\d{1,2}/) || [cell.textContent.trim()])[0];
+  function readHistory(table2) {
+    const matches = playedRows(table2).map(({ row, dateCell, scoreCell, homeCell, awayCell }) => {
+      const venueCell = row.querySelector('[data-stat="venue"]');
+      return {
+        dateStr: dateText(dateCell),
+        score: scoreCell.textContent.trim(),
+        home: homeCell.textContent.trim(),
+        away: awayCell.textContent.trim(),
+        venue: venueCell ? venueCell.textContent.trim() : ""
+      };
+    });
+    const teams = [...new Set(matches.flatMap((m) => [m.home, m.away]))];
+    const t = teams.length ? teams : namesWithoutMeetings(table2);
+    return { matches, teams: [t[0] || "Home Team", t[1] || "Away Team"] };
+  }
+  var historyDates = (table2) => playedRows(table2).map(({ dateCell }) => ({ cell: dateCell, dateStr: dateText(dateCell) }));
+  function readUpcoming(table2) {
+    const out = [];
+    const women = isWomenMatchup(table2);
+    const txt = (row, stat) => {
+      const c = row.querySelector(`[data-stat="${stat}"]`);
+      return c ? c.textContent.trim() : "";
+    };
+    table2.querySelectorAll("tbody tr").forEach((row) => {
+      const { dateCell, scoreCell, homeCell, awayCell } = cells(row);
+      if (!dateCell || !homeCell || !awayCell) return;
+      const date = (dateCell.textContent.match(/\d{4}-\d{2}-\d{2}/) || [])[0];
+      const home = homeCell.textContent.trim(), away = awayCell.textContent.trim();
+      if (!date || !home || !away || scoreCell && /\d/.test(scoreCell.textContent)) return;
+      const vt = row.querySelector(".venuetime[data-venue-epoch]");
+      out.push({
+        date,
+        utc: kickOffOf(row),
+        localTime: vt ? vt.getAttribute("data-venue-time") || "" : "",
+        home,
+        away,
+        homeNames: [home, fullNameOf(homeCell)].filter(Boolean),
+        awayNames: [away, fullNameOf(awayCell)].filter(Boolean),
+        homeSquad: squadIdOf(homeCell),
+        awaySquad: squadIdOf(awayCell),
+        comp: txt(row, "comp"),
+        compId: compIdOfHref(row.querySelector(`[data-stat="comp"] ${COMP_LINK}`)?.getAttribute("href")),
+        round: txt(row, "round"),
+        day: txt(row, "dayofweek"),
+        venue: txt(row, "venue"),
+        women
+      });
+    });
+    return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  }
+  function nextGame(upcoming2, today) {
+    return upcoming2.find((u) => u.date >= today) || upcoming2[upcoming2.length - 1] || null;
+  }
+
+  // src/adapters/fbref/team-page.js
+  var KEEP = 10;
+  var isChallenge = (html) => !html.includes("matchlogs_for") && /challenge-platform|cf-chl|Just a moment|rate limit/i.test(html);
+  function readTeamGames(doc) {
+    const table2 = doc.querySelector("table#matchlogs_for");
+    if (!table2) return null;
+    const games = [];
+    let next = null;
+    table2.querySelectorAll("tbody tr").forEach((row) => {
+      const txt = (stat) => cellText(row.querySelector(`[data-stat="${stat}"]`));
+      const date = (txt("date").match(/\d{4}-\d{2}-\d{2}/) || [])[0];
+      if (!date) return;
+      const utc = kickOffOf(row);
+      const result = txt("result").charAt(0);
+      if (!result || !"WDL".includes(result)) {
+        if (next === null) next = utc || Date.parse(date + "T12:00:00Z");
+        return;
+      }
+      const oppCell = row.querySelector('[data-stat="opponent"]');
+      const oppLink = oppCell && oppCell.querySelector("a");
+      games.push({
+        date,
+        utc,
+        comp: txt("comp"),
+        venue: { Home: "H", Away: "A", Neutral: "N" }[txt("venue")] || "",
+        result,
+        gf: txt("goals_for"),
+        ga: txt("goals_against"),
+        opp: cellText(oppLink || oppCell)
+      });
+    });
+    return { games: games.slice(-KEEP), next };
+  }
+
   // src/match-browser/match-browser.js
   var CHANNEL = "fbref-tools-match-browser";
   var TAG = "#match-browser";
   var TAB_NAME = "fbref-match-browser";
-  var BASE = "https://fbref.com";
-  var H2H_PATH = /^\/en\/stathead\/matchup\/teams\/[A-Za-z0-9]{8}\/[A-Za-z0-9]{8}/;
   var matchBrowser = {
     isOn: () => readMap(KEYS.matchBrowser).on === true,
     setOn: (on) => write(KEYS.matchBrowser, { on: !!on })
   };
   function isAllowedTarget(href) {
     try {
-      const u = new URL(href, BASE);
-      return u.origin === "https://fbref.com" && H2H_PATH.test(u.pathname);
+      const u = new URL(href, FBREF);
+      return u.origin === FBREF && MATCHUP_PAGES.test(u.pathname);
     } catch {
       return false;
     }
   }
   function withTag(href) {
-    const u = new URL(href, BASE);
+    const u = new URL(href, FBREF);
     u.hash = TAG;
     return u.href;
   }
@@ -626,8 +968,7 @@ This replaces what is saved now.`
   }
 
   // src/match-browser/ui/opener.js
-  var H2H = 'a[href*="/en/stathead/matchup/teams/"]';
-  var DAY_URL = /^https:\/\/fbref\.com\/en\/matches\/\d{4}-\d{2}-\d{2}$/;
+  var isDayUrl = (url) => typeof url === "string" && url.startsWith(`${FBREF}/`) && !!dateOfDayPath(url.slice(FBREF.length));
   var BEAT = 1500;
   var ACK_WAIT = 700;
   var STALE = 4e3;
@@ -635,9 +976,7 @@ This replaces what is saved now.`
     #fd-saved-list-panel .fd-panel-header button.fd-mb-on { background: #d4af37; color: #01371a; border-radius: 4px; }
     tr.fd-mb-row td, tr.fd-mb-row th { box-shadow: inset 0 -2px 0 #1565c0; background-color: #e3f0ff !important; }
     /* Room for the split: the columns that matter least while games are opened beside the table. */
-    body.fd-mb-compact table [data-stat="score"], body.fd-mb-compact table [data-stat="attendance"],
-    body.fd-mb-compact table [data-stat="referee"], body.fd-mb-compact table [data-stat="gameweek"],
-    body.fd-mb-compact table [data-stat="round"] { display: none !important; }
+    ${SPARE_COLUMNS.map((column) => `body.fd-mb-compact table ${column}`).join(", ")} { display: none !important; }
     #fd-mb { position: fixed; left: 20px; bottom: 20px; z-index: 99997; font: 13px sans-serif; color: #01371a;
         background: #fff; border: 2px solid #01371a; border-radius: 8px; box-shadow: 0 6px 14px rgba(0,0,0,.25);
         max-width: 340px; padding: 10px 12px; }
@@ -677,7 +1016,7 @@ This replaces what is saved now.`
       openedAt = Date.now();
       awayAt = 0;
       try {
-        GM_openInTab(withTag(url || `${location.origin}/en/matches/`), { active: false, insert: true });
+        GM_openInTab(withTag(url || location.origin + dayPath()), { active: false, insert: true });
       } catch (err) {
         console.warn("[FBref Tools] Could not open the match browser tab:", err);
       }
@@ -686,7 +1025,7 @@ This replaces what is saved now.`
       const key = keyFromHref(href);
       document.querySelectorAll("tr.fd-mb-row").forEach((r) => r.classList.remove("fd-mb-row"));
       if (!key) return;
-      for (const a of document.querySelectorAll(H2H)) {
+      for (const a of matchupLinks()) {
         if (keyFromHref(a.getAttribute("href")) !== key) continue;
         const row = a.closest("tr");
         if (row) row.classList.add("fd-mb-row");
@@ -703,7 +1042,7 @@ This replaces what is saved now.`
         } else if (m.type === "ack") {
           clearTimeout(waiting.get(m.n));
           waiting.delete(m.n);
-        } else if (m.type === "day" && DAY_URL.test(m.url)) {
+        } else if (m.type === "day" && isDayUrl(m.url)) {
           send({ type: "dayack" });
           if (location.href.split("#")[0] !== m.url) location.assign(m.url);
         } else if (m.type === "away") {
@@ -719,13 +1058,10 @@ This replaces what is saved now.`
     function onClick(e) {
       if (!on) return;
       if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-      const a = e.target instanceof Element ? e.target.closest(H2H) : null;
+      const a = matchupLinkAt(e.target);
       if (!a) return;
       e.preventDefault();
-      go(
-        /** @type {HTMLAnchorElement} */
-        a.href
-      );
+      go(a.href);
       highlight(a.getAttribute("href"));
     }
     const away = () => !present() && awayAt > loadedAt && Date.now() - awayAt < 30 * MINUTE;
@@ -913,7 +1249,7 @@ This replaces what is saved now.`
     return location.hash === TAG || window.name === TAB_NAME || flagged();
   }
   function isPlaceholder() {
-    return location.hash === TAG && /^\/en\/matches\/?(\d{4}-\d{2}-\d{2}\/?)?$/.test(location.pathname);
+    return location.hash === TAG && DAILY_PAGES.test(location.pathname);
   }
   function showPlaceholder() {
     document.title = "⇆ Match browser";
@@ -976,263 +1312,6 @@ This replaces what is saved now.`
     if (isPlaceholder()) showPlaceholder();
     send({ type: "loaded", href: location.href });
     return true;
-  }
-
-  // src/adapters/fbref/team-links.js
-  var teamLink = (cell) => cell && cell.querySelector('a[href*="/en/squads/"]');
-  function squadIdOf(cell) {
-    const a = teamLink(cell);
-    const m = a && a.getAttribute("href").match(/\/en\/squads\/([A-Za-z0-9]{8})\//);
-    return m ? m[1] : null;
-  }
-  function fullNameOf(cell) {
-    const a = teamLink(cell);
-    const m = a && a.getAttribute("href").match(/\/([^/]+)-Stats(?:$|[?#])/);
-    return m ? decodeURIComponent(m[1]).replace(/-/g, " ") : "";
-  }
-
-  // src/adapters/fbref/women.js
-  var WOMEN_COMPS = new Set(
-    [
-      // International
-      106,
-      180,
-      161,
-      162,
-      158,
-      157,
-      156,
-      181,
-      // England, Spain, France, Germany, Italy
-      189,
-      230,
-      193,
-      183,
-      520,
-      208,
-      // Other leagues
-      196,
-      286,
-      296,
-      206,
-      893,
-      195,
-      185,
-      894,
-      187,
-      182,
-      884,
-      340
-    ].map(String)
-  );
-  var WOMEN_SQUAD = /\/en\/squads\/[0-9a-f]{8}\/[^/?#]*-Women-Stats/;
-  var SQUAD = /\/en\/squads\/[0-9a-f]{8}\//;
-  var COMP = /\/en\/comps\/(\d+)\//;
-  function mostlyWomenSquads(root) {
-    const links = [...root.querySelectorAll('a[href*="/en/squads/"]')].map((a) => a.getAttribute("href") || "").filter((h) => SQUAD.test(h));
-    return links.length >= 2 && links.filter((h) => WOMEN_SQUAD.test(h)).length * 2 >= links.length;
-  }
-  var isWomenTable = (table2, compId) => WOMEN_COMPS.has(String(compId)) || mostlyWomenSquads(table2);
-  function isWomenMatchup(root) {
-    const comps = [...root.querySelectorAll('a[href*="/en/comps/"]')].map((a) => ((a.getAttribute("href") || "").match(COMP) || [])[1]);
-    return comps.some((id) => id && WOMEN_COMPS.has(id)) || mostlyWomenSquads(root);
-  }
-  var womenName = (name) => /\b(women|womens|ladies|femenin[ao]|feminin[ao]|frauen|dames)\b|\(w\)/i.test(name) ? name : `${name} (Women)`;
-  var womenBadge = () => el(
-    "span",
-    {
-      class: "fbt-women",
-      title: "Women's competition",
-      style: "display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;background:#ad1457;color:#fff;font:bold 11px/17px system-ui,sans-serif;vertical-align:middle;letter-spacing:0;text-transform:none"
-    },
-    "W"
-  );
-  var womenLabel = (name) => [womenName(name), womenBadge()];
-
-  // src/adapters/fbref/daily-page.js
-  var LOG = "[FBref Watchlist]";
-  var UNPLAYABLE = /postponed|cancel|abandon|suspend|awarded/i;
-  function dateFromHref(a) {
-    const m = a && a.getAttribute("href") && a.getAttribute("href").match(/\/en\/matches\/(\d{4}-\d{2}-\d{2})\/?$/);
-    return m ? m[1] : null;
-  }
-  function getPageDate() {
-    const path = location.pathname;
-    const direct = path.match(/^\/en\/matches\/(\d{4}-\d{2}-\d{2})\/?$/);
-    if (direct) return direct[1];
-    if (!/^\/en\/matches\/?$/.test(path)) return null;
-    const h1 = document.querySelector("h1");
-    const hm = h1 && h1.textContent.match(/([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
-    if (hm) {
-      const mi = MONTHS.indexOf(hm[1].toLowerCase());
-      if (mi >= 0) return isoFromParts(hm[3], mi + 1, Number(hm[2]));
-    }
-    const prev2 = dateFromHref(document.querySelector(".prevnext a.prev"));
-    if (prev2) return addDays(prev2, 1);
-    const next = dateFromHref(document.querySelector(".prevnext a.next"));
-    if (next) return addDays(next, -1);
-    console.warn(`${LOG} Could not read the page date; using your local date.`);
-    return todayISO();
-  }
-  var scheduleTables = () => [...document.querySelectorAll("table.stats_table")];
-  function compIdOf(table2) {
-    const m = (table2.id || "").match(/^sched_.+_(\d+)$/);
-    return m ? m[1] : null;
-  }
-  function compNames(table2) {
-    const caption = table2.querySelector("caption");
-    const rawCaption = caption ? caption.textContent.trim() : "";
-    const capLink = caption && caption.querySelector("a");
-    const comp = clean(capLink ? capLink.textContent : rawCaption.replace(/\s*Table$/i, "")) || "Unknown Competition";
-    const legacyComp = caption ? rawCaption.replace(" Table", "") : "Unknown Competition";
-    return { comp, legacyComp };
-  }
-  function pageCompetitions() {
-    const out = [];
-    scheduleTables().forEach((t) => {
-      const compId = compIdOf(t);
-      if (!compId) return;
-      const cap = t.querySelector("caption a") || t.querySelector("caption");
-      const name = clean(cap ? cap.textContent.replace(/\s*Table$/, "") : t.id);
-      let games = 0;
-      t.querySelectorAll("tbody tr").forEach((r) => {
-        if (!r.querySelector('[data-stat="home_team"]')) return;
-        const score = cellText(r.querySelector('[data-stat="score"]'));
-        const notes = cellText(r.querySelector('[data-stat="notes"]'));
-        if (!score && !UNPLAYABLE.test(notes)) games++;
-      });
-      out.push({ compId, name, games, women: isWomenTable(t, compId) });
-    });
-    return out;
-  }
-  var teamName = (cell) => cellText(cell.querySelector("a") || cell);
-  function readRow(row, { pageDate, comp, legacyComp, compId, women = false }) {
-    const homeCell = row.querySelector('[data-stat="home_team"]');
-    const awayCell = row.querySelector('[data-stat="away_team"]');
-    if (!homeCell || !awayCell) return null;
-    const home = teamName(homeCell);
-    const away = teamName(awayCell);
-    if (!home || !away) return null;
-    const timeCell = row.querySelector('[data-stat="start_time"]');
-    const reportLink = row.querySelector('[data-stat="match_report"] a[href]');
-    const h2hLink = row.querySelector('a[href*="/en/stathead/matchup/teams/"]');
-    const h2hKey = h2hLink && keyFromHref(h2hLink.getAttribute("href")) || pairKey(squadIdOf(homeCell), squadIdOf(awayCell));
-    const epoch = timeCell && Number((timeCell.querySelector("[data-venue-epoch]") || {}).getAttribute?.("data-venue-epoch"));
-    return {
-      h2hKey,
-      compId,
-      utc: epoch ? epoch * 1e3 : null,
-      homeNames: [home, fullNameOf(homeCell)],
-      awayNames: [away, fullNameOf(awayCell)],
-      id: `${pageDate}|${comp}|${home}|${away}`,
-      // The ID v4 would have built, so earlier saves are still recognised.
-      legacyId: `${pageDate}|${legacyComp}|${homeCell.textContent.trim()}|${awayCell.textContent.trim()}`,
-      record: {
-        date: pageDate,
-        comp,
-        home,
-        away,
-        time: timeCell ? cellText(timeCell.querySelector(".venuetime") || timeCell) : "",
-        score: cellText(row.querySelector('[data-stat="score"]')),
-        notes: cellText(row.querySelector('[data-stat="notes"]')),
-        url: reportLink ? reportLink.href : "",
-        // Shown as "(Women)" + W; not part of the id, so saved entries keep matching.
-        ...women ? { women: true } : {}
-      }
-    };
-  }
-  function markWomenHeading(table2) {
-    const wrap = document.getElementById(`all_${table2.id}`) || table2.closest(".table_wrapper");
-    const h2 = wrap && wrap.querySelector(".section_heading h2");
-    if (h2 && !h2.querySelector(".fbt-women")) h2.append(womenBadge());
-  }
-  var starCell = (row) => row.querySelector('[data-stat="notes"]') || row.querySelector('[data-stat="match_report"]') || row.lastElementChild;
-
-  // src/adapters/fbref/matchup-page.js
-  var MATCHUP_PAGES = /^\/en\/stathead\/matchup\/teams\/[A-Za-z0-9]{8}\/[A-Za-z0-9]{8}(\/|$)/;
-  var historyTable = () => document.querySelector("table.stats_table") || document.querySelector("table");
-  var SWITCHER = '.filter.switcher[data-controls="#switcher_games_history"]';
-  function fbrefSwitcher() {
-    const el2 = document.querySelector(SWITCHER);
-    return el2 && el2.getClientRects().length > 0 ? el2 : null;
-  }
-  function switcherSpot(table2) {
-    const before = document.getElementById("switcher_games_history") || document.getElementById("div_games_history_all") || table2 && table2.closest(".table_container");
-    return before && before.parentElement ? { parent: before.parentElement, before } : null;
-  }
-  var cells = (row) => ({
-    dateCell: row.querySelector('td[data-stat="date"]') || row.querySelector('th[data-stat="date"]') || row.querySelector("td"),
-    scoreCell: row.querySelector('td[data-stat="score"]'),
-    homeCell: row.querySelector('td[data-stat="home_team"]') || row.querySelector('td[data-stat="home"]'),
-    awayCell: row.querySelector('td[data-stat="away_team"]') || row.querySelector('td[data-stat="away"]')
-  });
-  function namesWithoutMeetings(table2) {
-    const two = (list) => {
-      const names = [...new Set(list.map((s) => s.trim()).filter(Boolean))];
-      return names.length === 2 ? names : null;
-    };
-    const fixtures = [...table2.querySelectorAll("tbody tr")].map(cells).filter((c) => c.dateCell && c.homeCell && c.awayCell);
-    const heading = document.querySelector("h1");
-    const m = heading && heading.textContent.match(/^\s*(.+?)\s+vs\.?\s+(.+?)\s+(?:Historical|Head-to-Head)/i);
-    return two(fixtures.flatMap((c) => [c.homeCell.textContent, c.awayCell.textContent])) || two([...document.querySelectorAll("#sb_h2h .scorebox_team strong a")].map((a) => a.textContent)) || two(m ? [m[1], m[2]] : []) || [];
-  }
-  var playedRows = (table2) => [...table2.querySelectorAll("tbody tr")].map((row) => ({ row, ...cells(row) })).filter((c) => c.dateCell && c.scoreCell && c.homeCell && c.awayCell && /[–-]/.test(c.scoreCell.textContent));
-  var dateText = (cell) => (cell.textContent.match(/\d{4}[-/]\d{1,2}[-/]\d{1,2}/) || [cell.textContent.trim()])[0];
-  function readHistory(table2) {
-    const matches = playedRows(table2).map(({ row, dateCell, scoreCell, homeCell, awayCell }) => {
-      const venueCell = row.querySelector('[data-stat="venue"]');
-      return {
-        dateStr: dateText(dateCell),
-        score: scoreCell.textContent.trim(),
-        home: homeCell.textContent.trim(),
-        away: awayCell.textContent.trim(),
-        venue: venueCell ? venueCell.textContent.trim() : ""
-      };
-    });
-    const teams = [...new Set(matches.flatMap((m) => [m.home, m.away]))];
-    const t = teams.length ? teams : namesWithoutMeetings(table2);
-    return { matches, teams: [t[0] || "Home Team", t[1] || "Away Team"] };
-  }
-  var historyDates = (table2) => playedRows(table2).map(({ dateCell }) => ({ cell: dateCell, dateStr: dateText(dateCell) }));
-  function readUpcoming(table2) {
-    const out = [];
-    const women = isWomenMatchup(table2);
-    const txt = (row, stat) => {
-      const c = row.querySelector(`[data-stat="${stat}"]`);
-      return c ? c.textContent.trim() : "";
-    };
-    table2.querySelectorAll("tbody tr").forEach((row) => {
-      const { dateCell, scoreCell, homeCell, awayCell } = cells(row);
-      if (!dateCell || !homeCell || !awayCell) return;
-      const date = (dateCell.textContent.match(/\d{4}-\d{2}-\d{2}/) || [])[0];
-      const home = homeCell.textContent.trim(), away = awayCell.textContent.trim();
-      if (!date || !home || !away || scoreCell && /\d/.test(scoreCell.textContent)) return;
-      const vt = row.querySelector(".venuetime[data-venue-epoch]");
-      const epoch = vt ? Number(vt.getAttribute("data-venue-epoch")) : NaN;
-      out.push({
-        date,
-        utc: epoch > 0 ? epoch * 1e3 : null,
-        localTime: vt ? vt.getAttribute("data-venue-time") || "" : "",
-        home,
-        away,
-        homeNames: [home, fullNameOf(homeCell)].filter(Boolean),
-        awayNames: [away, fullNameOf(awayCell)].filter(Boolean),
-        homeSquad: squadIdOf(homeCell),
-        awaySquad: squadIdOf(awayCell),
-        comp: txt(row, "comp"),
-        compId: ((row.querySelector('[data-stat="comp"] a[href*="/en/comps/"]') || {}).getAttribute?.("href") || "").match(
-          /\/en\/comps\/(\d+)\//
-        )?.[1] || null,
-        round: txt(row, "round"),
-        day: txt(row, "dayofweek"),
-        venue: txt(row, "venue"),
-        women
-      });
-    });
-    return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
-  }
-  function nextGame(upcoming2, today) {
-    return upcoming2.find((u) => u.date >= today) || upcoming2[upcoming2.length - 1] || null;
   }
 
   // src/domain/history/history-merge.js
@@ -2969,7 +3048,7 @@ ${worldfootballStyles(D, t, g)}
       const cells3 = tr.querySelectorAll(":scope > .fd-odds-col");
       if (cells3.length === OUTCOMES.length) return cells3;
       cells3.forEach((c) => c.remove());
-      const tag = header || tr.classList.contains("thead") ? "th" : "td";
+      const tag = header || isHeaderRow(tr) ? "th" : "td";
       OUTCOMES.forEach(({ label, tip }, i) => {
         const c = document.createElement(tag);
         c.className = "fd-odds-col";
@@ -3104,20 +3183,16 @@ ${worldfootballStyles(D, t, g)}
   function renderHeadingRefresh({ pageDate, refresh, buy: buy2, busy, past }) {
     const s = Odds.settings();
     scheduleTables().forEach((table2) => {
-      const wrap = document.getElementById(`all_${table2.id}`) || table2.closest(".table_wrapper");
-      const h2 = wrap && wrap.querySelector(".section_heading h2");
+      const h2 = headingOf(table2);
       if (!h2) return;
       const old = h2.querySelector(".fd-league-refresh, .fd-league-buy");
       const league2 = Odds.leagueForComp(compIdOf(table2));
       const usable = league2 && s.enabled && Odds.hasKey(league2) && !past && !Odds.isException(league2.key);
       const kept = usable && Odds.isHeld(league2.key, pageDate) ? Odds.league(league2.key) : null;
       const cost = Odds.costText(Odds.costOf([league2 ? league2.key : ""]));
-      const unplayed = [...table2.querySelectorAll("tbody tr")].some(
-        (r) => r.querySelector('[data-stat="home_team"]') && !r.querySelector('[data-stat="score"]')?.textContent.trim()
-      );
       let btn = null;
       if (kept) btn = refreshButton(league2, kept, cost, busy, refresh);
-      else if (usable && !s.allLeagues && unplayed) btn = buyButton(league2, cost, busy, buy2);
+      else if (usable && !s.allLeagues && hasUnplayed(table2)) btn = buyButton(league2, cost, busy, buy2);
       if (!btn) {
         if (old) old.remove();
         return;
@@ -3442,6 +3517,20 @@ ${worldfootballStyles(D, t, g)}
   }
 
   // src/domain/odds/watchlist/saved-matches.js
+  function matchOf(row) {
+    const { pageDate, comp, legacyComp, home, away, cellTexts, time, score, notes, url } = row;
+    return {
+      id: `${pageDate}|${comp}|${home}|${away}`,
+      legacyId: `${pageDate}|${legacyComp}|${cellTexts[0]}|${cellTexts[1]}`,
+      // women: shown as "(Women)" + W; not part of the id, so saved entries keep matching.
+      record: { date: pageDate, comp, home, away, time, score, notes, url, ...row.women ? { women: true } : {} },
+      h2hKey: row.h2hKey,
+      compId: row.compId,
+      utc: row.utc,
+      homeNames: row.homeNames,
+      awayNames: row.awayNames
+    };
+  }
   function toggleMatch(list, info, look2, now = Date.now()) {
     if (list.some((m) => m.id === info.id)) return { list: list.filter((m) => m.id !== info.id), added: false };
     return { list: [...list, { id: info.id, ...info.record, savedAt: now, ...known(look2(info)) }], added: true };
@@ -3512,7 +3601,7 @@ ${worldfootballStyles(D, t, g)}
       else if (m.notes) status = m.notes;
       else if (isPastMatch(m, today)) status = "No result recorded (open that day's page to refresh)";
       else status = null;
-      const dateLink = m.date ? el("a", { href: `/en/matches/${m.date}` }, m.date) : null;
+      const dateLink = m.date ? el("a", { href: dayPath(m.date) }, m.date) : null;
       const powerIcon = m.power ? el(
         "span",
         {
@@ -3800,41 +3889,6 @@ ${worldfootballStyles(D, t, g)}
     .fd-settings .fd-ok { color: #1d6b40; font-size: 11px; margin: 4px 0 0; }
 `;
 
-  // src/domain/form/team-page.js
-  var KEEP = 10;
-  function readTeamGames(doc) {
-    const table2 = doc.querySelector("table#matchlogs_for");
-    if (!table2) return null;
-    const games = [];
-    let next = null;
-    table2.querySelectorAll("tbody tr").forEach((row) => {
-      const txt = (stat) => cellText(row.querySelector(`[data-stat="${stat}"]`));
-      const date = (txt("date").match(/\d{4}-\d{2}-\d{2}/) || [])[0];
-      if (!date) return;
-      const vt = row.querySelector("[data-venue-epoch]");
-      const epoch = vt ? Number(vt.getAttribute("data-venue-epoch")) : NaN;
-      const utc = epoch > 0 ? epoch * 1e3 : null;
-      const result = txt("result").charAt(0);
-      if (!result || !"WDL".includes(result)) {
-        if (next === null) next = utc || Date.parse(date + "T12:00:00Z");
-        return;
-      }
-      const oppCell = row.querySelector('[data-stat="opponent"]');
-      const oppLink = oppCell && oppCell.querySelector("a");
-      games.push({
-        date,
-        utc,
-        comp: txt("comp"),
-        venue: { Home: "H", Away: "A", Neutral: "N" }[txt("venue")] || "",
-        result,
-        gf: txt("goals_for"),
-        ga: txt("goals_against"),
-        opp: cellText(oppLink || oppCell)
-      });
-    });
-    return { games: games.slice(-KEEP), next };
-  }
-
   // src/domain/form/form.js
   var FORM_GAMES = 5;
   var LINKS_TTL = 7 * DAY;
@@ -3893,7 +3947,6 @@ ${worldfootballStyles(D, t, g)}
     });
     return run;
   }
-  var looksLikeChallenge = (html) => !html.includes("matchlogs_for") && /challenge-platform|cf-chl|Just a moment|rate limit/i.test(html);
   async function readTeamPage(path) {
     let res;
     try {
@@ -3902,7 +3955,7 @@ ${worldfootballStyles(D, t, g)}
       throw new FormError("failed", "Could not reach FBref.");
     }
     const html = await res.text();
-    if (res.status === 403 || res.status === 429 || res.status === 503 || looksLikeChallenge(html)) {
+    if (res.status === 403 || res.status === 429 || res.status === 503 || isChallenge(html)) {
       write(KEYS.formState, { ...state(), pausedUntil: Date.now() + PAUSE });
       throw new FormError("refused", "FBref refused the request (too many requests or a browser check). Paused for an hour.");
     }
@@ -4296,11 +4349,10 @@ ${worldfootballStyles(D, t, g)}
 #fd-form .fd-form-err{color:#b3261e;font-size:12px}
 `;
   var VENUE = { H: "Home", A: "Away", N: "Neutral" };
-  var nameOfPath = (path) => decodeURIComponent((String(path).match(/\/([^/]+)-Stats$/) || [])[1] || "").replace(/-/g, " ");
   function gameOfPage(links, table2) {
     const women = isWomenMatchup(table2);
     if (links && links.utc) {
-      const side = (t) => [t.name, nameOfPath(t.path)].filter(Boolean);
+      const side = (t) => [t.name, fullNameOfPath(t.path)].filter(Boolean);
       return {
         utc: links.utc,
         home: links.home.name,
@@ -4365,7 +4417,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
   }
   function fixturesLink(game) {
     const date = game && game.date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-    const href = `https://fbref.com/en/matches/${date}`;
+    const href = FBREF + dayPath(date);
     return el(
       "a",
       {
@@ -4393,7 +4445,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
     if (document.getElementById("fd-form")) return null;
     const table2 = historyTable();
     if (!table2) return null;
-    const anchor = table2.closest(".table_wrapper") || table2;
+    const anchor = blockOf(table2);
     if (!document.getElementById("fd-form-css")) document.head.append(el("style", { id: "fd-form-css" }, CSS + XG_CARD_CSS));
     const box2 = el("div", { id: "fd-form" }, el("div", { class: "fd-form-h" }, "Recent form"));
     const wrap = el("div", { id: "fd-h2h-boxes" }, box2);
@@ -4434,34 +4486,14 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
   }
 
   // src/domain/form/form-ui/capture.js
-  var H2H2 = 'a[href*="/en/stathead/matchup/teams/"]';
-  function teamOf(cell) {
-    const link = cell && cell.querySelector('a[href*="/en/squads/"]');
-    const id = squadIdOf(cell);
-    if (!link || !id) return null;
-    return { id, name: cellText(link), path: new URL(link.getAttribute("href"), location.origin).pathname };
-  }
   var idOf = () => null;
   function onActivate(e) {
-    const a = e.target instanceof Element ? e.target.closest(H2H2) : null;
-    const row = a && a.closest("tr");
-    if (!row) return;
-    const home = teamOf(row.querySelector('[data-stat="home_team"]'));
-    const away = teamOf(row.querySelector('[data-stat="away_team"]'));
-    const key = keyFromHref(a.getAttribute("href"));
-    if (!home || !away || !key) return;
-    const vt = row.querySelector("[data-venue-epoch]");
-    const epoch = vt ? Number(vt.getAttribute("data-venue-epoch")) : NaN;
+    const link = matchupLinkAt(e.target);
+    const game = link && gameOfMatchupLink(link);
+    if (!game) return;
+    const { key, row, home, away, utc, compId } = game;
     try {
-      const table2 = row.closest("table");
-      saveLinks(key, {
-        home,
-        away,
-        utc: epoch > 0 ? epoch * 1e3 : null,
-        compId: table2 ? compIdOf(table2) : null,
-        date: getPageDate(),
-        pickId: idOf(row)
-      });
+      saveLinks(key, { home, away, utc, compId, date: getPageDate(), pickId: idOf(row) });
     } catch (err) {
       console.warn("[FBref Tools] Could not save team links:", err);
     }
@@ -4490,7 +4522,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
       const want = cols.map((c) => c.label).join("|");
       if (cells3.map((c) => c.getAttribute("data-col")).join("|") !== want) {
         cells3.forEach((c) => c.remove());
-        const tag = header || tr.classList.contains("thead") ? "th" : "td";
+        const tag = header || isHeaderRow(tr) ? "th" : "td";
         cells3 = cols.map(({ label, tip }) => {
           const c = document.createElement(tag);
           c.className = "fd-xg-col";
@@ -5684,6 +5716,9 @@ ${XG_ORIGIN}${g.path}`;
 
   // src/pages/daily-stars.js
   var LATE = 250;
+  function markWomen(heading) {
+    if (heading && !heading.querySelector(".fbt-women")) heading.append(womenBadge());
+  }
   function createStars({ pageDate, onToggle }) {
     const infoOfStar = /* @__PURE__ */ new WeakMap();
     const stars = () => (
@@ -5712,12 +5747,12 @@ ${XG_ORIGIN}${g.path}`;
         const compId = compIdOf(table2);
         const league2 = Odds.leagueForComp(compId);
         const women = isWomenTable(table2, compId);
-        if (women) markWomenHeading(table2);
+        if (women) markWomen(headingOf(table2));
         table2.querySelectorAll("tbody tr").forEach((row) => {
           if (row.querySelector(".fd-save-btn")) return;
-          const info = readRow(row, { pageDate, ...compNames(table2), compId, women });
-          if (!info) return;
-          info.leagueKey = league2 ? league2.key : null;
+          const read = readRow(row, { pageDate, ...compNames(table2), compId, women });
+          if (!read) return;
+          const info = { ...matchOf(read), leagueKey: league2 ? league2.key : null };
           addStar(row, info);
           fresh.push(info);
         });
@@ -5800,7 +5835,6 @@ ${XG_ORIGIN}${g.path}`;
 
   // src/pages/daily.js
   var LOG2 = "[FBref Watchlist]";
-  var DAILY_PAGES = /^\/en\/matches\/?(\d{4}-\d{2}-\d{2}\/?)?$/;
   function look(info) {
     const p = Power.get(info.h2hKey);
     return { power: p && { date: p.powerDate, count: p.count, url: p.url }, odds: oddsForInfo(info) };
@@ -5959,9 +5993,7 @@ ${XG_ORIGIN}${g.path}`;
     if (spot) {
       let own = document.querySelector("[data-fd-switcher]");
       if (!own) {
-        own = document.createElement("div");
-        own.className = "filter switcher";
-        own.setAttribute("data-controls", SWITCHER.match(/"(.*)"/)[1]);
+        own = makeSwitcher();
         own.setAttribute("data-fd-switcher", "1");
         spot.parent.insertBefore(own, spot.before);
       }
@@ -5969,7 +6001,7 @@ ${XG_ORIGIN}${g.path}`;
         const wrap = document.createElement("div");
         wrap.id = t.wrapId;
         const a = makeLink(t);
-        a.className = "sr_preset";
+        a.className = SWITCHER_LINK;
         wrap.appendChild(a);
         own.appendChild(wrap);
       }
@@ -6068,37 +6100,29 @@ ${XG_ORIGIN}${g.path}`;
     if (i >= 0) return i;
     return bestSimilarity([name], teams[0]) >= bestSimilarity([name], teams[1]) ? 0 : 1;
   }
-  var KINDS = { win: "w", draw: "d", loss: "l", goal: "goals" };
   var meetings = (n2) => `${n2} meeting${n2 === 1 ? "" : "s"}`;
   var LABEL = { w: ["win", "wins"], d: ["draw", "draws"], l: ["loss", "losses"], goals: ["goal", "goals"] };
   function renderScoreboxSide(totals) {
     document.querySelectorAll(".fd-sb-new, .fd-sb-own, .fd-sb-note").forEach((n2) => n2.remove());
     document.querySelectorAll(".fd-sb-line").forEach((n2) => n2.classList.remove("fd-sb-line"));
     if (!totals) return;
-    const boxes = [...document.querySelectorAll("#sb_h2h .scorebox_team")];
-    if (!boxes.length) return;
+    const { boxes, meta } = readScorebox();
     let own = 0;
-    for (const box2 of boxes) {
-      const link = box2.querySelector("strong a");
-      if (!link) continue;
-      const extra = totals.extra.teams[sideOf(link.textContent.trim(), totals.teams)];
-      let counts = 0;
-      for (const line of box2.children) {
-        const m = line.tagName === "DIV" && line.textContent.trim().match(/^(\d+)\s+(win|draw|loss|goal)/);
-        if (!m) continue;
-        counts++;
-        const key = KINDS[m[2]];
-        const n2 = +m[1] + extra[key];
+    if (!boxes.length) return;
+    for (const { box: box2, name, counts } of boxes) {
+      const extra = totals.extra.teams[sideOf(name, totals.teams)];
+      for (const { line, kind, n: fbref } of counts) {
+        const n2 = fbref + extra[kind];
         line.classList.add("fd-sb-line");
         line.append(
           el(
             "span",
-            { class: "fd-sb-new", title: `FBref: ${m[1]} · with ${totals.added} older meetings from worldfootball: ${n2}` },
-            `${n2} ${LABEL[key][n2 === 1 ? 0 : 1]}`
+            { class: "fd-sb-new", title: `FBref: ${fbref} · with ${totals.added} older meetings from worldfootball: ${n2}` },
+            `${n2} ${LABEL[kind][n2 === 1 ? 0 : 1]}`
           )
         );
       }
-      if (counts) continue;
+      if (counts.length) continue;
       own++;
       const title = `From ${meetings(totals.added)} on worldfootball; FBref has none`;
       for (const key of ["w", "d", "l", "goals"])
@@ -6112,7 +6136,6 @@ ${XG_ORIGIN}${g.path}`;
           )
         );
     }
-    const meta = document.querySelector("#sb_h2h .scorebox_meta");
     if (meta)
       meta.append(
         el(
@@ -6374,7 +6397,7 @@ ${XG_ORIGIN}${g.path}`;
   }
 
   // src/main.js
-  var VERSION = "2.31.0";
+  var VERSION = "2.32.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

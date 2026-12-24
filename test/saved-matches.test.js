@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gmMemory } from './helpers/tabs.js';
-import { toggleMatch, updateMatches, withoutPast, isPastMatch } from '../src/domain/odds/watchlist/saved-matches.js';
+import { matchOf, toggleMatch, updateMatches, withoutPast, isPastMatch } from '../src/domain/odds/watchlist/saved-matches.js';
 import { enableOffer, acceptOffer } from '../src/domain/odds/enable-league.js';
 
 const nothing = () => ({ power: null, odds: null });
@@ -89,4 +89,40 @@ test("accepting: the league is no exception any more; a women's league also swit
     acceptOffer(women);
     assert.equal(GM_getValue('fbref_odds_settings').includeWomen, true);
     assert.equal(enableOffer(WOMEN, DAY, false), null);
+});
+
+test('a row as read from the page → the saved match: its id, the version 4 id, and a women mark only when it applies', () => {
+    const read = {
+        pageDate: '2026-12-13',
+        comp: 'Champions League',
+        legacyComp: 'eu Champions League',
+        compId: '181',
+        women: true,
+        home: 'Roma',
+        away: 'Bayern',
+        homeNames: ['Roma', 'Roma'],
+        awayNames: ['Bayern', 'Bayern Munich'],
+        cellTexts: ['Roma it', 'de Bayern'],
+        utc: 5,
+        time: '18:00',
+        score: '',
+        notes: '',
+        url: '/r',
+        h2hKey: 'a/b',
+    };
+    const match = matchOf(read);
+    assert.equal(match.id, '2026-12-13|Champions League|Roma|Bayern');
+    assert.equal(match.legacyId, '2026-12-13|eu Champions League|Roma it|de Bayern');
+    assert.deepEqual(match.record, {
+        date: '2026-12-13',
+        comp: 'Champions League',
+        home: 'Roma',
+        away: 'Bayern',
+        time: '18:00',
+        score: '',
+        notes: '',
+        url: '/r',
+        women: true,
+    });
+    assert.equal('women' in matchOf({ ...read, women: false }).record, false);
 });

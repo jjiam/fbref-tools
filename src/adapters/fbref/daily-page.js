@@ -1,27 +1,24 @@
 // Reading FBref daily fixtures pages (/en/matches/YYYY-MM-DD).
 // Everything that depends on FBref's markup for these pages lives here.
 import { clean, cellText, MONTHS, isoFromParts, todayISO, addDays } from '../../infrastructure/dom/index.js';
-import { keyFromHref, pairKey } from '../../shared/index.js';
-import { squadIdOf, fullNameOf } from './team-links.js';
-import { isWomenTable, womenBadge } from './women.js';
+import { pairKey } from '../../shared/index.js';
+import { DAILY_PAGES, dateOfDayPath, keyFromHref, matchupLinks } from './addresses.js';
+import { kickOffOf } from './kick-off.js';
+import { squadIdOf, fullNameOf, teamOf } from './team-links.js';
+import { isWomenTable } from './women.js';
 
 const LOG = '[FBref Watchlist]';
 
 // Results that mean "no game to bet on".
 const UNPLAYABLE = /postponed|cancel|abandon|suspend|awarded/i;
 
-function dateFromHref(a) {
-    const m = a && a.getAttribute('href') && a.getAttribute('href').match(/\/en\/matches\/(\d{4}-\d{2}-\d{2})\/?$/);
-    return m ? m[1] : null;
-}
-
 // Returns the YYYY-MM-DD this page lists, or null if this isn't a daily fixtures page
 // (e.g. an individual match report under /en/matches/<id>/...).
 export function getPageDate() {
     const path = location.pathname;
-    const direct = path.match(/^\/en\/matches\/(\d{4}-\d{2}-\d{2})\/?$/);
-    if (direct) return direct[1];
-    if (!/^\/en\/matches\/?$/.test(path)) return null;
+    if (!DAILY_PAGES.test(path)) return null;
+    const direct = dateOfDayPath(path);
+    if (direct) return direct;
 
     // Today's page has no date in the URL, so read it from the page.
     const h1 = document.querySelector('h1');
@@ -30,9 +27,10 @@ export function getPageDate() {
         const mi = MONTHS.indexOf(hm[1].toLowerCase());
         if (mi >= 0) return isoFromParts(hm[3], mi + 1, Number(hm[2]));
     }
-    const prev = dateFromHref(document.querySelector('.prevnext a.prev'));
+    const dayOf = sel => dateOfDayPath(document.querySelector(sel)?.getAttribute('href'));
+    const prev = dayOf('.prevnext a.prev');
     if (prev) return addDays(prev, 1);
-    const next = dateFromHref(document.querySelector('.prevnext a.next'));
+    const next = dayOf('.prevnext a.next');
     if (next) return addDays(next, -1);
 
     console.warn(`${LOG} Could not read the page date; using your local date.`);
@@ -82,13 +80,14 @@ export function pageCompetitions() {
 // Use the team link's text so country codes / flags beside the name are left out.
 const teamName = cell => cellText(cell.querySelector('a') || cell);
 
-// One fixture row → what the watchlist needs, or null for rows that aren't fixtures.
-//   h2hKey     which matchup page the row leads to (for ⚡ power dates)
-//   compId     FBref competition ID (for odds)
-//   homeNames / awayNames   short name + full name (for odds name matching)
-//   id / legacyId           watchlist ids (current and the v4 form)
-//   record     what is saved in the watchlist
-export function readRow(row, { pageDate, comp, legacyComp, compId, women = false }) {
+// One fixture row, as it is on the page, or null for rows that aren't fixtures. about: { pageDate, comp, legacyComp,
+// compId, women } of its table; they come back with the row.
+//   home, away              short names; homeNames / awayNames: short name + full name (for matching with other sites)
+//   cellTexts               the whole text of both team cells, country codes included
+//   utc, time               kick-off as a moment (ms), and as shown
+//   score, notes, url       as shown; url: the match report link, or what FBref shows in its place
+//   h2hKey                  which head-to-head page the row leads to
+export function readRow(row, about) {
     const homeCell = row.querySelector('[data-stat="home_team"]');
     const awayCell = row.querySelector('[data-stat="away_team"]');
     if (!homeCell || !awayCell) return null;
@@ -99,43 +98,53 @@ export function readRow(row, { pageDate, comp, legacyComp, compId, women = false
 
     const timeCell = row.querySelector('[data-stat="start_time"]');
     const reportLink = row.querySelector('[data-stat="match_report"] a[href]');
-
-    // Which matchup page this row leads to: its head-to-head link, else its two team IDs.
-    const h2hLink = row.querySelector('a[href*="/en/stathead/matchup/teams/"]');
-    const h2hKey = (h2hLink && keyFromHref(h2hLink.getAttribute('href'))) || pairKey(squadIdOf(homeCell), squadIdOf(awayCell));
-
-    // Kick-off as a UTC moment (FBref's data-venue-epoch, seconds), for matching odds games by time.
-    const epoch = timeCell && Number((timeCell.querySelector('[data-venue-epoch]') || {}).getAttribute?.('data-venue-epoch'));
+    const h2hLink = matchupLinks(row)[0];
     return {
-        h2hKey,
-        compId,
-        utc: epoch ? epoch * 1000 : null,
+        ...about,
+        home,
+        away,
         homeNames: [home, fullNameOf(homeCell)],
         awayNames: [away, fullNameOf(awayCell)],
-        id: `${pageDate}|${comp}|${home}|${away}`,
-        // The ID v4 would have built, so earlier saves are still recognised.
-        legacyId: `${pageDate}|${legacyComp}|${homeCell.textContent.trim()}|${awayCell.textContent.trim()}`,
-        record: {
-            date: pageDate,
-            comp,
-            home,
-            away,
-            time: timeCell ? cellText(timeCell.querySelector('.venuetime') || timeCell) : '',
-            score: cellText(row.querySelector('[data-stat="score"]')),
-            notes: cellText(row.querySelector('[data-stat="notes"]')),
-            url: reportLink ? reportLink.href : '',
-            // Shown as "(Women)" + W; not part of the id, so saved entries keep matching.
-            ...(women ? { women: true } : {}),
-        },
+        cellTexts: [homeCell.textContent.trim(), awayCell.textContent.trim()],
+        utc: kickOffOf(timeCell),
+        time: timeCell ? cellText(timeCell.querySelector('.venuetime') || timeCell) : '',
+        score: cellText(row.querySelector('[data-stat="score"]')),
+        notes: cellText(row.querySelector('[data-stat="notes"]')),
+        url: reportLink ? reportLink.href : '',
+        // Its head-to-head link, else its two team IDs.
+        h2hKey: (h2hLink && keyFromHref(h2hLink.getAttribute('href'))) || pairKey(squadIdOf(homeCell), squadIdOf(awayCell)),
     };
 }
 
-// Puts the W badge on FBref's own heading of a women's competition (once).
-export function markWomenHeading(table) {
-    const wrap = document.getElementById(`all_${table.id}`) || table.closest('.table_wrapper');
-    const h2 = wrap && wrap.querySelector('.section_heading h2');
-    if (h2 && !h2.querySelector('.fbt-women')) h2.append(womenBadge());
+// The game a head-to-head link on the page belongs to → { key, row, home, away (team links), utc, compId } or null.
+export function gameOfMatchupLink(link) {
+    const row = link.closest('tr');
+    if (!row) return null;
+    const home = teamOf(row.querySelector('[data-stat="home_team"]'));
+    const away = teamOf(row.querySelector('[data-stat="away_team"]'));
+    const key = keyFromHref(link.getAttribute('href'));
+    if (!home || !away || !key) return null;
+    const table = row.closest('table');
+    return { key, row, home, away, utc: kickOffOf(row), compId: table ? compIdOf(table) : null };
 }
+
+// Is there a game without a score in this table?
+export const hasUnplayed = table =>
+    [...table.querySelectorAll('tbody tr')].some(
+        r => r.querySelector('[data-stat="home_team"]') && !r.querySelector('[data-stat="score"]')?.textContent.trim(),
+    );
+
+// FBref's own heading above a competition's table, or null.
+export function headingOf(table) {
+    const wrap = document.getElementById(`all_${table.id}`) || table.closest('.table_wrapper');
+    return wrap && wrap.querySelector('.section_heading h2');
+}
+
+// A row inside the table that repeats its column names.
+export const isHeaderRow = tr => tr.classList.contains('thead');
+
+// The columns that matter least when there is little room, as CSS selectors.
+export const SPARE_COLUMNS = ['score', 'attendance', 'referee', 'gameweek', 'round'].map(name => `[data-stat="${name}"]`);
 
 // Where the ☆ goes in a row: the notes cell (else match report, else the last cell).
 export const starCell = row =>

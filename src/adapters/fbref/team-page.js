@@ -1,11 +1,15 @@
 // Reading an FBref team page (/en/squads/<id>/<Name>-Stats): its "Scores & Fixtures" table (all competitions).
 import { cellText } from '../../infrastructure/dom/index.js';
+import { kickOffOf } from './kick-off.js';
 
 const KEEP = 10; // played games kept per team (newest)
 
 /**
  * @typedef {{ date: string, utc: number|null, comp: string, venue: string, result: string, gf: string, ga: string, opp: string }} FormGame
  */
+
+// FBref answered with a browser check or a "too many requests" page instead of the team's page.
+export const isChallenge = html => !html.includes('matchlogs_for') && /challenge-platform|cf-chl|Just a moment|rate limit/i.test(html);
 
 // → { games: FormGame[] (oldest first, the last 10 played), next: kick-off (ms) of the first unplayed game or null }
 // Returns null when the page has no Scores & Fixtures table.
@@ -19,9 +23,7 @@ export function readTeamGames(doc) {
         const txt = stat => cellText(row.querySelector(`[data-stat="${stat}"]`));
         const date = (txt('date').match(/\d{4}-\d{2}-\d{2}/) || [])[0];
         if (!date) return; // spacer and header rows
-        const vt = row.querySelector('[data-venue-epoch]');
-        const epoch = vt ? Number(vt.getAttribute('data-venue-epoch')) : NaN;
-        const utc = epoch > 0 ? epoch * 1000 : null;
+        const utc = kickOffOf(row);
         const result = txt('result').charAt(0);
         if (!result || !'WDL'.includes(result)) {
             // Not played yet (or no result posted): the first one is the team's next game.

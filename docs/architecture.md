@@ -12,14 +12,14 @@ holds no logic. Files inside a module import each other directly.
 | `domain/dd` | the DD analysis: exact, family and power numbers | the same, and `domain/history` |
 | `domain/h2h-summary` | head-to-head average, figures beside the scorebox | the same, and `domain/history` |
 | `astro` | charts, venue look-up, Astro tab | infrastructure, shared, adapters |
-| `match-browser` | the second tab beside the day's matches | infrastructure, shared |
+| `match-browser` | the second tab beside the day's matches | infrastructure, shared, adapters |
 | `adapters/fbref`, `adapters/sources` | read FBref's pages; Wikidata and OpenStreetMap | infrastructure, shared |
-| `shared` | head-to-head page keys; team names, learned names, and the one "same match" rule | infrastructure |
+| `shared` | head-to-head page keys; team names, learned names, and the one "same match" rule; women's competitions | infrastructure |
 | `infrastructure/storage`, `/http`, `/dom` | saved data and backup, requests, page helpers and dates | other infrastructure modules |
 
 `npm run lint` checks this with `tools/mdg.js --check`: no import cycles, no import against the table, none that goes past an
 `index.js`. ESLint's own import patterns are not used because they compare the text of the path and miss `../sibling/file.js`.
-The table is `MAY_USE` in `tools/mdg.js`.
+The table is `MAY_USE` in `tools/mdg.js`. The same check refuses FBref addresses and markup outside `adapters/fbref`.
 
 ## Links that imports don't show
 

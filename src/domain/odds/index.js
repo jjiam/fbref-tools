@@ -11,5 +11,5 @@ export { Odds } from './odds.js';
 export { PICKS_KEY, picks, togglePick } from './picks.js';
 export { WATCHLIST_KEY, loadWatchlist, saveWatchlist } from './watchlist-store.js';
 export { createWatchlistPanel } from './watchlist/panel.js';
-export { toggleMatch, updateMatches } from './watchlist/saved-matches.js';
+export { matchOf, toggleMatch, updateMatches } from './watchlist/saved-matches.js';
 export { WATCHLIST_CSS } from './watchlist/styles.js';

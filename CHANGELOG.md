@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.32.0 — 2026-12-24
+
+**Everything that knows how FBref's pages are built is in one folder; the script looks and works as before.**
+
+- 12 other files had some of it. When FBref changes its pages, `src/adapters/fbref` is the one place to fix, and
+  `npm run lint` refuses such details anywhere else.
+- The list of women's competitions, and how a match is saved, are no longer part of the page reader.
+- Tests: 207 → 228. New: what each reader gets from all 17 saved pages of FBref, xGaura and worldfootball.net.
+
 ## 2.31.0 — 2026-12-24
 
 **The daily page's code split up; it looks and works as before.**

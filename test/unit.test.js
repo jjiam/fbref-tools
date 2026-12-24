@@ -7,7 +7,8 @@ import { similarity, bestSimilarity, norm } from '../src/shared/team-match.js';
 import { summarize, dutch } from '../src/domain/odds/odds-summary.js';
 import { LEAGUES, leagueForComp } from '../src/domain/odds/odds-leagues.js';
 import { Power } from '../src/domain/dd/power-store.js';
-import { keyFromHref, pairKey } from '../src/shared/pair-key.js';
+import { keyFromHref } from '../src/adapters/fbref/addresses.js';
+import { pairKey } from '../src/shared/pair-key.js';
 
 // Minimal Violentmonkey storage for the modules that read it.
 function gmMemory() {

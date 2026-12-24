@@ -2,12 +2,13 @@
 // meetings come from domain/history, what they mean from analysis.js.
 // Layout as in DD v15.6–v15.9; power dates added in FBref Tools v1.1.
 import { esc, readTheme } from '../../infrastructure/dom/index.js';
-import { historyTable, historyDates, readUpcoming, isWomenMatchup, womenBadge } from '../../adapters/fbref/index.js';
+import { historyTable, historyDates, readUpcoming, isWomenMatchup } from '../../adapters/fbref/index.js';
 import { matchHistory, historyChanged, worldfootballLine } from '../history/index.js';
 import { getDDDigitSum, reduceToRoot } from './numbers.js';
 import { analyze, powerDate, readDay } from './analysis.js';
 import { Power } from './power-store.js';
 import { injectStyles } from './styles.js';
+import { womenBadge } from '../../shared/index.js';
 
 // The date badge: [DD:23→5].
 function badge(dateStr) {

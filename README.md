@@ -220,7 +220,6 @@ src/
       watchlist/            📋 button, panel, styles
     form/                 recent form and xG
       form.js               saved team links, team pages read and kept, request spacing
-      team-page.js          reads FBref team pages: Scores & Fixtures (played results, next game)
       xg.js                 xGaura lists read and kept, paired with FBref rows
       xgaura.js             reads xGaura day lists: each game's model xG; xGaura's day of a kick-off; list addresses
       form-ui/              Head-to-Head link capture (daily pages); Recent form box (head-to-head pages)
@@ -248,21 +247,28 @@ src/
   match-browser/        ⇆ Match browser: channel name, allowed pages, split check
     ui/                   the matches page side (click → second tab) and the second tab
   adapters/
-    fbref/                everything that reads FBref's daily and head-to-head pages
+    fbref/                everything that knows FBref's addresses and pages (npm run lint keeps it so)
+      addresses.js          which page is which; links to days, head-to-heads, competitions
       daily-page.js         daily fixtures pages: date, tables, rows, competition IDs
       matchup-page.js       head-to-head pages: history table, upcoming fixtures, next game, tab row
-      team-links.js         squad ID and full team name from a team link (both pages)
-      women.js              women's competitions and their W badge
+      team-page.js          team pages: Scores & Fixtures (played results, next game)
+      scorebox.js           the counts at the top of a head-to-head page
+      team-links.js         squad ID and full team name from a team link
+      kick-off.js           kick-off times in FBref's tables
+      women.js              is a table or page about a women's competition?
     sources/              wikidata.js: team by FBref squad ID with home grounds, venue search;
                           nominatim.js: OpenStreetMap search (fallback)
   shared/               pair-key.js: which two teams a head-to-head page is about; team-match.js: how alike two
                         team names are; team-names.js: names you taught it; same-match.js: is this the same match?
+                        women.js: women's competitions and their W badge; time.js: lengths of time
   infrastructure/
     storage/              storage.js: all keys, schema version, backup data; backup.js: Export / Import
     http/                 requests to other sites; in-turn.js: one tab at a time
     dom/                  page helpers, dates, kick-off times, the panels' theme
 test/
   unit.test.js          pure functions (no browser)
+  readers.test.js       what every reader gets from its saved pages
+  fbref-addresses.test.js  FBref's addresses and the ids in them
   daily.test.js         stars, watchlist, odds, picks, settings
   odds-keep.test.js     odds kept per league (played games 7 days, pre-match prices), reused across days, ↻ per league
   bookmakers.test.js    1xBet first, Marathonbet fallback, on both providers; old settings switch once
