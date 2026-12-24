@@ -123,3 +123,25 @@ test('odds: one clear team is enough in the game’s own league only, and only w
     assert.ok(Odds.findKept({ ...row, compId: '9' }), 'both teams fit: that game');
     assert.ok(Odds.findKept({ ...row, compId: '12' }), 'both teams fit: any league');
 });
+
+test('odds on the head-to-head page: FBref and the odds site differ about the kick-off (Paykan v Sepahan, 13:45 or 14:00)', async () => {
+    gmMemory();
+    const { Odds } = await import('../src/domain/odds/odds.js');
+    const utc = Date.now() + 864e5;
+    const event = (id, minutes, home = 'Paykan FC', away = 'Sepahan FC') => {
+        const start = new Date(utc + minutes * 60e3).toISOString();
+        return { id, home, away, start, source: '1xBet', h2h: { home: 8.2, draw: 4.34, away: 1.32 } };
+    };
+    const keep = (...events) => GM_setValue('fbt_keptOdds', { op_915: { at: Date.now(), events, dates: [] } });
+    const row = { utc, homeNames: ['Paykan'], awayNames: ['Sepahan'], women: false };
+    const iran = { ...row, compId: '64' };
+    keep(event('1', 15));
+    assert.equal(Odds.findKept(iran).h2h.away, 1.32);
+    assert.equal(Odds.findKept(row), null, 'competition not known: the kick-off must be the same');
+    keep(event('1', 180));
+    assert.ok(Odds.findKept(iran));
+    keep(event('1', 181));
+    assert.equal(Odds.findKept(iran), null, 'more than 3 hours apart: another game');
+    keep(event('1', 15, 'Paykan FC', 'Persepolis'));
+    assert.equal(Odds.findKept(iran), null, 'one team only, at another time: not taken');
+});

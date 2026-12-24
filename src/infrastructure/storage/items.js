@@ -24,14 +24,14 @@ const entries = fits => ({
 });
 // A list; a bad entry is left out.
 const list = fits => ({ read: v => (Array.isArray(v) ? v.filter(fits) : []) });
+// A default that is a list is copied, so nobody changes the original. (Not structuredClone: in Firefox a script may get
+// an object of the page back from it, which it is not allowed to use.)
+const fresh = standard => (Array.isArray(standard) ? [...standard] : standard);
 // Settings: { field: [default, fits] }; a bad or missing field gets its default, an unknown one is left out.
 const settings = fields => ({
     read: v =>
         Object.fromEntries(
-            Object.entries(fields).map(([name, [standard, fits]]) => [
-                name,
-                isMap(v) && fits(v[name]) ? v[name] : structuredClone(standard),
-            ]),
+            Object.entries(fields).map(([name, [standard, fits]]) => [name, isMap(v) && fits(v[name]) ? v[name] : fresh(standard)]),
         ),
 });
 // One thing that is there or not: null unless it is whole.

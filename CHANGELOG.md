@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.1 — 2026-12-24
+
+- Head-to-head pages show the kept odds also when FBref and the odds site differ about the kick-off (Paykan v Sepahan:
+  13:45 or 14:00): up to 3 hours when both teams fit, within the game's own league. Before, 5 minutes at most.
+
 ## 3.0.0 — 2026-12-24
 
 **A new start for what the script saves.** Your API keys are taken over from version 2; everything else starts empty.

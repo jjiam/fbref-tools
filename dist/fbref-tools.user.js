@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      3.0.0
+// @version      3.0.1
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -48,12 +48,10 @@
     read: (v) => isMap(v) ? Object.fromEntries(Object.entries(v).filter(([, entry]) => fits(entry))) : {}
   });
   var list = (fits) => ({ read: (v) => Array.isArray(v) ? v.filter(fits) : [] });
+  var fresh = (standard) => Array.isArray(standard) ? [...standard] : standard;
   var settings = (fields) => ({
     read: (v) => Object.fromEntries(
-      Object.entries(fields).map(([name, [standard, fits]]) => [
-        name,
-        isMap(v) && fits(v[name]) ? v[name] : structuredClone(standard)
-      ])
+      Object.entries(fields).map(([name, [standard, fits]]) => [name, isMap(v) && fits(v[name]) ? v[name] : fresh(standard)])
     )
   });
   var single = (fits) => ({ read: (v) => fits(v) ? v : null });
@@ -2508,11 +2506,11 @@ ${worldfootballStyles(D, t, g)}
     }
     write("keptOdds", kept);
   }
-  function mergeEvents(old, fresh, now = Date.now()) {
+  function mergeEvents(old, fresh2, now = Date.now()) {
     const started = (e) => e.start && Date.parse(e.start) <= now;
     const keep = old.filter(started);
     const ids = new Set(keep.map((e) => e.id));
-    return [...keep, ...fresh.filter((e) => !ids.has(e.id) && !(started(e) && keep.some((k) => k.home === e.home && k.away === e.away)))];
+    return [...keep, ...fresh2.filter((e) => !ids.has(e.id) && !(started(e) && keep.some((k) => k.home === e.home && k.away === e.away)))];
   }
 
   // src/domain/odds/find-odds.js
@@ -2542,10 +2540,11 @@ ${worldfootballStyles(D, t, g)}
   function findKept(game) {
     if (!game.utc) return null;
     const kept = keptOdds();
-    const near2 = Object.entries(kept).flatMap(([key, lg]) => candidatesOf(lg.events, key)).filter((c) => c.utc && Math.abs(c.utc - game.utc) <= SAME_KICKOFF);
+    const all = Object.entries(kept).flatMap(([key, lg]) => candidatesOf(lg.events, key));
     const own = leagueForComp(game.compId);
-    const inOwn = own ? near2.filter((c) => c.leagueKey === own.key) : [];
-    const hit = findSameMatch(fixtureOf2(game), inOwn, { oneTeam: true }) || findSameMatch(fixtureOf2(game), near2);
+    const inOwn = own ? all.filter((c) => c.leagueKey === own.key) : [];
+    const sameTime = all.filter((c) => c.utc && Math.abs(c.utc - game.utc) <= SAME_KICKOFF);
+    const hit = findSameMatch(fixtureOf2(game), inOwn, { oneTeam: true }) || findSameMatch(fixtureOf2(game), sameTime);
     if (!hit) return null;
     const { ev, leagueKey } = hit.candidate;
     return oddsOf(ev, hit.swapped, leagueKey, kept[leagueKey].at);
@@ -5243,8 +5242,8 @@ ${XG_ORIGIN}${g.path}`;
     if (!row2.venue) return { level: "none", note: "FBref gives no venue for this match." };
     const forDate = (base) => base.source === "ground" ? groundAnswer(cachedTeam(row2.homeSquad), row2.venue, row2.date) || { level: "none", note: "Home ground not known." } : base;
     const hit = read("venues")[k];
-    const fresh = hit && (hit.level !== "none" || Date.now() - hit.at < MISS_TTL) && (hit.source !== "ground" || cachedTeam(row2.homeSquad));
-    if (fresh) return forDate(hit);
+    const fresh2 = hit && (hit.level !== "none" || Date.now() - hit.at < MISS_TTL) && (hit.source !== "ground" || cachedTeam(row2.homeSquad));
+    if (fresh2) return forDate(hit);
     if (!rowPromises.has(k)) {
       rowPromises.set(
         k,
@@ -5708,7 +5707,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       starCell(row2).appendChild(star);
     }
     function addMissing() {
-      const fresh = [];
+      const fresh2 = [];
       scheduleTables().forEach((table2) => {
         const compId = compIdOf(table2);
         const league2 = Odds.leagueForComp(compId);
@@ -5720,10 +5719,10 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
           if (!read2) return;
           const info = { ...matchOf(read2), leagueKey: league2 ? league2.key : null };
           addStar(row2, info);
-          fresh.push(info);
+          fresh2.push(info);
         });
       });
-      return fresh;
+      return fresh2;
     }
     function show(savedIds) {
       stars().forEach((star) => {
@@ -5888,9 +5887,9 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       panel.renderIfOpen();
     }
     function addStars() {
-      const fresh = stars.addMissing();
-      if (!fresh.length) return;
-      console.log(`${LOG2} Added stars to ${fresh.length} rows (page date ${pageDate}).`);
+      const fresh2 = stars.addMissing();
+      if (!fresh2.length) return;
+      console.log(`${LOG2} Added stars to ${fresh2.length} rows (page date ${pageDate}).`);
       applyOdds();
     }
     if (matchBrowser2) {
@@ -6363,7 +6362,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.0.0";
+  var VERSION = "3.0.1";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
