@@ -32,7 +32,8 @@ Weakest files with fast tests: `team-match` 46 %, `geo` 57 %, `team-names` 61 %,
       worldfootball's scores against FBref's, the limit on extra xGaura requests, FBref refusing with older form kept,
       sign rulers and the order of significators. 17 tests, all fast. In those parts of the code, fast tests noticed
       412 of 678 faults before and 565 now.
-- [ ] 2. `npm run mutate -- <file>`: the same measurement for one file with fast tests, in seconds.
+- [x] 2. `npm run mutate -- src/<file>.js`: the same measurement for one file with fast tests, in 3 to 30 seconds. For new
+      or changed logic: look at the list of faults not noticed, and add a test where one would matter to a user.
 - [ ] 3. `open()` and the tests wait for what they need instead of a fixed time.
 - [ ] 4. Split the browser tests that check many things in turn, the Astro board and the worldfootball round trip first.
 

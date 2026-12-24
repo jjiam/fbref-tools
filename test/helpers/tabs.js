@@ -39,6 +39,15 @@ export async function pass(ms, step = 500) {
     await settle();
 }
 
+// Lets the stopped clock run until `promise` has its answer.
+export async function soon(promise) {
+    let waiting = true;
+    const done = () => (waiting = false);
+    promise.then(done, done);
+    while (waiting) await pass(100, 100);
+    return promise;
+}
+
 // Puts back what the stand-ins replaced; returns the function to call after each test.
 export function keepGlobals() {
     const realFetch = globalThis.fetch;

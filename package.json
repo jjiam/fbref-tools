@@ -11,6 +11,7 @@
     "test:unit": "node tools/run-tests.mjs unit",
     "test:browser": "node build/build.mjs && node tools/run-tests.mjs browser",
     "coverage": "node tools/coverage.mjs",
+    "mutate": "node tools/mutate.mjs",
     "mdg": "node tools/mdg.js",
     "lint": "eslint . && node tools/mdg.js --check",
     "typecheck": "tsc -p tsconfig.json",
@@ -20,6 +21,7 @@
     "fixture": "python3 test/helpers/trim_page.py"
   },
   "devDependencies": {
+    "@stryker-mutator/instrumenter": "^10.2.0",
     "acorn": "^8.19.2",
     "esbuild": "^0.24.0",
     "eslint": "^10.0.0",

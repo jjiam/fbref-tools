@@ -1,24 +1,31 @@
 // Where & when: kick-off offsets, Wikidata / OpenStreetMap parsing, and the place look-up order.
 // Wikidata and OpenStreetMap are replaced by stand-ins (coordinates here are test values).
-import test from 'node:test';
+import test, { mock, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { soon } from './helpers/tabs.js';
 
 import { utcOffsetMinutes, formatOffset, utcClock } from '../src/infrastructure/dom/time.js';
 import { parsePoint, parseTeam, parseVenues } from '../src/adapters/sources/wikidata.js';
 import { parsePlaces } from '../src/adapters/sources/nominatim.js';
 
+// The pauses between requests pass on a stopped clock.
+before(() => mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() }));
+after(() => mock.timers.reset());
+
 // Violentmonkey storage and requests, in memory. `routes`: [regex, body] answered in order of match.
 function fakeGM(routes) {
     const store = new Map();
     const log = [];
+    const times = []; // when each was asked for
     globalThis.GM_getValue = (k, d) => (store.has(k) ? structuredClone(store.get(k)) : d);
     globalThis.GM_setValue = (k, v) => store.set(k, structuredClone(v));
     globalThis.GM_xmlhttpRequest = o => {
         log.push(decodeURIComponent(o.url));
+        times.push(Date.now());
         const hit = routes.find(([re]) => re.test(decodeURIComponent(o.url)));
         setTimeout(() => o.onload({ status: hit ? 200 : 404, responseText: JSON.stringify(hit ? hit[1] : {}) }), 1);
     };
-    return { store, log };
+    return { store, log, times };
 }
 
 // SPARQL answer for a team with grounds: [label, names, lon, lat, start, end]
@@ -108,7 +115,7 @@ test('Wikidata and OpenStreetMap answers are read correctly', () => {
 });
 
 test('place look-up order: your fix, team ground by name, venue search, ground at date, OpenStreetMap', async () => {
-    const { log } = fakeGM([
+    const { log, times } = fakeGM([
         [
             /P8642 "01888db1"/,
             sparqlTeam('Q1', 'FC Emmen', [['De Oude Meerdijk', 'De Oude Meerdijk|JENS Vesting', 6.9047, 52.7791, '1977-01-01', null]]),
@@ -143,41 +150,44 @@ test('place look-up order: your fix, team ground by name, venue search, ground a
     const { resolvePlace, setManualPlace } = await import('../src/astro/geo.js');
 
     // Emmen's ground has that name in Wikidata: sure, and no venue search needed.
-    const emmen = await resolvePlace({ venue: 'De Oude Meerdijk', homeSquad: '01888db1', date: '2025-12-12' });
+    const emmen = await soon(resolvePlace({ venue: 'De Oude Meerdijk', homeSquad: '01888db1', date: '2025-12-12' }));
     assert.equal(emmen.level, 'high');
     assert.deepEqual([emmen.lat, emmen.lon], [52.7791, 6.9047]);
     assert.ok(!log.some(u => /search=De Oude Meerdijk/.test(u)));
 
     // Sponsor name not in Wikidata: Helmond's home ground, likely.
-    const helmond = await resolvePlace({ venue: 'SolarUnie Stadion', homeSquad: '9eb5fbc7', date: '2017-11-03' });
+    const helmond = await soon(resolvePlace({ venue: 'SolarUnie Stadion', homeSquad: '9eb5fbc7', date: '2017-11-03' }));
     assert.equal(helmond.level, 'medium');
     assert.equal(helmond.label, 'Stadion De Braak');
     assert.match(helmond.note, /FBref calls it "SolarUnie Stadion"/);
 
     // Neutral venue: found by its own name even though the home team has another ground.
-    const final = await resolvePlace({ venue: 'Wembley Stadium', homeSquad: '01888db1', date: '2020-05-01' });
+    const final = await soon(resolvePlace({ venue: 'Wembley Stadium', homeSquad: '01888db1', date: '2020-05-01' }));
     assert.equal(final.level, 'high');
     assert.equal(final.label, 'Wembley Stadium');
 
     // Team not in Wikidata, venue unknown there: OpenStreetMap.
-    const osm = await resolvePlace({ venue: 'Sportpark Noord', homeSquad: 'aaaaaaaa', date: '2020-05-01' });
+    const osm = await soon(resolvePlace({ venue: 'Sportpark Noord', homeSquad: 'aaaaaaaa', date: '2020-05-01' }));
     assert.equal(osm.level, 'medium');
     assert.equal(osm.source, 'osm');
     assert.match(osm.note, /© OpenStreetMap contributors/);
 
     // Nothing anywhere.
-    const none = await resolvePlace({ venue: 'Nowhere Park', homeSquad: 'aaaaaaaa', date: '2020-05-01' });
+    const none = await soon(resolvePlace({ venue: 'Nowhere Park', homeSquad: 'aaaaaaaa', date: '2020-05-01' }));
     assert.equal(none.level, 'none');
+    const osmTimes = times.filter((_, i) => /nominatim/.test(log[i]));
+    assert.ok(osmTimes.length > 1);
+    osmTimes.slice(1).forEach((t, i) => assert.ok(t - osmTimes[i] >= 1000, 'OpenStreetMap allows one request a second'));
 
     // Cached: asking again sends nothing.
-    const before = log.length;
-    await resolvePlace({ venue: 'De Oude Meerdijk', homeSquad: '01888db1', date: '2024-08-23' });
-    await resolvePlace({ venue: 'SolarUnie Stadion', homeSquad: '9eb5fbc7', date: '2017-02-17' });
-    assert.equal(log.length, before);
+    const asked = log.length;
+    await soon(resolvePlace({ venue: 'De Oude Meerdijk', homeSquad: '01888db1', date: '2024-08-23' }));
+    await soon(resolvePlace({ venue: 'SolarUnie Stadion', homeSquad: '9eb5fbc7', date: '2017-02-17' }));
+    assert.equal(log.length, asked);
 
     // Your fix wins, for every match at that venue.
     setManualPlace('Nowhere Park', { lat: 1.5, lon: 2.5, label: 'Nowhere Park' });
-    const fixed = await resolvePlace({ venue: 'Nowhere Park', homeSquad: 'bbbbbbbb', date: '2021-01-01' });
+    const fixed = await soon(resolvePlace({ venue: 'Nowhere Park', homeSquad: 'bbbbbbbb', date: '2021-01-01' }));
     assert.deepEqual([fixed.level, fixed.source, fixed.lat], ['high', 'manual', 1.5]);
 });
 
@@ -185,7 +195,7 @@ test('a failed look-up is not remembered as "not found"', async () => {
     const { store } = fakeGM([]);
     globalThis.GM_xmlhttpRequest = o => setTimeout(() => o.onerror(), 1);
     const geo = await import('../src/astro/geo.js?fail');
-    const r = await geo.resolvePlace({ venue: 'Somewhere Arena', homeSquad: 'cccccccc', date: '2020-01-01' });
+    const r = await soon(geo.resolvePlace({ venue: 'Somewhere Arena', homeSquad: 'cccccccc', date: '2020-01-01' }));
     assert.equal(r.level, 'none');
     assert.match(r.note, /Look-up failed/);
     assert.equal(Object.keys(store.get('fbt_venues') || {}).length, 0);

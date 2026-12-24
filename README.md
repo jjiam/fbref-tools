@@ -316,6 +316,7 @@ tools/
   mdg.js                module dependency graph: cycles, boundaries, shared fd- names (npm run mdg)
   run-tests.mjs         runs the unit or the browser tests only
   coverage.mjs          how much of the code the tests run (npm run coverage; `-- unit` for the fast tests)
+  mutate.mjs            do the fast tests notice faults in a file? (npm run mutate -- src/<file>.js)
 ```
 
 ### Tests

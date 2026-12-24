@@ -2,16 +2,14 @@
 //                                                         npm run coverage -- unit    (fast tests only)
 // A copy of the project is made in a temporary folder, every statement there reports when it runs, and the tests run on
 // that copy; your files are not touched. (Chromium's own coverage loses its numbers when a page navigates away.)
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import os from 'node:os';
 import path from 'node:path';
 import * as acorn from 'acorn';
+import { scratchCopy } from './scratch-copy.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const onlyUnit = process.argv[2] === 'unit';
-const copy = mkdtempSync(path.join(os.tmpdir(), 'fbref-tools-coverage-'));
+const { copy, remove } = scratchCopy('coverage');
 const hits = path.join(copy, 'hits');
 
 // Each statement gets a number, and reports it the first time it runs.
@@ -74,9 +72,6 @@ function report(ran) {
 }
 
 try {
-    for (const name of ['src', 'test', 'build', 'tools', 'docs', 'package.json', 'README.md'])
-        cpSync(path.join(root, name), path.join(copy, name), { recursive: true });
-    symlinkSync(path.join(root, 'node_modules'), path.join(copy, 'node_modules'));
     mkdirSync(hits);
     readdirSync(path.join(copy, 'src'), { recursive: true })
         .map(String)
@@ -96,5 +91,5 @@ try {
     report(ran);
     process.exitCode = runs.some(r => r.status) ? 1 : 0;
 } finally {
-    rmSync(copy, { recursive: true, force: true });
+    remove();
 }
