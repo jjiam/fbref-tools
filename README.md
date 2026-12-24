@@ -339,6 +339,14 @@ Selectors used so far: FBref daily pages `"h1" ".prevnext" "table.stats_table"`,
 
 Locally, `CHROME_PATH` can point at an installed Chrome; otherwise Playwright's own Chromium is used (`npx playwright install chromium`).
 
+### Making a change
+
+Changes reach `main` through a pull request, because Violentmonkey installs and updates from `main`.
+
+1. Work on a branch; run `npm run check` before pushing. A change to `src/` also needs a new version (`npm version X.Y.Z --no-git-tag-version`), `npm run build` and a line in `CHANGELOG.md`.
+2. Open a pull request. Two checks run on it: **test** (lint, types, format, all tests, `dist/` up to date) and **SonarCloud Code Analysis** (new bugs, vulnerabilities, maintainability issues, duplication).
+3. Merge when both are green. What Sonar looks at, and which of its suggestions not to follow: `docs/code-quality.md`.
+
 ## Storage keys
 
 | Key | Holds |
