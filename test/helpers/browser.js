@@ -9,6 +9,10 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
+// Every page test runs in one time zone, here and in the page, whatever the computer's: "now" and shown times are local.
+// A test about time zones asks for another one (fbrefContext, tz).
+process.env.TZ = 'UTC';
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const SCRIPT = readFileSync(path.join(root, 'dist/fbref-tools.user.js'), 'utf8');
 export const fixture = name => readFileSync(path.join(root, 'test/fixtures', name), 'utf8');
@@ -72,8 +76,8 @@ export async function launch() {
 // A browser context where pages come from fixtures.
 //   routes: { '/en/matches/2026-12-13': 'daily-….html', 'https://www.worldfootball.net/matches-today/': 'wf-….html' }
 //   (fbref.com paths on their own; other sites with their origin)
-export async function fbrefContext(browser, routes, { now = '2026-12-13T09:00:00', acceptDownloads = false } = {}) {
-    const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads });
+export async function fbrefContext(browser, routes, { now = '2026-12-13T09:00:00', tz = 'UTC', acceptDownloads = false } = {}) {
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 }, timezoneId: tz, locale: 'en-US', acceptDownloads });
     ctx.__gm = {};
     await ctx.exposeBinding('__gmPush', (src, k, s) => {
         if (s === null) delete ctx.__gm[k];

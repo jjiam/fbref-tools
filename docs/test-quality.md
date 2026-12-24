@@ -1,0 +1,39 @@
+# Test quality
+
+Baseline measured on 2026-12-24 at v3.2.1. Sources: Meszaros, _xUnit Test Patterns_ (pages in brackets), and the study of
+mutant reduction, doi 10.1145/3522578.
+
+## What to measure
+
+- **Mutation score**: put small faults in the code, one at a time, and count how many the tests notice. Coverage only says
+  that code ran. A fault that no test notices is a missing check, or makes no difference.
+- OP, EROP, SMS and CMS from the study compare ways to run _fewer_ mutants. They do not grade a test suite. When at least
+  half of the mutants are kept, a random choice does as well as the clever ones.
+
+## Baseline
+
+| What                                                   | Value                                         |
+| ------------------------------------------------------ | --------------------------------------------- |
+| Tests                                                  | 266, all pass, 48 s on 4 cores                |
+| Possible faults (Stryker's rules, style files left out)| 9,676; 426 of them in code no test runs       |
+| Reached by fast tests                                  | 3,768; the fast tests notice 2,747 (73 %)     |
+| Reached by browser tests only                          | 5,482; 110 of a random 160 noticed (69 % ± 7) |
+| Browser tests with 3 or more act-then-check rounds     | 32 of 116                                     |
+| Fixed waits in tests                                   | 19, and 0.4 s in every `open()`               |
+| Assertions with a message                              | 18 %                                          |
+
+Weakest files with fast tests: `team-match` 46 %, `geo` 57 %, `team-names` 61 %, `history-merge` 62 %, `http` 64 %. Best:
+`enable-league` 100 %, `saved-matches` 99 %, `odds-summary` 98 %, `buy-odds` 95 %.
+
+## Steps
+
+- [x] 0. Page tests run in one time zone. Before, 1 to 4 failed outside UK time.
+- [ ] 1. Tests for the faults that matter and go unnoticed: choosing between two games that fit, checking worldfootball's
+      scores against FBref's, the limit on extra xGaura requests, FBref refusing with older form kept, sign rulers and
+      the order of significators.
+- [ ] 2. `npm run mutate -- <file>`: the same measurement for one file with fast tests, in seconds.
+- [ ] 3. `open()` and the tests wait for what they need instead of a fixed time.
+- [ ] 4. Split the browser tests that check many things in turn, the Astro board and the worldfootball round trip first.
+
+Not planned: a target of 100 %, tests of wording and styles, Istanbul (`npm run coverage` does it), a message on every
+assertion (node:test shows the line that failed).

@@ -163,8 +163,7 @@ test('within a league and day one clear team is enough, whatever the kick-off an
     const ko = new Date(Date.now() + 864e5);
     ko.setUTCHours(19, 0, 0, 0);
     const iso = t => new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z');
-    const d = new Date(ko.getTime());
-    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const date = iso(ko).slice(0, 10);
     const ev = (id, home, away, start) => ({
         id,
         home,
