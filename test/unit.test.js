@@ -355,9 +355,8 @@ test('names equal once spaces and hyphens are dropped are the same team', () => 
 });
 
 test('texts are sorted character by character, whatever the language', async () => {
-    const { ascending, descending } = await import('../src/shared/order.js');
+    const { ascending } = await import('../src/shared/order.js');
     const mixed = ['b', 'a', 'B', 'é', 'z', '10', '9', 'a'];
     assert.deepEqual([...mixed].sort(ascending), ['10', '9', 'B', 'a', 'a', 'b', 'z', 'é']);
-    assert.deepEqual([...mixed].sort(descending), ['é', 'z', 'b', 'a', 'a', 'B', '9', '10']);
-    assert.deepEqual(['2026-12-09', '2027-01-01', '2026-12-10'].sort(descending), ['2027-01-01', '2026-12-10', '2026-12-09']);
+    assert.deepEqual(['2026-12-10', '2027-01-01', '2026-12-09'].sort(ascending), ['2026-12-09', '2026-12-10', '2027-01-01']);
 });

@@ -1,8 +1,7 @@
 // What we keep from worldfootball.net: day lists, head-to-head lists, and the detour to worldfootball.
 import { read, write } from '../../infrastructure/storage/index.js';
-import { ascending, descending, withAliases, pairTeams, findSameMatch, BOTH_TEAMS, HOUR, MINUTE } from '../../shared/index.js';
+import { ascending, withAliases, pairTeams, findSameMatch, BOTH_TEAMS, HOUR, MINUTE } from '../../shared/index.js';
 
-const KEEP_DAYS = 7; // day lists kept
 const KEEP_HISTORIES = 300; // head-to-head lists kept (most recent)
 const DETOUR_TTL = 3 * HOUR; // a detour to worldfootball is remembered for 3 hours
 
@@ -15,10 +14,6 @@ export function saveDay(date, games) {
     const byId = new Map(((days[date] && days[date].games) || []).map(g => [g.id, g]));
     games.forEach(g => byId.set(g.id, g)); // country pages add to the full list
     days[date] = { at: Date.now(), games: [...byId.values()] };
-    Object.keys(days)
-        .sort(descending)
-        .slice(KEEP_DAYS)
-        .forEach(d => delete days[d]);
     write('worldfootballDays', days);
     return days[date].games.length;
 }

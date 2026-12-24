@@ -54,7 +54,7 @@
     }
   });
   var savedOn = (entry) => entry.at;
-  var endOfMatchDay = (id) => /^\d{4}-\d{2}-\d{2}/.test(id) ? Date.parse(id.slice(0, 10)) + DAY : Number.NaN;
+  var endOfDay = (id) => /^\d{4}-\d{2}-\d{2}/.test(id) ? Date.parse(id.slice(0, 10)) + DAY : Number.NaN;
   var entries = (fits) => ({
     read: (v) => isMap(v) ? Object.fromEntries(Object.entries(v).filter(([, entry]) => fits(entry))) : {}
   });
@@ -83,12 +83,12 @@
         };
         const good = (m) => Object.fromEntries(Object.entries(m).filter(([name, value]) => !extras[name] || extras[name](value)));
         const since = keptSince();
-        return list(shape({ id: text })).read(v).filter((m) => !(endOfMatchDay(m.id) < since)).map(good);
+        return list(shape({ id: text })).read(v).filter((m) => !(endOfDay(m.id) < since)).map(good);
       }
     },
     // "<match id>": "1" | "X" | "2" | "1X" | "12" | "X2"
     // (until 5 days after the match)
-    selectedOdds: forDays(entries(text), (_, id) => endOfMatchDay(id)),
+    selectedOdds: forDays(entries(text), (_, id) => endOfDay(id)),
     // "<team id>/<team id>": head-to-head pages with a power date (5 days)
     powerDates: forDays(entries(shape({ powerDate: text, count: number, savedAt: number })), (found) => found.savedAt),
     oddsSettings: settings({
@@ -135,8 +135,11 @@
     oddsCredits: single(shape({ remaining: number, at: number })),
     oddspapiCredits: single(shape({ limit: number, used: number, at: number })),
     // ── Read from other sites, and read again when needed ──
-    // "<date>": worldfootball day lists (7 days)
-    worldfootballDays: entries(shape({ at: number, games: listOf(shape({ id: text, h: text, a: text, u: text })) })),
+    // "<date>": worldfootball day lists (until 5 days after that day)
+    worldfootballDays: forDays(
+      entries(shape({ at: number, games: listOf(shape({ id: text, h: text, a: text, u: text })) })),
+      (_, date) => endOfDay(date)
+    ),
     // "<their team id>/<their team id>": worldfootball head-to-head lists, the FBref pages they belong to, your decisions
     worldfootballLists: entries(
       shape({
@@ -234,7 +237,6 @@
     if (a === b) return 0;
     return a < b ? -1 : 1;
   };
-  var descending = (a, b) => ascending(b, a);
 
   // src/shared/pair-key.js
   var pairKey = (a, b) => a && b ? [a, b].sort(ascending).join("/") : null;
@@ -1409,7 +1411,6 @@
   }
 
   // src/domain/history/worldfootball-store.js
-  var KEEP_DAYS2 = 7;
   var KEEP_HISTORIES = 300;
   var DETOUR_TTL = 3 * HOUR;
   var wfPairKey = (a, b) => [a, b].sort(ascending).join("/");
@@ -1419,7 +1420,6 @@
     const byId = new Map((days[date] && days[date].games || []).map((g) => [g.id, g]));
     games.forEach((g) => byId.set(g.id, g));
     days[date] = { at: Date.now(), games: [...byId.values()] };
-    Object.keys(days).sort(descending).slice(KEEP_DAYS2).forEach((d) => delete days[d]);
     write("worldfootballDays", days);
     return days[date].games.length;
   }

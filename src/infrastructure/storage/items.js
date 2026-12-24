@@ -18,10 +18,10 @@ const mapOf = fits => v => isMap(v) && Object.values(v).every(entry => fits(entr
 const shape = fields => v => isMap(v) && Object.entries(fields).every(([name, fits]) => fits(v[name]));
 
 // ── How long it is kept ──
-// Matches and what belongs to them are kept until 5 days after they are played, what the script can find again for
-// 5 days. When read, older entries are left
-// out like damaged ones; the next save of the item deletes them. Exceptions, with their own times: what comes from
-// worldfootball.net (worldfootball-store.js) and Astro's places (geo.js). Settings and what you taught the script stay.
+// Matches and what belongs to them are kept until 5 days after they are played; what the script can find again, 5 days.
+// When read, older entries are left out like damaged ones; the next save of the item deletes them. Exceptions, with their
+// own times: older meetings and the detour (worldfootball-store.js), and Astro's places (geo.js). Settings and what you
+// taught the script stay.
 const DAY = 864e5;
 const KEEP_DAYS = 5;
 const keptSince = () => Date.now() - KEEP_DAYS * DAY;
@@ -33,8 +33,8 @@ const forDays = (kind, time) => ({
     },
 });
 const savedOn = entry => entry.at;
-// A match id starts with the date: until the end of that day.
-const endOfMatchDay = id => (/^\d{4}-\d{2}-\d{2}/.test(id) ? Date.parse(id.slice(0, 10)) + DAY : Number.NaN);
+// A match id starts with the date, and day lists are saved by date: the end of that day.
+const endOfDay = id => (/^\d{4}-\d{2}-\d{2}/.test(id) ? Date.parse(id.slice(0, 10)) + DAY : Number.NaN);
 
 // ── Kinds of items: read(value) → what is good of it ──
 // Entries by key; a bad entry is left out.
@@ -76,13 +76,13 @@ export const ITEMS = {
             const since = keptSince();
             return list(shape({ id: text }))
                 .read(v)
-                .filter(m => !(endOfMatchDay(m.id) < since))
+                .filter(m => !(endOfDay(m.id) < since))
                 .map(good);
         },
     },
     // "<match id>": "1" | "X" | "2" | "1X" | "12" | "X2"
     // (until 5 days after the match)
-    selectedOdds: forDays(entries(text), (_, id) => endOfMatchDay(id)),
+    selectedOdds: forDays(entries(text), (_, id) => endOfDay(id)),
     // "<team id>/<team id>": head-to-head pages with a power date (5 days)
     powerDates: forDays(entries(shape({ powerDate: text, count: number, savedAt: number })), found => found.savedAt),
     oddsSettings: settings({
@@ -131,8 +131,10 @@ export const ITEMS = {
     oddspapiCredits: single(shape({ limit: number, used: number, at: number })),
 
     // ── Read from other sites, and read again when needed ──
-    // "<date>": worldfootball day lists (7 days)
-    worldfootballDays: entries(shape({ at: number, games: listOf(shape({ id: text, h: text, a: text, u: text })) })),
+    // "<date>": worldfootball day lists (until 5 days after that day)
+    worldfootballDays: forDays(entries(shape({ at: number, games: listOf(shape({ id: text, h: text, a: text, u: text })) })), (_, date) =>
+        endOfDay(date),
+    ),
     // "<their team id>/<their team id>": worldfootball head-to-head lists, the FBref pages they belong to, your decisions
     worldfootballLists: entries(
         shape({

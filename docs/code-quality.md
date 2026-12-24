@@ -48,7 +48,7 @@ First measurement, 3.2.2 (`src/`, `tools/` and `build/`), the baseline from now 
 
 None of the 19 bugs affected a user. All of them and all 32 issues are fixed (3.2.3 to 3.2.5). Two rules to know:
 
-- **S2871, "provide a compare function"**: use `ascending` or `descending` from `shared/order.js`, not the `localeCompare`
+- **S2871, "provide a compare function"**: use `ascending` from `shared/order.js`, not the `localeCompare`
   it suggests: that follows the browser's language, and keys of saved data are built from sorted ids.
 - **S8786, slow regular expressions**: collapse the white space first (`clean`, `cellText`), then match single spaces.
 

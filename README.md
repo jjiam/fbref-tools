@@ -358,7 +358,7 @@ Changes reach `main` through a pull request, because Violentmonkey installs and 
 | `fbt_teamLinks` | both teams' links from a Head-to-Head link | 5 days | no | `domain/form/form-store.js` |
 | `fbt_teamForm` | each team's last results from its FBref page; read again once it has played | 5 days after reading | no | `domain/form/form-store.js` |
 | `fbt_xgDays` | xGaura's lists per day | 5 days after reading | no | `domain/form/xg-store.js` |
-| `fbt_worldfootballDays` | worldfootball day lists | the 7 latest dates | no | `domain/history/worldfootball-store.js` |
+| `fbt_worldfootballDays` | worldfootball day lists | 5 days after that day | no | `domain/history/worldfootball-store.js` |
 | `fbt_worldfootballLists` | older meetings of two teams, linked to FBref pages | the 300 saved last | yes | `domain/history/worldfootball-store.js` |
 | `fbt_worldfootballDetour` | during a detour to worldfootball: the FBref page to return to, and the game | 3 hours | no | `domain/history/worldfootball-store.js` |
 | `fbt_venueTeams` | teams and their grounds from Wikidata; looked up again after 90 days | always | no | `astro/place-store.js` |

@@ -148,6 +148,12 @@ test('the watchlist: a match goes 5 days after it was played; one far ahead stay
     assert.deepEqual(read('watchlist'), [undated]);
 });
 
+test('worldfootball day lists: gone 5 days after that day, whenever they were read; coming days stay', () => {
+    const list = { at: 1, games: [] };
+    items({ worldfootballDays: { '2026-12-14': list, '2026-12-15': list, '2026-12-20': list, '2027-03-01': list } });
+    assert.deepEqual(Object.keys(read('worldfootballDays')), ['2026-12-15', '2026-12-20', '2027-03-01']);
+});
+
 // ── Starting ──
 test('first start after version 2: its API keys are taken over; the rest is left as it is, unread', () => {
     const old = fixture('storage-2.26.0.json');
