@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.2 — 2026-12-24
+
+- Head-to-head pages look up kept odds the way the matches page does (same league, same day), so both show the same,
+  whatever the two sites say about the kick-off. A test compares them for every game on the saved pages.
+
 ## 3.0.1 — 2026-12-24
 
 - Head-to-head pages show the kept odds also when FBref and the odds site differ about the kick-off (Paykan v Sepahan:

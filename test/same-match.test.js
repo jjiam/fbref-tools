@@ -1,6 +1,7 @@
 // The one rule for "is this the same match?" (shared/same-match.js): no browser.
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { gmMemory } from './helpers/tabs.js';
 import { findSameMatch, pairTeams } from '../src/shared/same-match.js';
 
@@ -144,4 +145,36 @@ test('odds on the head-to-head page: FBref and the odds site differ about the ki
     assert.equal(Odds.findKept(iran), null, 'more than 3 hours apart: another game');
     keep(event('1', 15, 'Paykan FC', 'Persepolis'));
     assert.equal(Odds.findKept(iran), null, 'one team only, at another time: not taken');
+});
+
+// Every game on the four saved daily pages, with the odds site saying another kick-off, or FBref none.
+test('the head-to-head page shows the same odds as the matches page, for every saved game', async () => {
+    const pages = JSON.parse(readFileSync(new URL('./fixtures/readers-2.31.0.json', import.meta.url), 'utf8'));
+    const { Odds } = await import('../src/domain/odds/odds.js');
+    const { leagueForComp } = await import('../src/domain/odds/odds-leagues.js');
+    mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-13T00:00:00Z') });
+    let compared = 0;
+    for (const minutes of [0, 15, 60, 240, null]) {
+        for (const [file, { pageDate, rows }] of Object.entries(pages)) {
+            if (!file.startsWith('daily-')) continue;
+            const games = rows.filter(r => r && r.utc && leagueForComp(r.compId));
+            const kept = {};
+            games.forEach((r, i) => {
+                const { key } = leagueForComp(r.compId);
+                const start = new Date(r.utc + (minutes || 0) * 60e3).toISOString().replace('.000', '');
+                const event = { id: String(i), home: r.homeNames[1], away: r.awayNames[1], start, source: '1xBet' };
+                (kept[key] ??= { at: 1, dates: [pageDate], events: [] }).events.push({ ...event, h2h: { home: i + 2, draw: 3, away: 4 } });
+            });
+            gmMemory({ fbt_keptOdds: kept });
+            games.forEach((r, i) => {
+                const row = { ...r, women: !!r.record.women, date: pageDate, utc: minutes === null ? null : r.utc };
+                const shown = Odds.matchFixture(pageDate, leagueForComp(r.compId).key, row);
+                assert.deepEqual(Odds.findKept(row), shown, `${r.id}, ${minutes} minutes`);
+                if (shown) assert.equal(shown.h2h.home, i + 2, 'its own odds');
+                if (shown) compared++;
+            });
+        }
+    }
+    mock.timers.reset();
+    assert.ok(compared > 600, String(compared));
 });

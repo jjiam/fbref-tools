@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      3.0.1
+// @version      3.0.2
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -2538,10 +2538,12 @@ ${worldfootballStyles(D, t, g)}
     return hit ? oddsOf(hit.candidate.ev, hit.swapped, leagueKey, lg.at) : null;
   }
   function findKept(game) {
+    const own = leagueForComp(game.compId);
+    const asOnMatchesPage = own && game.date && matchFixture(game.date, own.key, game);
+    if (asOnMatchesPage) return asOnMatchesPage;
     if (!game.utc) return null;
     const kept = keptOdds();
     const all = Object.entries(kept).flatMap(([key, lg]) => candidatesOf(lg.events, key));
-    const own = leagueForComp(game.compId);
     const inOwn = own ? all.filter((c) => c.leagueKey === own.key) : [];
     const sameTime = all.filter((c) => c.utc && Math.abs(c.utc - game.utc) <= SAME_KICKOFF);
     const hit = findSameMatch(fixtureOf2(game), inOwn, { oneTeam: true }) || findSameMatch(fixtureOf2(game), sameTime);
@@ -6362,7 +6364,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.0.1";
+  var VERSION = "3.0.2";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
