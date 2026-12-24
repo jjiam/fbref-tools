@@ -58,6 +58,27 @@ test('the best of several: names first, then the nearer kick-off', () => {
     assert.equal(hit.candidate.utc, KO);
 });
 
+test('the best of several does not depend on the order they are listed in', () => {
+    const fx = fixture('Manchester City', 'Arsenal');
+    const right = game('Manchester City', 'Arsenal');
+    const similar = game('Manchester United', 'Arsenal');
+    const later = game('Manchester City', 'Arsenal', { utc: KO + 60 * min });
+    for (const other of [similar, later])
+        for (const list of [
+            [right, other],
+            [other, right],
+        ])
+            assert.equal(findSameMatch(fx, list).candidate, right, list.map(c => `${c.home[0]} ${c.utc}`).join(', '));
+    assert.equal(find(fx, [later, { ...similar, utc: KO }]), 'Manchester City – Arsenal', 'the names count before the time');
+    assert.equal(find(fx, [{ ...similar, utc: KO }, later]), 'Manchester City – Arsenal', 'the names count before the time');
+});
+
+test('at the same kick-off, one word in common is enough for the other team', () => {
+    const fx = fixture('Real Sociedad', 'Porto');
+    assert.equal(find(fx, game('Sociedad San Sebastian Donostia', 'FC Porto')), 'Sociedad San Sebastian Donostia – FC Porto');
+    assert.equal(find(fx, game('Boavista', 'FC Porto')), null);
+});
+
 test("a women's game is never a men's game with the same teams", () => {
     const women = fixture('Doncaster', 'Oxford United', { women: true });
     const men = game('Doncaster Rovers', 'Oxford United', { women: false });

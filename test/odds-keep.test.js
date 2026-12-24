@@ -46,6 +46,19 @@ test('kept odds: played games stay 7 days, then drop; a league is held for days 
         mergeEvents(old, fresh, now).map(e => `${e.home}:${e.h2h}`),
         ['Started:pre', 'Later:new'],
     );
+    const rematch = { ...ev('Started', now + 864e5), id: 'rematch', h2h: 'next' };
+    assert.deepEqual(
+        mergeEvents(old, [rematch], now).map(e => `${e.home}:${e.h2h}`),
+        ['Started:pre', 'Started:next'],
+        'the same teams again tomorrow is another game',
+    );
+    const running = ev('Running', now - 3600e3); // same opponent name as every game here
+    assert.deepEqual(
+        mergeEvents([old[0], ev('Other', now - 3600e3)], [running], now).map(e => e.home),
+        ['Started', 'Other', 'Running'],
+        'a game already kicked off is taken when nothing is kept for it',
+    );
+    assert.equal(mergeEvents([old[0]], [{ ...old[0], home: 'Renamed' }], now).length, 1, 'the same game under another name');
     assert.equal(Odds.isHeld('soccer_epl', localDate(now + 48 * 3600e3)), true, 'a day with kept games');
     assert.equal(Odds.isHeld('soccer_epl', localDate(now + 10 * 864e5)), false, 'a day beyond what was bought');
 });

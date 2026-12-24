@@ -77,6 +77,57 @@ test('Table of Significators — T60: the Ascendant moved into Virgo', () => {
     );
 });
 
+test('each sign has its ruler', () => {
+    const rulerOf = sign => significatorTable(chart(sign * 30 + 15, []), names)[0].ruler.name;
+    assert.deepEqual(
+        Array.from({ length: 12 }, (_, sign) => rulerOf(sign)),
+        // Aries to Pisces
+        ['Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter'],
+    );
+});
+
+// All seven within 5° of each other, so every pair is a conjunction; the rulers of the houses in this order.
+const sevenTogether = rulers => {
+    const near = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'].map((n, i) => [n, 100 + i / 2, 0]);
+    const merged = mergeAspects([{ label: 'T', chart: chart(0, near), rows: rulers.map(name => ({ ruler: { name } })) }]);
+    return merged.rows.map(r => `${r.sig}: ${r.text.replace(' Conjunction ', '–').replace(/ \(.\)$/, '')}`);
+};
+
+test('the ruler of a house is marked when it is retrograde or stationary', () => {
+    const ruler = speed => significatorTable(chart(0, [['Mars', 40, speed]]), names)[0].ruler.text;
+    assert.deepEqual([0.5, -0.5, 0.01, -0.01].map(ruler), ['Mars, 2nd', 'Marsᴿ, 2nd', 'Marsˢ, 2nd', 'Marsᴿ, 2nd']);
+});
+
+test('an aspect belongs to the body that rules first; Moon, Sun, Mercury … Saturn, then by name', () => {
+    assert.deepEqual(sevenTogether(['Saturn', 'Mars', 'Moon']), [
+        'Moon: Moon–Jupiter',
+        'Moon: Moon–Mercury',
+        'Moon: Moon–Venus',
+        'Moon: Sun–Moon',
+        'Mars: Mars–Jupiter',
+        'Mars: Mercury–Mars',
+        'Mars: Moon–Mars',
+        'Mars: Sun–Mars',
+        'Mars: Venus–Mars',
+        'Saturn: Jupiter–Saturn',
+        'Saturn: Mars–Saturn',
+        'Saturn: Mercury–Saturn',
+        'Saturn: Moon–Saturn',
+        'Saturn: Sun–Saturn',
+        'Saturn: Venus–Saturn',
+    ]);
+    const bodies = rulers => [...new Set(sevenTogether(rulers).map(r => r.split(':')[0]))];
+    assert.deepEqual(bodies(['Venus', 'Jupiter', 'Mercury', 'Sun']), ['Sun', 'Mercury', 'Venus', 'Jupiter']);
+});
+
+test('applying or separating follows the movement of both bodies', () => {
+    const status = (mars, jupiter) => aspectsOf(chart(0, [['Mars', 10, mars], ['Jupiter', 12, jupiter]])).map(x => x.text.slice(-2, -1)); // prettier-ignore
+    assert.deepEqual(status(0.5, 0), ['A']);
+    assert.deepEqual(status(-0.5, 0), ['S']);
+    assert.deepEqual(status(0, -0.1), ['A']);
+    assert.deepEqual(status(0, 0.1), ['S']);
+});
+
 test('aspects: within 5°, applying or separating from the speeds', () => {
     assert.deepEqual(
         aspectsOf(T).map(x => [x.text, formatOrb(x.orb)]),

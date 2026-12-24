@@ -92,6 +92,22 @@ for (const [name, answer] of [
     });
 }
 
+test('FBref refuses or fails while older results are kept: those are used, with the reason', async () => {
+    const older = { at: NOW - 24 * 3600e3, path: PALACE.path, games: [{ date: '2026-12-13', result: 'W' }], next: null };
+    for (const [status, kind] of [
+        [429, 'refused'],
+        [500, 'failed'],
+    ]) {
+        const { form, store, asked } = await formAt(`older-${status}`, () => ({ status }));
+        store.set('fbt_teamForm', JSON.stringify({ [PALACE.id]: older }));
+        const got = await form.formOf(PALACE);
+        assert.equal(asked.length, 1, 'too old, so FBref was asked');
+        assert.deepEqual([got.rec, got.kept, got.stale.kind], [older, true, kind]);
+        assert.deepEqual(JSON.parse(store.get('fbt_teamForm'))[PALACE.id], older, 'still kept');
+        mock.timers.reset();
+    }
+});
+
 test('FBref team pages: tabs waiting together take turns, 3 seconds apart', async () => {
     const { store, asked, ask } = await tabsAt('turns', 3, () => ({ status: 500 }));
     store.set('fbt_fbrefRequests', JSON.stringify({ lastAt: NOW - 1000 }));

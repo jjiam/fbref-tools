@@ -28,9 +28,10 @@ Weakest files with fast tests: `team-match` 46 %, `geo` 57 %, `team-names` 61 %,
 ## Steps
 
 - [x] 0. Page tests run in one time zone. Before, 1 to 4 failed outside UK time.
-- [ ] 1. Tests for the faults that matter and go unnoticed: choosing between two games that fit, checking worldfootball's
-      scores against FBref's, the limit on extra xGaura requests, FBref refusing with older form kept, sign rulers and
-      the order of significators.
+- [x] 1. Tests for the faults that mattered and went unnoticed: choosing between two games that fit, checking
+      worldfootball's scores against FBref's, the limit on extra xGaura requests, FBref refusing with older form kept,
+      sign rulers and the order of significators. 17 tests, all fast. In those parts of the code, fast tests noticed
+      412 of 678 faults before and 565 now.
 - [ ] 2. `npm run mutate -- <file>`: the same measurement for one file with fast tests, in seconds.
 - [ ] 3. `open()` and the tests wait for what they need instead of a fixed time.
 - [ ] 4. Split the browser tests that check many things in turn, the Astro board and the worldfootball round trip first.

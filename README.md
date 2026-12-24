@@ -291,6 +291,7 @@ test/
                         kept odds (none bought), no key
   xg.test.js            HxG · AxG: xGaura days, pairing, today/tomorrow pages, a list for another date; the real
                         17 Dec FBref and xGaura pages (every listed game paired)
+  xg-requests.test.js   how often xGaura is asked: limits, pauses, when a list is read again
   form.test.js          recent form: links saved from the day's matches, team pages read once and kept, refusals;
                         head-to-head average
   backup.test.js        Export / Import

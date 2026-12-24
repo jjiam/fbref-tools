@@ -145,6 +145,60 @@ test('history merge: adds only missing meetings, and refuses a list for other te
     assert.match(mergeHistory(fb, other, ['Helmond Sport', 'Emmen']).reason, /names don't match/);
 });
 
+// Meetings of FBref (dates, home, away, score) and the same ones as worldfootball could list them: [home, away, goals].
+const scoreCheck = async (rows, teams = ['Emmen', 'Helmond Sport']) => {
+    const { mergeHistory } = await import('../src/domain/history/history-merge.js');
+    const fb = rows.map(([home, away, score], i) => ({ dateStr: `202${i}-03-01`, home, away, score }));
+    const matches = rows.map(([, , , [home, away, hg, ag]], i) => ({ date: `202${i}-03-01`, home, away, hg, ag }));
+    const wfTeams = ['te1', 'te2'].map(id => ({ id, name: 'Unknown' }));
+    return mergeHistory(fb, { teams: wfTeams, matches }, teams);
+};
+
+test('history merge: a meeting counts as found only with the same home team and the same goals of both', async () => {
+    const [E, H] = ['Emmen', 'Helmond Sport'];
+    const same = [E, H, '2–1', ['te1', 'te2', 2, 1]];
+    const wrong = [
+        [E, H, '2–1', ['te1', 'te2', 3, 1]], // the home team's goals
+        [E, H, '2–1', ['te1', 'te2', 2, 0]], // the away team's goals
+        [E, H, '1–1', ['te2', 'te1', 1, 1]], // home and away
+        [E, H, '', ['te1', 'te2', 1, 0]], // no score on FBref
+    ];
+    for (const row of wrong) {
+        const m = await scoreCheck([same, same, row]);
+        assert.deepEqual(m.overlap, { checked: 3, found: 2, disagree: 1 }, JSON.stringify(row));
+        assert.equal(m.ok, true, '2 of 3 is enough');
+    }
+    const half = await scoreCheck([same, same, wrong[0], wrong[1]]);
+    assert.equal(half.ok, false, '2 of 4 is not');
+    assert.match(half.reason, /^Only 2 of FBref's 4 meetings since 2020-03-01/);
+});
+
+test('history merge: a list that fails the check counts only when accepted for these two teams', async () => {
+    const { mergeHistory } = await import('../src/domain/history/history-merge.js');
+    const teams = [
+        { id: 'te1', name: 'Ajax' },
+        { id: 'te2', name: 'PSV' },
+    ];
+    const wf = { teams, matches: [{ date: '2003-01-01', home: 'te1', away: 'te2', hg: 1, ag: 0 }] };
+    const merge = accepted => mergeHistory([], wf, ['Emmen', 'Helmond Sport'], { accepted });
+    const yes = merge({ te1: 'Helmond Sport', te2: 'Emmen' });
+    assert.deepEqual([yes.ok, yes.byHand, yes.added[0].home], [true, true, 'Helmond Sport']);
+    for (const other of [null, { te1: 'Emmen', te2: 'Volendam' }, { te1: 'Volendam', te2: 'Helmond Sport' }]) {
+        const no = merge(other);
+        assert.deepEqual([no.ok, no.byHand, no.added], [false, false, []], JSON.stringify(other));
+    }
+});
+
+test('history merge: the scores decide which team is which when the names do not tell', async () => {
+    const rows = [
+        ['Emmen', 'Helmond Sport', '2–1', ['te1', 'te2', 2, 1]],
+        ['Helmond Sport', 'Emmen', '0–3', ['te2', 'te1', 0, 3]],
+    ];
+    const names = { te1: 'Emmen', te2: 'Helmond Sport' };
+    assert.deepEqual((await scoreCheck(rows, ['Emmen', 'Helmond Sport'])).names, names);
+    assert.deepEqual((await scoreCheck(rows, ['Helmond Sport', 'Emmen'])).names, names);
+});
+
 test('finding an FBref fixture in a worldfootball day list', async () => {
     gmMemory();
     const { findGame } = await import('../src/domain/history/worldfootball-store.js');
