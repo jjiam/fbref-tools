@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.31.0 — 2026-12-24
+
+**The daily page's code split up; it looks and works as before.**
+
+- `runDaily`, 300 lines, is now three files: the stars, buying odds, and the page that puts the parts together.
+- The rules for the saved list, and for enabling a starred game's league, are apart from the page and have fast tests.
+- Tests: 187 → 207. New: un-starring, clearing the list, the "today" page, changes from other tabs, tables added
+  later, the odds switches, a failed fetch, a page left open past midnight.
+- `npm run coverage` shows how much of the code the tests run.
+
 ## 2.30.0 — 2026-12-23
 
 **`odds.js` split up; the same requests, costs and saved odds as before.**

@@ -122,10 +122,11 @@ Order and contents follow the Leiden, Clean Architecture and Clean Code audits (
 
 ### 3. Slim down `daily.js`
 
-- [ ] Split `runDaily`; its rules (updating saved matches, what a star buys) move out
-- [ ] Tests: un-star, the "today" page, "Clear all", settings switches, syncing between tabs, tables FBref
+- [x] Split `runDaily`; its rules (updating saved matches, what a star buys) move out
+- [x] Tests: un-star, the "today" page, "Clear all", settings switches, syncing between tabs, tables FBref
       adds later
-- [ ] A coverage command in the repo (Dec 2026: 91.6% of statements by any test, 22.4% by the fast ones; aim: 50% fast)
+- [x] A coverage command in the repo (`npm run coverage`). 2.28.0: 91.6% of statements by any test, 22.4% by the
+      fast ones; 2.31.0: 94.2% and 31.5%. The aim of 50% fast is not reached: most of the rest is display code (step 5)
 
 ### 4. FBref details in one place
 

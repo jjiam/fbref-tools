@@ -2,6 +2,7 @@
 import { el, todayISO } from '../../../infrastructure/dom/index.js';
 import { loadWatchlist } from '../watchlist-store.js';
 import { picks } from '../picks.js';
+import { isPastMatch, withoutPast } from './saved-matches.js';
 import { oddsBoxes } from '../odds-ui/format.js';
 import { womenLabel } from '../../../adapters/fbref/index.js';
 
@@ -65,7 +66,7 @@ export function createWatchlistPanel(deps) {
         let status;
         if (m.score) status = `Score: ${m.score}` + (m.notes ? ` · ${m.notes}` : '');
         else if (m.notes) status = m.notes;
-        else if (m.date && m.date < today) status = "No result recorded (open that day's page to refresh)";
+        else if (isPastMatch(m, today)) status = "No result recorded (open that day's page to refresh)";
         else status = null; // upcoming: nothing to say
 
         const dateLink = m.date ? el('a', { href: `/en/matches/${m.date}` }, m.date) : null;
@@ -114,7 +115,7 @@ export function createWatchlistPanel(deps) {
 
     function render(list = loadWatchlist()) {
         const today = todayISO();
-        const hasPast = list.some(m => m.date && m.date < today);
+        const hasPast = list.some(m => isPastMatch(m, today));
         const settingsOpen = state.view === 'settings';
 
         const header = el(
@@ -165,10 +166,7 @@ export function createWatchlistPanel(deps) {
                         disabled: !hasPast,
                         on: {
                             click: () => {
-                                if (confirm('Remove all saved matches from before today?')) {
-                                    const t = todayISO();
-                                    update(l => l.filter(m => !(m.date && m.date < t)));
-                                }
+                                if (confirm('Remove all saved matches from before today?')) update(l => withoutPast(l, todayISO()));
                             },
                         },
                     },

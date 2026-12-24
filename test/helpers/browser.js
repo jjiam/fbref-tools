@@ -19,7 +19,8 @@ const GM_STUB = `
 window.__gm = window.__gm || {};
 window.GM_getValue = (k, d) => (k in window.__gm ? JSON.parse(window.__gm[k]) : d);
 window.GM_setValue = (k, v) => { const s = JSON.stringify(v); window.__gm[k] = s; window.__gmPush(k, s); };
-window.GM_addValueChangeListener = () => 1;
+window.__heard = [];
+window.GM_addValueChangeListener = (key, fn) => window.__heard.push([key, fn]);
 window.GM_openInTab = (u, o) => { (window.__tabs = window.__tabs || []).push({ u, o }); };
 window.__reqs = []; window.__credits = 500; window.__API = window.__API || {};
 window.__MOCK = window.__MOCK || [];
@@ -75,6 +76,8 @@ export async function fbrefContext(browser, routes, { now = '2026-12-13T09:00:00
     await ctx.exposeBinding('__gmPush', (src, k, s) => {
         ctx.__gm[k] = s;
     });
+    // Statements run in the page, for `npm run coverage` (tools/coverage.mjs).
+    if (process.env.COVERAGE_HITS) await ctx.exposeBinding('__hit', (src, n) => globalThis.__hit(n));
     await ctx.route('**/*', route => {
         const u = new URL(route.request().url());
         const known = ['fbref.com', 'www.worldfootball.net', 'cdn.jsdelivr.net'];
@@ -143,6 +146,16 @@ export async function follow(page, locator) {
 
 export const gmGet = (page, key) => page.evaluate(k => (k in window.__gm ? JSON.parse(window.__gm[k]) : null), key);
 export const gmSet = (page, key, v) => page.evaluate(([k, val]) => window.GM_setValue(k, val), [key, v]);
+// Another tab saves a value: it lands in storage and this page's listeners hear of it.
+export const fromOtherTab = (page, key, v) =>
+    page.evaluate(
+        ([k, val]) => {
+            const old = window.GM_getValue(k);
+            window.GM_setValue(k, val);
+            window.__heard.filter(([name]) => name === k).forEach(([, fn]) => fn(k, old, val, true));
+        },
+        [key, v],
+    );
 export const gmClear = page =>
     page.evaluate(() => {
         for (const k of Object.keys(window.__gm)) {

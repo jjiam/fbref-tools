@@ -194,7 +194,9 @@ src/
   header.txt            userscript header (version comes from package.json)
   main.js               starts the module for the current page
   pages/                what runs on each page
-    daily.js              wires the watchlist features together on daily pages
+    daily.js              daily pages: puts the parts together, says what is redrawn when
+    daily-stars.js        the ☆ on every row, and what was read from it
+    daily-odds.js         buying odds from the page; "Enable <league>?" after a star
     matchup.js            adds the Analyze and Astro tabs and the Recent form + xGaura box on head-to-head pages
     tabs.js               the tab row on head-to-head pages, and its replacement when FBref draws none
     worldfootball.js      saves lists on worldfootball.net and shows the small bar there
@@ -208,6 +210,7 @@ src/
       oddspapi.js           requests to OddsPapi, with the fallback bookmaker
       odds-error.js         a provider's refusal: stop buying, or go on with the next league
       kept-odds.js          the odds bought so far
+      enable-league.js      what enabling a starred game's league would do
       find-odds.js          the kept odds of one game
       odds-leagues.js       FBref competition ID → The Odds API league or OddsPapi tournament (edit to add/remove)
       odds-summary.js       the chosen bookmaker's prices, double chance
@@ -277,6 +280,8 @@ test/
   history-dd.test.js    match history as data; exact, family and power numbers, verdict
   history-uses.test.js  DD panel, averages and scorebox against a record of 2.27.1: every day, six pages
   odds-requests.test.js every request to both providers, and what is saved, as 2.29.0 did
+  daily-page.test.js    un-star, clear, other tabs, late tables, "today" page, odds switches
+  saved-matches.test.js the rules for the saved list and "Enable <league>?", without a page
   odds-spend.test.js    paid odds: saved after each request, bought once by several tabs, stop when credits run out
   same-match.test.js    the one rule for "is this the same match?"
   safety.test.js        what the refactor must keep: 3 s between FBref requests, the 1 h pause, storage keys, the backup file
@@ -291,6 +296,7 @@ types/                  type declarations for the type check only (Violentmonkey
 tools/
   mdg.js                module dependency graph: cycles, boundaries, shared fd- names (npm run mdg)
   run-tests.mjs         runs the unit or the browser tests only
+  coverage.mjs          how much of the code the tests run (npm run coverage; `-- unit` for the fast tests)
 ```
 
 ### Tests
