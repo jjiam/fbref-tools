@@ -123,3 +123,18 @@ export function xgFor(info, pageDate, games) {
     const { game } = hit.candidate;
     return swapped ? { home: game.xa, away: game.xh, game, swapped } : { home: game.xh, away: game.xa, game, swapped };
 }
+
+// The kick-off of a game according to the xGaura list kept for its day (ms), or null. Nothing is asked from xGaura.
+export function keptXgKickOff(info) {
+    if (!info.utc) return null;
+    const date = xgDateOf(info.utc);
+    const list = read('xgDays')[date];
+    const found =
+        list &&
+        xgFor(
+            info,
+            date,
+            list.games.map(g => ({ ...g, day: date })),
+        );
+    return (found && found.game.t) || null;
+}

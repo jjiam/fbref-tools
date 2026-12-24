@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      3.0.3
+// @version      3.1.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -2527,16 +2527,16 @@ ${worldfootballStyles(D, t, g)}
     if (dc && swapped) dc = { homeDraw: dc.drawAway, homeAway: dc.homeAway, drawAway: dc.homeDraw };
     return { league: lgInfo ? lgInfo.name : leagueKey, leagueKey, source: ev.source, h2h, dc, at };
   }
-  function matchFixture(date, leagueKey, game) {
+  function onDay(date, leagueKey, game) {
     const day2 = oddsFor(date);
     const lg = day2 && day2[leagueKey];
     if (!lg) return null;
     const hit = findSameMatch(fixtureOf2(game), candidatesOf(lg.events, leagueKey), { anyTime: true, oneTeam: true });
-    return hit ? oddsOf(hit.candidate.ev, hit.swapped, leagueKey, lg.at) : null;
+    return hit && { ev: hit.candidate.ev, swapped: hit.swapped, leagueKey, at: lg.at };
   }
-  function findKept(game) {
+  function anywhere(game) {
     const own = leagueForComp(game.compId);
-    const asOnMatchesPage = own && game.date && matchFixture(game.date, own.key, game);
+    const asOnMatchesPage = own && game.date && onDay(game.date, own.key, game);
     if (asOnMatchesPage) return asOnMatchesPage;
     if (!game.utc) return null;
     const kept = keptOdds();
@@ -2546,7 +2546,14 @@ ${worldfootballStyles(D, t, g)}
     const hit = findSameMatch(fixtureOf2(game), inOwn, { oneTeam: true }) || findSameMatch(fixtureOf2(game), sameTime);
     if (!hit) return null;
     const { ev, leagueKey } = hit.candidate;
-    return oddsOf(ev, hit.swapped, leagueKey, kept[leagueKey].at);
+    return { ev, swapped: hit.swapped, leagueKey, at: kept[leagueKey].at };
+  }
+  var shown = (found) => found && oddsOf(found.ev, found.swapped, found.leagueKey, found.at);
+  var matchFixture = (date, leagueKey, game) => shown(onDay(date, leagueKey, game));
+  var findKept = (game) => shown(anywhere(game));
+  function keptKickOff(game) {
+    const found = anywhere(game);
+    return found && Date.parse(found.ev.start) || null;
   }
 
   // src/infrastructure/http/http.js
@@ -3996,6 +4003,17 @@ ${worldfootballStyles(D, t, g)}
     const { game } = hit.candidate;
     return swapped ? { home: game.xa, away: game.xh, game, swapped } : { home: game.xh, away: game.xa, game, swapped };
   }
+  function keptXgKickOff(info) {
+    if (!info.utc) return null;
+    const date = xgDateOf(info.utc);
+    const list2 = read("xgDays")[date];
+    const found = list2 && xgFor(
+      info,
+      date,
+      list2.games.map((g) => ({ ...g, day: date }))
+    );
+    return found && found.game.t || null;
+  }
 
   // src/domain/form/xg-ui/h2h-card.js
   var XG_CARD_CSS = `
@@ -4301,7 +4319,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
     const links = linksFor(pairKeyOfPage());
     const game = gameOfPage(links, table2);
     box2.firstChild.append(fixturesLink(game));
-    const shown2 = { box: box2, table: table2, game };
+    const shown3 = { box: box2, table: table2, game };
     try {
       const xg = showXgCard(wrap, game);
       if (xg) xg.catch((err) => console.warn("[FBref Tools] xGaura card:", err));
@@ -4316,7 +4334,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
           "Open this page from the day’s matches (its Head-to-Head link) to see each team’s recent form."
         )
       );
-      return shown2;
+      return shown3;
     }
     const sides = [
       [links.home, "home"],
@@ -4330,7 +4348,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
         (err) => failed(row2, team, side, err)
       );
     }
-    return shown2;
+    return shown3;
   }
 
   // src/domain/form/form-ui/capture.js
@@ -4358,7 +4376,7 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
     { label: "AxG", tip: "Away team’s expected goals (xGaura model)" },
     { label: "xGdiff", tip: "xGdiff = HxG − AxG: positive = home team better, negative = away team better" }
   ];
-  var shown = () => ({ full: ALL, basic: ALL.slice(0, 2), off: [] })[xgSettings().show];
+  var shown2 = () => ({ full: ALL, basic: ALL.slice(0, 2), off: [] })[xgSettings().show];
   function createXgColumns({ infoOf, pageDate }) {
     let games = null;
     let short = false;
@@ -4426,7 +4444,7 @@ ${source}`;
 ${XG_ORIGIN}${g.path}`;
     }
     function render() {
-      const cols = shown();
+      const cols = shown2();
       if (!cols.length || !games || !games.length) {
         document.querySelectorAll(".fd-xg-col").forEach((c) => c.remove());
         return;
@@ -4526,6 +4544,8 @@ ${XG_ORIGIN}${g.path}`;
         ${A} .fa-none { background: ${t.lossBg}; color: ${t.loss}; }
         ${A} .fa-warn, ${A} .fa-err { color: ${t.loss}; }
         ${A} .fa-ok { color: ${g.title}; }
+        ${A} .fa-kick-off { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 14px; padding: 8px 10px; border: 1px solid ${t.border}; border-radius: 4px; }
+        ${A} .fa-kick-off label { margin: 0; cursor: pointer; }
         ${A} .fa-fix { border-top: 1px solid ${t.border}; padding-top: 12px; }
         ${A} .fa-fix-title { font-size: 12px; color: ${t.muted}; margin-bottom: 6px; }
         ${A} .fa-fix-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
@@ -4937,14 +4957,15 @@ ${XG_ORIGIN}${g.path}`;
       )
     );
   }
-  function showWholeSignBoard(page, { game, utc, lat, lon, back, sripati }) {
+  var kickOffText = (according) => according ? `kick-off according to ${according}` : "kick-off";
+  function showWholeSignBoard(page, { game, utc, according, lat, lon, back, sripati }) {
     const names = teamNames(game);
     page.replaceChildren(
       el("h3", { class: "fa-title" }, `🔭 Astro — ${names.teamA} v ${names.teamB}`, game.women ? womenBadge() : null),
       el(
         "p",
         { class: "fa-muted" },
-        `T = ${utcStamp(utc)} (kick-off) · T60 = ${utcClock(utc + HOUR)} · ${lat.toFixed(4)}, ${lon.toFixed(4)} · whole-sign houses · @swisseph/browser ${SWE_VERSION}`,
+        `T = ${utcStamp(utc)} (${kickOffText(according)}) · T60 = ${utcClock(utc + HOUR)} · ${lat.toFixed(4)}, ${lon.toFixed(4)} · whole-sign houses · @swisseph/browser ${SWE_VERSION}`,
         el("span", { class: "fa-eph" })
       ),
       el("div", { class: "fa-status" }, "Loading the Swiss Ephemeris…"),
@@ -5002,7 +5023,7 @@ ${XG_ORIGIN}${g.path}`;
       }
     );
   }
-  function showSripatiBoard(page, { game, charts, back }) {
+  function showSripatiBoard(page, { game, charts, according, back }) {
     const names = teamNames(game);
     const sr = charts.map((c) => ({ ...c, ...sripatiTable(c.chart, names) }));
     page.replaceChildren(
@@ -5010,7 +5031,7 @@ ${XG_ORIGIN}${g.path}`;
       el(
         "p",
         { class: "fa-muted" },
-        `T = ${utcStamp(charts[0].utc)} (kick-off) · T60 = ${utcClock(charts[1].utc)} · Sripati houses, rebuilt from the Ascendant and MC · a planet under 5% strength is at the sandhi (house junction) and gives no effect`
+        `T = ${utcStamp(charts[0].utc)} (${kickOffText(according)}) · T60 = ${utcClock(charts[1].utc)} · Sripati houses, rebuilt from the Ascendant and MC · a planet under 5% strength is at the sandhi (house junction) and gives no effect`
       ),
       el(
         "div",
@@ -5400,6 +5421,17 @@ ${XG_ORIGIN}${g.path}`;
     return { found, fields, coordinates, say, lookUp: lookUp2 };
   }
 
+  // src/astro/kick-offs.js
+  function kickOffChoices(fbref, others) {
+    const choices = [{ utc: fbref, sources: ["FBref"] }];
+    for (const { source, utc } of [...others].sort((a, b) => a.utc - b.utc)) {
+      const same = choices.find((c) => Math.abs(c.utc - utc) < MINUTE);
+      if (same) same.sources.push(source);
+      else choices.push({ utc, sources: [source] });
+    }
+    return choices.length > 1 ? choices : null;
+  }
+
   // src/astro/panel/panel.js
   var strong = (text3) => el("strong", {}, text3);
   var yourTime = (ms) => new Date(ms).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
@@ -5419,23 +5451,44 @@ ${XG_ORIGIN}${g.path}`;
     ["Kick-off (UTC)", game.utc ? strong(utcStamp(game.utc)) : "—"],
     ["Your time", game.utc ? yourTime(game.utc) : "—"]
   ];
-  function gamePages(game) {
+  function kickOffWarning(choices, onChoose) {
+    const clock = (utc) => new Date(utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const option = (choice, n2) => el(
+      "label",
+      { title: `${yourTime(choice.utc)} · ${utcStamp(choice.utc)}` },
+      el("input", { type: "radio", name: "fa-kick-off", checked: n2 === 0, on: { change: () => onChoose(choice) } }),
+      strong(clock(choice.utc)),
+      ` ${choice.sources.join(", ")}`
+    );
+    return el(
+      "div",
+      { class: "fa-kick-off", role: "radiogroup" },
+      el("span", { class: "fa-warn" }, "⚠️ Kick-off differs (your time)."),
+      " Calculate with:",
+      choices.map(option)
+    );
+  }
+  function gamePages(game, others) {
     const [first, wholeSign, sripati] = [false, true, true].map((hidden) => el("div", { class: "fa-page", hidden }));
     const pages = [first, wholeSign, sripati];
     const show = (page) => pages.forEach((p) => p.hidden = p !== page);
+    const choices = game.utc ? kickOffChoices(game.utc, others) : null;
+    let kickOff = { utc: game.utc, sources: ["FBref"] };
     const form = createPlaceForm(game, () => {
       if (!game.utc) return form.say("No kick-off time on FBref yet, so there is nothing to calculate.", "err");
       const place = form.coordinates();
       if (!place) return form.say("Enter a latitude and longitude first.", "err");
+      const according = choices ? kickOff.sources.join(", ") : "";
       show(wholeSign);
       showWholeSignBoard(wholeSign, {
         game,
-        utc: game.utc,
+        utc: kickOff.utc,
+        according,
         ...place,
         back: () => show(first),
         sripati: (charts) => {
           show(sripati);
-          showSripatiBoard(sripati, { game, charts, back: () => show(wholeSign) });
+          showSripatiBoard(sripati, { game, charts, according, back: () => show(wholeSign) });
         }
       });
     });
@@ -5448,11 +5501,12 @@ ${XG_ORIGIN}${g.path}`;
         el("dt", {}, "Location"),
         form.found
       ),
+      choices ? kickOffWarning(choices, (choice) => kickOff = choice) : "",
       form.fields
     );
     return { pages, lookUp: form.lookUp };
   }
-  function openAstroPanel() {
+  function openAstroPanel(otherKickOffs2 = () => []) {
     if (document.getElementById("fd-astro")) return;
     const table2 = historyTable();
     if (!table2) {
@@ -5473,7 +5527,7 @@ ${XG_ORIGIN}${g.path}`;
       );
       return;
     }
-    const { pages, lookUp: lookUp2 } = gamePages(game);
+    const { pages, lookUp: lookUp2 } = gamePages(game, otherKickOffs2(game));
     panel.append(close, ...pages);
     lookUp2();
   }
@@ -6020,7 +6074,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
         head,
         el("p", { class: "fd-form-note" }, "No past meetings in FBref’s head-to-head table.")
       );
-    const shown2 = games ? teams : older.extra.teams.map((t) => ({ name: t.name, goals: 0, avg: 0 }));
+    const shown3 = games ? teams : older.extra.teams.map((t) => ({ name: t.name, goals: 0, avg: 0 }));
     const both = teams.reduce((s, t) => s + t.goals, 0);
     const more = (name) => older ? older.extra.teams.find((x) => x.name === name) : null;
     const allGames = older ? games + older.extra.games : games;
@@ -6029,7 +6083,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       "div",
       { class: "fd-h2h-avg" },
       head,
-      inGameOrder(shown2, game).map(
+      inGameOrder(shown3, game).map(
         (t) => el(
           "div",
           { class: "fd-form-row fd-h2h-row" },
@@ -6150,15 +6204,15 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       style.textContent = AVERAGE_CSS + SCOREBOX_CSS;
       document.head.append(style);
     }
-    let shown2 = null;
+    let shown3 = null;
     const draw = () => {
       try {
         const history2 = matchHistory(table2);
         const older = olderTotals(history2);
         const next = averageBlock(history2.fbref, game, older);
-        if (shown2 && shown2.isConnected) shown2.replaceWith(next);
+        if (shown3 && shown3.isConnected) shown3.replaceWith(next);
         else box2.append(next);
-        shown2 = next;
+        shown3 = next;
         renderScoreboxSide(older);
       } catch (err) {
         console.warn("[FBref Tools] Head-to-head average:", err);
@@ -6168,10 +6222,22 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     onHistoryChange(draw);
   }
 
+  // src/pages/kick-offs.js
+  var otherKickOffs = (game) => [
+    { source: "xGaura", utc: keptXgKickOff(game) },
+    { source: "odds site", utc: keptKickOff(game) }
+  ].filter((k) => k.utc);
+
   // src/pages/matchup.js
   function registerTabs() {
     registerTab({ id: "fd-btn", wrapId: "fd-tab-wrap", label: "Analyze", panelId: "fd-dashboard", open: openDDPanel });
-    registerTab({ id: "fd-astro-btn", wrapId: "fd-astro-wrap", label: "Astro", panelId: "fd-astro", open: openAstroPanel });
+    registerTab({
+      id: "fd-astro-btn",
+      wrapId: "fd-astro-wrap",
+      label: "Astro",
+      panelId: "fd-astro",
+      open: () => openAstroPanel(otherKickOffs)
+    });
   }
   function openIfReturning() {
     if (location.hash !== RETURN_HASH) return;
@@ -6362,7 +6428,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.0.3";
+  var VERSION = "3.1.0";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

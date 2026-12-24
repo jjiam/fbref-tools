@@ -7,6 +7,7 @@ export { oddsSection } from './odds-ui/settings-section.js';
 export { oddsStrip } from './odds-ui/strip.js';
 export { isPastDate, oddsForInfo, oddsTargets } from './odds-ui/targets.js';
 export { acceptOffer, enableOffer } from './enable-league.js';
+export { keptKickOff } from './find-odds.js';
 export { addKeptOdds } from './kept-odds.js';
 export { Odds } from './odds.js';
 export { selectedOdds, toggleSelectedOdd } from './selected-odds.js';

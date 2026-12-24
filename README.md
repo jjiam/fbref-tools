@@ -204,6 +204,7 @@ src/
     worldfootball.js      saves lists on worldfootball.net and shows the small bar there
     settings-view.js      ⚙️ settings: puts together the Odds, xG, Places and Backup sections
     backup-section.js     Export, Import, Purge
+    kick-offs.js          what other sites say about a kick-off, from saved data
     backup.js             the backup file: what goes in, what comes out, what a file must be
   domain/
     odds/                 odds, picks and the watchlist
@@ -246,6 +247,7 @@ src/
     ephemeris.js          loads @swisseph/browser from jsDelivr; whole-sign chart for 7 planets
     significators.js      Tables of Significators and Significator Aspects (rulers, aspects, merge, sort)
     sripati.js            Sripati houses
+    kick-offs.js          which times to choose from when the sites disagree about a kick-off
     zodiac.js             signs, degrees, houses
     geo.js                where a match was played: look-up order, caches, your fixes
     panel/                Astro tab: next game, kick-off, UTC offset; place-form.js: location and its fix; the board;

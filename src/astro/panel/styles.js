@@ -31,6 +31,8 @@ export function injectAstroStyles(t) {
         ${A} .fa-none { background: ${t.lossBg}; color: ${t.loss}; }
         ${A} .fa-warn, ${A} .fa-err { color: ${t.loss}; }
         ${A} .fa-ok { color: ${g.title}; }
+        ${A} .fa-kick-off { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 14px; padding: 8px 10px; border: 1px solid ${t.border}; border-radius: 4px; }
+        ${A} .fa-kick-off label { margin: 0; cursor: pointer; }
         ${A} .fa-fix { border-top: 1px solid ${t.border}; padding-top: 12px; }
         ${A} .fa-fix-title { font-size: 12px; color: ${t.muted}; margin-bottom: 6px; }
         ${A} .fa-fix-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }

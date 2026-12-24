@@ -6,13 +6,20 @@ import { RETURN_HASH } from '../domain/history/index.js';
 import { showSummary } from '../domain/h2h-summary/index.js';
 import { openAstroPanel } from '../astro/index.js';
 import { showForm } from '../domain/form/index.js';
+import { otherKickOffs } from './kick-offs.js';
 
 export { MATCHUP_PAGES } from '../adapters/fbref/index.js';
 
 // Analyze and Astro are tabs (see tabs.js): in FBref's tab row, or in a replacement switcher when FBref has none.
 function registerTabs() {
     registerTab({ id: 'fd-btn', wrapId: 'fd-tab-wrap', label: 'Analyze', panelId: 'fd-dashboard', open: openDDPanel });
-    registerTab({ id: 'fd-astro-btn', wrapId: 'fd-astro-wrap', label: 'Astro', panelId: 'fd-astro', open: openAstroPanel });
+    registerTab({
+        id: 'fd-astro-btn',
+        wrapId: 'fd-astro-wrap',
+        label: 'Astro',
+        panelId: 'fd-astro',
+        open: () => openAstroPanel(otherKickOffs),
+    });
 }
 
 // Back from worldfootball.net ("← Back to FBref"): open the panel straight away.

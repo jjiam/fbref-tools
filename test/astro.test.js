@@ -2,8 +2,9 @@
 // Pages are trimmed copies of FBref's real head-to-head pages. Wikidata is a stand-in (test coordinates).
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, fbrefContext, open, gmGet } from './helpers/browser.js';
+import { launch, fbrefContext, open, gmGet, gmSet } from './helpers/browser.js';
 import { nextGame } from '../src/adapters/fbref/matchup-page.js';
+import { kickOffChoices } from '../src/astro/kick-offs.js';
 
 const OXF = '/en/stathead/matchup/teams/604617a2/03d10d77/Oxford-United-vs-Doncaster-Rovers-History';
 const HEL = '/en/stathead/matchup/teams/9eb5fbc7/01888db1/Helmond-Sport-vs-Emmen-History';
@@ -279,4 +280,79 @@ test("Continue: a clear message when the library can't be loaded", async () => {
     await page.waitForSelector('#fd-astro .fa-status.fa-err');
     assert.match(await page.locator('#fd-astro .fa-status').textContent(), /Couldn't load or run the Swiss Ephemeris.*cdn\.jsdelivr\.net/);
     await ctx.close();
+});
+
+const KO = Date.parse('2026-12-15T19:45:00Z');
+// Kept already: xGaura's list and the league's odds, with these kick-offs (minutes after FBref's).
+const kept = (xgaura, odds) => async p => {
+    const names = { home: 'Doncaster Rovers', away: 'Oxford United' };
+    const start = new Date(KO + odds * 60e3).toISOString();
+    const event = { id: '1', ...names, start, source: '1xBet', h2h: { home: 2, draw: 3, away: 4 } };
+    await gmSet(p, 'fbt_oddsSettings', { apiKey: 'k' });
+    await gmSet(p, 'fbt_keptOdds', { soccer_england_league1: { at: 1, dates: ['2026-12-15'], events: [event] } });
+    const game = { id: '7', path: '/m', h: names.home, a: names.away, xh: 1, xa: 1, t: KO + xgaura * 60e3, p: [], o25: null, btts: null };
+    await gmSet(p, 'fbt_xgDays', { '2026-12-15': { at: Date.parse('2026-12-14T12:00:00'), from: 'x', games: [game], next: null } });
+    await gmSet(p, 'fbt_xgSettings', { show: 'off' });
+};
+
+test('the sites disagree about the kick-off: a warning; the chart uses FBref’s time unless you choose another', async () => {
+    const ctx = await fbrefContext(
+        browser,
+        { ...ROUTES, [SWE + 'swisseph-browser.js']: 'fake-swisseph-browser.js' },
+        { now: '2026-12-14T12:00:00' },
+    );
+    const { page, errors } = await open(ctx, 'https://fbref.com' + OXF, { mock: MOCK, before: kept(15, 15) });
+    await page.click('#fd-astro-btn');
+    await page.waitForSelector('#fd-astro .fa-place strong');
+    const warning = page.locator('#fd-astro .fa-kick-off');
+    assert.match(await warning.innerText(), /Kick-off differs/);
+    const options = await warning.locator('label').allTextContents();
+    assert.equal(options.length, 2);
+    assert.match(options[0], /45.* FBref$/);
+    assert.match(options[1], /00.* xGaura, odds site$/);
+
+    const board = async () => {
+        await page.click('#fd-astro button:text("Continue →")');
+        await page.waitForSelector('#fd-astro .fa-page:not([hidden]) .fa-board');
+        const text = await page.locator('#fd-astro .fa-page:not([hidden]) > .fa-muted').innerText();
+        await page.click('#fd-astro .fa-page:not([hidden]) button:text("← Back")');
+        return [text, (await page.evaluate(() => window.__swe.jd)).slice(-2)];
+    };
+    const [fbref, first] = await board();
+    assert.match(fbref, /^T = 2026-12-15 19:45 UTC \(kick-off according to FBref\)/);
+    assert.deepEqual(first, ['2026-12-15T19:45:00.000Z', '2026-12-15T20:45:00.000Z']);
+    await warning.locator('input').nth(1).check();
+    const [other, second] = await board();
+    assert.match(other, /^T = 2026-12-15 20:00 UTC \(kick-off according to xGaura, odds site\)/);
+    assert.deepEqual(second, ['2026-12-15T20:00:00.000Z', '2026-12-15T21:00:00.000Z']);
+    assert.equal(await field(page, 'Kick-off (UTC)').textContent(), '2026-12-15 19:45 UTC', 'what FBref says stays');
+    assert.deepEqual(await page.evaluate(() => [window.__reqs.filter(r => /odds/.test(r.host)), window.__xgReqs || []]), [[], []]);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('the sites agree about the kick-off: no warning', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, { now: '2026-12-14T12:00:00' });
+    const { page } = await open(ctx, 'https://fbref.com' + OXF, { mock: MOCK, before: kept(0, 0) });
+    await page.click('#fd-astro-btn');
+    await page.waitForSelector('#fd-astro .fa-place strong');
+    assert.equal(await page.locator('#fd-astro .fa-kick-off').count(), 0);
+    await ctx.close();
+});
+
+test('kick-off choices: FBref first, sites that agree together, seconds ignored', () => {
+    const min = 60e3;
+    assert.equal(kickOffChoices(KO, []), null);
+    assert.equal(kickOffChoices(KO, [{ source: 'a', utc: KO + 30e3 }]), null);
+    const others = [
+        { source: 'late', utc: KO + 30 * min },
+        { source: 'early', utc: KO - 15 * min },
+        { source: 'late too', utc: KO + 30 * min },
+        { source: 'same', utc: KO },
+    ];
+    assert.deepEqual(kickOffChoices(KO, others), [
+        { utc: KO, sources: ['FBref', 'same'] },
+        { utc: KO - 15 * min, sources: ['early'] },
+        { utc: KO + 30 * min, sources: ['late', 'late too'] },
+    ]);
 });

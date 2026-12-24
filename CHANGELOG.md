@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.0 — 2026-12-24
+
+- Astro: when xGaura or the odds site says another kick-off than FBref, the tab says so and lets you choose the time to
+  calculate with. FBref's is chosen at first. Only what is saved already is compared: no request, no credits.
+
 ## 3.0.3 — 2026-12-24
 
 - The odds of a day no longer depend on your time zone. In Asia and Australia, many were hidden on the matches page.

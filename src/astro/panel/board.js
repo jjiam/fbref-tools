@@ -115,14 +115,17 @@ function positionsBox(charts) {
 }
 
 // sripati(charts) opens page 3 with the same charts.
-export function showWholeSignBoard(page, { game, utc, lat, lon, back, sripati }) {
+// according: the sites that say so, when the sites disagree about the kick-off.
+const kickOffText = according => (according ? `kick-off according to ${according}` : 'kick-off');
+
+export function showWholeSignBoard(page, { game, utc, according, lat, lon, back, sripati }) {
     const names = teamNames(game);
     page.replaceChildren(
         el('h3', { class: 'fa-title' }, `🔭 Astro — ${names.teamA} v ${names.teamB}`, game.women ? womenBadge() : null),
         el(
             'p',
             { class: 'fa-muted' },
-            `T = ${utcStamp(utc)} (kick-off) · T60 = ${utcClock(utc + HOUR)} · ${lat.toFixed(4)}, ${lon.toFixed(4)} · ` +
+            `T = ${utcStamp(utc)} (${kickOffText(according)}) · T60 = ${utcClock(utc + HOUR)} · ${lat.toFixed(4)}, ${lon.toFixed(4)} · ` +
                 `whole-sign houses · @swisseph/browser ${SWE_VERSION}`,
             el('span', { class: 'fa-eph' }),
         ),
@@ -187,7 +190,7 @@ export function showWholeSignBoard(page, { game, utc, lat, lon, back, sripati })
 // ── Page 3: Sripati ──
 
 // charts: [{ label, desc, utc, chart }] from page 2 (same positions; houses rebuilt from ASC and MC).
-export function showSripatiBoard(page, { game, charts, back }) {
+export function showSripatiBoard(page, { game, charts, according, back }) {
     const names = teamNames(game);
     const sr = charts.map(c => ({ ...c, ...sripatiTable(c.chart, names) }));
     page.replaceChildren(
@@ -195,7 +198,7 @@ export function showSripatiBoard(page, { game, charts, back }) {
         el(
             'p',
             { class: 'fa-muted' },
-            `T = ${utcStamp(charts[0].utc)} (kick-off) · T60 = ${utcClock(charts[1].utc)} · Sripati houses, rebuilt from the Ascendant and MC · ` +
+            `T = ${utcStamp(charts[0].utc)} (${kickOffText(according)}) · T60 = ${utcClock(charts[1].utc)} · Sripati houses, rebuilt from the Ascendant and MC · ` +
                 'a planet under 5% strength is at the sandhi (house junction) and gives no effect',
         ),
         el(

@@ -7,6 +7,7 @@ import { womenBadge } from '../../shared/index.js';
 import { injectAstroStyles } from './styles.js';
 import { showWholeSignBoard, showSripatiBoard } from './board.js';
 import { createPlaceForm } from './place-form.js';
+import { kickOffChoices } from '../kick-offs.js';
 
 const strong = text => el('strong', {}, text);
 const yourTime = ms => new Date(ms).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
@@ -30,25 +31,50 @@ const aboutGame = game => [
     ['Your time', game.utc ? yourTime(game.utc) : '—'],
 ];
 
+// The sites disagree about the kick-off: says so, and lets you choose the time to calculate with.
+// onChoose({ utc, sources }): another time was chosen; the first one, FBref's, is chosen already.
+function kickOffWarning(choices, onChoose) {
+    const clock = utc => new Date(utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const option = (choice, n) =>
+        el(
+            'label',
+            { title: `${yourTime(choice.utc)} · ${utcStamp(choice.utc)}` },
+            el('input', { type: 'radio', name: 'fa-kick-off', checked: n === 0, on: { change: () => onChoose(choice) } }),
+            strong(clock(choice.utc)),
+            ` ${choice.sources.join(', ')}`,
+        );
+    return el(
+        'div',
+        { class: 'fa-kick-off', role: 'radiogroup' },
+        el('span', { class: 'fa-warn' }, '⚠️ Kick-off differs (your time).'),
+        ' Calculate with:',
+        choices.map(option),
+    );
+}
+
 // Page 1: the next game and its place. Page 2: whole-sign board. Page 3: Sripati board.
-function gamePages(game) {
+function gamePages(game, others) {
     const [first, wholeSign, sripati] = [false, true, true].map(hidden => el('div', { class: 'fa-page', hidden }));
     const pages = [first, wholeSign, sripati];
     const show = page => pages.forEach(p => (p.hidden = p !== page));
+    const choices = game.utc ? kickOffChoices(game.utc, others) : null;
+    let kickOff = { utc: game.utc, sources: ['FBref'] };
 
     const form = createPlaceForm(game, () => {
         if (!game.utc) return form.say('No kick-off time on FBref yet, so there is nothing to calculate.', 'err');
         const place = form.coordinates();
         if (!place) return form.say('Enter a latitude and longitude first.', 'err');
+        const according = choices ? kickOff.sources.join(', ') : '';
         show(wholeSign);
         showWholeSignBoard(wholeSign, {
             game,
-            utc: game.utc,
+            utc: kickOff.utc,
+            according,
             ...place,
             back: () => show(first),
             sripati: charts => {
                 show(sripati);
-                showSripatiBoard(sripati, { game, charts, back: () => show(wholeSign) });
+                showSripatiBoard(sripati, { game, charts, according, back: () => show(wholeSign) });
             },
         });
     });
@@ -62,12 +88,15 @@ function gamePages(game) {
             el('dt', {}, 'Location'),
             form.found,
         ),
+        choices ? kickOffWarning(choices, choice => (kickOff = choice)) : '',
         form.fields,
     );
     return { pages, lookUp: form.lookUp };
 }
 
-export function openAstroPanel() {
+// otherKickOffs(game) → [{ source, utc }]: what other sites say about its kick-off.
+/** @param {(game: any) => { source: string, utc: number }[]} [otherKickOffs] */
+export function openAstroPanel(otherKickOffs = () => []) {
     if (document.getElementById('fd-astro')) return;
     const table = historyTable();
     if (!table) {
@@ -89,7 +118,7 @@ export function openAstroPanel() {
         );
         return;
     }
-    const { pages, lookUp } = gamePages(game);
+    const { pages, lookUp } = gamePages(game, otherKickOffs(game));
     panel.append(close, ...pages);
     lookUp();
 }
