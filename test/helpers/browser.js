@@ -19,6 +19,8 @@ const GM_STUB = `
 window.__gm = window.__gm || {};
 window.GM_getValue = (k, d) => (k in window.__gm ? JSON.parse(window.__gm[k]) : d);
 window.GM_setValue = (k, v) => { const s = JSON.stringify(v); window.__gm[k] = s; window.__gmPush(k, s); };
+window.GM_deleteValue = k => { delete window.__gm[k]; window.__gmPush(k, null); };
+window.GM_listValues = () => Object.keys(window.__gm);
 window.__heard = [];
 window.GM_addValueChangeListener = (key, fn) => window.__heard.push([key, fn]);
 window.GM_openInTab = (u, o) => { (window.__tabs = window.__tabs || []).push({ u, o }); };
@@ -74,7 +76,8 @@ export async function fbrefContext(browser, routes, { now = '2026-12-13T09:00:00
     const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads });
     ctx.__gm = {};
     await ctx.exposeBinding('__gmPush', (src, k, s) => {
-        ctx.__gm[k] = s;
+        if (s === null) delete ctx.__gm[k];
+        else ctx.__gm[k] = s;
     });
     // Statements run in the page, for `npm run coverage` (tools/coverage.mjs).
     if (process.env.COVERAGE_HITS) await ctx.exposeBinding('__hit', (src, n) => globalThis.__hit(n));

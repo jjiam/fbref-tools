@@ -164,6 +164,8 @@ Safety checks: meetings both sites have are kept as FBref's rows (same teams wit
 
 ⚙️ settings → **Backup** → **Export** downloads `fbref-tools-backup-YYYY-MM-DD.json` with your watchlist, power dates, selected odds, settings and saved worldfootball head-to-head lists. **Import** restores it after showing what it contains.
 
+**Purge** deletes everything saved except your API keys, after asking; it cannot be undone.
+
 The file includes your API key, so keep it private. Fetched odds and credit counts are not included; they are fetched again.
 
 ## Development

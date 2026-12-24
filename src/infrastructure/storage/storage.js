@@ -131,3 +131,17 @@ export function importData(backup) {
         if (backup.data[name] !== undefined && backup.data[name] !== null) write(KEYS[name], backup.data[name]);
     }
 }
+
+// ── Purge ──
+// Deletes everything saved, also what older versions left behind, except the API keys — and, while it lasts, the pause
+// FBref asked for: forgetting that could get the visitor blocked.
+export function purge(now = Date.now()) {
+    const { apiKey, oddspapiKey } = readMap(KEYS.oddsSettings);
+    const { pausedUntil } = readMap(KEYS.formState);
+    const kept = {};
+    if (apiKey || oddspapiKey) kept[KEYS.oddsSettings] = { apiKey: apiKey || '', oddspapiKey: oddspapiKey || '' };
+    if (pausedUntil > now) kept[KEYS.formState] = { pausedUntil };
+    // First what stays, so stopping halfway can't lose it.
+    for (const [key, value] of Object.entries(kept)) write(key, value);
+    for (const key of GM_listValues()) if (!(key in kept)) GM_deleteValue(key);
+}

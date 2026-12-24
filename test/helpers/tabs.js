@@ -6,6 +6,8 @@ export function gmMemory(start = {}) {
     const store = new Map(Object.entries(start).map(([k, v]) => [k, JSON.stringify(v)]));
     globalThis.GM_getValue = (k, d) => (store.has(k) ? JSON.parse(store.get(k)) : d);
     globalThis.GM_setValue = (k, v) => store.set(k, JSON.stringify(v));
+    globalThis.GM_deleteValue = k => store.delete(k);
+    globalThis.GM_listValues = () => [...store.keys()];
     return store;
 }
 

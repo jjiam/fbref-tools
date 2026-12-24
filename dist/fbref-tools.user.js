@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      2.35.0
+// @version      2.36.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -16,6 +16,8 @@
 // @match        https://www.worldfootball.net/match-report/*
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        GM_deleteValue
+// @grant        GM_listValues
 // @grant        GM_addValueChangeListener
 // @grant        GM_xmlhttpRequest
 // @grant        GM_openInTab
@@ -341,8 +343,18 @@
       if (backup.data[name] !== void 0 && backup.data[name] !== null) write(KEYS[name], backup.data[name]);
     }
   }
+  function purge(now = Date.now()) {
+    const { apiKey, oddspapiKey } = readMap(KEYS.oddsSettings);
+    const { pausedUntil: pausedUntil2 } = readMap(KEYS.formState);
+    const kept = {};
+    if (apiKey || oddspapiKey) kept[KEYS.oddsSettings] = { apiKey: apiKey || "", oddspapiKey: oddspapiKey || "" };
+    if (pausedUntil2 > now) kept[KEYS.formState] = { pausedUntil: pausedUntil2 };
+    for (const [key, value] of Object.entries(kept)) write(key, value);
+    for (const key of GM_listValues()) if (!(key in kept)) GM_deleteValue(key);
+  }
 
   // src/infrastructure/storage/backup.js
+  var PURGE = "Purge everything FBref Tools has saved?\n\nDeleted: watchlist, selected odds, power dates, fetched odds (buying them again costs credits), worldfootball lists, team names and venues you corrected, and all settings.\nKept: your API keys.\n\nThis cannot be undone: Export a backup first if you may want something back. The page then reloads.";
   function backupSection({ version, onImported }) {
     const status = el(
       "p",
@@ -359,6 +371,16 @@
       setTimeout(() => URL.revokeObjectURL(url), 1e3);
       status.className = "fd-ok";
       status.textContent = "Backup downloaded. It contains your API key: keep it private.";
+    }
+    function purgeAll() {
+      if (!confirm(PURGE)) return;
+      try {
+        purge();
+        location.reload();
+      } catch (err) {
+        status.className = "fd-err";
+        status.textContent = `⚠️ The purge stopped: ${err.message}. Your API keys are kept; try again.`;
+      }
     }
     const file = el("input", {
       type: "file",
@@ -397,6 +419,11 @@ This replaces what is saved now.`
         { class: "fd-row" },
         el("button", { class: "fd-small-btn", type: "button", on: { click: download } }, "Export"),
         el("button", { class: "fd-small-btn", type: "button", on: { click: () => file.click() } }, "Import"),
+        el(
+          "button",
+          { class: "fd-small-btn", type: "button", title: "Delete everything saved except your API keys", on: { click: purgeAll } },
+          "Purge"
+        ),
         file
       ),
       status
@@ -6306,7 +6333,7 @@ ${XG_ORIGIN}${g.path}`;
   }
 
   // src/main.js
-  var VERSION = "2.35.0";
+  var VERSION = "2.36.0";
   var WF_PAGES = { test: (p) => WF_DAY_PAGES.test(p) || WF_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

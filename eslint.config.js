@@ -29,6 +29,8 @@ const browser = Object.fromEntries(
         'structuredClone',
         'GM_getValue',
         'GM_setValue',
+        'GM_deleteValue',
+        'GM_listValues',
         'GM_addValueChangeListener',
         'GM_xmlhttpRequest',
         'GM_openInTab',

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.36.0 — 2026-12-24
+
+- ⚙️ Backup has a **Purge** button: after asking, it deletes everything the script has saved except your API keys, and
+  reloads the page. If FBref has asked the script to pause, that pause stays until it is over.
+- The script now also asks Violentmonkey for `GM_deleteValue` and `GM_listValues`, which the purge needs.
+
 ## 2.35.0 — 2026-12-24
 
 **The match browser's code split up; it looks and works as before.**

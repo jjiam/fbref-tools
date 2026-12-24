@@ -166,3 +166,37 @@ test('backup: a 2.26.0 file restores everything in it, and touches nothing else'
     const now = Object.fromEntries([...store].map(([k, v]) => [k, JSON.parse(v)]));
     assert.deepEqual(now, { ...expected, fbref_odds_leagues: { kept: true } });
 });
+
+test('purge: everything 2.26.0 saved is deleted, and leftovers of older versions; only the API keys stay', async () => {
+    const { purge } = await import('../src/infrastructure/storage/storage.js');
+    const saved = JSON.parse(read('storage-2.26.0.json'));
+    const store = gmMemory({ ...saved, fbref_something_old: 1 });
+    purge();
+    const { apiKey, oddspapiKey } = saved.fbref_odds_settings;
+    assert.ok(apiKey && oddspapiKey);
+    assert.deepEqual([...store], [['fbref_odds_settings', JSON.stringify({ apiKey, oddspapiKey })]]);
+    const empty = gmMemory({ fbref_odds_settings: { apiKey: '', disabled: ['x'] }, fbref_odds_picks: {} });
+    purge();
+    assert.equal(empty.size, 0, 'no keys: nothing stays');
+});
+
+test('purge: the keys are safe when it stops halfway; a pause FBref asked for stays while it lasts', async () => {
+    const { purge } = await import('../src/infrastructure/storage/storage.js');
+    const start = {
+        fbref_odds_picks: {},
+        fbref_odds_settings: { apiKey: 'k', book: 'marathonbet' },
+        fbref_form_state: { lastAt: 1, pausedUntil: NOW + 5 },
+    };
+    const stopped = gmMemory(start);
+    globalThis.GM_deleteValue = () => {
+        throw new Error('storage error');
+    };
+    assert.throws(() => purge(NOW), /storage error/);
+    assert.equal(JSON.parse(stopped.get('fbref_odds_settings')).apiKey, 'k');
+    const during = gmMemory(start);
+    purge(NOW);
+    assert.deepEqual(JSON.parse(during.get('fbref_form_state')), { pausedUntil: NOW + 5 });
+    const later = gmMemory(start);
+    purge(NOW + 5);
+    assert.deepEqual([...later.keys()], ['fbref_odds_settings']);
+});

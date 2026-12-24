@@ -1,8 +1,15 @@
-// Backup section of ⚙️ settings: download everything saved as a JSON file, or restore one.
+// Backup section of ⚙️ settings: download everything saved as a JSON file, restore one, or purge everything.
 // Backed up: watchlist, power dates, odds settings (including the API key) and selected odds.
 // Not backed up: fetched odds and credit counts (they are fetched again).
 import { el, todayISO } from '../dom/index.js';
-import { exportData, importData, checkBackup } from './storage.js';
+import { exportData, importData, checkBackup, purge } from './storage.js';
+
+const PURGE =
+    'Purge everything FBref Tools has saved?\n\n' +
+    'Deleted: watchlist, selected odds, power dates, fetched odds (buying them again costs credits), worldfootball lists, ' +
+    'team names and venues you corrected, and all settings.\n' +
+    'Kept: your API keys.\n\n' +
+    'This cannot be undone: Export a backup first if you may want something back. The page then reloads.';
 
 export function backupSection({ version, onImported }) {
     const status = el(
@@ -21,6 +28,17 @@ export function backupSection({ version, onImported }) {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         status.className = 'fd-ok';
         status.textContent = 'Backup downloaded. It contains your API key: keep it private.';
+    }
+
+    function purgeAll() {
+        if (!confirm(PURGE)) return;
+        try {
+            purge();
+            location.reload(); // nothing read before may be used, or saved, again
+        } catch (err) {
+            status.className = 'fd-err';
+            status.textContent = `⚠️ The purge stopped: ${err.message}. Your API keys are kept; try again.`;
+        }
     }
 
     const file = el('input', {
@@ -60,6 +78,11 @@ export function backupSection({ version, onImported }) {
             { class: 'fd-row' },
             el('button', { class: 'fd-small-btn', type: 'button', on: { click: download } }, 'Export'),
             el('button', { class: 'fd-small-btn', type: 'button', on: { click: () => file.click() } }, 'Import'),
+            el(
+                'button',
+                { class: 'fd-small-btn', type: 'button', title: 'Delete everything saved except your API keys', on: { click: purgeAll } },
+                'Purge',
+            ),
             file,
         ),
         status,

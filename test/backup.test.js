@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { launch, fbrefContext, open, gmGet, gmSet, gmClear } from './helpers/browser.js';
+import { launch, fbrefContext, open, runScript, gmGet, gmSet, gmClear } from './helpers/browser.js';
 
 const URL = 'https://fbref.com/en/matches/2026-12-13';
 const ROUTES = { '/en/matches/2026-12-13': 'daily-2026-12-13.html' };
@@ -78,5 +78,43 @@ test('import rejects a file that is not a backup, and changes nothing', async ()
     await page.waitForSelector('.fd-settings .fd-err');
     assert.match(await page.locator('.fd-settings .fd-err').textContent(), /not an FBref Tools backup/);
     assert.deepEqual(await gmGet(page, 'fbref_odds_picks'), { a: '1' });
+    await ctx.close();
+});
+
+test('Purge asks first; then only the API keys are left, and the page starts afresh without buying anything', async () => {
+    const ctx = await fbrefContext(browser, ROUTES);
+    const { page, errors } = await open(ctx, URL, {
+        api: {},
+        before: async p => {
+            await gmSet(p, 'fbref_odds_settings', { apiKey: 'toa', oddspapiKey: 'op', autoFetch: false, disabled: ['soccer_epl'] });
+            await gmSet(p, 'fbref_odds_picks', { [ID]: 'X' });
+            await gmSet(p, 'fbref_match_browser', { on: true });
+        },
+    });
+    await page.locator('#sched_2026-2027_9 tbody tr').nth(2).locator('.fd-save-btn').click();
+    await page.locator('.fd-enable-no').click();
+    await openSettings(page);
+    const saved = structuredClone(ctx.__gm);
+    const purge = page.getByRole('button', { name: 'Purge' });
+    let question = '';
+    page.once('dialog', d => ((question = d.message()), d.dismiss()));
+    await purge.click();
+    assert.match(question, /Kept: your API keys/);
+    assert.match(question, /cannot be undone/);
+    assert.deepEqual(ctx.__gm, saved, 'dismissed: nothing deleted');
+
+    page.once('dialog', d => d.accept());
+    await Promise.all([page.waitForEvent('load'), purge.click()]);
+    assert.deepEqual(ctx.__gm, { fbref_odds_settings: JSON.stringify({ apiKey: 'toa', oddspapiKey: 'op' }) });
+
+    await runScript(page, { api: {} });
+    assert.equal(await page.locator('.fd-save-btn.saved').count(), 0);
+    assert.ok((await page.locator('#sched_2026-2027_9 .fd-odds-col').count()) > 0, 'no exceptions any more');
+    await openSettings(page);
+    assert.equal(await page.locator('input[placeholder="The Odds API key"]').inputValue(), 'toa');
+    assert.equal(await page.locator('input[placeholder="OddsPapi key"]').inputValue(), 'op');
+    assert.equal(await page.locator('#fd-mb').count(), 0, 'match browser off');
+    assert.deepEqual(await page.evaluate(() => window.__reqs), []);
+    assert.deepEqual(errors, []);
     await ctx.close();
 });
