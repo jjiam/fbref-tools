@@ -91,9 +91,19 @@ test('round trip: FBref → worldfootball day list → head-to-head → back, th
     assert.equal(new URL(page.url()).hash, '', 'return marker removed from the address');
     await page.waitForSelector('#fd-dashboard');
     assert.match(await page.locator('.fd-parsed').textContent(), /Parsed 52 matches \(16 FBref \+ 36 worldfootball\)/);
-    const box = page.locator('#fd-wf input[type=checkbox]');
-    assert.equal(await box.isChecked(), true);
+    assert.equal(await page.locator('#fd-wf input[type=checkbox]').isChecked(), true);
     assert.match(await page.locator('#fd-wf label').getAttribute('title'), /16 of FBref's 16 meetings/);
+    assert.equal(await gmGet(page, 'fbt_worldfootballTrip'), null, 'trip finished');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('older meetings count in the analysis, marked WF; unticking the box leaves them out and redoes it', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, { now: NOW });
+    const wf = await open(ctx, WF + H2H_PATH); // saves the list
+    await wf.page.close();
+    const { page, errors } = await open(ctx, 'https://fbref.com' + FB_PATH);
+    await page.click('#fd-btn');
 
     // 13 December 2002 (Helmond 3–4 Emmen) exists only on worldfootball: a power date now.
     await page.fill('#fd-input', '13');
@@ -109,11 +119,10 @@ test('round trip: FBref → worldfootball day list → head-to-head → back, th
     assert.equal(await page.locator('.fd-hist .fd-src').count(), 4, 'worldfootball rows are marked WF');
 
     // Turning it off goes back to FBref only and redoes the analysis.
-    await box.uncheck();
+    await page.locator('#fd-wf input[type=checkbox]').uncheck();
     assert.match(await page.locator('.fd-parsed').textContent(), /Parsed 16 matches\./);
     assert.match(await page.locator('.fd-results-area, #fd-results-area').textContent(), /No records found/);
     assert.equal((await gmGet(page, 'fbt_worldfootballSettings')).include, false);
-    assert.equal(await gmGet(page, 'fbt_worldfootballTrip'), null, 'trip finished');
     assert.deepEqual(errors, []);
     await ctx.close();
 });

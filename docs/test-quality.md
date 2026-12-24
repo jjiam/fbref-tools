@@ -37,7 +37,9 @@ Weakest files with fast tests: `team-match` 46 %, `geo` 57 %, `team-names` 61 %,
 - [x] 3. No fixed waits: `open()` and `settled()` (`test/helpers/browser.js`) wait until the script has nothing left to
       do on the page. All tests: 48 → 36 s. Tests that say "nothing is asked for" now also wait out the pauses between
       requests, so they notice a late one.
-- [ ] 4. Split the browser tests that check many things in turn, the Astro board and the worldfootball round trip first.
+- [x] 4. Browser tests whose parts stand on their own are split, in nine files: Astro, worldfootball, recent form, DD
+      panel, watchlist, kept odds, xG columns, purge, place look-up. Left whole on purpose: one flow (the trip to
+      worldfootball and back, export then import) and one action with many results (a fetch of odds).
 
 Not planned: a target of 100 %, tests of wording and styles, Istanbul (`npm run coverage` does it), a message on every
 assertion (node:test shows the line that failed).

@@ -90,7 +90,8 @@ after(async () => {
     await browser.close();
 });
 
-test('one request covers every day: Wednesday reuses Sunday’s J1 purchase; ↻ re-buys only that league', async () => {
+// J1 bought on Sunday's page; `sun` is that page.
+const j1Bought = async () => {
     const ctx = await fbrefContext(browser, PAGES, { now: '2026-12-12T20:00:00' });
     const sun = await open(ctx, 'https://fbref.com/en/matches/2026-12-13', { api: API, before: onlyJ1 });
     await sun.page.click('#fd-watchlist-trigger');
@@ -98,6 +99,12 @@ test('one request covers every day: Wednesday reuses Sunday’s J1 purchase; ↻
     assert.equal(await fetchBtn.textContent(), 'Fetch odds (1 cr)');
     await fetchBtn.click();
     await sun.page.waitForFunction(() => /\(0 cr\)/.test(document.querySelector('.fd-odds-strip button')?.textContent || ''));
+    return { ctx, sun };
+};
+const wednesday = ctx => open(ctx, 'https://fbref.com/en/matches/2026-12-16', { api: API });
+
+test('one request buys the whole league, whatever the day', async () => {
+    const { ctx, sun } = await j1Bought();
     const reqs = await sun.page.evaluate(() => window.__reqs);
     assert.equal(reqs.length, 1);
     assert.equal(reqs[0].path, `/v4/sports/${J1}/odds`);
@@ -105,22 +112,31 @@ test('one request covers every day: Wednesday reuses Sunday’s J1 purchase; ↻
     assert.equal((await j1Odds(sun.page, 0)).filter(Boolean).length, 6, 'Sanf. Hiroshima v Kashima Antlers');
     const kept = await gmGet(sun.page, 'fbt_keptOdds');
     assert.equal(kept[J1].events.length, 3);
+    assert.deepEqual(sun.errors, []);
+    await ctx.close();
+});
 
-    // Wednesday: nothing to buy; the odds are already there.
-    const wed = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', { api: API, before: () => {} });
+test('Wednesday reuses the league bought on Sunday: nothing to buy, the odds are there', async () => {
+    const { ctx } = await j1Bought();
+    const wed = await wednesday(ctx);
     await wed.page.click('#fd-watchlist-trigger');
     assert.equal(await wed.page.locator('.fd-odds-strip button').first().textContent(), 'Fetch odds (0 cr)');
     assert.equal((await j1Odds(wed.page, 0)).filter(Boolean).length, 6, 'Gamba Osaka v Kashiwa Reysol');
     assert.equal((await wed.page.evaluate(() => window.__reqs)).length, 0);
+    assert.deepEqual(wed.errors, []);
+    await ctx.close();
+});
 
-    // ↻ on the J1 heading buys J1 again, and nothing else.
+test('↻ on a heading buys that league again, and nothing else', async () => {
+    const { ctx } = await j1Bought();
+    const wed = await wednesday(ctx);
     const refresh = wed.page.locator('#all_sched_2026-2027_25 .section_heading h2 .fd-league-refresh');
     assert.match(await refresh.getAttribute('title'), /J1 League: odds fetched .* ago\. ↻ buys them again \(1 credit\)/);
     assert.equal(await wed.page.locator('.fd-league-refresh').count(), 1, 'only held leagues get ↻');
     await refresh.click();
     await wed.page.waitForFunction(() => window.__reqs.length === 1);
     assert.equal((await wed.page.evaluate(() => window.__reqs))[0].path, `/v4/sports/${J1}/odds`);
-    assert.deepEqual([...sun.errors, ...wed.errors], []);
+    assert.deepEqual(wed.errors, []);
     await ctx.close();
 });
 

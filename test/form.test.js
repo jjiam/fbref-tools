@@ -1,7 +1,7 @@
 // Recent form (R17): team links saved from the day's matches, team pages read on the head-to-head page.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, fbrefContext, open, runScript, settled, gmGet } from './helpers/browser.js';
+import { launch, fbrefContext, open, settled, gmGet, gmSet } from './helpers/browser.js';
 import { isFresh } from '../src/domain/form/form.js';
 
 const MATCHUP = '/en/stathead/matchup/teams/47c64c55/19538871/Crystal-Palace-vs-Manchester-United-History';
@@ -44,7 +44,7 @@ const teamRequests = ctx => {
 
 const rowText = (page, i) => page.locator('#fd-form .fd-form-row').nth(i).innerText();
 
-test('Head-to-Head click saves both teams; the head-to-head page shows each team’s last 5', async () => {
+test('a Head-to-Head click on the day’s matches saves both teams', async () => {
     const ctx = await fbrefContext(browser, ROUTES, NOW);
     const daily = await saveLinksFromDaily(ctx);
     const links = await gmGet(daily.page, 'fbt_teamLinks');
@@ -52,16 +52,16 @@ test('Head-to-Head click saves both teams; the head-to-head page shows each team
     assert.deepEqual(rec.home, { id: '47c64c55', name: 'Crystal Palace', path: PALACE });
     assert.deepEqual(rec.away, { id: '19538871', name: 'Manchester Utd', path: UNITED });
     assert.equal(rec.utc, 1797188400000);
+    assert.match(rec.date, /^\d{4}-\d{2}-\d{2}$/);
     assert.deepEqual(daily.errors, []);
+    await ctx.close();
+});
 
-    const page = await ctx.newPage();
-    const seen = teamRequests(page);
-    const errors = [];
-    page.on('pageerror', e => errors.push(String(e)));
-    await page.clock.setFixedTime(new Date(NOW.now));
-    await page.goto('https://fbref.com' + MATCHUP);
-    await runScript(page);
-
+test('the head-to-head page reads both teams’ pages once and shows their last 5', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, NOW);
+    await saveLinksFromDaily(ctx);
+    const seen = teamRequests(ctx);
+    const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP);
     await page.locator('#fd-form .fd-form-row:nth-child(3) .fd-fm').first().waitFor({ timeout: 8000 });
     const chips = i => page.$$eval(`#fd-form .fd-form-row:nth-child(${i + 2}) .fd-fm`, c => c.map(x => x.textContent).join(''));
     const venues = i => page.$$eval(`#fd-form .fd-form-row:nth-child(${i + 2}) .fd-form-v`, c => c.map(x => x.textContent).join(''));
@@ -74,26 +74,47 @@ test('Head-to-Head click saves both teams; the head-to-head page shows each team
     const tip = await page.locator('#fd-form .fd-form-row').nth(1).locator('.fd-fm').nth(2).getAttribute('title');
     assert.match(tip, /2026 · Champions Lg\nHome v Porto · 3–1$/);
     assert.deepEqual(seen, [PALACE, UNITED], 'one request per team');
+    const teams = await gmGet(page, 'fbt_teamForm');
+    assert.equal(teams['47c64c55'].games.length, 10, 'last 10 played kept');
+    assert.equal(teams['47c64c55'].next, 1797449400000, 'next game: EFL Cup v Sunderland');
+    assert.equal(teams['19538871'].next, 1797775200000);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+// Both teams' links, and form read an hour ago.
+const withKeptForm = async () => {
+    const ctx = await fbrefContext(browser, ROUTES, NOW);
+    const daily = await saveLinksFromDaily(ctx);
+    const game = { date: '2026-12-13', utc: null, comp: 'Premier League', venue: 'H', result: 'W', gf: '1', ga: '0', opp: 'Hull City' };
+    const read = path => ({ at: Date.parse(NOW.now) - 3600e3, path, games: Array(10).fill(game), next: null });
+    await gmSet(daily.page, 'fbt_teamForm', { '47c64c55': read(PALACE), 19538871: read(UNITED) });
+    await settled(daily.page, 400);
+    return ctx;
+};
+
+test('kept results are shown without asking FBref again', async () => {
+    const ctx = await withKeptForm();
+    const seen = teamRequests(ctx);
+    const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP);
+    await settled(page);
+    assert.equal(await page.locator('#fd-form .fd-fm').count(), 10);
+    assert.deepEqual(seen, []);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('OTHER FIXTURES links to the day of the game', async () => {
+    const ctx = await withKeptForm();
+    const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP);
+    const { date } = (await gmGet(page, 'fbt_teamLinks'))['19538871/47c64c55'];
     // OTHER FIXTURES replaces the small "last 5…" line: the day's matches page for the game's date
     const fixtures = page.locator('#fd-form .fd-form-h a.fd-form-fixtures');
     assert.equal(await fixtures.textContent(), 'Other fixtures');
     assert.equal(await fixtures.innerText(), 'OTHER FIXTURES');
     assert.equal(await fixtures.evaluate(a => getComputedStyle(a).textTransform), 'uppercase');
-    assert.equal(await fixtures.getAttribute('href'), 'https://fbref.com/en/matches/' + rec.date);
-    assert.match(rec.date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(await fixtures.getAttribute('href'), 'https://fbref.com/en/matches/' + date);
     assert.equal(await page.locator('#fd-form > .fd-form-h small').count(), 0);
-
-    const teams = await gmGet(page, 'fbt_teamForm');
-    assert.equal(teams['47c64c55'].games.length, 10, 'last 10 played kept');
-    assert.equal(teams['47c64c55'].next, 1797449400000, 'next game: EFL Cup v Sunderland');
-    assert.equal(teams['19538871'].next, 1797775200000);
-
-    // Reopening: kept results, no requests.
-    const seen2 = teamRequests(ctx);
-    const again = await open(ctx, 'https://fbref.com' + MATCHUP);
-    await settled(again.page);
-    assert.equal(await again.page.locator('#fd-form .fd-fm').count(), 10);
-    assert.deepEqual(seen2, []);
     assert.deepEqual(errors, []);
     await ctx.close();
 });

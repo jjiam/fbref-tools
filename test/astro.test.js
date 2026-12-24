@@ -51,9 +51,17 @@ test('the next game is the earliest unplayed fixture from today', () => {
     assert.equal(nextGame([], '2026-12-14'), null);
 });
 
-test('Astro tab: Doncaster v Oxford United, 19:45 venue time, UTC±0', async () => {
-    const ctx = await fbrefContext(browser, ROUTES, { now: '2026-12-14T12:00:00' });
+// Doncaster v Oxford United, with the Astro tab open and its place found.
+const doncaster = async (routes = {}) => {
+    const ctx = await fbrefContext(browser, { ...ROUTES, ...routes }, { now: '2026-12-14T12:00:00' });
     const { page, errors } = await open(ctx, 'https://fbref.com' + OXF, { mock: MOCK });
+    await page.click('#fd-astro-btn');
+    await page.waitForSelector('#fd-astro .fa-place strong');
+    return { ctx, page, errors };
+};
+
+test('Astro tab: Doncaster v Oxford United, 19:45 venue time, UTC±0', async () => {
+    const { ctx, page, errors } = await doncaster();
 
     // The tab sits right after "Analyze".
     assert.deepEqual(await page.$$eval('.filter > div', d => d.map(x => x.textContent.trim())), [
@@ -64,8 +72,6 @@ test('Astro tab: Doncaster v Oxford United, 19:45 venue time, UTC±0', async () 
         'Analyze',
         'Astro',
     ]);
-    await page.click('#fd-astro-btn');
-    await page.waitForSelector('#fd-astro .fa-place strong');
 
     assert.equal(await field(page, 'Game').textContent(), 'Doncaster v Oxford United');
     assert.equal(await field(page, 'Competition').textContent(), 'League One');
@@ -80,7 +86,12 @@ test('Astro tab: Doncaster v Oxford United, 19:45 venue time, UTC±0', async () 
     );
     assert.equal(await page.inputValue('#fd-astro input[aria-label=Latitude]'), '53.5096');
 
-    // Correct it by hand.
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('a place corrected by hand is used and kept, until the looked-up one is asked for again', async () => {
+    const { ctx, page, errors } = await doncaster();
     await page.fill('#fd-astro input[aria-label=Latitude]', '53.51');
     await page.fill('#fd-astro input[aria-label=Longitude]', '-1.115');
     await page.click('#fd-astro button:text("Save")');
@@ -88,12 +99,15 @@ test('Astro tab: Doncaster v Oxford United, 19:45 venue time, UTC±0', async () 
     assert.match(await field(page, 'Location').textContent(), /^53\.5100, -1\.1150 sure/);
     assert.deepEqual(Object.keys(await gmGet(page, 'fbt_venueFixes')), ['eco-power stadium']);
 
-    // Back to the looked-up place.
     await page.click('#fd-astro button:text("Use looked-up")');
     await page.waitForFunction(() => /home ground of Doncaster/.test(document.querySelector('#fd-astro .fa-place').textContent));
     assert.deepEqual(await gmGet(page, 'fbt_venueFixes'), {});
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
 
-    // Nonsense is refused.
+test('coordinates that cannot be are refused', async () => {
+    const { ctx, page, errors } = await doncaster();
     await page.fill('#fd-astro input[aria-label=Latitude]', '123');
     await page.click('#fd-astro button:text("Save")');
     assert.match(await page.locator('#fd-astro .fa-msg').textContent(), /latitude \(−90 to 90\)/);
@@ -122,18 +136,17 @@ test('Astro tab: one unplayed row today (Emmen, UTC+1); later the other one', as
 
 const SWE = 'https://cdn.jsdelivr.net/npm/@swisseph/browser@1.6.0/dist/';
 
-test('Continue: the board — two Tables of Significators (T, T60) and the aspects', async () => {
-    const ctx = await fbrefContext(
-        browser,
-        { ...ROUTES, [SWE + 'swisseph-browser.js']: 'fake-swisseph-browser.js' },
-        { now: '2026-12-14T12:00:00' },
-    );
-    const { page, errors } = await open(ctx, 'https://fbref.com' + OXF, { mock: MOCK });
-    await page.click('#fd-astro-btn');
-    await page.waitForSelector('#fd-astro .fa-place strong');
-    await page.click('#fd-astro button:text("Continue →")');
-    await page.waitForSelector('#fd-astro .fa-board');
+// The board of Doncaster v Oxford United, opened with Continue →. Boxes: table for T, table for T60, aspects.
+const board = async () => {
+    const at = await doncaster({ [SWE + 'swisseph-browser.js']: 'fake-swisseph-browser.js' });
+    await at.page.click('#fd-astro button:text("Continue →")');
+    await at.page.waitForSelector('#fd-astro .fa-board');
+    return { ...at, shown: at.page.locator('#fd-astro .fa-page:not([hidden])') };
+};
+const cellsOf = rows => rows.evaluateAll(r => r.map(x => [...x.cells].map(c => c.textContent)));
 
+test('Continue: what the ephemeris is asked for', async () => {
+    const { ctx, page, errors, shown } = await board();
     // What was sent: T and T60 as UTC dates (the package's dateToJulianDay), the coordinates in the boxes, whole signs.
     const swe = await page.evaluate(() => window.__swe);
     assert.equal(swe.wasmPath, SWE + 'swisseph.wasm');
@@ -148,11 +161,14 @@ test('Continue: the board — two Tables of Significators (T, T60) and the aspec
     // The Swiss Ephemeris data files are loaded and used (SwissEphemeris | Speed), and the page says so.
     assert.equal(swe.files, true);
     assert.equal(swe.flags, 2 | 256);
-    assert.match(
-        await page.locator('#fd-astro .fa-page:not([hidden]) > .fa-muted').textContent(),
-        /@swisseph\/browser 1\.6\.0 · Swiss Ephemeris files \(JPL-based\)$/,
-    );
+    assert.match(await shown.locator('> .fa-muted').textContent(), /@swisseph\/browser 1\.6\.0 · Swiss Ephemeris files \(JPL-based\)$/);
 
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('the board: two Tables of Significators (T, T60) and the aspects', async () => {
+    const { ctx, page, errors } = await board();
     const boxes = page.locator('#fd-astro .fa-board > .fa-box');
     assert.equal(await boxes.count(), 3);
     assert.deepEqual(await boxes.locator('.fa-box-title').allTextContents(), [
@@ -160,11 +176,7 @@ test('Continue: the board — two Tables of Significators (T, T60) and the aspec
         'Table of Significators — T60 (Inception + 60 minutes)',
         'Significator Aspects — Longitudinal (T, T60)',
     ]);
-    const table = i =>
-        boxes
-            .nth(i)
-            .locator('tbody tr')
-            .evaluateAll(r => r.map(x => [...x.cells].map(c => c.textContent)));
+    const table = i => cellsOf(boxes.nth(i).locator('tbody tr'));
     assert.deepEqual(await boxes.nth(0).locator('th').allTextContents(), ['House', 'Designate', 'Planets', 'Ruler']);
     // Time and Ascendant under each table; no explanation line under the aspects title.
     assert.match(await boxes.nth(0).locator('.fa-box-foot').textContent(), /^19:45 UTC · Ascendant .+ 25°30′ Leo$/);
@@ -186,7 +198,13 @@ test('Continue: the board — two Tables of Significators (T, T60) and the aspec
     ]);
     assert.deepEqual(asp[2].slice(0, 3), ['Venus', 'Moon Square Venus (S)', '0.48']);
 
-    // Positions: the planets plus ASC, MC, DSC and IC.
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('the board’s positions, folded away: the planets plus ASC, MC, DSC and IC; Back returns', async () => {
+    const { ctx, page, errors, shown } = await board();
+    assert.equal(await shown.locator('details.fa-details').getAttribute('open'), null);
     const points = await page.$$eval('#fd-astro .fa-page:not([hidden]) details.fa-details table', t =>
         t.map(x => [...x.querySelectorAll('tbody tr')].map(r => r.cells[0].textContent)),
     );
@@ -202,9 +220,15 @@ test('Continue: the board — two Tables of Significators (T, T60) and the aspec
         ['1', '10', '7', '4'],
     );
 
-    // Sripati →: the same charts with houses rebuilt from ASC and MC.
+    await page.click('#fd-astro button:text("← Back")');
+    assert.equal(await page.locator('#fd-astro .fa-place').isVisible(), true);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('Sripati →: the same charts with houses rebuilt from ASC and MC; Back returns to the board', async () => {
+    const { ctx, page, errors, shown: sr } = await board();
     await page.click('#fd-astro button:text("Sripati →")');
-    const sr = page.locator('#fd-astro .fa-page:not([hidden])');
     assert.deepEqual(await sr.locator('.fa-board > .fa-box .fa-box-title').allTextContents(), [
         'Sripati Table of Significators — T (Inception)',
         'Sripati Table of Significators — T60 (Inception + 60 minutes)',
@@ -216,11 +240,7 @@ test('Continue: the board — two Tables of Significators (T, T60) and the aspec
         'Planets',
         'Ruler',
     ]);
-    const srRows = await sr
-        .locator('.fa-board > .fa-box')
-        .first()
-        .locator('tbody tr')
-        .evaluateAll(r => r.map(x => [...x.cells].map(c => c.textContent)));
+    const srRows = await cellsOf(sr.locator('.fa-board > .fa-box').first().locator('tbody tr'));
     assert.deepEqual(
         srRows.map(r => r[0]),
         ['1', '7', '2', '8', '10', '4'],
@@ -228,11 +248,7 @@ test('Continue: the board — two Tables of Significators (T, T60) and the aspec
     assert.match(srRows[0][3], /^\w+[ᴿˢ]?, \d+(st|nd|rd|th) \(\d+%\)$/);
     // Positions (folded): the twelve house frames; midpoints of houses 1 and 10 are the Ascendant and the MC.
     assert.equal(await sr.locator('details.fa-details summary').textContent(), 'Positions');
-    const frame = await sr
-        .locator('details.fa-details table')
-        .first()
-        .locator('tbody tr')
-        .evaluateAll(r => r.map(x => [...x.cells].map(c => c.textContent)));
+    const frame = await cellsOf(sr.locator('details.fa-details table').first().locator('tbody tr'));
     assert.equal(frame.length, 12);
     assert.equal(frame[0][2], 'Leo 25°30′', 'midpoint of house 1 = the Ascendant');
     assert.equal(frame[9][2], 'Taurus 20°15′', 'midpoint of house 10 = the MC');
@@ -241,11 +257,6 @@ test('Continue: the board — two Tables of Significators (T, T60) and the aspec
         await page.locator('#fd-astro .fa-page:not([hidden]) .fa-box-title').first().textContent(),
         'Table of Significators — T (Inception)',
     );
-
-    // Positions stay available, folded away; Back returns.
-    assert.equal(await page.locator('#fd-astro .fa-page:not([hidden]) details.fa-details').getAttribute('open'), null);
-    await page.click('#fd-astro button:text("← Back")');
-    assert.equal(await page.locator('#fd-astro .fa-place').isVisible(), true);
     assert.deepEqual(errors, []);
     await ctx.close();
 });

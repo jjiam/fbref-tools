@@ -18,7 +18,17 @@ after(async () => {
     await browser.close();
 });
 
-test('Analyze tab opens the DD panel; exact and reduced-sum analysis', async () => {
+// The head-to-head page with a day analysed: "exact", or "" for the reduced sum.
+const analysed = async (day, mode) => {
+    const ctx = await fbrefContext(browser, ROUTES);
+    const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP);
+    await page.click('#fd-btn');
+    await page.fill('#fd-input', day);
+    await page.click(mode === 'exact' ? '#fd-analyze-exact-btn' : '#fd-analyze-btn');
+    return { ctx, page, errors };
+};
+
+test('the Analyze tab opens the DD panel with the page’s played matches', async () => {
     const ctx = await fbrefContext(browser, ROUTES);
     const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP);
 
@@ -27,9 +37,12 @@ test('Analyze tab opens the DD panel; exact and reduced-sum analysis', async () 
     await page.click('#fd-btn');
     assert.match(await page.locator('.fd-parsed').textContent(), /Parsed 6 matches/, 'unplayed row is skipped');
     assert.equal(await page.locator('.fd-badge').count(), 6);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
 
-    await page.fill('#fd-input', '13');
-    await page.click('#fd-analyze-exact-btn');
+test('exact analysis: matches on that day, the power date, and a team’s details on a click', async () => {
+    const { ctx, page, errors } = await analysed('13', 'exact');
     assert.equal(await page.locator('.fd-hist .fd-date').count(), 4);
     assert.match(await page.locator('#fd-power').textContent(), /Power dates found 1 \(12-13\)/);
     assert.deepEqual(await page.$$eval('.fd-hist .fd-venue', v => v.map(x => x.textContent)), [
@@ -41,14 +54,20 @@ test('Analyze tab opens the DD panel; exact and reduced-sum analysis', async () 
 
     await page.locator('.fd-team-card').first().click();
     assert.equal(await page.locator('.fd-col').count(), 3);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
 
-    await page.fill('#fd-input', '22'); // 2+2 = 4 → days 4, 13, 22, 31
-    await page.click('#fd-analyze-btn');
+test('reduced-sum analysis: matches on every day with the same digit sum', async () => {
+    const { ctx, page, errors } = await analysed('22', ''); // 2+2 = 4 → days 4, 13, 22, 31
     assert.match(await page.locator('.fd-mode').textContent(), /Matches DD: 4, 13, 22, 31/);
     assert.equal(await page.locator('.fd-hist .fd-date').count(), 6);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
 
-    await page.fill('#fd-input', '40');
-    await page.click('#fd-analyze-btn');
+test('a day that does not exist is refused', async () => {
+    const { ctx, page, errors } = await analysed('40', '');
     assert.match(await page.locator('.fd-error').textContent(), /between 1 and 31/);
     assert.deepEqual(errors, []);
     await ctx.close();

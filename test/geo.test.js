@@ -6,6 +6,7 @@ import { soon } from './helpers/tabs.js';
 
 import { utcOffsetMinutes, formatOffset, utcClock } from '../src/infrastructure/dom/time.js';
 import { parsePoint, parseTeam, parseVenues } from '../src/adapters/sources/wikidata.js';
+import { resolvePlace, setManualPlace } from '../src/astro/geo.js';
 import { parsePlaces } from '../src/adapters/sources/nominatim.js';
 
 // The pauses between requests pass on a stopped clock.
@@ -114,78 +115,93 @@ test('Wikidata and OpenStreetMap answers are read correctly', () => {
     assert.equal(places[0].stadium, true, 'stadiums first');
 });
 
-test('place look-up order: your fix, team ground by name, venue search, ground at date, OpenStreetMap', async () => {
-    const { log, times } = fakeGM([
-        [
-            /P8642 "01888db1"/,
-            sparqlTeam('Q1', 'FC Emmen', [['De Oude Meerdijk', 'De Oude Meerdijk|JENS Vesting', 6.9047, 52.7791, '1977-01-01', null]]),
-        ],
-        [
-            /P8642 "9eb5fbc7"/,
-            sparqlTeam('Q2', 'Helmond Sport', [['Stadion De Braak', 'Stadion De Braak|Lavans Stadion', 5.6676, 51.4756, null, null]]),
-        ],
-        [/P8642 "aaaaaaaa"/, EMPTY_SPARQL],
-        [/wbsearchentities.*search=Wembley Stadium/, { search: [{ id: 'Q5' }] }],
-        [
-            /wbgetentities.*ids=Q5/,
-            {
-                entities: {
-                    Q5: {
-                        claims: {
-                            P625: [{ mainsnak: { datavalue: { value: { latitude: 51.556, longitude: -0.2796 } } } }],
-                            P31: [{ mainsnak: { datavalue: { value: { id: 'Q483110' } } } }],
-                        },
-                        labels: { en: { value: 'Wembley Stadium' } },
+// Emmen and Helmond Sport have their ground in Wikidata; Wembley is there as a venue; Sportpark Noord only on OpenStreetMap.
+const PLACES = [
+    [
+        /P8642 "01888db1"/,
+        sparqlTeam('Q1', 'FC Emmen', [['De Oude Meerdijk', 'De Oude Meerdijk|JENS Vesting', 6.9047, 52.7791, '1977-01-01', null]]),
+    ],
+    [
+        /P8642 "9eb5fbc7"/,
+        sparqlTeam('Q2', 'Helmond Sport', [['Stadion De Braak', 'Stadion De Braak|Lavans Stadion', 5.6676, 51.4756, null, null]]),
+    ],
+    [/P8642 "aaaaaaaa"/, EMPTY_SPARQL],
+    [/wbsearchentities.*search=Wembley Stadium/, { search: [{ id: 'Q5' }] }],
+    [
+        /wbgetentities.*ids=Q5/,
+        {
+            entities: {
+                Q5: {
+                    claims: {
+                        P625: [{ mainsnak: { datavalue: { value: { latitude: 51.556, longitude: -0.2796 } } } }],
+                        P31: [{ mainsnak: { datavalue: { value: { id: 'Q483110' } } } }],
                     },
+                    labels: { en: { value: 'Wembley Stadium' } },
                 },
             },
-        ],
-        [/wbsearchentities/, { search: [] }],
-        [
-            /nominatim.*q=Sportpark Noord/,
-            [{ lat: '52.1', lon: '5.1', display_name: 'Sportpark Noord, Somewhere', category: 'leisure', type: 'stadium' }],
-        ],
-        [/nominatim/, []],
-    ]);
-    const { resolvePlace, setManualPlace } = await import('../src/astro/geo.js');
+        },
+    ],
+    [/wbsearchentities/, { search: [] }],
+    [
+        /nominatim.*q=Sportpark Noord/,
+        [{ lat: '52.1', lon: '5.1', display_name: 'Sportpark Noord, Somewhere', category: 'leisure', type: 'stadium' }],
+    ],
+    [/nominatim/, []],
+];
+const NOORD = { venue: 'Sportpark Noord', homeSquad: 'aaaaaaaa', date: '2020-05-01' };
+const NOWHERE = { venue: 'Nowhere Park', homeSquad: 'aaaaaaaa', date: '2020-05-01' };
 
-    // Emmen's ground has that name in Wikidata: sure, and no venue search needed.
+test('a venue that is the home team’s ground in Wikidata: sure, without searching for the venue', async () => {
+    const { log } = fakeGM(PLACES);
     const emmen = await soon(resolvePlace({ venue: 'De Oude Meerdijk', homeSquad: '01888db1', date: '2025-12-12' }));
     assert.equal(emmen.level, 'high');
     assert.deepEqual([emmen.lat, emmen.lon], [52.7791, 6.9047]);
     assert.ok(!log.some(u => /search=De Oude Meerdijk/.test(u)));
+});
 
-    // Sponsor name not in Wikidata: Helmond's home ground, likely.
+test('a sponsor name not in Wikidata: the team’s home ground, likely', async () => {
+    fakeGM(PLACES);
     const helmond = await soon(resolvePlace({ venue: 'SolarUnie Stadion', homeSquad: '9eb5fbc7', date: '2017-11-03' }));
     assert.equal(helmond.level, 'medium');
     assert.equal(helmond.label, 'Stadion De Braak');
     assert.match(helmond.note, /FBref calls it "SolarUnie Stadion"/);
+});
 
-    // Neutral venue: found by its own name even though the home team has another ground.
+test('a neutral venue is found by its own name, though the home team has another ground', async () => {
+    fakeGM(PLACES);
     const final = await soon(resolvePlace({ venue: 'Wembley Stadium', homeSquad: '01888db1', date: '2020-05-01' }));
     assert.equal(final.level, 'high');
     assert.equal(final.label, 'Wembley Stadium');
+});
 
-    // Team not in Wikidata, venue unknown there: OpenStreetMap.
-    const osm = await soon(resolvePlace({ venue: 'Sportpark Noord', homeSquad: 'aaaaaaaa', date: '2020-05-01' }));
+test('neither team nor venue in Wikidata: OpenStreetMap, asked at most once a second', async () => {
+    const { log, times } = fakeGM(PLACES);
+    const osm = await soon(resolvePlace(NOORD));
     assert.equal(osm.level, 'medium');
     assert.equal(osm.source, 'osm');
     assert.match(osm.note, /© OpenStreetMap contributors/);
-
-    // Nothing anywhere.
-    const none = await soon(resolvePlace({ venue: 'Nowhere Park', homeSquad: 'aaaaaaaa', date: '2020-05-01' }));
-    assert.equal(none.level, 'none');
+    assert.equal((await soon(resolvePlace(NOWHERE))).level, 'none', 'not there either');
     const osmTimes = times.filter((_, i) => /nominatim/.test(log[i]));
     assert.ok(osmTimes.length > 1);
     osmTimes.slice(1).forEach((t, i) => assert.ok(t - osmTimes[i] >= 1000, 'OpenStreetMap allows one request a second'));
+});
 
-    // Cached: asking again sends nothing.
+test('a place found before is not looked up again', async () => {
+    const { log } = fakeGM(PLACES);
+    const games = date => [
+        { venue: 'De Oude Meerdijk', homeSquad: '01888db1', date },
+        { venue: 'SolarUnie Stadion', homeSquad: '9eb5fbc7', date },
+    ];
+    for (const game of games('2017-11-03')) await soon(resolvePlace(game));
     const asked = log.length;
-    await soon(resolvePlace({ venue: 'De Oude Meerdijk', homeSquad: '01888db1', date: '2024-08-23' }));
-    await soon(resolvePlace({ venue: 'SolarUnie Stadion', homeSquad: '9eb5fbc7', date: '2017-02-17' }));
+    assert.ok(asked > 0);
+    for (const game of games('2024-08-23')) await soon(resolvePlace(game));
     assert.equal(log.length, asked);
+});
 
-    // Your fix wins, for every match at that venue.
+test('your fix wins, for every match at that venue', async () => {
+    fakeGM(PLACES);
+    assert.equal((await soon(resolvePlace(NOWHERE))).level, 'none');
     setManualPlace('Nowhere Park', { lat: 1.5, lon: 2.5, label: 'Nowhere Park' });
     const fixed = await soon(resolvePlace({ venue: 'Nowhere Park', homeSquad: 'bbbbbbbb', date: '2021-01-01' }));
     assert.deepEqual([fixed.level, fixed.source, fixed.lat], ['high', 'manual', 1.5]);

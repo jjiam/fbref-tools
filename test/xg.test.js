@@ -49,7 +49,8 @@ const xgSettled = async (page, n) => {
 };
 const xgRequests = page => page.evaluate(() => (window.__xgReqs || []).map(r => r.url));
 
-test('HxG · AxG filled from the xGaura days the games fall on, after the odds columns', async () => {
+// The matches of 16 December, a day that is over, with xGaura's lists read.
+const day16 = async () => {
     const ctx = await fbrefContext(browser, ROUTES, { now: '2026-12-20T09:00:00' });
     const mock = [
         ['xgaura\\.com/predictions/2026-12-16\\?all=1', DAY16],
@@ -57,6 +58,11 @@ test('HxG · AxG filled from the xGaura days the games fall on, after the odds c
     ];
     const { page, errors } = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', { mock });
     await xgSettled(page, 2);
+    return { ctx, mock, page, errors };
+};
+
+test('HxG · AxG filled from the xGaura days the games fall on, after the odds columns', async () => {
+    const { ctx, page, errors } = await day16();
 
     assert.deepEqual(await xgRequests(page), [
         'https://www.xgaura.com/predictions/2026-12-16?all=1',
@@ -81,8 +87,11 @@ test('HxG · AxG filled from the xGaura days the games fall on, after the odds c
     const tip = await page.locator('#sched_2026-2027_690 tbody tr').first().locator('.fd-xg-col').first().getAttribute('title');
     assert.match(tip, /^xGaura: Crystal Palace v Sunderland · xG 1\.45–1\.05\nhttps:\/\/www\.xgaura\.com\/match\/9001-/);
     assert.deepEqual(errors, []);
+    await ctx.close();
+});
 
-    // Reopened: the kept lists are used (a past day is read once a day).
+test('reopened: the kept xGaura lists are used, nothing is asked for', async () => {
+    const { ctx, mock } = await day16();
     const again = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', { mock });
     await settled(again.page);
     assert.deepEqual(await xgRequests(again.page), []);

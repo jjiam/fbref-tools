@@ -38,7 +38,7 @@ after(async () => {
 const oddsRow = (page, table, i) =>
     page.$$eval(`#${table} tbody tr`, (rows, n) => [...rows[n].querySelectorAll('td.fd-odds-col')].map(c => c.getAttribute('data-v')), i);
 
-test('stars every fixture row and keeps the watchlist', async () => {
+test('every fixture row gets a star, which adds no text', async () => {
     const ctx = await fbrefContext(browser, ROUTES);
     const { page, errors } = await open(ctx, URL);
     const rows = await page.locator('table.stats_table tbody tr').count();
@@ -47,7 +47,13 @@ test('stars every fixture row and keeps the watchlist', async () => {
     const notes = page.locator('#sched_2026-2027_9 tbody tr').first().locator('[data-stat="notes"]');
     assert.equal(await notes.locator('.fd-save-btn').count(), 1);
     assert.equal((await notes.textContent()).trim(), '');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
 
+test('a starred match is saved, counted and listed in the watchlist, and can be removed there', async () => {
+    const ctx = await fbrefContext(browser, ROUTES);
+    const { page, errors } = await open(ctx, URL);
     await page.locator('#sched_2026-2027_9 .fd-save-btn').nth(2).click();
     const list = await gmGet(page, 'fbt_watchlist');
     assert.equal(list.length, 1);

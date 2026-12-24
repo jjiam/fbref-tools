@@ -83,7 +83,8 @@ test('import rejects a file that is not a backup, and changes nothing', async ()
     await ctx.close();
 });
 
-test('Purge asks first; then only the API keys are left, and the page starts afresh without buying anything', async () => {
+// A page with something of everything saved, its settings open.
+const beforePurge = async () => {
     const ctx = await fbrefContext(browser, ROUTES);
     const { page, errors } = await open(ctx, URL, {
         api: {},
@@ -96,15 +97,24 @@ test('Purge asks first; then only the API keys are left, and the page starts afr
     await page.locator('#sched_2026-2027_9 tbody tr').nth(2).locator('.fd-save-btn').click();
     await page.locator('.fd-enable-no').click();
     await openSettings(page);
+    return { ctx, page, errors, purge: page.getByRole('button', { name: 'Purge' }) };
+};
+
+test('Purge asks first; dismissed, nothing is deleted', async () => {
+    const { ctx, page, errors, purge } = await beforePurge();
     const saved = structuredClone(ctx.__gm);
-    const purge = page.getByRole('button', { name: 'Purge' });
     let question = '';
     page.once('dialog', d => ((question = d.message()), d.dismiss()));
     await purge.click();
     assert.match(question, /Kept: your API keys/);
     assert.match(question, /cannot be undone/);
     assert.deepEqual(ctx.__gm, saved, 'dismissed: nothing deleted');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
 
+test('Purge accepted: only the API keys are left, and the page starts afresh without buying anything', async () => {
+    const { ctx, page, errors, purge } = await beforePurge();
     page.once('dialog', d => d.accept());
     await Promise.all([page.waitForEvent('load'), purge.click()]);
     assert.deepEqual(ctx.__gm, { fbt_oddsSettings: JSON.stringify({ apiKey: 'toa', oddspapiKey: 'op' }) });
