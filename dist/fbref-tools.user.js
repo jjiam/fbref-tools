@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      3.2.0
+// @version      3.2.1
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -357,7 +357,7 @@
       const sameKickoff = !!fixture.utc && !!candidate.utc && Math.abs(fixture.utc - candidate.utc) <= SAME_KICKOFF;
       const teams = pairTeams(fixture, candidate);
       const { lo, hi, swapped } = teams;
-      if (sameKickoff && hi >= CLEAR) clear.push({ candidate, swapped });
+      if ((sameKickoff || anyTime) && hi >= CLEAR) clear.push({ candidate, swapped });
       const weaker = teams.home <= teams.away ? "home" : "away";
       const loosely = lo >= LOOSE || shareWord(fixture[weaker], candidate[swapped ? otherSide(weaker) : weaker]);
       if (!(lo >= BOTH_TEAMS || sameKickoff && hi >= CLEAR && loosely)) continue;
@@ -6459,7 +6459,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.2.0";
+  var VERSION = "3.2.1";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

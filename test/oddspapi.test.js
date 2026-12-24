@@ -154,7 +154,7 @@ test('⚙️: ticking a league keeps the scroll position; keys, dropdowns and bu
     await ctx.close();
 });
 
-test('same kick-off rule: a loose team name is accepted only at the same time, with the other team clear', async () => {
+test('within a league and day one clear team is enough, whatever the kick-off and the other name', async () => {
     const store = new Map();
     globalThis.GM_getValue = (k, d) => (store.has(k) ? structuredClone(store.get(k)) : d);
     globalThis.GM_setValue = (k, v) => store.set(k, structuredClone(v));
@@ -184,10 +184,10 @@ test('same kick-off rule: a loose team name is accepted only at the same time, w
     const away = ['Club NXT', 'Club NXT'];
     const find = (homeNames, awayNames, utc) => Odds.matchFixture(date, 'op_9', { homeNames, awayNames, utc });
     assert.ok(find(home, away, ko.getTime()), 'same kick-off: accepted');
-    assert.equal(find(home, away, null), null, 'no kick-off time: names alone are not enough');
-    assert.equal(find(home, away, ko.getTime() + 3600e3), null, 'other kick-off: not accepted');
+    assert.ok(find(home, away, null), 'no kick-off time');
+    assert.ok(find(home, away, ko.getTime() + 3600e3), 'another kick-off');
     assert.equal(find(['Patro Eisden'], ['Seraing'], ko.getTime()), null, 'neither team at that time: not taken');
     assert.ok(find(['Patro Eisden'], away, ko.getTime()), 'one team clear in its own league at that time: enough');
-    assert.equal(find(['Patro Eisden'], away, ko.getTime() + 3600e3), null, 'one team clear at another time: not taken');
+    assert.ok(find(['Patro Eisden'], away, ko.getTime() + 3600e3), 'one team clear, another kick-off');
     assert.ok(find(['Lommel'], ['RSCA Futures'], ko.getTime() + 2 * 3600e3), 'clear names still match as before');
 });

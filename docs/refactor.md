@@ -153,7 +153,8 @@ Order and contents follow the Leiden, Clean Architecture and Clean Code audits (
 
 ### Decided (owner, Dec 2026)
 
-- Odds accept a match on one clearly matching team at the same kick-off, within the game's own league (2.33.0).
+- Odds accept a match on one clearly matching team within the game's own league (2.33.0), whatever the kick-off (3.2.1).
+- The odds site's kick-off counts first when the sites differ (3.2.0).
 - The Odds button on a heading ignores postponed games, as "Fetch odds" does (2.32.1).
 
 ### Decided against

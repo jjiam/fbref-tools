@@ -8,9 +8,10 @@
 // A candidate is the same match when it is near enough in time and
 //   both teams     match (≥ 0.6), or
 //   the kick-off   is the same (±5 min), one team matches clearly (≥ 0.9) and the other loosely (≥ 0.4 or one word), or
-//   one team       (only with `oneTeam`) matches clearly at the same kick-off and in no other game then: a team plays
-//                  once at a time ("Red Star" = "Crvena Zvezda"). For xG, and for odds within the game's own league.
-//                  Not for past meetings, nor across leagues: "Barcelona" is also a club in Ecuador.
+//   one team       (only with `oneTeam`) matches clearly, and in no other game then: a team plays once at a time ("Red
+//                  Star" = "Crvena Zvezda"). At the same kick-off; or at any, with `anyTime`: a team plays once a day.
+//                  For xG, and for odds within the game's own league. Not for past meetings, nor across leagues:
+//                  "Barcelona" is also a club in Ecuador.
 // A women's game is never a men's game.
 import { bestSimilarity, norm } from './team-match.js';
 import { HOUR, MINUTE } from './time.js';
@@ -62,14 +63,14 @@ const otherSex = (a, b) => typeof a.women === 'boolean' && typeof b.women === 'b
 //   anyTime   the candidates are already the right day's games of one competition: don't compare times
 export function findSameMatch(fixture, candidates, { oneTeam = false, anyTime = false } = {}) {
     let best = null;
-    const clear = []; // same kick-off, one team matches clearly
+    const clear = []; // one team matches clearly, at the time asked for
     for (const candidate of candidates) {
         const gap = timeGap(fixture, candidate, anyTime);
         if (gap === null || otherSex(fixture, candidate)) continue;
         const sameKickoff = !!fixture.utc && !!candidate.utc && Math.abs(fixture.utc - candidate.utc) <= SAME_KICKOFF;
         const teams = pairTeams(fixture, candidate);
         const { lo, hi, swapped } = teams;
-        if (sameKickoff && hi >= CLEAR) clear.push({ candidate, swapped });
+        if ((sameKickoff || anyTime) && hi >= CLEAR) clear.push({ candidate, swapped });
         const weaker = teams.home <= teams.away ? 'home' : 'away';
         const loosely = lo >= LOOSE || shareWord(fixture[weaker], candidate[swapped ? otherSide(weaker) : weaker]);
         if (!(lo >= BOTH_TEAMS || (sameKickoff && hi >= CLEAR && loosely))) continue;

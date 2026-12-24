@@ -117,7 +117,8 @@ test('odds: one clear team is enough in the game’s own league only, and only w
     assert.equal(Odds.findKept({ ...row, compId: '12' }), null, 'another competition');
     const odds = Odds.findKept({ ...row, compId: '9' });
     assert.deepEqual([odds.h2h.home, odds.h2h.away], [4, 2], 'listed the other way round: prices follow the teams');
-    assert.equal(Odds.findKept({ ...row, compId: '9', utc: utc + 6 * 60e3 }), null, 'another kick-off');
+    assert.ok(Odds.findKept({ ...row, compId: '9', utc: utc + 90 * 60e3 }), 'another kick-off, the same day');
+    assert.equal(Odds.findKept({ ...row, compId: '9', utc: utc + 3 * 864e5 }), null, 'another day');
     keep([event('FK Crvena Zvezda', 'Trabzonspor'), event('Trabzonspor', 'Rizespor')]);
     assert.equal(Odds.findKept({ ...row, compId: '9' }), null, 'two games fit: not guessed');
     keep([event('Red Star', 'Trabzonspor'), event('Trabzonspor', 'Rizespor')]);
@@ -144,7 +145,8 @@ test('odds on the head-to-head page: FBref and the odds site differ about the ki
     keep(event('1', 3 * 24 * 60));
     assert.equal(Odds.findKept(iran), null, 'three days later: another game');
     keep(event('1', 15, 'Paykan FC', 'Persepolis'));
-    assert.equal(Odds.findKept(iran), null, 'one team only, at another time: not taken');
+    assert.ok(Odds.findKept(iran), 'one team only, in its own league: enough');
+    assert.equal(Odds.findKept(row), null, 'one team only, league not known: not taken');
 });
 
 // Every game on the four saved daily pages, with the odds site saying another kick-off, or FBref none.
@@ -170,8 +172,8 @@ test('the head-to-head page shows the same odds as the matches page, for every s
                 const row = { ...r, women: !!r.record.women, date: pageDate, utc: minutes === null ? null : r.utc };
                 const shown = Odds.matchFixture(pageDate, leagueForComp(r.compId).key, row);
                 assert.deepEqual(Odds.findKept(row), shown, `${r.id}, ${minutes} minutes`);
-                if (shown) assert.equal(shown.h2h.home, i + 2, 'its own odds');
-                if (shown) compared++;
+                assert.equal(shown && shown.h2h.home, i + 2, `${r.id}, ${minutes} minutes: its own odds`);
+                compared++;
             });
         }
     }
@@ -207,4 +209,33 @@ test('odds found by teams and date: any league, any kick-off, only when a single
     keep({ soccer_epl: [at15], soccer_fa_cup: [event('Sunderland', 'Nottingham Forest', '2099-12-28T19:00:00Z')] });
     assert.equal(Odds.findKept(forest), null, 'two games fit: not guessed');
     assert.ok(Odds.findKept({ ...forest, compId: '9' }), 'the competition decides');
+});
+
+test('a game the odds site doesn’t have never gets the odds of another game of its league', async () => {
+    const pages = JSON.parse(readFileSync(new URL('./fixtures/readers-2.31.0.json', import.meta.url), 'utf8'));
+    const { Odds } = await import('../src/domain/odds/odds.js');
+    const { leagueForComp } = await import('../src/domain/odds/odds-leagues.js');
+    mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-13T00:00:00Z') });
+    let tried = 0;
+    for (const [file, { pageDate, rows }] of Object.entries(pages)) {
+        if (!file.startsWith('daily-')) continue;
+        for (const missing of rows.filter(r => r && r.utc && leagueForComp(r.compId))) {
+            const { key } = leagueForComp(missing.compId);
+            const events = rows
+                .filter(r => r && r !== missing && r.utc && r.compId === missing.compId)
+                .map(r => ({
+                    id: r.id,
+                    home: r.homeNames[1],
+                    away: r.awayNames[1],
+                    start: new Date(r.utc).toISOString(),
+                    source: '1xBet',
+                    h2h: { home: 2, draw: 3, away: 4 },
+                }));
+            gmMemory({ fbt_keptOdds: { [key]: { at: 1, dates: [pageDate], events } } });
+            assert.equal(Odds.matchFixture(pageDate, key, missing), null, missing.id);
+            tried++;
+        }
+    }
+    mock.timers.reset();
+    assert.ok(tried > 100, String(tried));
 });

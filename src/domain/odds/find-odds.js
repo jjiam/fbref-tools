@@ -26,7 +26,7 @@ function oddsOf(ev, swapped, leagueKey, at) {
 // ── Finding the game ── → { ev (as kept), swapped, leagueKey, at } or null
 
 // Among its league's games of that day. (Only that day's: the same teams may meet again weeks later, in two-legged ties.)
-// Within one league, one clearly matching team at the same kick-off is enough (shared/same-match.js).
+// Within one league and day, one clearly matching team is enough, whatever the kick-off (shared/same-match.js).
 function onDay(date, leagueKey, game) {
     const day = oddsFor(date);
     const lg = day && day[leagueKey];

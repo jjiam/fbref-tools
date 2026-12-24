@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.1 — 2026-12-24
+
+- Odds are found by one clearly matching team, whatever the kick-off, within the game's own league and day: a team plays
+  once a day. Before, that needed the same kick-off, so odds could be missing when the other team has a different name
+  on the odds site and the times differ.
+
 ## 3.2.0 — 2026-12-24
 
 - Head-to-head pages find the kept odds by both teams and the date, also when the competition is not known, FBref has no
