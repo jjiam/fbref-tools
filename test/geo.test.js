@@ -223,5 +223,7 @@ test('coordinates typed or pasted when fixing a place', async () => {
     assert.deepEqual(parseCoordinates('52.7783, 6.9051'), { lat: 52.7783, lon: 6.9051 });
     assert.deepEqual(parseCoordinates('https://www.openstreetmap.org/?mlat=51.4756&mlon=5.6676#map=17'), { lat: 51.4756, lon: 5.6676 });
     assert.deepEqual(parseCoordinates('https://www.google.com/maps/@51.4756,5.6676,17z'), { lat: 51.4756, lon: 5.6676 });
-    assert.equal(parseCoordinates('hello'), null);
+    for (const text of ['52.7783 6.9051', '52.7783,6.9051', ' 52.7783 ,  6.9051 ', '52.7783\t6.9051', '52.7783\n6.9051'])
+        assert.deepEqual(parseCoordinates(text), { lat: 52.7783, lon: 6.9051 }, JSON.stringify(text));
+    for (const text of ['hello', '', '52.7783', '95.1, 6.9']) assert.equal(parseCoordinates(text), null, text);
 });

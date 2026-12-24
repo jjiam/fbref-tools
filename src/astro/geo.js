@@ -31,9 +31,11 @@ function venueSimilarity(a, b) {
 const bestName = (names, venue) => Math.max(0, ...names.map(n => venueSimilarity(n, venue)));
 // "52.78, 6.90" or a Wikidata/OSM/Google Maps link with coordinates → { lat, lon } or null.
 export function parseCoordinates(text) {
-    const s = String(text || '');
+    const s = String(text || '')
+        .replace(/\s+/g, ' ')
+        .trim();
     const m =
-        s.match(/(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)/) ||
+        s.match(/(-?\d{1,2}(?:\.\d+)?)(?: ?, ?| )(-?\d{1,3}(?:\.\d+)?)/) ||
         s.match(/[?&]mlat=(-?[\d.]+)&mlon=(-?[\d.]+)/) ||
         s.match(/@(-?[\d.]+),(-?[\d.]+)/);
     if (!m) return null;

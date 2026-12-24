@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.2.5 — 2026-12-24
+
+- The patterns that read the page date, competition and team names, scores and typed coordinates stay fast on any text.
+- Astro: pasted coordinates may also be separated by a tab or a line break.
+
 ## 3.2.4 — 2026-12-24
 
 - Where ids, names and dates are sorted, the code now says in which order. The order itself is the same as before.

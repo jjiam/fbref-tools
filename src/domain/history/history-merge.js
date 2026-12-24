@@ -15,7 +15,7 @@ const dayNum = iso => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1
 const near = (a, b) => Math.abs(dayNum(a) - dayNum(b)) <= 1;
 
 function parseScore(s) {
-    const m = String(s || '').match(/(\d+)\s*[–-]\s*(\d+)/);
+    const m = String(s || '').match(/(?<!\d)(\d+)\s*[–-]\s*(\d+)/);
     return m ? [+m[1], +m[2]] : null;
 }
 

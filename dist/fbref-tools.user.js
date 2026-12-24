@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      3.2.4
+// @version      3.2.5
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -725,8 +725,7 @@
     if (!DAILY_PAGES.test(path)) return null;
     const direct = dateOfDayPath(path);
     if (direct) return direct;
-    const h1 = document.querySelector("h1");
-    const hm = h1 && h1.textContent.match(/([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
+    const hm = cellText(document.querySelector("h1")).match(/(?<![a-z])([a-z]+) (\d{1,2}), ?(\d{4})/i);
     if (hm) {
       const mi = MONTHS.indexOf(hm[1].toLowerCase());
       if (mi >= 0) return isoFromParts(hm[3], mi + 1, Number(hm[2]));
@@ -744,12 +743,8 @@
     const m = (table2.id || "").match(/^sched_.+_(\d+)$/);
     return m ? m[1] : null;
   }
-  function compNameOf(table2) {
-    const caption = table2.querySelector("caption");
-    const link = caption && caption.querySelector("a");
-    const text3 = link ? link.textContent : caption ? caption.textContent.trim().replace(/\s*Table$/i, "") : "";
-    return clean(text3) || "Unknown Competition";
-  }
+  var nameIn = (table2) => cellText(table2.querySelector("caption a") || table2.querySelector("caption")).replace(/ ?Table$/i, "");
+  var compNameOf = (table2) => nameIn(table2) || "Unknown Competition";
   var gamesToPlay = (table2) => [...table2.querySelectorAll("tbody tr")].filter(
     (row2) => row2.querySelector('[data-stat="home_team"]') && !cellText(row2.querySelector('[data-stat="score"]')) && !UNPLAYABLE.test(cellText(row2.querySelector('[data-stat="notes"]')))
   ).length;
@@ -758,9 +753,7 @@
     scheduleTables().forEach((t) => {
       const compId = compIdOf(t);
       if (!compId) return;
-      const cap = t.querySelector("caption a") || t.querySelector("caption");
-      const name = clean(cap ? cap.textContent.replace(/\s*Table$/, "") : t.id);
-      out.push({ compId, name, games: gamesToPlay(t), women: isWomenTable(t, compId) });
+      out.push({ compId, name: nameIn(t) || t.id, games: gamesToPlay(t), women: isWomenTable(t, compId) });
     });
     return out;
   }
@@ -857,9 +850,8 @@
       return names.length === 2 ? names : null;
     };
     const fixtures = [...table2.querySelectorAll("tbody tr")].map(cells).filter((c) => c.dateCell && c.homeCell && c.awayCell);
-    const heading2 = document.querySelector("h1");
-    const m = heading2 && heading2.textContent.match(/^\s*(.+?)\s+vs\.?\s+(.+?)\s+(?:Historical|Head-to-Head)/i);
-    return two(fixtures.flatMap((c) => [c.homeCell.textContent, c.awayCell.textContent])) || two(scoreboxTeamNames()) || two(m ? [m[1], m[2]] : []) || [];
+    const [teams, rest] = cellText(document.querySelector("h1")).split(/ (?:Historical|Head-to-Head)/i);
+    return two(fixtures.flatMap((c) => [c.homeCell.textContent, c.awayCell.textContent])) || two(scoreboxTeamNames()) || two(rest === void 0 ? [] : teams.split(/ vs\.? /i)) || [];
   }
   var playedRows = (table2) => [...table2.querySelectorAll("tbody tr")].map((row2) => ({ row: row2, ...cells(row2) })).filter((c) => c.dateCell && c.scoreCell && c.homeCell && c.awayCell && /[–-]/.test(c.scoreCell.textContent));
   var dateText = (cell) => (cell.textContent.match(/\d{4}[-/]\d{1,2}[-/]\d{1,2}/) || [cell.textContent.trim()])[0];
@@ -1333,7 +1325,7 @@
   var dayNum = (iso) => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY);
   var near = (a, b) => Math.abs(dayNum(a) - dayNum(b)) <= 1;
   function parseScore(s) {
-    const m = String(s || "").match(/(\d+)\s*[–-]\s*(\d+)/);
+    const m = String(s || "").match(/(?<!\d)(\d+)\s*[–-]\s*(\d+)/);
     return m ? [+m[1], +m[2]] : null;
   }
   function compare(fb, wf, names) {
@@ -5317,8 +5309,8 @@ ${sourceOf(x)}` };
   }
   var bestName = (names, venue) => Math.max(0, ...names.map((n2) => venueSimilarity(n2, venue)));
   function parseCoordinates(text3) {
-    const s = String(text3 || "");
-    const m = s.match(/(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)/) || s.match(/[?&]mlat=(-?[\d.]+)&mlon=(-?[\d.]+)/) || s.match(/@(-?[\d.]+),(-?[\d.]+)/);
+    const s = String(text3 || "").replace(/\s+/g, " ").trim();
+    const m = s.match(/(-?\d{1,2}(?:\.\d+)?)(?: ?, ?| )(-?\d{1,3}(?:\.\d+)?)/) || s.match(/[?&]mlat=(-?[\d.]+)&mlon=(-?[\d.]+)/) || s.match(/@(-?[\d.]+),(-?[\d.]+)/);
     if (!m) return null;
     const lat = +m[1], lon = +m[2];
     return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
@@ -6507,7 +6499,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.2.4";
+  var VERSION = "3.2.5";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

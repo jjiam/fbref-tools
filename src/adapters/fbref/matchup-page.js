@@ -1,4 +1,5 @@
 // Reading FBref head-to-head pages (/en/stathead/matchup/teams/<id>/<id>/...).
+import { cellText } from '../../infrastructure/dom/index.js';
 import { COMP_LINK, compIdOfHref } from './addresses.js';
 import { kickOffOf } from './kick-off.js';
 import { scoreboxTeamNames } from './scorebox.js';
@@ -55,12 +56,11 @@ function namesWithoutMeetings(table) {
         return names.length === 2 ? names : null;
     };
     const fixtures = [...table.querySelectorAll('tbody tr')].map(cells).filter(c => c.dateCell && c.homeCell && c.awayCell);
-    const heading = document.querySelector('h1');
-    const m = heading && heading.textContent.match(/^\s*(.+?)\s+vs\.?\s+(.+?)\s+(?:Historical|Head-to-Head)/i);
+    const [teams, rest] = cellText(document.querySelector('h1')).split(/ (?:Historical|Head-to-Head)/i);
     return (
         two(fixtures.flatMap(c => [c.homeCell.textContent, c.awayCell.textContent])) ||
         two(scoreboxTeamNames()) ||
-        two(m ? [m[1], m[2]] : []) ||
+        two(rest === undefined ? [] : teams.split(/ vs\.? /i)) ||
         []
     );
 }

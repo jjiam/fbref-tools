@@ -46,7 +46,7 @@ function pass(copy, testFile, names, env, limit = 60000) {
     return new Promise(resolve => {
         const run = spawn(process.execPath, args, { cwd: copy, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'ignore'] });
         const timer = setTimeout(() => run.kill('SIGKILL'), limit);
-        run.stdout.on('data', text => /^\s*(not ok \d|✖ )/m.test(String(text)) && run.kill('SIGKILL'));
+        run.stdout.on('data', text => /^ *(?:not ok \d|✖ )/m.test(String(text)) && run.kill('SIGKILL'));
         run.on('close', code => {
             clearTimeout(timer);
             resolve(code === 0);

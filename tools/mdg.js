@@ -53,7 +53,7 @@ const edges = [];
 for (const file of files) {
     const seen = new Set();
     const imports = [
-        ...text.get(file).matchAll(/^\s*(?:import|export)\s+(?:[^;'"]*?\sfrom\s+)?['"](\.[^'"]+)['"]/gm),
+        ...text.get(file).matchAll(/^(?:import|export)\b[^;'"=(]*['"](\.[^'"]+)['"]/gm),
         ...text.get(file).matchAll(/\bimport\(\s*['"](\.[^'"]+)['"]/g),
     ];
     for (const [, spec] of imports) {
@@ -120,7 +120,7 @@ real.forEach(f => modules.set(moduleOf(f), [...(modules.get(moduleOf(f)) || []),
 const listed = names =>
     names
         .split(',')
-        .map(n => n.trim().split(/\s+as\s+/)[0])
+        .map(n => n.trim().split(/\s/)[0])
         .filter(Boolean);
 
 // An import of a name through an index.js is counted as an import of the file the name comes from.

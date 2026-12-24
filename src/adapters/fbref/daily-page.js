@@ -1,6 +1,6 @@
 // Reading FBref daily fixtures pages (/en/matches/YYYY-MM-DD).
 // Everything that depends on FBref's markup for these pages lives here.
-import { clean, cellText, MONTHS, isoFromParts, todayISO, addDays } from '../../infrastructure/dom/index.js';
+import { cellText, MONTHS, isoFromParts, todayISO, addDays } from '../../infrastructure/dom/index.js';
 import { pairKey } from '../../shared/index.js';
 import { DAILY_PAGES, dateOfDayPath, keyFromHref, matchupLinks } from './addresses.js';
 import { kickOffOf } from './kick-off.js';
@@ -21,8 +21,7 @@ export function getPageDate() {
     if (direct) return direct;
 
     // Today's page has no date in the URL, so read it from the page.
-    const h1 = document.querySelector('h1');
-    const hm = h1 && h1.textContent.match(/([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
+    const hm = cellText(document.querySelector('h1')).match(/(?<![a-z])([a-z]+) (\d{1,2}), ?(\d{4})/i);
     if (hm) {
         const mi = MONTHS.indexOf(hm[1].toLowerCase());
         if (mi >= 0) return isoFromParts(hm[3], mi + 1, Number(hm[2]));
@@ -46,13 +45,9 @@ export function compIdOf(table) {
     return m ? m[1] : null;
 }
 
-// Competition name of a table: from the caption's link, so FBref's flag text ("eng", "es"…) isn't included.
-export function compNameOf(table) {
-    const caption = table.querySelector('caption');
-    const link = caption && caption.querySelector('a');
-    const text = link ? link.textContent : caption ? caption.textContent.trim().replace(/\s*Table$/i, '') : '';
-    return clean(text) || 'Unknown Competition';
-}
+// Competition name of a table: from the caption's link, so FBref's flag text ("eng", "es"…) isn't included. '' without one.
+const nameIn = table => cellText(table.querySelector('caption a') || table.querySelector('caption')).replace(/ ?Table$/i, '');
+export const compNameOf = table => nameIn(table) || 'Unknown Competition';
 
 // Games still to play in a table: no score yet, and not postponed, cancelled or awarded.
 export const gamesToPlay = table =>
@@ -69,9 +64,7 @@ export function pageCompetitions() {
     scheduleTables().forEach(t => {
         const compId = compIdOf(t);
         if (!compId) return;
-        const cap = t.querySelector('caption a') || t.querySelector('caption');
-        const name = clean(cap ? cap.textContent.replace(/\s*Table$/, '') : t.id);
-        out.push({ compId, name, games: gamesToPlay(t), women: isWomenTable(t, compId) });
+        out.push({ compId, name: nameIn(t) || t.id, games: gamesToPlay(t), women: isWomenTable(t, compId) });
     });
     return out;
 }
