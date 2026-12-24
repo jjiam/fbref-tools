@@ -41,7 +41,7 @@ const VENUE = { H: 'Home', A: 'Away', N: 'Neutral' };
 // The game this page is about: the one opened from the day's matches (saved links), else the page's next fixture.
 function gameOfPage(links, table) {
     const women = isWomenMatchup(table);
-    if (links && links.utc) {
+    if (links && (links.utc || links.date)) {
         const side = t => [t.name, fullNameOfPath(t.path)].filter(Boolean);
         return {
             utc: links.utc,
@@ -57,7 +57,7 @@ function gameOfPage(links, table) {
     }
     const today = new Date().toISOString().slice(0, 10);
     const up = nextGame(readUpcoming(table), today);
-    return up && up.utc
+    return up
         ? {
               utc: up.utc,
               home: up.home,

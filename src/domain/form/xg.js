@@ -125,9 +125,9 @@ export function xgFor(info, pageDate, games) {
 }
 
 // The kick-off of a game according to the xGaura list kept for its day (ms), or null. Nothing is asked from xGaura.
+// info: { date, homeNames, awayNames, utc: when it is played, as far as known }
 export function keptXgKickOff(info) {
-    if (!info.utc) return null;
-    const date = xgDateOf(info.utc);
+    const date = info.utc ? xgDateOf(info.utc) : info.date;
     const list = read('xgDays')[date];
     const found =
         list &&

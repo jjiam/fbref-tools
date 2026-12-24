@@ -5,8 +5,9 @@
 import { el } from '../../../infrastructure/dom/index.js';
 import { loadDay, xgFor, xgSettings, xgDiff, fmtDiff } from '../xg.js';
 import { XG_ORIGIN, xgDateOf } from '../xgaura.js';
-import { Odds, OUTCOMES, selectedOdds, toggleSelectedOdd } from '../../odds/index.js';
+import { Odds, OUTCOMES, ago, keptKickOff, selectedOdds, toggleSelectedOdd } from '../../odds/index.js';
 import { onChange } from '../../../infrastructure/storage/index.js';
+import { kickOffTimes } from '../../../shared/index.js';
 
 export const XG_CARD_CSS = `
 #fd-xg{flex:1 1 360px;min-width:300px;padding:2px 0 2px 14px;border-left:1px solid #ddd}
@@ -42,8 +43,24 @@ export const XG_CARD_CSS = `
 
 const pct = n => (n === null || n === undefined ? '–' : `${n}`);
 const kickoff = utc => (utc ? new Date(utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
-// FBref's kick-off, as on the rest of the page; xGaura's beside it when it says another.
-const whenText = (fbref, xgaura) => kickoff(fbref) + (xgaura && xgaura !== fbref ? ` (xGaura: ${kickoff(xgaura)})` : '');
+
+// The kick-off to go by, and beside it what other sites say when they differ: "14:00 (FBref: 13:45)".
+function kickOffPart(match, xgaura) {
+    const odds = keptKickOff(match);
+    const [first, ...rest] = kickOffTimes([
+        { source: 'odds site', utc: odds && odds.utc },
+        { source: 'FBref', utc: match.utc },
+        { source: 'xGaura', utc: xgaura },
+    ]);
+    if (!first) return '';
+    const others = rest.map(t => `${t.sources.join(', ')}: ${kickoff(t.utc)}`).join(', ');
+    const age = first.sources.includes('odds site') ? `, fetched ${ago(odds.at)} ago (↻ on the day’s matches page gets the latest)` : '';
+    return el(
+        'span',
+        { title: `Kick-off according to ${first.sources.join(', ')}${age}` },
+        kickoff(first.utc) + (others ? ` (${others})` : ''),
+    );
+}
 
 function cells(labels, values, cls, top = -1) {
     return el(
@@ -125,14 +142,15 @@ function card(box, match, x) {
     const { g, p, score } = view(x);
     const d = xgDiff(x);
     const fav = p.length === 3 ? p.indexOf(Math.max(...p)) : -1;
-    const when = g.status || whenText(match.utc, g.t);
+    const when = g.status || kickOffPart(match, g.t);
     const pk = g.pick;
     box.replaceChildren(
         top(`xG ${match.home} vs ${match.away}`, match),
         el(
             'div',
             { class: 'fd-xg-lg' },
-            [g.country, g.league].filter(Boolean).join(' · ') + (when ? ` · ${when}` : ''),
+            [g.country, g.league].filter(Boolean).join(' · ') + (when ? ' · ' : ''),
+            when,
             x.swapped ? ' · listed the other way round on xGaura' : '',
         ),
         el(
@@ -186,16 +204,18 @@ export function showXgCard(wrap, match) {
     });
     const note = text =>
         box.replaceChildren(
-            top(match ? `xG ${match.home} vs ${match.away}` : 'xG (xGaura)', match && match.utc ? match : null),
+            top(match ? `xG ${match.home} vs ${match.away}` : 'xG (xGaura)', match),
             el('p', { class: 'fd-xg-note' }, text),
         );
-    if (!match || !match.utc) {
+    if (!match) {
         note('No upcoming game found for this pair. Open the page from the day’s matches to see xGaura’s numbers.');
         return null;
     }
     note('Loading…');
-    const date = xgDateOf(match.utc);
-    const info = { utc: match.utc, homeNames: match.homeNames, awayNames: match.awayNames };
+    // Without a kick-off on FBref: the odds site's, else by names within the day.
+    const utc = match.utc || (keptKickOff(match) || {}).utc || null;
+    const date = utc ? xgDateOf(utc) : match.date;
+    const info = { utc, homeNames: match.homeNames, awayNames: match.awayNames };
     return loadDay(date, [info]).then(
         ({ games, short }) => {
             const x = xgFor(info, date, games);

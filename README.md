@@ -247,7 +247,6 @@ src/
     ephemeris.js          loads @swisseph/browser from jsDelivr; whole-sign chart for 7 planets
     significators.js      Tables of Significators and Significator Aspects (rulers, aspects, merge, sort)
     sripati.js            Sripati houses
-    kick-offs.js          which times to choose from when the sites disagree about a kick-off
     zodiac.js             signs, degrees, houses
     geo.js                where a match was played: look-up order, caches, your fixes
     panel/                Astro tab: next game, kick-off, UTC offset; place-form.js: location and its fix; the board;
@@ -270,7 +269,7 @@ src/
                           nominatim.js: OpenStreetMap search (fallback)
   shared/               pair-key.js: which two teams a head-to-head page is about; team-match.js: how alike two
                         team names are; team-names.js: names you taught it; same-match.js: is this the same match?
-                        women.js: women's competitions and their W badge; time.js: lengths of time
+                        women.js: women's competitions and their W badge; kick-offs.js: a kick-off according to several sites; time.js: lengths of time
   infrastructure/
     storage/              items.js: everything saved, and what a good value is; storage.js: read, write, start, purge
     http/                 requests to other sites; in-turn.js: one tab at a time

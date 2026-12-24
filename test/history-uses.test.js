@@ -1,5 +1,6 @@
 // What the three users of match history show — the DD panel (exact, family and power numbers, advice, badges), the
 // head-to-head average and the scorebox — compared with what 2.27.1 showed (fixtures/history-uses-2.27.1.json).
+// (Since 3.2.0 the page knows Sunderland v Forest without a kick-off, so its average lists the home team first.)
 // The file is a record, not a target: RECORD=1 rewrites it, only when a change on screen is wanted.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';

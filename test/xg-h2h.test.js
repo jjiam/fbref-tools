@@ -219,23 +219,58 @@ test('opened without the day’s matches (no pick id): the odds show but are not
     await ctx.close();
 });
 
-test('the card shows FBref’s kick-off, and xGaura’s beside it only when it differs', async () => {
-    const UTC = Date.parse('2026-12-17T20:00:00Z');
-    const league = async utc => {
-        const ctx = await fbrefContext(browser, ROUTES, NOW);
-        const link = (id, name, path) => ({ id, name, path: `/en/squads/${id}/${path}-Stats` });
-        const links = { home: link('69d84c29', 'Braga', 'Braga'), away: link('3ae11b52', 'FK Egnatia', 'FK-Egnatia') };
-        const { page } = await open(ctx, 'https://fbref.com' + MATCHUP, {
-            mock: MOCK,
-            before: p => gmSet(p, 'fbt_teamLinks', { '3ae11b52/69d84c29': { ...links, utc, at: Date.parse(NOW.now) } }),
-        });
-        const text = (await readCard(page)).league;
-        await ctx.close();
-        return text;
+// Kept odds for Braga v FK Egnatia, starting at `start`.
+const oddsAt = (p, start) => {
+    const game = {
+        id: '1',
+        home: 'Braga',
+        away: 'FK Egnatia',
+        start: new Date(start).toISOString(),
+        source: '1xBet',
+        h2h: { home: 2, draw: 3, away: 4 },
     };
-    assert.doesNotMatch(await league(UTC), /xGaura:/);
-    const off = await league(UTC - 15 * 60e3);
-    const [, fbref, xgaura] = off.match(/· (\S.*?) \(xGaura: (.*?)\)/);
-    assert.match(fbref, /45/);
-    assert.match(xgaura, /00/);
+    const league = { at: Date.parse(NOW.now) - 2 * 3600e3, dates: ['2026-12-17'], events: [game] };
+    return gmSet(p, 'fbt_keptOdds', { soccer_uefa_europa_conference_league: league });
+};
+const linksTo = (p, more) => {
+    const link = (id, name, path) => ({ id, name, path: `/en/squads/${id}/${path}-Stats` });
+    const links = { home: link('69d84c29', 'Braga', 'Braga'), away: link('3ae11b52', 'FK Egnatia', 'FK-Egnatia') };
+    return gmSet(p, 'fbt_teamLinks', { '3ae11b52/69d84c29': { ...links, date: '2026-12-17', at: Date.parse(NOW.now), ...more } });
+};
+const cardWith = async seed => {
+    const ctx = await fbrefContext(browser, ROUTES, NOW);
+    const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP, { mock: MOCK, before: seed });
+    const read = await readCard(page);
+    const odds = await page.locator('#fd-xg .fd-xg-odds').count();
+    const title = odds ? await page.locator('#fd-xg .fd-xg-lg span').getAttribute('title') : '';
+    assert.deepEqual(errors, []);
+    await ctx.close();
+    return { ...read, odds, title };
+};
+const KO = Date.parse('2026-12-17T20:00:00Z');
+const quarter = 15 * 60e3;
+
+test('the card’s kick-off: the odds site’s first; others beside it only when they differ', async () => {
+    assert.doesNotMatch((await cardWith(p => linksTo(p, { utc: KO }))).league, /\(/);
+    const noOdds = await cardWith(p => linksTo(p, { utc: KO - quarter }));
+    assert.match(noOdds.league, /· \S*45\D* ?\w* \(xGaura: \S*00/);
+    const all = await cardWith(async p => {
+        await linksTo(p, { utc: KO - quarter });
+        await oddsAt(p, KO);
+    });
+    assert.match(all.league, /· \S*00\D* ?\w* \(FBref: \S*45/);
+    assert.match(all.title, /according to odds site, xGaura, fetched 2 h ago/);
+    assert.equal(all.odds, 1);
+});
+
+test('no kick-off and no competition known: odds and xGaura’s numbers are found by teams and date', async () => {
+    const card = await cardWith(async p => {
+        await linksTo(p, { utc: null, compId: null });
+        await oddsAt(p, KO);
+    });
+    assert.equal(card.odds, 1);
+    assert.deepEqual(card.teams, BRAGA.teams);
+    const noOdds = await cardWith(p => linksTo(p, { utc: null, compId: null }));
+    assert.equal(noOdds.odds, 0);
+    assert.deepEqual(noOdds.teams, BRAGA.teams, 'xGaura by names within the day');
 });

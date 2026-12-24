@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.2.0 — 2026-12-24
+
+- Head-to-head pages find the kept odds by both teams and the date, also when the competition is not known, FBref has no
+  kick-off, or the kick-offs differ. If more than one game fits, none is shown.
+- The odds site's kick-off counts first when the sites differ or FBref has none: the Astro chart uses it unless you
+  choose another, and the xGaura card shows it with the others beside it. Both tell how long ago it was fetched.
+- Without a kick-off on FBref, the xGaura card and the Astro tab work too, if another site has the game.
+
 ## 3.1.0 — 2026-12-24
 
 - Astro: when xGaura or the odds site says another kick-off than FBref, the tab says so and lets you choose the time to

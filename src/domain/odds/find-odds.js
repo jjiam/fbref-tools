@@ -1,5 +1,5 @@
 // The kept odds of one FBref fixture. Nothing is bought here.
-import { withAliases, findSameMatch, SAME_KICKOFF } from '../../shared/index.js';
+import { withAliases, findSameMatch } from '../../shared/index.js';
 import { leagueByKey, leagueForComp } from './odds-leagues.js';
 import { keptOdds, oddsFor } from './kept-odds.js';
 
@@ -36,24 +36,31 @@ function onDay(date, leagueKey, game) {
 }
 
 // Wherever it is kept, for the head-to-head page:
-//   1. League and date known: the same lookup as on the matches page, so both pages show the same odds.
+//   1. League known: the same lookup as on the matches page, so both pages show the same odds.
 //   2. League known: among all its kept games (kick-offs up to 3 hours apart when both teams fit).
-//   3. Else every kept league: both teams must fit and the kick-off be the same (±5 minutes), as another country may
-//      have a club of the same name.
+//   3. Every kept league: both teams must fit on that day, whatever the kick-off. Not one team alone, as another country
+//      may have a club of the same name; and nothing when more than one game fits.
 function anywhere(game) {
+    const date = game.date || (game.utc ? new Date(game.utc).toISOString().slice(0, 10) : null);
+    if (!date) return null;
     const own = leagueForComp(game.compId);
-    const asOnMatchesPage = own && game.date && onDay(game.date, own.key, game);
+    const asOnMatchesPage = own && onDay(date, own.key, game);
     if (asOnMatchesPage) return asOnMatchesPage;
-    if (!game.utc) return null;
 
     const kept = keptOdds();
-    const all = Object.entries(kept).flatMap(([key, lg]) => candidatesOf(lg.events, key));
-    const inOwn = own ? all.filter(c => c.leagueKey === own.key) : [];
-    const sameTime = all.filter(c => c.utc && Math.abs(c.utc - game.utc) <= SAME_KICKOFF);
-    const hit = findSameMatch(fixtureOf(game), inOwn, { oneTeam: true }) || findSameMatch(fixtureOf(game), sameTime);
+    const fixture = fixtureOf(game);
+    const inOwn = own && game.utc ? candidatesOf((kept[own.key] || {}).events, own.key) : [];
+    const hit = findSameMatch(fixture, inOwn, { oneTeam: true }) || onlyMatch(fixture, date);
     if (!hit) return null;
     const { ev, leagueKey } = hit.candidate;
     return { ev, swapped: hit.swapped, leagueKey, at: kept[leagueKey].at };
+}
+
+function onlyMatch(fixture, date) {
+    const thatDay = Object.entries(oddsFor(date) || {}).flatMap(([key, lg]) => candidatesOf(lg.events, key));
+    const find = candidates => findSameMatch(fixture, candidates, { anyTime: true });
+    const hit = find(thatDay);
+    return hit && !find(thatDay.filter(c => c !== hit.candidate)) ? hit : null;
 }
 
 // ── What is asked about it ── Nothing is bought here.
@@ -64,8 +71,9 @@ const shown = found => found && oddsOf(found.ev, found.swapped, found.leagueKey,
 export const matchFixture = (date, leagueKey, game) => shown(onDay(date, leagueKey, game));
 export const findKept = game => shown(anywhere(game));
 
-// Its kick-off according to the odds site (ms), or null.
+// Its kick-off according to the odds site → { utc, at: when that was fetched } or null.
 export function keptKickOff(game) {
     const found = anywhere(game);
-    return (found && Date.parse(found.ev.start)) || null;
+    const utc = found && Date.parse(found.ev.start);
+    return utc ? { utc, at: found.at } : null;
 }

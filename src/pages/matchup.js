@@ -6,7 +6,7 @@ import { RETURN_HASH } from '../domain/history/index.js';
 import { showSummary } from '../domain/h2h-summary/index.js';
 import { openAstroPanel } from '../astro/index.js';
 import { showForm } from '../domain/form/index.js';
-import { otherKickOffs } from './kick-offs.js';
+import { kickOffsOf } from './kick-offs.js';
 
 export { MATCHUP_PAGES } from '../adapters/fbref/index.js';
 
@@ -18,7 +18,7 @@ function registerTabs() {
         wrapId: 'fd-astro-wrap',
         label: 'Astro',
         panelId: 'fd-astro',
-        open: () => openAstroPanel(otherKickOffs),
+        open: () => openAstroPanel(kickOffsOf),
     });
 }
 

@@ -138,11 +138,11 @@ test('odds on the head-to-head page: FBref and the odds site differ about the ki
     const iran = { ...row, compId: '64' };
     keep(event('1', 15));
     assert.equal(Odds.findKept(iran).h2h.away, 1.32);
-    assert.equal(Odds.findKept(row), null, 'competition not known: the kick-off must be the same');
-    keep(event('1', 180));
-    assert.ok(Odds.findKept(iran));
-    keep(event('1', 181));
-    assert.equal(Odds.findKept(iran), null, 'more than 3 hours apart: another game');
+    assert.equal(Odds.findKept(row).h2h.away, 1.32, 'competition not known: teams and date are enough');
+    keep(event('1', 240));
+    assert.ok(Odds.findKept(iran), 'the same teams on the same day: the same game');
+    keep(event('1', 3 * 24 * 60));
+    assert.equal(Odds.findKept(iran), null, 'three days later: another game');
     keep(event('1', 15, 'Paykan FC', 'Persepolis'));
     assert.equal(Odds.findKept(iran), null, 'one team only, at another time: not taken');
 });
@@ -177,4 +177,34 @@ test('the head-to-head page shows the same odds as the matches page, for every s
     }
     mock.timers.reset();
     assert.ok(compared > 600, String(compared));
+});
+
+test('odds found by teams and date: any league, any kick-off, only when a single game fits', async () => {
+    gmMemory();
+    const { Odds } = await import('../src/domain/odds/odds.js');
+    const { keptKickOff } = await import('../src/domain/odds/find-odds.js');
+    const event = (home, away, start) => ({ id: home + start, home, away, start, source: '1xBet', h2h: { home: 2, draw: 3, away: 4 } });
+    const keep = leagues =>
+        GM_setValue(
+            'fbt_keptOdds',
+            Object.fromEntries(Object.entries(leagues).map(([key, events]) => [key, { at: 7, events, dates: [] }])),
+        );
+    const forest = {
+        date: '2099-12-28',
+        utc: null,
+        homeNames: ['Sunderland'],
+        awayNames: ['Nottingham', 'Nottingham Forest'],
+        women: false,
+    };
+    const at15 = event('Sunderland', 'Nottingham Forest', '2099-12-28T15:00:00Z');
+    keep({ soccer_epl: [at15, event('Sunderland', 'Everton', '2099-12-31T15:00:00Z')] });
+    assert.ok(Odds.findKept(forest));
+    assert.deepEqual(keptKickOff(forest), { utc: Date.parse(at15.start), at: 7 });
+    assert.ok(Odds.findKept({ ...forest, utc: Date.parse('2099-12-28T20:00:00Z') }), 'whatever the kick-off');
+    assert.equal(Odds.findKept({ ...forest, women: true }), null, 'not on a women’s page');
+    assert.equal(Odds.findKept({ ...forest, date: '2099-12-30' }), null, 'another day');
+    assert.equal(Odds.findKept({ ...forest, awayNames: ['Fulham'] }), null, 'one team is not enough');
+    keep({ soccer_epl: [at15], soccer_fa_cup: [event('Sunderland', 'Nottingham Forest', '2099-12-28T19:00:00Z')] });
+    assert.equal(Odds.findKept(forest), null, 'two games fit: not guessed');
+    assert.ok(Odds.findKept({ ...forest, compId: '9' }), 'the competition decides');
 });

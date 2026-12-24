@@ -176,9 +176,9 @@ test('head-to-head average: goals per game for each team over the meetings in FB
     const ctx = await fbrefContext(browser, { ...ROUTES, [H2H]: 'matchup-sunderland-forest.html' }, NOW);
     const rows = p => p.$$eval('#fd-form .fd-h2h-row', r => r.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
 
-    // Opened directly: table order. 6 meetings: Nottingham 11 goals, Sunderland 9.
+    // Opened directly: the next fixture's home team first. 6 meetings: Nottingham 11 goals, Sunderland 9.
     const direct = await open(ctx, 'https://fbref.com' + H2H);
-    assert.deepEqual(await rows(direct.page), ['Nottingham 1.83 goals per game (11 in 6)', 'Sunderland 1.50 goals per game (9 in 6)']);
+    assert.deepEqual(await rows(direct.page), ['Sunderland 1.50 goals per game (9 in 6)', 'Nottingham 1.83 goals per game (11 in 6)']);
     assert.match(
         await direct.page.locator('#fd-form .fd-h2h-avg').innerText(),
         /FBref table · 6 meetings[\s\S]*Both teams: 3\.33 goals per game/,
