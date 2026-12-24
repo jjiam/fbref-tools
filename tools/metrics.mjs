@@ -24,6 +24,12 @@ async function history() {
 
 const openIssues = (more = {}) => ask('issues/search', { componentKeys: PROJECT, resolved: 'false', ps: '500', ...more });
 
+// Text from the site as one plain line: line breaks and other control characters could change what the terminal shows.
+const plain = text =>
+    String(text ?? '')
+        .replace(/[\n\r]/g, ' ')
+        .replace(/\p{Cc}/gu, '');
+
 const per1000 = (n, m) => ((1000 * n) / m.ncloc).toFixed(1);
 const COLUMNS = [
     ['Measured', m => m.date.slice(0, 16).replace('T', ' ')],
@@ -52,8 +58,9 @@ const [{ analyses }, gate, tooComplex, open] = await Promise.all([
     openIssues({ rules: 'javascript:S3776' }),
     openIssues(),
 ]);
-console.log(`\nLatest: commit ${analyses[0].revision.slice(0, 7)} · quality gate ${gate.projectStatus.status}`);
-console.log(`Functions over 15 (cognitive): ${tooComplex.total} · open issues, all kinds: ${open.total}`);
+console.log(`\nLatest: commit ${plain(analyses[0].revision).slice(0, 7)} · quality gate ${plain(gate.projectStatus.status)}`);
+console.log(`Functions over 15 (cognitive): ${Number(tooComplex.total)} · open issues, all kinds: ${Number(open.total)}`);
 if (process.argv.includes('--issues'))
-    for (const i of open.issues) console.log(`  ${i.component.split(':')[1]}:${i.line ?? ''}  ${i.rule.split(':')[1]}  ${i.message}`);
+    for (const i of open.issues)
+        console.log(plain(`  ${i.component.split(':')[1]}:${i.line ?? ''}  ${i.rule.split(':')[1]}  ${i.message}`));
 else if (open.total) console.log('(--issues lists them)');
