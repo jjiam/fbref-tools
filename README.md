@@ -22,7 +22,7 @@ Your API key is entered in the 📋 watchlist → ⚙️ settings. It is stored 
 
 Prices come from one bookmaker per game, the same on both providers: **1xBet**, or **Marathonbet** where 1xBet has
 none. ⚙️ → **Bookmaker** swaps them (Marathonbet as default, 1xBet as fallback). Odds are bought per league: one request to The Odds API (1 credit; free when the league has no games) brings
-all of that league's upcoming games. They are kept, played games for 7 days after kick-off with their pre-match
+all of that league's upcoming games. They are kept, played games for 5 days after kick-off with their pre-match
 prices (a ↻ doesn't replace those), so the next days' pages reuse
 them: **Fetch odds (n cr)** only counts leagues not held yet for the page's date. Nothing is fetched again by
 itself; **↻** on a competition's heading buys that league again, and **Refresh all** buys every league that
@@ -236,7 +236,7 @@ src/
       meeting.js            one meeting as plain data
       history-merge.js      merging worldfootball meetings into FBref's (with the safety checks)
       worldfootball.js      everything that reads worldfootball.net (day lists, head-to-head)
-      worldfootball-store.js      saved day lists, head-to-head lists, learned team names, the trip in progress
+      worldfootball-store.js      saved day lists, head-to-head lists, the detour to worldfootball
       worldfootball-ui/     the worldfootball line in the DD panel, review of a list that fails the check
     dd/                   DD analysis
       analysis.js           exact, family and power numbers; team records; verdict
@@ -283,7 +283,7 @@ test/
   readers.test.js       what every reader gets from its saved pages
   fbref-addresses.test.js  FBref's addresses and the ids in them
   daily.test.js         stars, watchlist, odds, picks, settings
-  odds-keep.test.js     odds kept per league (played games 7 days, pre-match prices), reused across days, ↻ per league
+  odds-keep.test.js     odds kept per league (played games 5 days, pre-match prices), reused across days, ↻ per league
   bookmakers.test.js    1xBet first, Marathonbet fallback, on both providers; old settings switch once
   oddspapi.test.js      OddsPapi: 5 leagues per request, bookmaker in tooltips, requests left, costs
   star-odds.test.js     ☆ buys a league's odds; "Enable <league>?" popup for exceptions
@@ -307,7 +307,7 @@ test/
   same-match.test.js    the one rule for "is this the same match?"
   storage.test.js       reading, damaged data, first start after version 2, purge, the backup file
   safety.test.js        what the refactor must keep: 3 s between FBref requests, the 1 h pause
-  worldfootball.test.js day list, head-to-head capture, the full round trip, the merge
+  worldfootball.test.js day list, head-to-head capture, the detour from FBref and back, the merge
   geo.test.js           kick-off offsets, Wikidata/OpenStreetMap answers, the place look-up order
   astro.test.js         the Astro tab on the real Oxford–Doncaster and Helmond–Emmen pages; the board with a
                         stand-in for @swisseph/browser (fixtures/fake-swisseph-browser.js, made-up positions)
@@ -349,31 +349,33 @@ Changes reach `main` through a pull request, because Violentmonkey installs and 
 
 ## Storage keys
 
-| Key | Holds |
-|---|---|
-| `fbt_watchlist` | saved matches |
-| `fbt_powerDates` | matchup pages with a power date (7 days) |
-| `fbt_oddsSettings` | odds options, API key, leagues |
-| `fbt_keptOdds` | fetched odds per league; played games kept 7 days with their pre-match prices |
-| `fbt_oddsCredits` | credits left, from the last request |
-| `fbt_oddspapiCredits` | OddsPapi requests used / allowed this month (from its free account check) |
-| `fbt_selectedOdds` | selected odd per match (30 days) |
-| `fbt_worldfootballDays` | worldfootball day lists (last 7 days) |
-| `fbt_worldfootballLists` | worldfootball head-to-head lists, linked to FBref pages |
-| `fbt_worldfootballTrip` | the FBref page to return to (3 hours) |
-| `fbt_worldfootballSettings` | include worldfootball meetings or not |
-| `fbt_teamNames` | team names learned from your picks ("Braga" = "S.C. Braga") |
-| `fbt_venueTeams` | teams and their grounds from Wikidata (90 days) |
-| `fbt_venues` | looked-up venues |
-| `fbt_venueFixes` | your venue fixes |
-| `fbt_placeSettings` | OpenStreetMap on/off |
-| `fbt_teamLinks` | both teams' links saved from a Head-to-Head link (7 days) |
-| `fbt_teamForm` | each team's last results from its FBref page, kept until it plays again |
-| `fbt_fbrefRequests` | time of the last team-page request; pause after a refusal |
-| `fbt_matchBrowser` | match browser on/off |
-| `fbt_xgSettings` | which xG columns are shown (all three, HxG · AxG, or off) |
-| `fbt_xgDays` | xGaura predictions lists per day (7 days) |
-| `fbt_install` | storage schema version |
+| Key | Holds | Kept | In the backup | Saved by (`src/`) |
+|---|---|---|---|---|
+| `fbt_watchlist` | saved matches | until you remove them | yes | `domain/odds/watchlist-store.js` |
+| `fbt_selectedOdds` | selected odd per match | 5 days after the match | yes | `domain/odds/selected-odds.js` |
+| `fbt_keptOdds` | fetched odds per league, with the prices from before kick-off | 5 days after kick-off | yes | `domain/odds/kept-odds.js` |
+| `fbt_powerDates` | head-to-head pages with a power date | 5 days after it was found | yes | `domain/dd/power-store.js` |
+| `fbt_teamLinks` | both teams' links from a Head-to-Head link | 5 days | no | `domain/form/form-store.js` |
+| `fbt_teamForm` | each team's last results from its FBref page; read again once it has played | 5 days after reading | no | `domain/form/form-store.js` |
+| `fbt_xgDays` | xGaura's lists per day | 5 days after reading | no | `domain/form/xg-store.js` |
+| `fbt_worldfootballDays` | worldfootball day lists | the 7 latest dates | no | `domain/history/worldfootball-store.js` |
+| `fbt_worldfootballLists` | older meetings of two teams, linked to FBref pages | the 300 saved last | yes | `domain/history/worldfootball-store.js` |
+| `fbt_worldfootballDetour` | during a detour to worldfootball: the FBref page to return to, and the game | 3 hours | no | `domain/history/worldfootball-store.js` |
+| `fbt_venueTeams` | teams and their grounds from Wikidata; looked up again after 90 days | always | no | `astro/place-store.js` |
+| `fbt_venues` | places found for venue names | always | no | `astro/place-store.js` |
+| `fbt_venueFixes` | your own coordinates for a venue | until you remove them | yes | `astro/place-store.js` |
+| `fbt_teamNames` | team names learned from your picks ("Braga" = "S.C. Braga") | always | yes | `shared/team-names.js` |
+| `fbt_oddsSettings` | odds options, API keys, exceptions | always | yes | `domain/odds/odds-settings.js` |
+| `fbt_xgSettings` | which xG columns are shown (all three, HxG · AxG, or off) | always | yes | `domain/form/xg-store.js` |
+| `fbt_worldfootballSettings` | include worldfootball meetings or not | always | yes | `domain/history/worldfootball-store.js` |
+| `fbt_placeSettings` | OpenStreetMap on/off | always | yes | `astro/place-store.js` |
+| `fbt_matchBrowser` | match browser on/off | always | no | `match-browser/match-browser.js` |
+| `fbt_oddsCredits` | credits left, from the last request | until the next request | no | `domain/odds/the-odds-api.js` |
+| `fbt_oddspapiCredits` | OddsPapi requests used / allowed this month (from its free account check) | until the next check | no | `domain/odds/oddspapi.js` |
+| `fbt_fbrefRequests` | time of the last team-page request; pause after a refusal | until the next request | no | `domain/form/form-store.js` |
+| `fbt_install` | storage schema version | always | no | `infrastructure/storage/storage.js` |
+
+What is past its time is left out when it is read, and deleted with the next save of that item. A test compares this table with the code.
 
 `src/infrastructure/storage/items.js` describes each item and what a good value is; what doesn't fit is left out when it is read. Version 2 saved under names starting with `fbref_`: version 3 takes over the API keys and leaves the rest unread (**Purge** deletes it).
 

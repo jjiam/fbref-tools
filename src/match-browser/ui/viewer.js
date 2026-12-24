@@ -4,9 +4,9 @@
 import { CHANNEL, TAG, TAB_NAME, isAllowedTarget, withTag } from '../match-browser.js';
 import { DAILY_PAGES } from '../../adapters/fbref/index.js';
 
-// The tab keeps its role in three ways, because a trip to another site (the worldfootball.net h2h list and back)
+// The tab keeps its role in three ways, because a detour to another site (the worldfootball.net h2h list and back)
 // drops the first two: the mark in the address, window.name (Firefox clears it on leaving the site), and a flag in
-// this tab's sessionStorage, which stays with the tab through the round trip.
+// this tab's sessionStorage, which stays with the tab through the detour.
 const FLAG = 'fbref_match_browser_tab';
 function flagged() {
     try {
@@ -67,7 +67,7 @@ export function startViewer() {
     const ch = new BroadcastChannel(CHANNEL);
     const send = m => ch.postMessage({ from: 'viewer', ...m });
     let loading = false; // leaving for a link the matches page sent: not "away"
-    // Leaving FBref (the worldfootball trip): tell the matches page, which would otherwise think the tab is gone.
+    // Leaving FBref (the worldfootball detour): tell the matches page, which would otherwise think the tab is gone.
     window.addEventListener('pagehide', () => {
         if (!loading) send({ type: 'away' });
     });

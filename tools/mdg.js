@@ -188,6 +188,12 @@ for (const f of real) {
 for (const [item, users] of savedIn)
     if (users.size > 1) problems.push(`"${item}" is read or saved by ${[...users].join(' and ')}: one file should, for the others`);
 
+// README.md's table "Storage keys" names that file.
+const readme = readFileSync(path.join(src, '../README.md'), 'utf8');
+for (const [item, [file]] of [...savedIn].map(([name, users]) => /** @type {const} */ ([name, [...users]])))
+    if (!new RegExp(`^\\| \`fbt_${item}\` .*\`${file}\` \\|$`, 'm').test(readme))
+        problems.push(`README.md, Storage keys: "${item}" should name ${file}`);
+
 // ── Report ──
 const sign = n => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(3)}`;
 const split = [...modules]

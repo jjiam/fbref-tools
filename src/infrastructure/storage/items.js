@@ -17,6 +17,24 @@ const mapOf = fits => v => isMap(v) && Object.values(v).every(entry => fits(entr
 // An object with at least these fields.
 const shape = fields => v => isMap(v) && Object.entries(fields).every(([name, fits]) => fits(v[name]));
 
+// ── How long it is kept ──
+// What the script can find again, or needs only around a match, is kept for 5 days. When read, older entries are left
+// out like damaged ones; the next save of the item deletes them. Exceptions, with their own times: what comes from
+// worldfootball.net (worldfootball-store.js) and Astro's places (geo.js). What is yours stays until you delete it.
+const DAY = 864e5;
+const KEEP_DAYS = 5;
+const keptSince = () => Date.now() - KEEP_DAYS * DAY;
+// The entries of `kind` whose time(entry, key), in ms, is not too long ago; one without a time stays.
+const forDays = (kind, time) => ({
+    read: v => {
+        const since = keptSince();
+        return Object.fromEntries(Object.entries(kind.read(v)).filter(([key, entry]) => !(time(entry, key) < since)));
+    },
+});
+const savedOn = entry => entry.at;
+// A match id starts with the date: until the end of that day.
+const endOfMatchDay = (_, id) => (/^\d{4}-\d{2}-\d{2}/.test(id) ? Date.parse(id.slice(0, 10)) + DAY : Number.NaN);
+
 // ── Kinds of items: read(value) → what is good of it ──
 // Entries by key; a bad entry is left out.
 const entries = fits => ({
@@ -60,9 +78,10 @@ export const ITEMS = {
         },
     },
     // "<match id>": "1" | "X" | "2" | "1X" | "12" | "X2"
-    selectedOdds: entries(text),
-    // "<team id>/<team id>": head-to-head pages with a power date (7 days)
-    powerDates: entries(shape({ powerDate: text, count: number, savedAt: number })),
+    // (until 5 days after the match)
+    selectedOdds: forDays(entries(text), endOfMatchDay),
+    // "<team id>/<team id>": head-to-head pages with a power date (5 days)
+    powerDates: forDays(entries(shape({ powerDate: text, count: number, savedAt: number })), found => found.savedAt),
     oddsSettings: settings({
         enabled: [true, flag],
         autoFetch: [false, flag],
@@ -90,13 +109,19 @@ export const ITEMS = {
     venueFixes: entries(shape({ lat: number, lon: number })),
 
     // ── Bought ──
-    // "<league key>": all its upcoming games and those of the last 7 days; dates: the page dates it was bought for
+    // "<league key>": all its upcoming games, and played ones until 5 days after kick-off; dates: the page dates it was bought for
     // (paid for: one damaged game must not cost the whole league)
     keptOdds: {
         read: v => {
             const leagues = entries(shape({ at: number, dates: listOf(text), events: Array.isArray })).read(v);
             const game = shape({ home: text, away: text, start: text, source: text, ...ODDS });
-            return Object.fromEntries(Object.entries(leagues).map(([key, lg]) => [key, { ...lg, events: lg.events.filter(game) }]));
+            const since = keptSince();
+            const firstDay = new Date(since).toISOString().slice(0, 10);
+            const kept = Object.entries(leagues).map(([key, lg]) => {
+                const events = lg.events.filter(e => game(e) && (!e.start || Date.parse(e.start) > since));
+                return [key, { ...lg, events, dates: lg.dates.filter(d => d >= firstDay) }];
+            });
+            return Object.fromEntries(kept.filter(([, lg]) => lg.events.length || lg.dates.length));
         },
     },
     oddsCredits: single(shape({ remaining: number, at: number })),
@@ -116,14 +141,20 @@ export const ITEMS = {
             accepted: optional(mapOf(mapOf(text))),
         }),
     ),
-    // The trip to worldfootball in progress (3 hours)
-    worldfootballTrip: single(shape({ at: number, pairKey: optional(text), teams: listOf(text) })),
-    // "<date>": xGaura lists (7 days)
-    xgDays: entries(shape({ at: number, from: text, games: listOf(shape({ id: text, h: text, a: text, xh: number, xa: number })) })),
-    // "<team id>/<team id>": both teams' links, from the day's matches (7 days)
-    teamLinks: entries(shape({ at: number, home: teamLink, away: teamLink })),
-    // "<team id>": results read from its FBref page
-    teamForm: entries(shape({ at: number, path: text, games: listOf(shape({ date: text, result: text })), next: optional(number) })),
+    // The detour to worldfootball: where to return to, and for which game (3 hours)
+    worldfootballDetour: single(shape({ at: number, pairKey: optional(text), teams: listOf(text) })),
+    // "<date>": xGaura lists (5 days after they were read)
+    xgDays: forDays(
+        entries(shape({ at: number, from: text, games: listOf(shape({ id: text, h: text, a: text, xh: number, xa: number })) })),
+        savedOn,
+    ),
+    // "<team id>/<team id>": both teams' links, from the day's matches (5 days)
+    teamLinks: forDays(entries(shape({ at: number, home: teamLink, away: teamLink })), savedOn),
+    // "<team id>": results read from its FBref page (5 days)
+    teamForm: forDays(
+        entries(shape({ at: number, path: text, games: listOf(shape({ date: text, result: text })), next: optional(number) })),
+        savedOn,
+    ),
     // "<team id>": its home grounds, from Wikidata
     venueTeams: entries(shape({ at: number, team: optional(shape({ grounds: listOf(shape({ names: listOf(text) })) })) })),
     // "<venue>|<team id>": where it was found

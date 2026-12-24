@@ -8,8 +8,8 @@ import {
     saveDay,
     findGame,
     candidateGames,
-    getPending,
-    setPending,
+    currentWorldfootballDetour,
+    saveWorldfootballDetour,
     saveHistory,
 } from '../domain/history/index.js';
 import { learnAlias, withAliases, pairTeams, BOTH_TEAMS } from '../shared/index.js';
@@ -71,7 +71,7 @@ function runDay() {
     const total = saveDay(date, games);
     console.info(`${LOG} Saved ${games.length} games for ${date} (${total} that day).`);
 
-    const p = getPending();
+    const p = currentWorldfootballDetour();
     const lookingFor = p && p.teams && p.teams.length === 2 && p.date;
     if (!lookingFor) {
         bar(
@@ -125,7 +125,7 @@ function runDay() {
               ];
         learnAlias(p.teams[0], h);
         learnAlias(p.teams[1], a);
-        setPending({ ...p, wfMatchId: c.id });
+        saveWorldfootballDetour({ ...p, wfMatchId: c.id });
         location.href = c.u + 'head-to-head/';
     };
     const kickoff = p.utc ? new Date(p.utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
@@ -161,7 +161,7 @@ function runDay() {
     );
 }
 
-// Are these the two teams of the trip, by name?
+// Are these the two teams of the detour, by name?
 function sameTeams([a, b], teams) {
     const [x, y] = teams;
     return pairTeams({ home: withAliases([a]), away: withAliases([b]) }, { home: [x.name], away: [y.name] }).lo >= BOTH_TEAMS;
@@ -175,7 +175,7 @@ function runH2H() {
         bar(el('span', { class: 'fd-wf-warn' }, 'FBref Tools: no past meetings found on this page.'));
         return;
     }
-    const p = getPending();
+    const p = currentWorldfootballDetour();
     const sameGame = p && ((p.wfMatchId && p.wfMatchId === h.matchId) || (p.teams && p.teams.length === 2 && sameTeams(p.teams, h.teams)));
     saveHistory(h, sameGame ? p.pairKey : null);
     const span = `${h.matches[h.matches.length - 1].date.slice(0, 4)}–${h.matches[0].date.slice(0, 4)}`;

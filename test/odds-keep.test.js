@@ -16,7 +16,7 @@ const localDate = ms => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-test('kept odds: played games stay 7 days, then drop; a league is held for days it has games or was bought for', async () => {
+test('kept odds: played games stay 5 days, then drop; a league is held for days it has games or was bought for', async () => {
     gmMemory();
     const { Odds } = await import('../src/domain/odds/odds.js');
     const { mergeEvents } = await import('../src/domain/odds/kept-odds.js');
@@ -25,14 +25,14 @@ test('kept odds: played games stay 7 days, then drop; a league is held for days 
     GM_setValue('fbt_keptOdds', {
         soccer_epl: {
             at: now - 864e5,
-            events: [ev('LastWeek', now - 8 * 864e5), ev('Played', now - 10 * 3600e3), ev('Ahead', now + 48 * 3600e3)],
+            events: [ev('LastWeek', now - 6 * 864e5), ev('Played', now - 10 * 3600e3), ev('Ahead', now + 48 * 3600e3)],
             dates: [],
         },
     });
     assert.deepEqual(
         Odds.league('soccer_epl').events.map(e => e.home),
         ['Played', 'Ahead'],
-        'a game played 10 h ago keeps its odds; one played 8 days ago is gone',
+        'a game played 10 h ago keeps its odds; one played 6 days ago is gone',
     );
 
     // Fetched again: games to come take the new prices; a game already kicked off keeps its pre-match prices,

@@ -5,7 +5,13 @@ import { readHistory, keyFromHref } from '../../adapters/fbref/index.js';
 import { onChange } from '../../infrastructure/storage/index.js';
 import { withAliases } from '../../shared/index.js';
 import { mergeHistory } from './history-merge.js';
-import { clearPending, getPending, historyFor, linkHistory, worldfootballSettings } from './worldfootball-store.js';
+import {
+    endWorldfootballDetour,
+    currentWorldfootballDetour,
+    historyFor,
+    linkHistory,
+    worldfootballSettings,
+} from './worldfootball-store.js';
 import { meeting } from './meeting.js';
 
 // FBref's part is read from the table once.
@@ -45,13 +51,13 @@ export function matchHistory(table) {
     return { pairKey, teams, fbref, older, include, meetings: include && older.length ? [...fbref, ...older] : fbref, saved };
 }
 
-// Call this when a page's history is shown: a saved list that checks out is linked to the page, and the trip to
+// Call this when a page's history is shown: a saved list that checks out is linked to the page, and the detour to
 // worldfootball that fetched it is over. history: matchHistory().
 export function settleTrip({ pairKey, saved }) {
     if (!saved || !saved.ok) return;
     if (!saved.linked) linkHistory(saved.key, pairKey);
-    const trip = getPending();
-    if (trip && trip.pairKey === pairKey && (saved.list.at || 0) >= trip.at) clearPending();
+    const detour = currentWorldfootballDetour();
+    if (detour && detour.pairKey === pairKey && (saved.list.at || 0) >= detour.at) endWorldfootballDetour();
 }
 
 // ── Changes ──

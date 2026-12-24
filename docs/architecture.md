@@ -39,6 +39,8 @@ Changing one side breaks the other without any import error:
 - **The settings view is in `pages/`**: it puts together sections from odds, xG and astro, and holds the backup.
 - **Saved data is checked when it is read** (`infrastructure/storage/items.js`), so the rest of the code can rely on its shape.
   A change of shape gets a new `SCHEMA` and a step in `startStorage`, or a new item name.
+- **How long something is kept is also decided there**: 5 days, for all that can be found again. A store only saves and
+  returns. Exceptions with their own times: `worldfootball-store.js` and Astro's places.
 - **Each saved item has one file that reads and writes it**, usually a `…-store.js`; other code asks that file. `npm run
   lint` checks this. Two exceptions work on all items at once: `pages/backup.js`, and the start and purge in `storage.js`.
 - **The worldfootball and xGaura readers are in `domain/history` and `domain/form`**, next to their only users.

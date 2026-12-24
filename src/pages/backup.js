@@ -4,7 +4,7 @@ import { addKeptOdds } from '../domain/odds/index.js';
 
 // Left out: credit counts (out of date at once), and what is read again from other sites.
 /** @type {any[]} names of items (infrastructure/storage/items.js) */
-const BACKED_UP = [
+export const BACKED_UP = [
     'watchlist',
     'selectedOdds',
     'powerDates',

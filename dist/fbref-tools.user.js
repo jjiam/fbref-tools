@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      3.2.5
+// @version      3.3.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -44,6 +44,17 @@
   var listOf = (fits) => (v) => Array.isArray(v) && v.every((entry) => fits(entry));
   var mapOf = (fits) => (v) => isMap(v) && Object.values(v).every((entry) => fits(entry));
   var shape = (fields) => (v) => isMap(v) && Object.entries(fields).every(([name, fits]) => fits(v[name]));
+  var DAY = 864e5;
+  var KEEP_DAYS = 5;
+  var keptSince = () => Date.now() - KEEP_DAYS * DAY;
+  var forDays = (kind, time) => ({
+    read: (v) => {
+      const since = keptSince();
+      return Object.fromEntries(Object.entries(kind.read(v)).filter(([key, entry]) => !(time(entry, key) < since)));
+    }
+  });
+  var savedOn = (entry) => entry.at;
+  var endOfMatchDay = (_, id) => /^\d{4}-\d{2}-\d{2}/.test(id) ? Date.parse(id.slice(0, 10)) + DAY : Number.NaN;
   var entries = (fits) => ({
     read: (v) => isMap(v) ? Object.fromEntries(Object.entries(v).filter(([, entry]) => fits(entry))) : {}
   });
@@ -75,9 +86,10 @@
       }
     },
     // "<match id>": "1" | "X" | "2" | "1X" | "12" | "X2"
-    selectedOdds: entries(text),
-    // "<team id>/<team id>": head-to-head pages with a power date (7 days)
-    powerDates: entries(shape({ powerDate: text, count: number, savedAt: number })),
+    // (until 5 days after the match)
+    selectedOdds: forDays(entries(text), endOfMatchDay),
+    // "<team id>/<team id>": head-to-head pages with a power date (5 days)
+    powerDates: forDays(entries(shape({ powerDate: text, count: number, savedAt: number })), (found) => found.savedAt),
     oddsSettings: settings({
       enabled: [true, flag],
       autoFetch: [false, flag],
@@ -104,13 +116,19 @@
     // "<venue, lower case>": your own coordinates for it
     venueFixes: entries(shape({ lat: number, lon: number })),
     // ── Bought ──
-    // "<league key>": all its upcoming games and those of the last 7 days; dates: the page dates it was bought for
+    // "<league key>": all its upcoming games, and played ones until 5 days after kick-off; dates: the page dates it was bought for
     // (paid for: one damaged game must not cost the whole league)
     keptOdds: {
       read: (v) => {
         const leagues3 = entries(shape({ at: number, dates: listOf(text), events: Array.isArray })).read(v);
         const game = shape({ home: text, away: text, start: text, source: text, ...ODDS });
-        return Object.fromEntries(Object.entries(leagues3).map(([key, lg]) => [key, { ...lg, events: lg.events.filter(game) }]));
+        const since = keptSince();
+        const firstDay = new Date(since).toISOString().slice(0, 10);
+        const kept = Object.entries(leagues3).map(([key, lg]) => {
+          const events = lg.events.filter((e) => game(e) && (!e.start || Date.parse(e.start) > since));
+          return [key, { ...lg, events, dates: lg.dates.filter((d) => d >= firstDay) }];
+        });
+        return Object.fromEntries(kept.filter(([, lg]) => lg.events.length || lg.dates.length));
       }
     },
     oddsCredits: single(shape({ remaining: number, at: number })),
@@ -129,14 +147,20 @@
         accepted: optional(mapOf(mapOf(text)))
       })
     ),
-    // The trip to worldfootball in progress (3 hours)
-    worldfootballTrip: single(shape({ at: number, pairKey: optional(text), teams: listOf(text) })),
-    // "<date>": xGaura lists (7 days)
-    xgDays: entries(shape({ at: number, from: text, games: listOf(shape({ id: text, h: text, a: text, xh: number, xa: number })) })),
-    // "<team id>/<team id>": both teams' links, from the day's matches (7 days)
-    teamLinks: entries(shape({ at: number, home: teamLink, away: teamLink })),
-    // "<team id>": results read from its FBref page
-    teamForm: entries(shape({ at: number, path: text, games: listOf(shape({ date: text, result: text })), next: optional(number) })),
+    // The detour to worldfootball: where to return to, and for which game (3 hours)
+    worldfootballDetour: single(shape({ at: number, pairKey: optional(text), teams: listOf(text) })),
+    // "<date>": xGaura lists (5 days after they were read)
+    xgDays: forDays(
+      entries(shape({ at: number, from: text, games: listOf(shape({ id: text, h: text, a: text, xh: number, xa: number })) })),
+      savedOn
+    ),
+    // "<team id>/<team id>": both teams' links, from the day's matches (5 days)
+    teamLinks: forDays(entries(shape({ at: number, home: teamLink, away: teamLink })), savedOn),
+    // "<team id>": results read from its FBref page (5 days)
+    teamForm: forDays(
+      entries(shape({ at: number, path: text, games: listOf(shape({ date: text, result: text })), next: optional(number) })),
+      savedOn
+    ),
     // "<team id>": its home grounds, from Wikidata
     venueTeams: entries(shape({ at: number, team: optional(shape({ grounds: listOf(shape({ names: listOf(text) })) })) })),
     // "<venue>|<team id>": where it was found
@@ -174,6 +198,7 @@
       const { pausedUntil: pausedUntil2 } = GM_getValue("fbref_form_state") || {};
       if (pausedUntil2 > Date.now()) write("fbrefRequests", { lastAt: 0, pausedUntil: pausedUntil2 });
     }
+    GM_deleteValue(PREFIX + "worldfootballTrip");
     write("install", { schema: SCHEMA, version });
   }
   function purge(now = Date.now()) {
@@ -189,7 +214,7 @@
   // src/shared/time.js
   var MINUTE = 6e4;
   var HOUR = 60 * MINUTE;
-  var DAY = 24 * HOUR;
+  var DAY2 = 24 * HOUR;
 
   // src/shared/kick-offs.js
   function kickOffTimes(said) {
@@ -972,7 +997,7 @@
   // src/match-browser/session.js
   var STALE = 4e3;
   var OPENING = 8e3;
-  var TRIP = 30 * MINUTE;
+  var AWAY = 30 * MINUTE;
   var newSession = (on) => ({
     on,
     steps: on,
@@ -986,7 +1011,7 @@
     notice: ""
   });
   var isPresent = (s, now) => !!s.tab && now - s.tab.at < STALE;
-  var isAway = (s, now) => !isPresent(s, now) && s.leftAt > s.loadedAt && now - s.leftAt < TRIP;
+  var isAway = (s, now) => !isPresent(s, now) && s.leftAt > s.loadedAt && now - s.leftAt < AWAY;
   var splitOf = (s, now, onScreen2) => splitState(onScreen2, isPresent(s, now) ? s.tab : null);
   var isOpening = (s, now) => now - s.openedAt < OPENING;
   var answered = (s, { visible, w }, now) => ({ ...s, tab: { visible: !!visible, w, at: now } });
@@ -1322,7 +1347,7 @@
   // src/domain/history/history-merge.js
   var MIN_NAME = 0.6;
   var MIN_OVERLAP = 0.6;
-  var dayNum = (iso) => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY);
+  var dayNum = (iso) => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY2);
   var near = (a, b) => Math.abs(dayNum(a) - dayNum(b)) <= 1;
   function parseScore(s) {
     const m = String(s || "").match(/(?<!\d)(\d+)\s*[–-]\s*(\d+)/);
@@ -1383,9 +1408,9 @@
   }
 
   // src/domain/history/worldfootball-store.js
-  var KEEP_DAYS = 7;
+  var KEEP_DAYS2 = 7;
   var KEEP_HISTORIES = 300;
-  var PENDING_TTL = 3 * HOUR;
+  var DETOUR_TTL = 3 * HOUR;
   var wfPairKey = (a, b) => [a, b].sort(ascending).join("/");
   function saveDay(date, games) {
     if (!date || !games.length) return 0;
@@ -1393,7 +1418,7 @@
     const byId = new Map((days[date] && days[date].games || []).map((g) => [g.id, g]));
     games.forEach((g) => byId.set(g.id, g));
     days[date] = { at: Date.now(), games: [...byId.values()] };
-    Object.keys(days).sort(descending).slice(KEEP_DAYS).forEach((d) => delete days[d]);
+    Object.keys(days).sort(descending).slice(KEEP_DAYS2).forEach((d) => delete days[d]);
     write("worldfootballDays", days);
     return days[date].games.length;
   }
@@ -1420,15 +1445,15 @@
     if (!pick || !pick.length) pick = scored.filter((x) => x.sc.hi >= 0.5);
     return pick.sort((a, b) => b.sc.hi + b.sc.lo - a.sc.hi - a.sc.lo).slice(0, 8).map((x) => ({ ...x.g, swapped: x.sc.swapped }));
   }
-  function setPending(p) {
-    write("worldfootballTrip", { ...p, at: Date.now() });
+  function saveWorldfootballDetour(p) {
+    write("worldfootballDetour", { ...p, at: Date.now() });
   }
-  function getPending() {
-    const p = read("worldfootballTrip");
-    return p && Date.now() - p.at < PENDING_TTL ? p : null;
+  function currentWorldfootballDetour() {
+    const p = read("worldfootballDetour");
+    return p && Date.now() - p.at < DETOUR_TTL ? p : null;
   }
-  function clearPending() {
-    write("worldfootballTrip", null);
+  function endWorldfootballDetour() {
+    write("worldfootballDetour", null);
   }
   function saveHistory(rec, fbrefPair = null) {
     if (!rec.teams) return null;
@@ -1542,8 +1567,8 @@
   function settleTrip({ pairKey: pairKey2, saved }) {
     if (!saved || !saved.ok) return;
     if (!saved.linked) linkHistory(saved.key, pairKey2);
-    const trip = getPending();
-    if (trip && trip.pairKey === pairKey2 && (saved.list.at || 0) >= trip.at) clearPending();
+    const detour = currentWorldfootballDetour();
+    if (detour && detour.pairKey === pairKey2 && (saved.list.at || 0) >= detour.at) endWorldfootballDetour();
   }
   var CHANGED = "fbref-tools:wf-changed";
   var historyChanged = () => document.dispatchEvent(new Event(CHANGED));
@@ -1667,8 +1692,8 @@
     let names = merge.names;
     const n2 = list2.matches.length;
     const done = () => {
-      const p = getPending();
-      if (p && p.pairKey === pairKey2) clearPending();
+      const p = currentWorldfootballDetour();
+      if (p && p.pairKey === pairKey2) endWorldfootballDetour();
       onDecide();
     };
     const accept = () => {
@@ -1737,18 +1762,18 @@
   // src/domain/history/worldfootball-ui/line.js
   var RETURN_HASH = "#fbref-tools-dd";
   var shortDate = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
-  function tripLink(label, href, pending, title) {
+  function detourLink(label, href, detour, title) {
     return el(
       "a",
       {
         href,
         title,
-        on: { click: () => setPending({ ...pending, fbrefUrl: location.pathname + location.search + RETURN_HASH }) }
+        on: { click: () => saveWorldfootballDetour({ ...detour, fbrefUrl: location.pathname + location.search + RETURN_HASH }) }
       },
       label
     );
   }
-  var tripOf = (pairKey2, next) => ({
+  var detourOf = (pairKey2, next) => ({
     pairKey: pairKey2,
     teams: next ? [next.home, next.away] : [],
     homeNames: next ? next.homeNames : [],
@@ -1781,13 +1806,13 @@
     const undo = el("button", { type: "button", class: "fd-link", title: "Review this list again", on: { click } }, "undo");
     return el("span", { title }, "accepted by you · ", undo);
   }
-  function savedParts(history2, trip, { onToggle, onDecide }) {
+  function savedParts(history2, detour, { onToggle, onDecide }) {
     const { list: list2, merge } = history2.saved;
     const tip = checkText(merge);
-    const refresh = tripLink(
+    const refresh = detourLink(
       "refresh ↗",
       WORLDFOOTBALL + list2.url,
-      { ...trip, wfMatchId: null },
+      { ...detour, wfMatchId: null },
       "Open the worldfootball head-to-head page again to update the list"
     );
     return [
@@ -1796,26 +1821,31 @@
       merge.byHand ? acceptedByYou(history2, tip, onDecide) : null
     ].filter(Boolean);
   }
-  function findPart(next, trip) {
+  function findPart(next, detour) {
     if (!next)
       return el(
         "span",
         {},
         "Older matches: open this game's head-to-head page on worldfootball.net, then come back. ",
-        tripLink("worldfootball today ↗", WORLDFOOTBALL + "/matches-today/", trip, "Find the game there and open its Head-to-Head tab")
+        detourLink(
+          "worldfootball today ↗",
+          WORLDFOOTBALL + "/matches-today/",
+          detour,
+          "Find the game there and open its Head-to-Head tab"
+        )
       );
     const game = findGame(next);
     if (game)
-      return tripLink(
+      return detourLink(
         "Older matches on worldfootball →",
         WORLDFOOTBALL + game.u + "head-to-head/",
-        { ...trip, wfMatchId: game.id },
+        { ...detour, wfMatchId: game.id },
         `${game.h} – ${game.a} (${game.c}). The list is saved there; use "← Back to FBref" to return.`
       );
-    return tripLink(
+    return detourLink(
       `Find ${next.home} v ${next.away} on worldfootball (${dottedDate(next.date)}) →`,
       `${WORLDFOOTBALL}/matches-today/dn${next.date}/`,
-      trip,
+      detour,
       "Opens that day's list on worldfootball.net; the script then points you to the game."
     );
   }
@@ -1823,10 +1853,10 @@
     const { pairKey: pairKey2, saved } = history2;
     const yesterday = addDays(todayISO(), -1);
     const next = upcoming2.find((u) => u.date >= yesterday) || null;
-    const trip = tripOf(pairKey2, next);
-    if (saved && saved.ok) return savedParts(history2, trip, { onToggle, onDecide });
+    const detour = detourOf(pairKey2, next);
+    if (saved && saved.ok) return savedParts(history2, detour, { onToggle, onDecide });
     if (saved) return [worldfootballReview(history2, onDecide)];
-    return [findPart(next, trip)];
+    return [findPart(next, detour)];
   }
 
   // src/domain/history/worldfootball-ui/styles.js
@@ -2068,26 +2098,9 @@ Saved: matching watchlist entries get ⚡.`;
             </div>`;
 
   // src/domain/dd/power-store.js
-  var TTL_MS = 7 * DAY;
   var Power = {
-    // All unexpired entries.
-    all() {
-      const v = read("powerDates");
-      const now = Date.now();
-      const out = {};
-      for (const [k, r] of Object.entries(v)) {
-        if (r && typeof r === "object" && now - (r.savedAt || 0) < TTL_MS) out[k] = r;
-      }
-      return out;
-    },
-    get(key) {
-      return key ? Power.all()[key] || null : null;
-    },
-    set(key, rec) {
-      const map = Power.all();
-      map[key] = rec;
-      write("powerDates", map);
-    }
+    get: (key) => key && read("powerDates")[key] || null,
+    set: (key, found) => write("powerDates", { ...read("powerDates"), [key]: found })
   };
 
   // src/domain/dd/styles.js
@@ -2484,25 +2497,13 @@ ${worldfootballStyles(D, t, g)}
   var exceptAll = () => saveSettings({ disabled: LEAGUES.map((l) => l.key) });
 
   // src/domain/odds/kept-odds.js
-  var PLAYED_AFTER = 7 * DAY;
   function dayWindow(date) {
     const midnight = Date.parse(`${date}T00:00:00Z`);
     const iso = (t) => new Date(t).toISOString().replace(/\.\d{3}Z$/, "Z");
-    return { from: iso(midnight - 4 * HOUR), to: iso(midnight + DAY + 8 * HOUR) };
+    return { from: iso(midnight - 4 * HOUR), to: iso(midnight + DAY2 + 8 * HOUR) };
   }
   var inWindow = (ev, { from, to }) => ev.start >= from && ev.start <= to;
-  var notPlayed = (now) => (ev) => !ev.start || Date.parse(ev.start) > now - PLAYED_AFTER;
-  function current(leagues3, now = Date.now()) {
-    const today = new Date(now - PLAYED_AFTER).toISOString().slice(0, 10);
-    const out = {};
-    for (const [key, lg] of Object.entries(leagues3)) {
-      const events = lg.events.filter(notPlayed(now));
-      const dates = lg.dates.filter((d) => d >= today);
-      if (events.length || dates.length) out[key] = { at: lg.at, events, dates };
-    }
-    return out;
-  }
-  var keptOdds = () => current(read("keptOdds"));
+  var keptOdds = () => read("keptOdds");
   var league = (key) => keptOdds()[key] || null;
   function isHeld(key, date) {
     const lg = league(key);
@@ -2528,7 +2529,7 @@ ${worldfootballStyles(D, t, g)}
   }
   function addKeptOdds(leagues3) {
     const kept = keptOdds();
-    for (const [key, theirs] of Object.entries(current(leagues3))) {
+    for (const [key, theirs] of Object.entries(leagues3)) {
       const ours = kept[key];
       if (!ours) {
         kept[key] = theirs;
@@ -2958,17 +2959,11 @@ ${worldfootballStyles(D, t, g)}
   };
 
   // src/domain/odds/selected-odds.js
-  var KEEP_DAYS2 = 30;
   var selectedOdds = () => read("selectedOdds");
   function toggleSelectedOdd(id, label) {
     const p = selectedOdds();
     if (p[id] === label) delete p[id];
     else p[id] = label;
-    const cutoff = new Date(Date.now() - KEEP_DAYS2 * DAY).toISOString().slice(0, 10);
-    Object.keys(p).forEach((k) => {
-      const d = k.slice(0, 10);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d < cutoff) delete p[k];
-    });
     write("selectedOdds", p);
     return p;
   }
@@ -3811,27 +3806,13 @@ ${worldfootballStyles(D, t, g)}
 `;
 
   // src/domain/form/form-store.js
-  var LINKS_TTL = 7 * DAY;
-  var KEEP_TEAMS = 200;
   function saveLinks(key, rec) {
     if (!key || !rec.home || !rec.away) return;
-    const all = read("teamLinks");
-    const now = Date.now();
-    for (const [k, r] of Object.entries(all)) if (!r || now - (r.at || 0) > LINKS_TTL) delete all[k];
-    all[key] = { ...rec, at: now };
-    write("teamLinks", all);
+    write("teamLinks", { ...read("teamLinks"), [key]: { ...rec, at: Date.now() } });
   }
-  function linksFor(key) {
-    const r = key ? read("teamLinks")[key] : null;
-    return r && r.home && r.away && Date.now() - (r.at || 0) <= LINKS_TTL ? r : null;
-  }
+  var linksFor = (key) => key && read("teamLinks")[key] || null;
   var keptTeam = (id) => read("teamForm")[id] || null;
-  function keepTeam(id, rec) {
-    const all = read("teamForm");
-    all[id] = rec;
-    Object.entries(all).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(KEEP_TEAMS).forEach(([k]) => delete all[k]);
-    write("teamForm", all);
-  }
+  var keepTeam = (id, rec) => write("teamForm", { ...read("teamForm"), [id]: rec });
   var requests = () => read("fbrefRequests");
   var lastRequest = () => Number(requests().lastAt) || 0;
   var pausedUntil = () => Math.max(0, Number(requests().pausedUntil) || 0);
@@ -3923,7 +3904,7 @@ ${worldfootballStyles(D, t, g)}
   var XG_ORIGIN = "https://www.xgaura.com";
   var WAT = HOUR;
   var ymd = (ms) => new Date(ms).toISOString().slice(0, 10);
-  var addDays2 = (date, n2) => ymd(Date.parse(date + "T12:00:00Z") + n2 * DAY);
+  var addDays2 = (date, n2) => ymd(Date.parse(date + "T12:00:00Z") + n2 * DAY2);
   var xgDateOf = (utc) => ymd(utc + WAT);
   function dayUrl(date, now = Date.now()) {
     const today = xgDateOf(now);
@@ -3991,25 +3972,19 @@ ${worldfootballStyles(D, t, g)}
   }
 
   // src/domain/form/xg-store.js
-  var KEEP_DAYS3 = 7;
   var xgSettings = () => read("xgSettings");
   function saveXgSettings(patch) {
     write("xgSettings", { ...xgSettings(), ...patch });
   }
   var keptDay = (date) => read("xgDays")[date];
-  function keepDay(date, rec) {
-    const all = read("xgDays");
-    all[date] = rec;
-    Object.keys(all).sort(descending).slice(KEEP_DAYS3).forEach((d) => delete all[d]);
-    write("xgDays", all);
-  }
+  var keepDay = (date, rec) => write("xgDays", { ...read("xgDays"), [date]: rec });
 
   // src/domain/form/xg.js
   var MAX_PARTS = 4;
   var xgDiff = (x) => Math.round((x.home - x.away) * 100) / 100;
   var fmtDiff = (d) => (d > 0 ? "+" : d < 0 ? "−" : "") + Math.abs(d).toFixed(2);
   var FRESH_OPEN = 30 * MINUTE;
-  var FRESH_DONE = DAY;
+  var FRESH_DONE = DAY2;
   var GAP4 = 1500;
   var dayOf = (info, pageDate) => info && info.utc ? xgDateOf(info.utc) : pageDate;
   function datesFor(infos, pageDate) {
@@ -5296,8 +5271,8 @@ ${sourceOf(x)}` };
   var keepPlace = (key, place) => keep("venues", key, place);
 
   // src/astro/geo.js
-  var TEAM_TTL = 90 * DAY;
-  var MISS_TTL = 7 * DAY;
+  var TEAM_TTL = 90 * DAY2;
+  var MISS_TTL = 7 * DAY2;
   var NAME_OK = 0.8;
   var GENERIC = /\b(stadium|stadion|stade|estadio|estádio|estadi|stadio|arena|the|de|of|het)\b/gi;
   function venueSimilarity(a, b) {
@@ -6386,7 +6361,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     }
     const total = saveDay(date, games);
     console.info(`${LOG3} Saved ${games.length} games for ${date} (${total} that day).`);
-    const p = getPending();
+    const p = currentWorldfootballDetour();
     const lookingFor = p && p.teams && p.teams.length === 2 && p.date;
     if (!lookingFor) {
       bar(
@@ -6435,7 +6410,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       ];
       learnAlias(p.teams[0], h);
       learnAlias(p.teams[1], a);
-      setPending({ ...p, wfMatchId: c.id });
+      saveWorldfootballDetour({ ...p, wfMatchId: c.id });
       location.href = c.u + "head-to-head/";
     };
     const kickoff2 = p.utc ? new Date(p.utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
@@ -6478,7 +6453,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       bar(el("span", { class: "fd-wf-warn" }, "FBref Tools: no past meetings found on this page."));
       return;
     }
-    const p = getPending();
+    const p = currentWorldfootballDetour();
     const sameGame = p && (p.wfMatchId && p.wfMatchId === h.matchId || p.teams && p.teams.length === 2 && sameTeams(p.teams, h.teams));
     saveHistory(h, sameGame ? p.pairKey : null);
     const span = `${h.matches[h.matches.length - 1].date.slice(0, 4)}–${h.matches[0].date.slice(0, 4)}`;
@@ -6499,7 +6474,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.2.5";
+  var VERSION = "3.3.0";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

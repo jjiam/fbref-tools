@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.3.0 — 2026-12-24
+
+**One rule for how long things are kept: 5 days.**
+
+- Fetched odds: until 5 days after kick-off (was 7). Selected odds: until 5 days after the match (was 30).
+- Power dates and team links: 5 days (was 7). Team results and xGaura's lists: 5 days after they were read (was the last
+  200 teams and the 7 latest dates).
+- Not changed: worldfootball's lists, Astro's places, and what is yours: the watchlist, settings, team names, your places.
+- The rule is in one place, `infrastructure/storage/items.js`; the README's table of what is saved is checked by a test.
+- The code says "detour to worldfootball" where it said "trip" and "pending".
+- Tests: 309 → 313.
+
 ## 3.2.5 — 2026-12-24
 
 - The patterns that read the page date, competition and team names, scores and typed coordinates stay fast on any text.

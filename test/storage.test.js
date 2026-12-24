@@ -7,12 +7,14 @@ import { readFileSync } from 'node:fs';
 import { gmMemory, keepGlobals } from './helpers/tabs.js';
 import { ITEMS } from '../src/infrastructure/storage/items.js';
 import { keyOf, purge, read, startStorage, write } from '../src/infrastructure/storage/storage.js';
-import { checkBackup, exportData, importData } from '../src/pages/backup.js';
+import { BACKED_UP, checkBackup, exportData, importData } from '../src/pages/backup.js';
 
-const NOW = Date.parse('2026-12-24T09:00:00Z');
+const NOW = Date.parse('2026-12-20T09:00:00Z');
 const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
-const SAVED = fixture('storage-3.0.0.json');
+const { worldfootballTrip, ...SAME } = fixture('storage-3.0.0.json');
+const SAVED = { ...SAME, worldfootballDetour: worldfootballTrip }; // renamed in 3.3.0
 const BACKUP = fixture('backup-3.0.0.json');
+const README = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 const names = /** @type {any[]} */ (Object.keys(ITEMS));
 const all = () => Object.fromEntries(names.map(name => [name, read(name)]));
 const items = saved =>
@@ -92,6 +94,48 @@ test('damaged data: only the bad entry, field or game is lost', () => {
     assert.deepEqual(read('teamNames'), SAVED.teamNames);
 });
 
+// ── How long it is kept ──
+const DAY = 864e5;
+// README.md, "Storage keys": | `fbt_<item>` | holds | kept | in the backup | file (compared by npm run lint) |
+const OVERVIEW = [...README.matchAll(/^\| `fbt_(\w+)` \|(.*)\|$/gm)].map(([, name, rest]) => {
+    const [, kept, backup] = rest.split('|').map(cell => cell.trim());
+    return { name, kept, backup };
+});
+
+test('README lists every item, and whether it is in the backup', () => {
+    assert.deepEqual(OVERVIEW.map(o => o.name).sort(), [...names].sort());
+    for (const { name, backup } of OVERVIEW) assert.equal(backup, BACKED_UP.includes(name) ? 'yes' : 'no', name);
+});
+
+test('what README says is kept for 5 days is left out after that; the rest stays', () => {
+    for (const { name, kept } of OVERVIEW) {
+        items(SAVED);
+        mock.timers.setTime(Date.parse('2027-02-01T00:00:00Z'));
+        assert.deepEqual(read(/** @type {any} */ (name)), /^5 days/.test(kept) ? {} : SAVED[name], name);
+        mock.timers.setTime(NOW);
+    }
+});
+
+test('5 days to the moment: since it was read or found, since kick-off, and since the end of the match day', () => {
+    const at = NOW - 5 * DAY;
+    const saved = age => ({ ...SAVED.xgDays['2026-12-26'], at: at + age });
+    items({ xgDays: { young: saved(0), old: saved(-1) } });
+    assert.deepEqual(Object.keys(read('xgDays')), ['young']);
+
+    const game = (id, start) => ({ id, home: 'A', away: 'B', start: new Date(start).toISOString(), source: '1xBet' });
+    items({
+        keptOdds: {
+            epl: { at: 1, dates: ['2026-12-14', '2026-12-15'], events: [game('young', at + 1000), game('old', at - 1000)] },
+            over: { at: 1, dates: ['2026-12-14'], events: [game('old', at - 1000)] },
+        },
+    });
+    const { epl, over } = read('keptOdds');
+    assert.deepEqual([epl.dates, epl.events.map(e => e.id), over], [['2026-12-15'], ['young'], undefined]);
+
+    items({ selectedOdds: { '2026-12-14|X|A|B': '1', '2026-12-15|X|A|B': 'X', 'no date': '2' } });
+    assert.deepEqual(read('selectedOdds'), { '2026-12-15|X|A|B': 'X', 'no date': '2' });
+});
+
 // ── Starting ──
 test('first start after version 2: its API keys are taken over; the rest is left as it is, unread', () => {
     const old = fixture('storage-2.26.0.json');
@@ -111,6 +155,13 @@ test('after a purge by 2.36.0 only the keys are there: they are taken over, once
     startStorage('3.0.1');
     assert.equal(read('oddsSettings').apiKey, '', 'a key you removed does not come back');
     assert.equal(read('install').version, '3.0.1');
+});
+
+test('an update removes the detour note saved under its old name, and nothing else', () => {
+    const store = items({ ...SAVED, worldfootballTrip });
+    startStorage('3.3.0');
+    assert.equal(store.has('fbt_worldfootballTrip'), false);
+    assert.deepEqual(all(), { ...SAVED, install: { schema: 2, version: '3.3.0' } });
 });
 
 test('a pause FBref asked version 2 for is respected', () => {
@@ -148,7 +199,7 @@ test('purge: the keys are safe when it stops halfway', () => {
 // ── Backup ──
 test('backup: the file is the one version 3.0.0 made', () => {
     items(SAVED);
-    assert.deepEqual(JSON.parse(JSON.stringify(exportData('3.0.0'))), BACKUP);
+    assert.deepEqual(JSON.parse(JSON.stringify(exportData('3.0.0'))), { ...BACKUP, exportedAt: new Date(NOW).toISOString() });
 });
 
 test('backup: restored on a new computer, everything in it is back', () => {

@@ -1,4 +1,4 @@
-// Older meetings from worldfootball.net: day lists, head-to-head capture, the round trip, the merge.
+// Older meetings from worldfootball.net: day lists, head-to-head capture, the detour from FBref and back, the merge.
 // Fixtures are trimmed copies of the real pages for FC Emmen v Helmond Sport, Monday 14 December 2026.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,7 +46,7 @@ test('a day list is saved with kick-off times and head-to-head links', async () 
     await ctx.close();
 });
 
-test('round trip: FBref → worldfootball day list → head-to-head → back, then the merge', async () => {
+test('the detour: FBref → worldfootball day list → head-to-head → back, then the merge', async () => {
     const ctx = await fbrefContext(browser, ROUTES, { now: NOW });
     const { page, errors } = await open(ctx, 'https://fbref.com' + FB_PATH);
 
@@ -56,6 +56,8 @@ test('round trip: FBref → worldfootball day list → head-to-head → back, th
     const find = page.locator('#fd-wf a');
     assert.match(await find.textContent(), /Find Emmen v Helmond Sport on worldfootball \(14\.12\.2026\)/);
     await follow(page, find);
+
+    assert.equal((await gmGet(page, 'fbt_worldfootballDetour')).fbrefUrl, `${FB_PATH}#fbref-tools-dd`, 'where to return to');
 
     // 2. Day list: saved, and the game is pointed out.
     assert.equal(new URL(page.url()).pathname, '/matches-today/dn2026-12-14/');
@@ -93,7 +95,7 @@ test('round trip: FBref → worldfootball day list → head-to-head → back, th
     assert.match(await page.locator('.fd-parsed').textContent(), /Parsed 52 matches \(16 FBref \+ 36 worldfootball\)/);
     assert.equal(await page.locator('#fd-wf input[type=checkbox]').isChecked(), true);
     assert.match(await page.locator('#fd-wf label').getAttribute('title'), /16 of FBref's 16 meetings/);
-    assert.equal(await gmGet(page, 'fbt_worldfootballTrip'), null, 'trip finished');
+    assert.equal(await gmGet(page, 'fbt_worldfootballDetour'), null, 'detour finished');
     assert.deepEqual(errors, []);
     await ctx.close();
 });
@@ -154,13 +156,13 @@ test('a list opened without coming from FBref is still found by team names', asy
     await ctx.close();
 });
 
-// Seeds the "trip in progress" as the FBref panel would (time taken from the page's clock).
-const pending = p => page => page.evaluate(x => window.GM_setValue('fbt_worldfootballTrip', { ...x, at: Date.now() }), p);
+// Seeds the detour to worldfootball as the FBref panel would (time taken from the page's clock).
+const onDetour = p => page => page.evaluate(x => window.GM_setValue('fbt_worldfootballDetour', { ...x, at: Date.now() }), p);
 
 test('Benfica v Braga is recognised as "SL Benfica – S.C. Braga"', async () => {
     const ctx = await fbrefContext(browser, ROUTES, { now: NOW });
     const { page, errors } = await open(ctx, WF + '/matches-today/dn2026-12-14/', {
-        before: pending({
+        before: onDetour({
             fbrefUrl: '/en/stathead/matchup/teams/a77c513e/cb8b86a2/Benfica-vs-Braga-History#fbref-tools-dd',
             pairKey: 'a77c513e/cb8b86a2',
             teams: ['Benfica', 'Braga'],
@@ -178,7 +180,7 @@ test('Benfica v Braga is recognised as "SL Benfica – S.C. Braga"', async () =>
 
 test('an unrecognised name: pick the game once, it is remembered', async () => {
     const ctx = await fbrefContext(browser, ROUTES, { now: NOW });
-    const trip = pending({
+    const detour = onDetour({
         fbrefUrl: '/en/stathead/matchup/teams/aaaaaaaa/bbbbbbbb/x#fbref-tools-dd',
         pairKey: 'aaaaaaaa/bbbbbbbb',
         teams: ['Hull City', 'Totnm'],
@@ -187,7 +189,7 @@ test('an unrecognised name: pick the game once, it is remembered', async () => {
         date: '2026-12-14',
         utc: Date.parse('2026-12-14T20:00:00Z'),
     });
-    const { page } = await open(ctx, WF + '/matches-today/dn2026-12-14/', { before: trip });
+    const { page } = await open(ctx, WF + '/matches-today/dn2026-12-14/', { before: detour });
     const bar = page.locator('#fd-wf-bar');
     assert.match(await bar.textContent(), /Couldn't recognise Hull City v Totnm/);
     const picks = bar.locator('.fd-wf-pick');
@@ -200,10 +202,10 @@ test('an unrecognised name: pick the game once, it is remembered', async () => {
         '/match-report/co91/england-premier-league/ma12153583/hull-city_tottenham-hotspur/head-to-head/',
     );
     assert.deepEqual(JSON.parse(ctx.__gm.fbt_teamNames), { 'hull city': ['Hull City'], totnm: ['Tottenham Hotspur', 'Tottenham'] });
-    assert.equal(JSON.parse(ctx.__gm.fbt_worldfootballTrip).wfMatchId, '12153583');
+    assert.equal(JSON.parse(ctx.__gm.fbt_worldfootballDetour).wfMatchId, '12153583');
 
     // Next time the same name is found without asking.
-    const again = await open(ctx, WF + '/matches-today/dn2026-12-14/', { before: trip });
+    const again = await open(ctx, WF + '/matches-today/dn2026-12-14/', { before: detour });
     assert.match(await again.page.locator('#fd-wf-bar').textContent(), /found Hull City – Tottenham Hotspur/);
     await ctx.close();
 });

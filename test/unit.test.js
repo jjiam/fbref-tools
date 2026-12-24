@@ -81,13 +81,13 @@ test('league list: unique ids, left-out competitions stay out', () => {
     assert.equal(leagueForComp('56').key, 'soccer_austria_bundesliga');
 });
 
-test('power dates: keyed by sorted team ids, expire after 7 days', () => {
+test('power dates: keyed by sorted team ids, expire after 5 days', () => {
     gmMemory();
     const k = keyFromHref('/en/stathead/matchup/teams/e4a775cb/8ef52968/Nottingham-Forest-vs-Sunderland-History');
     assert.equal(k, pairKey('8ef52968', 'e4a775cb'));
     Power.set(k, { url: '/x', powerDate: '12-13', count: 1, savedAt: Date.now() });
     assert.equal(Power.get(k).powerDate, '12-13');
-    Power.set('old/old', { savedAt: Date.now() - 8 * 864e5 });
+    Power.set('old/old', { url: '/x', powerDate: '12-13', count: 1, savedAt: Date.now() - 6 * 864e5 });
     assert.equal(Power.get('old/old'), null);
 });
 
