@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.1 — 2026-12-25
+
+- worldfootball: "← Back to FBref" is always there when you came from FBref. It was missing when the head-to-head page uses
+  other team names than the day list ("Mazandaran" for "FC Nassaji Mazandaran").
+- A head-to-head page you found yourself: the script asks whether it is the game you came from, and then uses its meetings.
+- Tests: 315 → 318.
+
 ## 3.3.0 — 2026-12-24
 
 **One rule for how long things are kept: 5 days.**

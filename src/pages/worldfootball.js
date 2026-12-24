@@ -24,10 +24,10 @@ const CSS = `
         box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: 10px 34px 10px 12px; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
     #fd-wf-bar b { color: #1d6b40; }
     #fd-wf-bar .fd-wf-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 6px; }
-    #fd-wf-bar a.fd-wf-btn { display: inline-block; padding: 4px 10px; border-radius: 4px; font-weight: 600; text-decoration: none;
+    #fd-wf-bar .fd-wf-btn { display: inline-block; border: 0; font: inherit; cursor: pointer; padding: 4px 10px; border-radius: 4px; font-weight: 600; text-decoration: none;
         background: #1d6b40; color: #fff; }
-    #fd-wf-bar a.fd-wf-btn:hover { background: #15532f; }
-    #fd-wf-bar a.fd-wf-btn.fd-wf-soft { background: #e6f2ea; color: #1d6b40; }
+    #fd-wf-bar .fd-wf-btn:hover { background: #15532f; }
+    #fd-wf-bar .fd-wf-btn.fd-wf-soft { background: #e6f2ea; color: #1d6b40; }
     #fd-wf-bar .fd-wf-x { position: absolute; top: 4px; right: 6px; border: 0; background: none; font-size: 16px; cursor: pointer; color: #555; }
     #fd-wf-bar .fd-wf-warn { color: #b42318; }
     #fd-wf-bar .fd-wf-picks { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; max-height: 40vh; overflow-y: auto; }
@@ -81,6 +81,7 @@ function runDay() {
                 el('b', {}, 'FBref Tools: '),
                 `saved ${games.length} games for ${dottedDate(date)}. FBref head-to-head pages can now link to them.`,
             ),
+            p ? el('div', { class: 'fd-wf-row' }, backLink(p)) : null,
         );
         return;
     }
@@ -94,6 +95,8 @@ function runDay() {
     };
     const g = findGame(fx, games);
     if (g) {
+        // By its id the game is recognised on its head-to-head page too, which can use other names.
+        saveWorldfootballDetour({ ...p, wfMatchId: g.id });
         const row = document.querySelector(`div.match[data-match_id="${g.id}"]`);
         if (row) {
             row.classList.add('fd-wf-target');
@@ -188,10 +191,30 @@ function runH2H() {
             el('b', {}, 'FBref Tools: '),
             `saved ${h.matches.length} meetings of ${h.teams[0].name} and ${h.teams[1].name} (${span}).`,
         ),
-        sameGame
-            ? el('div', { class: 'fd-wf-row' }, Object.assign(backLink(p), { className: 'fd-wf-btn' }))
-            : el('div', {}, "They'll be used on the FBref head-to-head page for these teams."),
+        ...wayBack(p, sameGame, h),
     );
+}
+
+// p: the detour we are on, if any. Not recognised as its game: ask, so a game found by hand can be used too. FBref's
+// side still checks the list against its own meetings.
+function wayBack(p, sameGame, h) {
+    if (!p) return [el('div', {}, "They'll be used on the FBref head-to-head page for these teams.")];
+    if (sameGame) return [el('div', { class: 'fd-wf-row' }, Object.assign(backLink(p), { className: 'fd-wf-btn' }))];
+    const use = () => {
+        saveHistory(h, p.pairKey);
+        location.href = backLink(p).href;
+    };
+    const [home, away] = p.teams || [];
+    const question = home ? `Is this ${home} v ${away}, the game you came from?` : 'Are these the two teams you came from?';
+    return [
+        el('div', {}, question),
+        el(
+            'div',
+            { class: 'fd-wf-row' },
+            el('button', { class: 'fd-wf-btn', type: 'button', on: { click: use } }, 'Yes, use them there'),
+            backLink(p),
+        ),
+    ];
 }
 
 export function runWorldfootball() {

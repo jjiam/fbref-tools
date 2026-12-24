@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + DD Analyzer
 // @namespace    http://tampermonkey.net/
-// @version      3.3.0
+// @version      3.3.1
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -6321,10 +6321,10 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
         box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: 10px 34px 10px 12px; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
     #fd-wf-bar b { color: #1d6b40; }
     #fd-wf-bar .fd-wf-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 6px; }
-    #fd-wf-bar a.fd-wf-btn { display: inline-block; padding: 4px 10px; border-radius: 4px; font-weight: 600; text-decoration: none;
+    #fd-wf-bar .fd-wf-btn { display: inline-block; border: 0; font: inherit; cursor: pointer; padding: 4px 10px; border-radius: 4px; font-weight: 600; text-decoration: none;
         background: #1d6b40; color: #fff; }
-    #fd-wf-bar a.fd-wf-btn:hover { background: #15532f; }
-    #fd-wf-bar a.fd-wf-btn.fd-wf-soft { background: #e6f2ea; color: #1d6b40; }
+    #fd-wf-bar .fd-wf-btn:hover { background: #15532f; }
+    #fd-wf-bar .fd-wf-btn.fd-wf-soft { background: #e6f2ea; color: #1d6b40; }
     #fd-wf-bar .fd-wf-x { position: absolute; top: 4px; right: 6px; border: 0; background: none; font-size: 16px; cursor: pointer; color: #555; }
     #fd-wf-bar .fd-wf-warn { color: #b42318; }
     #fd-wf-bar .fd-wf-picks { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; max-height: 40vh; overflow-y: auto; }
@@ -6371,7 +6371,8 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
           {},
           el("b", {}, "FBref Tools: "),
           `saved ${games.length} games for ${dottedDate(date)}. FBref head-to-head pages can now link to them.`
-        )
+        ),
+        p ? el("div", { class: "fd-wf-row" }, backLink(p)) : null
       );
       return;
     }
@@ -6384,6 +6385,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     };
     const g = findGame(fx, games);
     if (g) {
+      saveWorldfootballDetour({ ...p, wfMatchId: g.id });
       const row2 = document.querySelector(`div.match[data-match_id="${g.id}"]`);
       if (row2) {
         row2.classList.add("fd-wf-target");
@@ -6466,8 +6468,27 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
         el("b", {}, "FBref Tools: "),
         `saved ${h.matches.length} meetings of ${h.teams[0].name} and ${h.teams[1].name} (${span}).`
       ),
-      sameGame ? el("div", { class: "fd-wf-row" }, Object.assign(backLink(p), { className: "fd-wf-btn" })) : el("div", {}, "They'll be used on the FBref head-to-head page for these teams.")
+      ...wayBack(p, sameGame, h)
     );
+  }
+  function wayBack(p, sameGame, h) {
+    if (!p) return [el("div", {}, "They'll be used on the FBref head-to-head page for these teams.")];
+    if (sameGame) return [el("div", { class: "fd-wf-row" }, Object.assign(backLink(p), { className: "fd-wf-btn" }))];
+    const use = () => {
+      saveHistory(h, p.pairKey);
+      location.href = backLink(p).href;
+    };
+    const [home, away] = p.teams || [];
+    const question = home ? `Is this ${home} v ${away}, the game you came from?` : "Are these the two teams you came from?";
+    return [
+      el("div", {}, question),
+      el(
+        "div",
+        { class: "fd-wf-row" },
+        el("button", { class: "fd-wf-btn", type: "button", on: { click: use } }, "Yes, use them there"),
+        backLink(p)
+      )
+    ];
   }
   function runWorldfootball() {
     if (WORLDFOOTBALL_H2H_PAGES.test(location.pathname)) runH2H();
@@ -6475,7 +6496,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.3.0";
+  var VERSION = "3.3.1";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

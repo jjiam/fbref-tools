@@ -2,7 +2,7 @@
 // Fixtures are trimmed copies of the real pages for FC Emmen v Helmond Sport, Monday 14 December 2026.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, fbrefContext, open, follow, gmGet } from './helpers/browser.js';
+import { launch, fbrefContext, open, follow, runScript, fixture, gmGet } from './helpers/browser.js';
 import { mergeHistory } from '../src/domain/history/history-merge.js';
 
 const WF = 'https://www.worldfootball.net';
@@ -207,6 +207,67 @@ test('an unrecognised name: pick the game once, it is remembered', async () => {
     // Next time the same name is found without asking.
     const again = await open(ctx, WF + '/matches-today/dn2026-12-14/', { before: detour });
     assert.match(await again.page.locator('#fd-wf-bar').textContent(), /found Hull City – Tottenham Hotspur/);
+    await ctx.close();
+});
+
+// worldfootball's head-to-head page can call the teams quite differently than its own day list does (Nassaji v Sanat Naft:
+// "FC Nassaji Mazandaran – Sanat Naft FC" in the list, "Mazandaran" and "Naft Abadan" there).
+const otherNames = async (ctx, path = H2H_PATH) => {
+    const body = fixture('wf-h2h-emmen-helmond.html').replaceAll('>FC Emmen<', '>Drenthe<').replaceAll('>Helmond Sport<', '>Peelstad<');
+    await ctx.route(WF + path, route => route.fulfill({ contentType: 'text/html; charset=utf-8', body }));
+};
+const pairsOf = async page => (await gmGet(page, 'fbt_worldfootballLists'))['te621/te969'].fbrefPairs;
+
+test('a game found in the day list is the same game on its head-to-head page, whatever the names there', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, { now: NOW });
+    await otherNames(ctx);
+    const { page, errors } = await open(ctx, 'https://fbref.com' + FB_PATH);
+    await page.click('#fd-btn');
+    await follow(page, page.locator('#fd-wf a')); // no day list saved yet: to that day's list
+    await follow(page, page.getByRole('link', { name: 'Open head-to-head →' }));
+    assert.match(await page.locator('#fd-wf-bar').textContent(), /saved 52 meetings of Drenthe and Peelstad/);
+    assert.deepEqual(await pairsOf(page), ['01888db1/9eb5fbc7']);
+    await follow(page, page.getByRole('link', { name: '← Back to FBref (Emmen v Helmond Sport)' }));
+    assert.match(await page.locator('.fd-parsed').textContent(), /Parsed 52 matches \(16 FBref \+ 36 worldfootball\)/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('a head-to-head page found by hand, with other names: back to FBref, with or without its meetings', async () => {
+    for (const [button, linked, parsed] of /** @type {[string, string[], RegExp][]} */ ([
+        ['Yes, use them there', ['01888db1/9eb5fbc7'], /16 FBref \+ 36 worldfootball/],
+        ['← Back to FBref (Emmen v Helmond Sport)', [], /Parsed 16 matches\./],
+    ])) {
+        const ctx = await fbrefContext(browser, ROUTES, { now: NOW });
+        await otherNames(ctx);
+        const { page, errors } = await open(ctx, 'https://fbref.com' + FB_PATH);
+        await page.click('#fd-btn');
+        await page.locator('#fd-wf a').click();
+        await page.waitForURL(/matches-today/);
+        await page.goto(WF + H2H_PATH); // not through the script's buttons
+        await runScript(page);
+        const bar = page.locator('#fd-wf-bar');
+        assert.match(await bar.textContent(), /Is this Emmen v Helmond Sport, the game you came from\?/);
+        assert.deepEqual(await pairsOf(page), [], 'not linked before you say so');
+        await follow(page, bar.getByText(button));
+        assert.equal(new URL(page.url()).pathname, FB_PATH);
+        assert.deepEqual(await pairsOf(page), linked, button);
+        assert.match(await page.locator('.fd-parsed').textContent(), parsed);
+        assert.deepEqual(errors, []);
+        await ctx.close();
+    }
+});
+
+test('FBref knows no next game: the way back is offered on worldfootball all the same', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, { now: NOW });
+    const detour = onDetour({ fbrefUrl: `${FB_PATH}#fbref-tools-dd`, pairKey: '01888db1/9eb5fbc7', teams: [], date: null, utc: null });
+    const { page } = await open(ctx, WF + '/matches-today/', { before: detour });
+    assert.equal(await page.getByRole('link', { name: '← Back to FBref' }).count(), 1);
+    await page.goto(WF + H2H_PATH);
+    await runScript(page);
+    assert.match(await page.locator('#fd-wf-bar').textContent(), /Are these the two teams you came from\?/);
+    await follow(page, page.getByText('Yes, use them there'));
+    assert.match(await page.locator('.fd-parsed').textContent(), /16 FBref \+ 36 worldfootball/);
     await ctx.close();
 });
 
