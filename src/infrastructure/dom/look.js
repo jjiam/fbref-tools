@@ -60,12 +60,17 @@ export const buttonColours = (g = ON_LIGHT) => ({
     soft: `background: ${g.soft}; color: ${g.softText};`,
 });
 
-// A panel on paper with fine noise (lighter grain on dark pages), and its title. id: its selector; t: readTheme().
+// Paper with fine noise (lighter grain on dark pages), and the border around it. t: readTheme().
+export const paper =
+    t => `background-color: ${t.dark ? t.subtle : PAPER}; background-image: ${grainURL(t.dark ? 1 : 0, t.dark ? 0.06 : 0.1)};
+               border: 1px solid ${t.border}; border-top: 3px solid ${t.accent}; border-radius: 4px;`;
+
+// A panel on paper, and its title. id: its selector; t: readTheme().
 // Its other rules, and all that is different, come after this.
 export const paperPanel = (id, t) => `
-        ${id} { background-color: ${t.dark ? t.subtle : PAPER}; background-image: ${grainURL(t.dark ? 1 : 0, t.dark ? 0.06 : 0.1)};
+        ${id} { ${paper(t)}
                color: ${t.text}; font-family: ${t.font}; font-size: 13px; line-height: 1.5; text-align: left;
-               border: 1px solid ${t.border}; border-top: 3px solid ${t.accent}; border-radius: 4px; padding: 16px 18px; margin: 0 0 20px; }
+               padding: 16px 18px; margin: 0 0 20px; }
         ${id}, ${id} * { box-sizing: border-box; }
         ${id} .fd-title { margin: 0 0 12px; padding: 0; font-size: 16px; font-weight: bold; color: ${panelGreens(t.dark).title};
                          border: 0; background: none; }`;

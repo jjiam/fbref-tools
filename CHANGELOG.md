@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.2 — 2026-12-25
+
+- The box with Recent form and xG ends where FBref's table ends; in 3.5.1 it was stretched across the page.
+- Of the Day Numbers panel it has the paper and the border only. Texts, spacing and colours are those of 3.5.0 again, also on
+  dark pages.
+
 ## 3.5.1 — 2026-12-25
 
 - The box with Recent form and xG on head-to-head pages looks like the Day Numbers panel: the same paper, grain and border,
