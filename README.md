@@ -16,7 +16,7 @@ A Violentmonkey userscript for [FBref](https://fbref.com):
 From then on Violentmonkey updates the script itself: the header's `@updateURL` points at that file, and each release raises `@version`.
 Bump `version` in `package.json` for every release; the build copies it into the header.
 
-Your API key is entered in the 📋 watchlist → ⚙️ settings. It is stored in Violentmonkey only, never in this repository.
+Your API key is entered in the 📋 watchlist → ⚙️ settings; **Save** checks it (free) and shows the credits left. It is stored in Violentmonkey only, never in this repository.
 
 ## Odds
 

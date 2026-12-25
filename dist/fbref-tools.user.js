@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + Day Numbers
 // @namespace    http://tampermonkey.net/
-// @version      3.4.0
+// @version      3.4.1
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: Day Numbers (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
@@ -2822,16 +2822,20 @@ ${worldfootballStyles(D, t, g)}
       return {};
     }
   }
-  async function get(path, params) {
+  async function ask(path, params = {}) {
     const key = settings2().apiKey;
     if (!key) throw new OddsError("no key", "No API key set");
     const answer = await request(`${API}${path}?${new URLSearchParams(params)}`, {
       headers: { "x-api-key": key, Accept: "application/json" }
     });
     keepCredits(answer.headers);
-    if (answer.ok) return parseJSON(answer.text);
+    if (answer.ok) return answer;
     const { message, error_code: code } = reasonOf(answer.text);
     throw new OddsError(kindOf(answer.status, code), `HTTP ${answer.status}${message ? ` — ${message}` : ""}`);
+  }
+  async function checkTheOddsApi() {
+    const { headers } = await ask("/v4/sports");
+    if (headers["x-requests-remaining"] === void 0) throw new Error("No credit count in the answer");
   }
   async function buyFromTheOddsApi(keys, { onStep, save, onError }) {
     const books = bookOrder().map((b) => BOOK_KEYS[b]);
@@ -2839,13 +2843,14 @@ ${worldfootballStyles(D, t, g)}
       const { name } = leagueByKey(key) || { name: key };
       onStep(name);
       try {
-        const events = await get(`/v4/sports/${key}/odds`, {
+        const answer = await ask(`/v4/sports/${key}/odds`, {
           bookmakers: books.join(","),
           markets: "h2h",
           // 1X2 only: double chance is worked out from it
           oddsFormat: "decimal",
           dateFormat: "iso"
         });
+        const events = parseJSON(answer.text);
         if (!Array.isArray(events)) throw new Error("Unreadable response");
         save(key, { at: Date.now(), events: readGames(events, (e) => summarize(e, books, NAMES)).filter((e) => e.h2h) });
       } catch (err) {
@@ -2862,7 +2867,7 @@ ${worldfootballStyles(D, t, g)}
   var GAP2 = 1100;
   var requestsFor = (leagueCount) => Math.ceil(leagueCount / BATCH);
   var opCredits = () => read("oddspapiCredits");
-  async function get2(path, params = {}) {
+  async function get(path, params = {}) {
     const key = settings2().oddspapiKey;
     if (!key) throw new OddsError("no key", "No OddsPapi key set");
     const answer = await request(`${API2}${path}?${new URLSearchParams({ ...params, apiKey: key })}`, {
@@ -2880,7 +2885,7 @@ ${worldfootballStyles(D, t, g)}
     throw new OddsError(kindOf(answer.status, e && e.code), `HTTP ${answer.status}${why}`);
   }
   async function checkOddspapi() {
-    const a = await get2("/v4/account") || {};
+    const a = await get("/v4/account") || {};
     const subs = Array.isArray(a.subscriptions) ? a.subscriptions : [];
     const sub = subs.find((x) => x && x.subscription_id === a.current_subscription_id) || subs[0] || a;
     const limit = Number(sub.request_limit);
@@ -2903,7 +2908,7 @@ ${worldfootballStyles(D, t, g)}
     return h && d && a ? priced(base, { h, d, a }, BOOK_NAMES[slug] || slug) : base;
   }
   async function upcoming(leagues3, book) {
-    const fixtures = await get2("/v4/odds-by-tournaments", {
+    const fixtures = await get("/v4/odds-by-tournaments", {
       tournamentIds: leagues3.map((l) => l.tid).join(","),
       bookmaker: book,
       verbosity: 3
@@ -3025,6 +3030,7 @@ ${worldfootballStyles(D, t, g)}
     costText,
     fetchOdds,
     credits,
+    checkTheOddsApi,
     opCredits,
     checkOddspapi
   };
@@ -3317,32 +3323,26 @@ ${worldfootballStyles(D, t, g)}
     const at = new Date(credits2.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
     return `${who} · Credits left: ${credits2.remaining} (used ${credits2.used}) · ${at}`;
   }
-  function theOddsApi(s, save) {
-    const input = keyInput(s.apiKey, "The Odds API key");
-    return [
-      row(
-        input,
-        saveButton(() => save({ apiKey: input.value.trim() }))
-      ),
-      el("p", { class: "fd-hint" }, creditsText("The Odds API", Odds.credits(), "Credits left: shown after the first request."))
-    ];
-  }
-  function oddsPapi(s, save) {
-    const input = keyInput(s.oddspapiKey, "OddsPapi key");
-    const c = Odds.opCredits();
-    const credits2 = c && { remaining: c.limit - c.used, used: c.used, at: c.at };
-    const line2 = el("p", { class: "fd-hint fd-op-credits" }, creditsText("OddsPapi", credits2, "Credits left: shown after Save."));
+  function provider({ name, setting, credits: credits2, check }, s, save) {
+    const input = keyInput(s[setting], `${name} key`);
+    const line2 = el("p", { class: "fd-hint fd-credits" }, creditsText(name, credits2, "Credits left: shown after Save."));
     const saveKey = () => {
       const key = input.value.trim();
-      Odds.saveSettings({ oddspapiKey: key });
+      Odds.saveSettings({ [setting]: key });
       if (!key) return save({});
       line2.textContent = "Checking…";
-      Odds.checkOddspapi().then(
+      check().then(
         () => save({}),
         (err) => line2.textContent = `Check failed: ${err.message}`
       );
     };
     return [row(input, saveButton(saveKey)), line2];
+  }
+  var theOddsApi = (s, save) => provider({ name: "The Odds API", setting: "apiKey", credits: Odds.credits(), check: Odds.checkTheOddsApi }, s, save);
+  function oddsPapi(s, save) {
+    const c = Odds.opCredits();
+    const credits2 = c && { remaining: c.limit - c.used, used: c.used, at: c.at };
+    return provider({ name: "OddsPapi", setting: "oddspapiKey", credits: credits2, check: Odds.checkOddspapi }, s, save);
   }
   function bookmaker(save) {
     const [def, other] = Odds.bookOrder();
@@ -5459,9 +5459,9 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
   }
   async function lookUp({ venue, homeSquad, date }) {
     const errors = [];
-    const tryTo = async (what, ask) => {
+    const tryTo = async (what, ask2) => {
       try {
-        return await ask();
+        return await ask2();
       } catch (e) {
         errors.push(`${what}: ${e.message}`);
         return null;
@@ -6571,7 +6571,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.4.0";
+  var VERSION = "3.4.1";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

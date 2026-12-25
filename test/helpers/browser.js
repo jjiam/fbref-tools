@@ -88,7 +88,7 @@ window.GM_xmlhttpRequest = o => {
     return;
   }
   const league = u.pathname.split('/')[3];
-  const cost = (u.searchParams.get('markets') || '').split(',').length;
+  const cost = u.pathname === '/v4/sports' ? 0 : (u.searchParams.get('markets') || '').split(',').length; // the list of sports is free
   window.__credits -= cost;
   setTimeout(() => o.onload({
     status: 200,

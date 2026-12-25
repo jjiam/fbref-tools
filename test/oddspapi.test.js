@@ -103,7 +103,7 @@ test('both providers on one page: "Fetch odds (8 cr + 1 req)"; ⚙️ marks Odds
     // OddsPapi section: Save checks the key (free) and answers like The Odds API's line; the bookmaker list fills.
     assert.equal(await page.locator('#fd-saved-list-panel button', { hasText: 'Check' }).count(), 0, 'no Check button');
     await page.locator('input[placeholder="OddsPapi key"] + button').click();
-    await page.locator('.fd-op-credits', { hasText: 'OddsPapi · Credits left: 250 (used 0) · ' }).waitFor();
+    await page.locator('.fd-credits', { hasText: 'OddsPapi · Credits left: 250 (used 0) · ' }).waitFor();
     assert.equal(await page.locator('#fd-saved-list-panel h4', { hasText: 'Columns & bookmakers' }).count(), 0);
 
     const row = page.locator('.fd-league-list label', { hasText: 'South African Premiership' });
@@ -189,4 +189,30 @@ test('within a league and day one clear team is enough, whatever the kick-off an
     assert.ok(find(['Patro Eisden'], away, ko.getTime()), 'one team clear in its own league at that time: enough');
     assert.ok(find(['Patro Eisden'], away, ko.getTime() + 3600e3), 'one team clear, another kick-off');
     assert.ok(find(['Lommel'], ['RSCA Futures'], ko.getTime() + 2 * 3600e3), 'clear names still match as before');
+});
+
+test('saving a key of The Odds API checks it and shows the credits left, for free', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, { now: '2026-12-15T12:00:00' });
+    const { page, errors } = await open(ctx, PAGE);
+    await page.click('#fd-watchlist-trigger');
+    await page.click('#fd-saved-list-panel .fd-panel-header button[title^="Settings"]');
+    const line = page.locator('.fd-credits', { hasText: 'The Odds API' });
+    assert.equal(await line.textContent(), 'The Odds API · Credits left: shown after Save.');
+    const key = page.locator('input[placeholder="The Odds API key"]');
+    const saveKey = () => page.locator('.fd-row', { has: key }).getByRole('button', { name: 'Save' }).click();
+
+    await key.fill(' my-key ');
+    await saveKey();
+    await page.locator('.fd-credits', { hasText: 'The Odds API · Credits left: 500 (used 0) · ' }).waitFor();
+    const asked = await page.evaluate(() => window.__reqs.map(r => [r.path, r.key]));
+    assert.deepEqual(asked, [['/v4/sports', 'my-key']]);
+
+    // A key that is not accepted: the reason, under the key.
+    await page.evaluate(() => {
+        window.GM_xmlhttpRequest = o => o.onload({ status: 401, responseText: '{"message":"API key is not valid"}', responseHeaders: '' });
+    });
+    await saveKey();
+    await page.getByText('Check failed: HTTP 401 — API key is not valid').waitFor();
+    assert.deepEqual(errors, []);
+    await ctx.close();
 });

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.1 — 2026-12-25
+
+- Saving the key of The Odds API checks it and shows the credits left, as with OddsPapi. It costs no credit. Before, they
+  were shown only after the first purchase.
+- Tests: 318 → 319.
+
 ## 3.4.0 — 2026-12-25
 
 - The DD panel is called **Day Numbers**. "DD" still stands for the day you type.

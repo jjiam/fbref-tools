@@ -1,6 +1,6 @@
 {
   "name": "fbref-tools",
-  "version": "3.4.0",
+  "version": "3.4.1",
   "description": "Violentmonkey userscript for FBref: daily match watchlist with odds and power dates, the DD Sum analyzer and the Astro board on head-to-head pages.",
   "private": true,
   "type": "module",
