@@ -251,3 +251,29 @@ test('the Form score is green for a good run, red for a poor one, grey between, 
     assert.deepEqual(errors, []);
     await ctx.close();
 });
+
+test('the box has the paper, border and edges of the Day Numbers panel, on light and dark pages and after a resize', async () => {
+    for (const colours of ['', 'body,table,td,th{background:#181818!important;color:#ddd!important}']) {
+        const ctx = await withKeptForm();
+        const page = await ctx.newPage();
+        await page.goto('https://fbref.com' + MATCHUP);
+        await page.addStyleTag({ content: `.table_wrapper{padding:0 30px 0 20px}${colours}` });
+        await runScript(page);
+        await page.click('#fd-btn');
+        const look = id =>
+            page.locator(id).evaluate(n => {
+                const { left, right } = n.getBoundingClientRect();
+                const s = getComputedStyle(n);
+                return { left, right, paper: s.backgroundColor, grain: s.backgroundImage, top: s.borderTop, side: s.borderLeft };
+            });
+        const same = async () => assert.deepEqual(await look('#fd-h2h-boxes'), await look('#fd-dashboard'));
+        await same();
+        const { left } = await look('#fd-h2h-boxes');
+        assert.equal(left, 40, 'the page’s margin and the area’s');
+
+        await page.setViewportSize({ width: 1000, height: 900 });
+        await page.waitForFunction(() => document.getElementById('fd-h2h-boxes').getBoundingClientRect().right < 1000);
+        await same();
+        await ctx.close();
+    }
+});
