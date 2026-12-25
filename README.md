@@ -11,7 +11,7 @@ A Violentmonkey userscript for [FBref](https://fbref.com):
 
 1. Install [Violentmonkey](https://violentmonkey.github.io/).
 2. Open **[dist/fbref-tools.user.js](https://raw.githubusercontent.com/jjiam/fbref-tools/main/dist/fbref-tools.user.js)**; Violentmonkey offers to install it.
-3. If an older copy is installed (pasted by hand), this replaces it in place (same name and namespace), so your saved data is kept.
+3. If an older copy is installed (pasted by hand), this replaces it in place (same name and namespace), so your saved data is kept. Versions before 3.4.0 had another name ("… + DD Analyzer"): if you see both, export your settings from the old one, import them in the new one, and remove the old one.
 
 From then on Violentmonkey updates the script itself: the header's `@updateURL` points at that file, and each release raises `@version`.
 Bump `version` in `package.json` for every release; the build copies it into the header.

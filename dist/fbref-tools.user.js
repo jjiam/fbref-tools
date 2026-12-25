@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         FBref Tools — Daily Watchlist + DD Analyzer
+// @name         FBref Tools — Daily Watchlist + Day Numbers
 // @namespace    http://tampermonkey.net/
 // @version      3.4.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: Day Numbers (with older meetings from worldfootball.net) and the Astro board.

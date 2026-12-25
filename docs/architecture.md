@@ -67,8 +67,9 @@ Changing one side breaks the other without any import error:
 
 - **Folders in `domain/` are named after what the script is about**, not after sites or techniques. There is no separate layer of
   "use cases": each would only pass a call on. The table at the top says where each one is; `npm run lint` checks its files.
-- **"DD" is the day of the month you type** (the 23rd: DD 23); the feature is called Day Numbers. The script's name in
-  Violentmonkey keeps "DD Analyzer": with another name it would be installed a second time, without what is saved.
+- **"DD" is the day of the month you type** (the 23rd: DD 23); the feature is called Day Numbers.
+- **The script's name and namespace are its identity in Violentmonkey.** Changing either (`src/header.txt`) can install a second
+  copy, which starts without what is saved. Done once, in 3.4.0.
 - **Match history is data, not a feature.** Features ask `matchHistory()` for it and count the same meetings; history knows
   nothing about them (`npm run lint` checks this). Collecting, checking and merging belong to it, analysis does not.
 - **Day Numbers has three functions**, in `domain/day-numbers/analysis.js`: exact numbers (that day of the month), family numbers (days with the
