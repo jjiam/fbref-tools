@@ -33,16 +33,23 @@ function reasonOf(text) {
     }
 }
 
-async function get(path, params) {
+// An answer of the provider, with its credits kept; an OddsError for any status but 2xx.
+async function ask(path, params = {}) {
     const key = settings().apiKey;
     if (!key) throw new OddsError('no key', 'No API key set');
     const answer = await request(`${API}${path}?${new URLSearchParams(params)}`, {
         headers: { 'x-api-key': key, Accept: 'application/json' },
     });
     keepCredits(answer.headers);
-    if (answer.ok) return parseJSON(answer.text);
+    if (answer.ok) return answer;
     const { message, error_code: code } = reasonOf(answer.text);
     throw new OddsError(kindOf(answer.status, code), `HTTP ${answer.status}${message ? ` — ${message}` : ''}`);
+}
+
+// Checks the key and reads the credits left. Free: the list of sports doesn't count against the quota.
+export async function checkTheOddsApi() {
+    const { headers } = await ask('/v4/sports');
+    if (headers['x-requests-remaining'] === undefined) throw new Error('No credit count in the answer');
 }
 
 // Buys leagues one by one. onStep(name): before each request; save(key, { at, events }): as soon as a league is there;
@@ -55,12 +62,13 @@ export async function buyFromTheOddsApi(keys, { onStep, save, onError }) {
         try {
             // No date window: the whole league's upcoming games for the same price.
             // Named bookmakers instead of a region: up to 10 cost the same as one region.
-            const events = await get(`/v4/sports/${key}/odds`, {
+            const answer = await ask(`/v4/sports/${key}/odds`, {
                 bookmakers: books.join(','),
                 markets: 'h2h', // 1X2 only: double chance is worked out from it
                 oddsFormat: 'decimal',
                 dateFormat: 'iso',
             });
+            const events = parseJSON(answer.text);
             if (!Array.isArray(events)) throw new Error('Unreadable response');
             save(key, { at: Date.now(), events: readGames(events, e => summarize(e, books, NAMES)).filter(e => e.h2h) });
         } catch (err) {

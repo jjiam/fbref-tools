@@ -17,7 +17,7 @@ import {
 } from './odds-settings.js';
 import { isHeld, league } from './kept-odds.js';
 import { findKept, matchFixture } from './find-odds.js';
-import { credits } from './the-odds-api.js';
+import { checkTheOddsApi, credits } from './the-odds-api.js';
 import { checkOddspapi, opCredits } from './oddspapi.js';
 import { costOf, costText, fetchOdds } from './buy-odds.js';
 
@@ -46,6 +46,7 @@ export const Odds = {
     costText,
     fetchOdds,
     credits,
+    checkTheOddsApi,
     opCredits,
     checkOddspapi,
 };

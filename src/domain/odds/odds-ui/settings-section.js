@@ -33,34 +33,30 @@ export function creditsText(who, credits, none) {
 }
 
 // ── The two providers ──
-function theOddsApi(s, save) {
-    const input = keyInput(s.apiKey, 'The Odds API key');
-    return [
-        row(
-            input,
-            saveButton(() => save({ apiKey: input.value.trim() })),
-        ),
-        el('p', { class: 'fd-hint' }, creditsText('The Odds API', Odds.credits(), 'Credits left: shown after the first request.')),
-    ];
-}
-
-function oddsPapi(s, save) {
-    const input = keyInput(s.oddspapiKey, 'OddsPapi key');
-    const c = Odds.opCredits();
-    const credits = c && { remaining: c.limit - c.used, used: c.used, at: c.at };
-    const line = el('p', { class: 'fd-hint fd-op-credits' }, creditsText('OddsPapi', credits, 'Credits left: shown after Save.'));
-    // Saving a key also checks it (free) and shows its credits.
+// A provider's key, with the credits left under it. Saving a key also checks it (free) and shows its credits.
+function provider({ name, setting, credits, check }, s, save) {
+    const input = keyInput(s[setting], `${name} key`);
+    const line = el('p', { class: 'fd-hint fd-credits' }, creditsText(name, credits, 'Credits left: shown after Save.'));
     const saveKey = () => {
         const key = input.value.trim();
-        Odds.saveSettings({ oddspapiKey: key });
+        Odds.saveSettings({ [setting]: key });
         if (!key) return save({});
         line.textContent = 'Checking…';
-        Odds.checkOddspapi().then(
+        check().then(
             () => save({}),
             err => (line.textContent = `Check failed: ${err.message}`),
         );
     };
     return [row(input, saveButton(saveKey)), line];
+}
+
+const theOddsApi = (s, save) =>
+    provider({ name: 'The Odds API', setting: 'apiKey', credits: Odds.credits(), check: Odds.checkTheOddsApi }, s, save);
+
+function oddsPapi(s, save) {
+    const c = Odds.opCredits();
+    const credits = c && { remaining: c.limit - c.used, used: c.used, at: c.at };
+    return provider({ name: 'OddsPapi', setting: 'oddspapiKey', credits, check: Odds.checkOddspapi }, s, save);
 }
 
 // One bookmaker for both providers (same prices everywhere): the one shown is the default, the other the
