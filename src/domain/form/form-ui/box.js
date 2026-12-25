@@ -1,7 +1,7 @@
 // Head-to-head page: a box above the history table with "Recent form" — each team's last results
 // (all competitions) from its FBref team page, using the links saved on the day's matches page — and,
 // beside it, xGaura's card for the game (domain/xg/xg-ui/h2h-card.js).
-import { COLOR, LIGHT_PAPER, addStyles, el, readTheme } from '../../../infrastructure/dom/index.js';
+import { COLOR, LIGHT_PAPER, addStyles, el, readTheme, todayISO } from '../../../infrastructure/dom/index.js';
 import { FORM_GAMES, FormError, formOf, pairKeyOfPage } from '../form.js';
 import { formScore, scoreLevel } from '../form-score.js';
 import { linksFor } from '../form-store.js';
@@ -59,8 +59,7 @@ function gameOfPage(links, table) {
             women,
         };
     }
-    const today = new Date().toISOString().slice(0, 10);
-    const up = nextGame(readUpcoming(table), today);
+    const up = nextGame(readUpcoming(table), todayISO());
     return up
         ? {
               utc: up.utc,
@@ -132,7 +131,7 @@ function failed(row, team, side, err) {
 
 // OTHER FIXTURES: the day's matches page for the game's date (FBref's own date for it, as on the page it was opened from).
 function fixturesLink(game) {
-    const date = (game && game.date) || new Date().toISOString().slice(0, 10);
+    const date = (game && game.date) || todayISO();
     const href = FBREF + dayPath(date);
     return el(
         'a',

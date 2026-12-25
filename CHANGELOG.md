@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.5 — 2026-12-25
+
+- The Recent form box goes by your own date. It used the date in UTC, so between midnight and 1:00 (in UTC+1) it could take
+  yesterday's game as the next one, and Other fixtures could open yesterday's matches.
+- Tests: 326 → 328.
+
 ## 3.5.4 — 2026-12-25
 
 - The box with Recent form and xG starts at the same left edge as the Day Numbers panel. It is only moved: its size and
