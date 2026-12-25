@@ -2,7 +2,7 @@
 
 Ideas that are agreed but not built. What is built is in `CHANGELOG.md`.
 
-## R37 — Letdown check (low priority)
+## R43 — Letdown check (low priority)
 
 **What for:** a reality check on both teams before a bet, not a prediction. It shows how often a team recently got less than its
 odds promised, and whether that is more or less than usual for this team. Big leagues only.
