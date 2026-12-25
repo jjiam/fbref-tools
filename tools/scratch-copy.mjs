@@ -8,7 +8,7 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 
 export function scratchCopy(name) {
     const copy = mkdtempSync(path.join(os.tmpdir(), `fbref-tools-${name}-`));
-    for (const part of ['src', 'test', 'build', 'tools', 'docs', 'package.json', 'README.md'])
+    for (const part of ['src', 'test', 'build', 'tools', 'docs', 'package.json'])
         cpSync(path.join(root, part), path.join(copy, part), { recursive: true });
     symlinkSync(path.join(root, 'node_modules'), path.join(copy, 'node_modules'));
     return { copy, remove: () => rmSync(copy, { recursive: true, force: true }) };

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.2 — 2026-12-25
+
+- The repository is now https://github.com/jjiam/matchday-tools, and the script looks for updates there. Its name in
+  Violentmonkey and everything saved stay the same.
+- The documentation moved from `README.md` to `docs/guide.md`.
+
 ## 3.4.1 — 2026-12-25
 
 - Saving the key of The Odds API checks it and shows the credits left, as with OddsPapi. It costs no credit. Before, they
