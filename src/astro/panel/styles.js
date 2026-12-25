@@ -1,18 +1,14 @@
 // Astro panel styles: same paper look and greens as the DD panel, scoped to #fd-astro.
-import { PAPER, addStyles, grainURL, panelGreens } from '../../infrastructure/dom/index.js';
+import { addStyles, buttonColours, panelGreens, paperPanel } from '../../infrastructure/dom/index.js';
 
 export function injectAstroStyles(t) {
     const A = '#fd-astro';
-    const paper = t.dark ? t.subtle : PAPER;
     const g = panelGreens(t.dark);
+    const button = buttonColours(g);
     addStyles(
         'fa-style',
-        `
-        ${A} { position: relative; background-color: ${paper}; background-image: ${grainURL(t.dark ? 1 : 0, t.dark ? 0.06 : 0.1)};
-               color: ${t.text}; font-family: ${t.font}; font-size: 13px; line-height: 1.5; text-align: left;
-               border: 1px solid ${t.border}; border-top: 3px solid ${t.accent}; border-radius: 4px; padding: 16px 18px; margin: 0 0 20px; }
-        ${A} * { box-sizing: border-box; }
-        ${A} .fa-title { margin: 0 0 12px; padding: 0; font-size: 16px; font-weight: bold; color: ${g.title}; border: 0; background: none; }
+        `${paperPanel(A, t)}
+        ${A} { position: relative; }
         ${A} .fa-close { position: absolute; top: 8px; right: 10px; border: 0; background: none; color: ${t.muted}; font-size: 15px; cursor: pointer; }
         ${A} .fa-grid { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 6px 16px; margin: 0 0 14px; }
         ${A} .fa-grid dt { color: ${t.muted}; font-weight: normal; margin: 0; }
@@ -34,8 +30,8 @@ export function injectAstroStyles(t) {
         ${A} .fa-fix-row input { width: 140px; padding: 6px 8px; font: inherit; font-size: 13px; color: ${t.text}; background: ${t.bg};
                border: 1px solid ${t.border}; border-radius: 4px; }
         ${A} .fa-btn { padding: 6px 12px; font: inherit; font-size: 12px; font-weight: bold; border-radius: 4px; cursor: pointer;
-               border: 1px solid ${g.fill}; background: ${g.soft}; color: ${g.softText}; }
-        ${A} .fa-btn.fa-solid { background: ${g.fill}; color: #fff; }
+               border: 1px solid ${g.fill}; ${button.soft} }
+        ${A} .fa-btn.fa-solid { ${button.solid} }
         ${A} .fa-btn.fa-solid:hover { background: ${g.fillHover}; }
         ${A} .fa-msg { display: block; margin-top: 6px; font-size: 12px; min-height: 1em; }
         ${A} .fa-next { margin-left: auto; padding: 8px 22px; font-size: 13px; }

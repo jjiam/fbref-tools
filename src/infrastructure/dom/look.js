@@ -2,6 +2,8 @@
 // A feature's own styles are beside it (…/styles.js, or in the file that draws it). A colour used by two of them is
 // here, once; `npm run lint` checks that.
 
+import { grainURL } from './theme.js';
+
 export const COLOR = {
     // The boxes and buttons on the matches page, and figures added to FBref's own
     green: '#01371a',
@@ -29,7 +31,7 @@ export const COLOR = {
 };
 
 // The panels drawn on "paper" (DD, Astro): its colour on a light page, and their greens (all text ≥ 4.5:1 contrast).
-export const PAPER = '#f6f3ec';
+const PAPER = '#f6f3ec';
 const ON_LIGHT = {
     title: COLOR.panelGreen,
     fill: COLOR.panelGreen,
@@ -52,6 +54,22 @@ const ON_DARK = {
 };
 export const panelGreens = dark => (dark ? ON_DARK : ON_LIGHT);
 
+// The colours of the script's buttons; g: panelGreens(). Size and place belong to the feature.
+export const buttonColours = (g = ON_LIGHT) => ({
+    solid: `background: ${g.fill}; border-color: ${g.fill}; color: #fff;`,
+    soft: `background: ${g.soft}; color: ${g.softText};`,
+});
+
+// A panel on paper with fine noise (lighter grain on dark pages), and its title. id: its selector; t: readTheme().
+// Its other rules, and all that is different, come after this.
+export const paperPanel = (id, t) => `
+        ${id} { background-color: ${t.dark ? t.subtle : PAPER}; background-image: ${grainURL(t.dark ? 1 : 0, t.dark ? 0.06 : 0.1)};
+               color: ${t.text}; font-family: ${t.font}; font-size: 13px; line-height: 1.5; text-align: left;
+               border: 1px solid ${t.border}; border-top: 3px solid ${t.accent}; border-radius: 4px; padding: 16px 18px; margin: 0 0 20px; }
+        ${id}, ${id} * { box-sizing: border-box; }
+        ${id} .fd-title { margin: 0 0 12px; padding: 0; font-size: 16px; font-weight: bold; color: ${panelGreens(t.dark).title};
+                         border: 0; background: none; }`;
+
 export const FONT = 'system-ui,sans-serif';
 
 // z-index, lowest first
@@ -71,5 +89,5 @@ export function addStyles(id, css) {
         style.id = id;
         document.head.append(style);
     }
-    style.textContent = css;
+    if (style.textContent !== css) style.textContent = css;
 }

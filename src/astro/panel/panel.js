@@ -81,7 +81,7 @@ function gamePages(game, times) {
     });
 
     first.append(
-        el('h3', { class: 'fa-title' }, '🔭 Astro — next game', game.women ? womenBadge() : null),
+        el('h3', { class: 'fd-title' }, '🔭 Astro — next game', game.women ? womenBadge() : null),
         el(
             'dl',
             { class: 'fa-grid' },
@@ -116,7 +116,7 @@ export function openAstroPanel(kickOffsOf = fbrefOnly) {
     if (!game) {
         panel.append(
             close,
-            el('h3', { class: 'fa-title' }, '🔭 Astro'),
+            el('h3', { class: 'fd-title' }, '🔭 Astro'),
             el('p', { class: 'fa-muted' }, 'No upcoming game on this page: every row in the history already has a score.'),
         );
         return;

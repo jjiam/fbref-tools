@@ -1,5 +1,5 @@
 // Women's competitions: which they are (by FBref's competition ID, the ID used throughout), and how they are marked.
-import { FONT, el } from '../infrastructure/dom/index.js';
+import { FONT, addStyles, el } from '../infrastructure/dom/index.js';
 
 // As FBref's competitions list marks them.
 export const WOMEN_COMPS = new Set(
@@ -17,19 +17,16 @@ export const WOMEN_COMPS = new Set(
 export const womenName = name =>
     /\b(women|womens|ladies|femenin[ao]|feminin[ao]|frauen|dames)\b|\(w\)/i.test(name) ? name : `${name} (Women)`;
 
-// The W badge (inline style, so it looks the same on FBref's own headings and in our panels).
-export const womenBadge = () =>
-    el(
-        'span',
-        {
-            class: 'fbt-women',
-            title: "Women's competition",
-            style:
-                'display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;background:#ad1457;color:#fff;' +
-                `font:bold 11px/17px ${FONT};vertical-align:middle;letter-spacing:0;text-transform:none`,
-        },
-        'W',
-    );
+// The W badge. It is also put on FBref's own headings, so !important: their styles must not win.
+const BADGE_CSS = `
+    .fbt-women { display: inline-block !important; margin-left: 6px !important; padding: 0 6px !important; border-radius: 4px !important;
+        background: #ad1457 !important; color: #fff !important; font: bold 11px/17px ${FONT} !important; vertical-align: middle !important;
+        letter-spacing: 0 !important; text-transform: none !important; }
+`;
+export function womenBadge() {
+    addStyles('fd-women-css', BADGE_CSS);
+    return el('span', { class: 'fbt-women', title: "Women's competition" }, 'W');
+}
 
 // Name plus badge, for places that show a competition.
 export const womenLabel = name => [womenName(name), womenBadge()];

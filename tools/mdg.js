@@ -203,6 +203,7 @@ for (const f of real) {
     for (const [colour] of code.matchAll(/#(?:[0-9a-f]{6}|[0-9a-f]{3})\b(?![\w-])/gi))
         if (!/^#(fff|000)$/.test(colour)) usedIn.set(colour, (usedIn.get(colour) || new Set()).add(f));
     if (/z-index:\s*\d{2,}/.test(code)) problems.push(`${f} has a layer number: use LAYER from ${LOOK}`);
+    if (/\bstyle:\s*['"`]|\bstyle: [A-Z]|cssText/.test(code)) problems.push(`${f} writes styles on an element: give it a class and a rule`);
     if (/(?:createElement|el)\('style'/.test(code)) problems.push(`${f} adds styles itself: use addStyles from ${LOOK}`);
 }
 const look = readFileSync(path.join(src, LOOK), 'utf8');

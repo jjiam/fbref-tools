@@ -106,7 +106,7 @@ test("head-to-head page: W on the DD and Astro titles for a women's matchup only
     await page.click('#fd-btn');
     assert.equal(await page.locator('#fd-dashboard .fd-title .fbt-women').count(), 1);
     await page.click('#fd-astro-btn');
-    assert.equal(await page.locator('#fd-astro .fa-title .fbt-women').count(), 1);
+    assert.equal(await page.locator('#fd-astro .fd-title .fbt-women').count(), 1);
 
     const men = await open(ctx, 'https://fbref.com' + MEN, { mock: [['.', { results: { bindings: [] }, search: [] }]] });
     await men.page.click('#fd-btn');

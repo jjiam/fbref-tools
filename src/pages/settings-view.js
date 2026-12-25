@@ -18,7 +18,7 @@ export function settingsView({ version, rerender, applyOdds, applyXg = () => {},
         backupSection({ version, onImported }),
         el(
             'div',
-            { class: 'fd-row', style: 'margin-top:10px' },
+            { class: 'fd-row fd-apart' },
             el('button', { class: 'fd-small-btn', type: 'button', on: { click: back } }, '← Back to watchlist'),
         ),
     );

@@ -1,5 +1,5 @@
 // worldfootball.net pages: save day lists and head-to-head lists for use on FBref.
-import { COLOR, LAYER, addStyles, el, addDays, dottedDate } from '../infrastructure/dom/index.js';
+import { COLOR, LAYER, addStyles, buttonColours, el, addDays, dottedDate } from '../infrastructure/dom/index.js';
 import {
     WORLDFOOTBALL_DAY_PAGES,
     WORLDFOOTBALL_H2H_PAGES,
@@ -18,6 +18,7 @@ export { WORLDFOOTBALL_DAY_PAGES, WORLDFOOTBALL_H2H_PAGES };
 
 const LOG = '[FBref Tools · worldfootball]';
 
+const BUTTON = buttonColours();
 const CSS = `
     #fd-wf-bar { position: fixed; left: 16px; bottom: 16px; z-index: ${LAYER.overPage}; max-width: min(560px, calc(100vw - 32px));
         background: #fff; color: #1f2a24; border: 1px solid ${COLOR.greenLine}; border-left: 4px solid ${COLOR.panelGreen}; border-radius: 6px;
@@ -25,9 +26,9 @@ const CSS = `
     #fd-wf-bar b { color: ${COLOR.panelGreen}; }
     #fd-wf-bar .fd-wf-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 6px; }
     #fd-wf-bar .fd-wf-btn { display: inline-block; border: 0; font: inherit; cursor: pointer; padding: 4px 10px; border-radius: 4px; font-weight: 600; text-decoration: none;
-        background: ${COLOR.panelGreen}; color: #fff; }
+        ${BUTTON.solid} }
     #fd-wf-bar .fd-wf-btn:hover { background: ${COLOR.panelGreenHover}; }
-    #fd-wf-bar .fd-wf-btn.fd-wf-soft { background: ${COLOR.panelGreenSoft}; color: ${COLOR.panelGreen}; }
+    #fd-wf-bar .fd-wf-btn.fd-wf-soft { ${BUTTON.soft} }
     #fd-wf-bar .fd-wf-x { position: absolute; top: 4px; right: 6px; border: 0; background: none; font-size: 16px; cursor: pointer; color: ${COLOR.grey5}; }
     #fd-wf-bar .fd-wf-warn { color: ${COLOR.warning}; }
     #fd-wf-bar .fd-wf-picks { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; max-height: 40vh; overflow-y: auto; }

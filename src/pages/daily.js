@@ -9,6 +9,7 @@ import {
     saveWatchlist,
     toggleMatch,
     updateMatches,
+    ODDS_CSS,
     WATCHLIST_CSS,
     createWatchlistPanel,
     createOddsColumns,
@@ -37,7 +38,7 @@ function look(info) {
 export function runDaily({ version }) {
     const pageDate = getPageDate();
     if (!pageDate) return;
-    addStyles('fd-daily-css', WATCHLIST_CSS + MATCH_BROWSER_CSS);
+    addStyles('fd-daily-css', WATCHLIST_CSS + ODDS_CSS + MATCH_BROWSER_CSS);
 
     // ── The parts ──
     const stars = createStars({ pageDate, onToggle: toggle });

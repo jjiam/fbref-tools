@@ -20,3 +20,9 @@ export const MATCH_BROWSER_CSS = `
     #fd-mb[data-mode="chip"] .fd-mb-diag { margin: 0; }
     #fd-mb[hidden] { display: none !important; }
 `;
+
+// The empty first page of the second tab.
+export const SECOND_TAB_CSS = `
+    #fd-mb-placeholder { position: fixed; inset: 0; z-index: ${LAYER.wholePage}; background: #f4f7f5; display: flex; align-items: center;
+        justify-content: center; font: 16px sans-serif; color: ${COLOR.green}; text-align: center; padding: 2em; }
+`;

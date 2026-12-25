@@ -482,74 +482,6 @@
   var clean = (s) => (s || "").replace(/\s+/g, " ").trim();
   var cellText = (cell) => cell ? clean(cell.textContent) : "";
 
-  // src/infrastructure/dom/look.js
-  var COLOR = {
-    // The boxes and buttons on the matches page, and figures added to FBref's own
-    green: "#01371a",
-    gold: "#d4af37",
-    // The panels on head-to-head pages, dialogs, what can be clicked
-    panelGreen: "#1d6b40",
-    panelGreenHover: "#15532f",
-    panelGreenSoft: "#e6f2ea",
-    greenLine: "#c9dccf",
-    // xG: which side is better
-    homeBetter: "#1e6b3a",
-    awayBetter: "#a8431a",
-    // Something went wrong
-    red: "#b3261e",
-    warning: "#b42318",
-    // Text, dark to light
-    grey2: "#222",
-    grey4: "#444",
-    grey5: "#555",
-    grey6: "#666",
-    grey7: "#777",
-    // Quiet buttons
-    buttonText: "#234",
-    buttonLine: "#9aa"
-  };
-  var PAPER = "#f6f3ec";
-  var ON_LIGHT = {
-    title: COLOR.panelGreen,
-    fill: COLOR.panelGreen,
-    fillHover: COLOR.panelGreenHover,
-    soft: COLOR.panelGreenSoft,
-    softHover: "#d3e9da",
-    softText: COLOR.panelGreen,
-    line: "#5f9e78",
-    warn: "#8a5a00"
-  };
-  var ON_DARK = {
-    title: "#7ad19b",
-    fill: "#2a7a4b",
-    fillHover: "#33905a",
-    soft: "#203a2b",
-    softHover: "#28503a",
-    softText: "#9be0b5",
-    line: "#4f9e70",
-    warn: "#f0b35a"
-  };
-  var panelGreens = (dark) => dark ? ON_DARK : ON_LIGHT;
-  var FONT = "system-ui,sans-serif";
-  var LAYER = {
-    matchBrowser: 99997,
-    watchlistButton: 99998,
-    watchlist: 99999,
-    overPage: 2147483646,
-    // dialogs, the message on worldfootball.net, the way back to the first tab
-    wholePage: 2147483647
-    // the match browser's empty second tab
-  };
-  function addStyles(id, css) {
-    let style = document.getElementById(id);
-    if (!style) {
-      style = document.createElement("style");
-      style.id = id;
-      document.head.append(style);
-    }
-    style.textContent = css;
-  }
-
   // src/infrastructure/dom/theme.js
   function parseRGB(c) {
     const m = c && c.match(/rgba?\(([^)]+)\)/);
@@ -690,6 +622,85 @@
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   }
 
+  // src/infrastructure/dom/look.js
+  var COLOR = {
+    // The boxes and buttons on the matches page, and figures added to FBref's own
+    green: "#01371a",
+    gold: "#d4af37",
+    // The panels on head-to-head pages, dialogs, what can be clicked
+    panelGreen: "#1d6b40",
+    panelGreenHover: "#15532f",
+    panelGreenSoft: "#e6f2ea",
+    greenLine: "#c9dccf",
+    // xG: which side is better
+    homeBetter: "#1e6b3a",
+    awayBetter: "#a8431a",
+    // Something went wrong
+    red: "#b3261e",
+    warning: "#b42318",
+    // Text, dark to light
+    grey2: "#222",
+    grey4: "#444",
+    grey5: "#555",
+    grey6: "#666",
+    grey7: "#777",
+    // Quiet buttons
+    buttonText: "#234",
+    buttonLine: "#9aa"
+  };
+  var PAPER = "#f6f3ec";
+  var ON_LIGHT = {
+    title: COLOR.panelGreen,
+    fill: COLOR.panelGreen,
+    fillHover: COLOR.panelGreenHover,
+    soft: COLOR.panelGreenSoft,
+    softHover: "#d3e9da",
+    softText: COLOR.panelGreen,
+    line: "#5f9e78",
+    warn: "#8a5a00"
+  };
+  var ON_DARK = {
+    title: "#7ad19b",
+    fill: "#2a7a4b",
+    fillHover: "#33905a",
+    soft: "#203a2b",
+    softHover: "#28503a",
+    softText: "#9be0b5",
+    line: "#4f9e70",
+    warn: "#f0b35a"
+  };
+  var panelGreens = (dark) => dark ? ON_DARK : ON_LIGHT;
+  var buttonColours = (g = ON_LIGHT) => ({
+    solid: `background: ${g.fill}; border-color: ${g.fill}; color: #fff;`,
+    soft: `background: ${g.soft}; color: ${g.softText};`
+  });
+  var paperPanel = (id, t) => `
+        ${id} { background-color: ${t.dark ? t.subtle : PAPER}; background-image: ${grainURL(t.dark ? 1 : 0, t.dark ? 0.06 : 0.1)};
+               color: ${t.text}; font-family: ${t.font}; font-size: 13px; line-height: 1.5; text-align: left;
+               border: 1px solid ${t.border}; border-top: 3px solid ${t.accent}; border-radius: 4px; padding: 16px 18px; margin: 0 0 20px; }
+        ${id}, ${id} * { box-sizing: border-box; }
+        ${id} .fd-title { margin: 0 0 12px; padding: 0; font-size: 16px; font-weight: bold; color: ${panelGreens(t.dark).title};
+                         border: 0; background: none; }`;
+  var FONT = "system-ui,sans-serif";
+  var LAYER = {
+    matchBrowser: 99997,
+    watchlistButton: 99998,
+    watchlist: 99999,
+    overPage: 2147483646,
+    // dialogs, the message on worldfootball.net, the way back to the first tab
+    wholePage: 2147483647
+    // the match browser's empty second tab
+  };
+  function addStyles(id, css) {
+    let style = document.getElementById(id);
+    if (!style) {
+      style = document.createElement("style");
+      style.id = id;
+      document.head.append(style);
+    }
+    if (style.textContent !== css) style.textContent = css;
+  }
+
   // src/infrastructure/dom/time.js
   function utcOffsetMinutes(utcMs, localHHMM) {
     const m = String(localHHMM || "").match(/^(\d{1,2}):(\d{2})/);
@@ -744,15 +755,15 @@
     ].map(String)
   );
   var womenName = (name) => /\b(women|womens|ladies|femenin[ao]|feminin[ao]|frauen|dames)\b|\(w\)/i.test(name) ? name : `${name} (Women)`;
-  var womenBadge = () => el(
-    "span",
-    {
-      class: "fbt-women",
-      title: "Women's competition",
-      style: `display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;background:#ad1457;color:#fff;font:bold 11px/17px ${FONT};vertical-align:middle;letter-spacing:0;text-transform:none`
-    },
-    "W"
-  );
+  var BADGE_CSS = `
+    .fbt-women { display: inline-block !important; margin-left: 6px !important; padding: 0 6px !important; border-radius: 4px !important;
+        background: #ad1457 !important; color: #fff !important; font: bold 11px/17px ${FONT} !important; vertical-align: middle !important;
+        letter-spacing: 0 !important; text-transform: none !important; }
+`;
+  function womenBadge() {
+    addStyles("fd-women-css", BADGE_CSS);
+    return el("span", { class: "fbt-women", title: "Women's competition" }, "W");
+  }
   var womenLabel = (name) => [womenName(name), womenBadge()];
 
   // src/adapters/fbref/addresses.js
@@ -1336,6 +1347,10 @@
     #fd-mb[data-mode="chip"] .fd-mb-diag { margin: 0; }
     #fd-mb[hidden] { display: none !important; }
 `;
+  var SECOND_TAB_CSS = `
+    #fd-mb-placeholder { position: fixed; inset: 0; z-index: ${LAYER.wholePage}; background: #f4f7f5; display: flex; align-items: center;
+        justify-content: center; font: 16px sans-serif; color: ${COLOR.green}; text-align: center; padding: 2em; }
+`;
 
   // src/match-browser/ui/viewer.js
   var FLAG = "fbref_match_browser_tab";
@@ -1354,9 +1369,9 @@
   }
   function showPlaceholder() {
     document.title = "⇆ Match browser";
+    addStyles("fd-mb-tab-css", SECOND_TAB_CSS);
     const box2 = document.createElement("div");
     box2.id = "fd-mb-placeholder";
-    box2.style.cssText = `position:fixed;inset:0;z-index:${LAYER.wholePage};background:#f4f7f5;display:flex;align-items:center;justify-content:center;font:16px sans-serif;color:${COLOR.green};text-align:center;padding:2em`;
     box2.textContent = "⇆ Match browser. Click a Head-to-Head link on the day’s matches page in the other tab and it opens here.";
     document.body.appendChild(box2);
   }
@@ -2175,20 +2190,15 @@ Saved: matching watchlist entries get ⚡.`;
   // src/domain/dd/styles.js
   function injectStyles(t) {
     const D = "#fd-dashboard";
-    const paper = t.dark ? t.subtle : PAPER;
     const g = panelGreens(t.dark);
-    const grain = grainURL(t.dark ? 1 : 0, t.dark ? 0.06 : 0.1);
+    const button4 = buttonColours(g);
     addStyles(
       "fd-style",
-      `
-        ${D} { background-color: ${paper}; background-image: ${grain}; color: ${t.text}; font-family: ${t.font}; font-size: 13px; line-height: 1.45;
-               border: 1px solid ${t.border}; border-top: 3px solid ${t.accent}; border-radius: 4px;
-               padding: 16px 18px; margin: 0 0 20px; box-sizing: border-box; text-align: left; }
-        ${D} * { box-sizing: border-box; }
+      `${paperPanel(D, t)}
+        ${D} { line-height: 1.45; }
 
         /* Header + help text */
-        ${D} .fd-title { margin: 0 0 6px; padding: 0; font-size: 16px; font-weight: bold; color: ${g.title};
-                         border: 0; background: none; }
+        ${D} .fd-title { margin-bottom: 6px; }
         ${D} .fd-help { margin: 0 0 10px; font-size: 12px; color: ${t.muted}; }
         ${D} .fd-help strong { color: ${t.text}; }
         ${D} .fd-help code { background: ${t.subtle}; color: ${t.text}; padding: 0 3px; border-radius: 2px; font-size: 12px; }
@@ -2209,9 +2219,9 @@ ${worldfootballStyles(D, t, g)}
         ${D} .fd-btn { font: inherit; font-size: 14px; font-weight: bold; padding: 10px 18px; border-radius: 4px;
                        cursor: pointer; border: 1px solid ${g.line}; white-space: nowrap; }
         ${D} .fd-btn:focus-visible { outline-color: ${g.fill}; }
-        ${D} .fd-primary { background: ${g.fill}; border-color: ${g.fill}; color: #fff; }
+        ${D} .fd-primary { ${button4.solid} }
         ${D} .fd-primary:hover { background: ${g.fillHover}; border-color: ${g.fillHover}; }
-        ${D} .fd-secondary { background: ${g.soft}; color: ${g.softText}; }
+        ${D} .fd-secondary { ${button4.soft} }
         ${D} .fd-secondary:hover { background: ${g.softHover}; }
 
         /* Results box */
@@ -3148,7 +3158,6 @@ ${worldfootballStyles(D, t, g)}
   }
 
   // src/domain/odds/odds-ui/enable-dialog.js
-  var BTN = `padding:6px 14px;border-radius:6px;font:bold 13px ${FONT};cursor:pointer;`;
   function askEnableLeague({ league: league2, keptAgo, cost, canFetch, womenOff }) {
     return new Promise((resolve) => {
       const done = (yes2) => {
@@ -3168,7 +3177,6 @@ ${worldfootballStyles(D, t, g)}
         {
           type: "button",
           class: "fd-enable-yes",
-          style: `${BTN}border:1px solid ${COLOR.panelGreen};background:${COLOR.panelGreen};color:#fff`,
           on: { click: () => done(true) }
         },
         "Enable"
@@ -3178,23 +3186,21 @@ ${worldfootballStyles(D, t, g)}
         {
           class: "fd-enable-dialog",
           role: "dialog",
-          "aria-modal": "true",
-          style: `max-width:380px;margin:18vh auto 0;padding:18px 20px;border-radius:10px;background:#fff;color:#1a1a1a;box-shadow:0 10px 40px rgba(0,0,0,.35);font:14px/1.45 ${FONT}`
+          "aria-modal": "true"
         },
-        el("h3", { style: "margin:0 0 8px;font-size:16px" }, `Enable ${league2.name}?`, league2.women ? womenBadge() : null),
-        el("p", { style: "margin:0 0 6px" }, `${league2.name} is one of your exceptions, so its odds aren't fetched or shown.`),
-        el("p", { style: "margin:0 0 6px" }, what),
-        womenOff ? el("p", { style: "margin:0 0 6px" }, "This also turns on Include women's competitions.") : null,
-        el("p", { style: `margin:0 0 14px;color:${COLOR.grey5};font-size:12px` }, "The game stays in your watchlist either way."),
+        el("h3", {}, `Enable ${league2.name}?`, league2.women ? womenBadge() : null),
+        el("p", {}, `${league2.name} is one of your exceptions, so its odds aren't fetched or shown.`),
+        el("p", {}, what),
+        womenOff ? el("p", {}, "This also turns on Include women's competitions.") : null,
+        el("p", { class: "fd-enable-note" }, "The game stays in your watchlist either way."),
         el(
           "div",
-          { style: "display:flex;gap:8px;justify-content:flex-end" },
+          { class: "fd-enable-buttons" },
           el(
             "button",
             {
               type: "button",
               class: "fd-enable-no",
-              style: `${BTN}border:1px solid ${COLOR.buttonLine};background:#fff;color:${COLOR.buttonText}`,
               on: { click: () => done(false) }
             },
             "Not now"
@@ -3206,7 +3212,6 @@ ${worldfootballStyles(D, t, g)}
         "div",
         {
           class: "fd-enable-overlay",
-          style: `position:fixed;inset:0;z-index:${LAYER.overPage};background:rgba(0,0,0,.35)`,
           on: { click: (e) => e.target === overlay && done(false) }
         },
         box2
@@ -3222,7 +3227,6 @@ ${worldfootballStyles(D, t, g)}
     const m = Math.round((Date.now() - ms) / 6e4);
     return m < 60 ? `${m} min` : m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`;
   };
-  var STYLE = `margin-left:8px;padding:0 7px;border:1px solid ${COLOR.buttonLine};border-radius:4px;background:#fff;cursor:pointer;font:12px/18px ${FONT};vertical-align:middle;color:${COLOR.buttonText}`;
   function renderHeadingRefresh({ pageDate, refresh, buy: buy2, busy, past }) {
     const s = Odds.settings();
     scheduleTables().forEach((table2) => {
@@ -3252,7 +3256,6 @@ ${worldfootballStyles(D, t, g)}
         class: "fd-league-buy",
         disabled: !!busy,
         title: `Fetch ${league2.name} odds: all its upcoming games, kept until played (${cost}${league2.provider === "oddspapi" ? ", OddsPapi" : "; free if it has no games"}).`,
-        style: STYLE,
         on: {
           click: (e) => {
             e.preventDefault();
@@ -3272,7 +3275,6 @@ ${worldfootballStyles(D, t, g)}
         class: "fd-league-refresh",
         disabled: !!busy,
         title: `${league2.name}: odds fetched ${ago(kept.at)} ago. ↻ buys them again (${cost === "1 cr" ? "1 credit" : cost === "1 req" ? "1 OddsPapi request" : cost}).`,
-        style: STYLE,
         on: {
           click: (e) => {
             e.preventDefault();
@@ -3287,7 +3289,7 @@ ${worldfootballStyles(D, t, g)}
 
   // src/domain/odds/odds-ui/settings-section.js
   var heading = (text3) => el("h4", {}, text3);
-  var hint = (text3) => el("p", { class: "fd-hint", style: "margin:0 0 6px" }, text3);
+  var hint = (text3) => el("p", { class: "fd-hint fd-intro" }, text3);
   var row = (...content) => el("div", { class: "fd-row" }, ...content);
   var button2 = (label, click, solid = "") => el("button", { class: `fd-small-btn${solid}`, type: "button", on: { click } }, label);
   var saveButton = (click) => button2("Save", click, " fd-solid");
@@ -3297,7 +3299,7 @@ ${worldfootballStyles(D, t, g)}
     value,
     placeholder,
     title: "Kept in Violentmonkey only, never in the code",
-    style: "flex:1; min-width:150px"
+    class: "fd-key"
   });
   function creditsText(who, credits2, none) {
     if (!credits2) return `${who} · ${none}`;
@@ -3343,7 +3345,7 @@ ${worldfootballStyles(D, t, g)}
       el("option", { value: def, selected: true }, `${Odds.BOOK_NAMES[def]} (default)`),
       el("option", { value: other }, Odds.BOOK_NAMES[other])
     );
-    return el("div", { class: "fd-row", style: "margin-top:8px" }, el("span", { class: "fd-label" }, "Bookmaker:"), select);
+    return el("div", { class: "fd-row fd-books" }, el("span", { class: "fd-label" }, "Bookmaker:"), select);
   }
   function gamesOnPage() {
     const games = /* @__PURE__ */ new Map();
@@ -3387,7 +3389,7 @@ ${worldfootballStyles(D, t, g)}
       hint("Exceptions (unticked) are never fetched, whichever way the switch is set."),
       el(
         "div",
-        { class: "fd-row", style: "margin-bottom:6px" },
+        { class: "fd-row fd-above" },
         button2("Clear exceptions", then(Odds.clearExceptions)),
         button2("Make all exceptions", then(Odds.exceptAll))
       ),
@@ -3435,6 +3437,25 @@ ${worldfootballStyles(D, t, g)}
       ...leagues2(s, save, changed)
     ];
   }
+
+  // src/domain/odds/odds-ui/styles.js
+  var ODDS_CSS = `
+    /* Inside FBref's own headings, so !important: its styles must not win. */
+    .fd-league-buy, .fd-league-refresh { margin-left: 8px !important; padding: 0 7px !important; border: 1px solid ${COLOR.buttonLine} !important;
+        border-radius: 4px !important; background: #fff !important; cursor: pointer !important; font: 12px/18px ${FONT} !important;
+        vertical-align: middle !important; color: ${COLOR.buttonText} !important; }
+
+    .fd-enable-overlay { position: fixed; inset: 0; z-index: ${LAYER.overPage}; background: rgba(0,0,0,.35); }
+    .fd-enable-overlay .fd-enable-dialog { max-width: 380px; margin: 18vh auto 0; padding: 18px 20px; border-radius: 10px;
+        background: #fff; color: #1a1a1a; box-shadow: 0 10px 40px rgba(0,0,0,.35); font: 14px/1.45 ${FONT}; }
+    .fd-enable-dialog h3 { margin: 0 0 8px; font-size: 16px; }
+    .fd-enable-dialog p { margin: 0 0 6px; }
+    .fd-enable-dialog p.fd-enable-note { margin: 0 0 14px; color: ${COLOR.grey5}; font-size: 12px; }
+    .fd-enable-buttons { display: flex; gap: 8px; justify-content: flex-end; }
+    .fd-enable-dialog .fd-enable-buttons button { padding: 6px 14px; border: 1px solid ${COLOR.buttonLine}; border-radius: 6px;
+        background: #fff; color: ${COLOR.buttonText}; font: bold 13px ${FONT}; cursor: pointer; }
+    .fd-enable-dialog .fd-enable-buttons .fd-enable-yes { ${buttonColours().solid} }
+`;
 
   // src/domain/odds/odds-ui/strip.js
   function oddsStrip({ pageDate, state, fetchMissing, refreshAll }) {
@@ -3824,7 +3845,7 @@ ${worldfootballStyles(D, t, g)}
     .fd-odds-strip .fd-strip-text { flex: 1 1 100%; cursor: default; }
     .fd-small-btn { font: inherit; font-size: 11px; font-weight: bold; padding: 0 8px; border-radius: 4px; cursor: pointer;
         border: 1px solid ${COLOR.panelGreen}; background: #fff; color: ${COLOR.panelGreen}; height: 24px; line-height: 22px; box-sizing: border-box; margin: 0; }
-    .fd-small-btn.fd-solid { background: ${COLOR.panelGreen}; color: #fff; }
+    .fd-small-btn.fd-solid { ${buttonColours().solid} }
     .fd-small-btn:disabled { opacity: .45; cursor: default; }
     .fd-settings { padding: 10px 15px; background: #fff; }
     .fd-settings h4 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: ${COLOR.grey5}; }
@@ -3845,7 +3866,14 @@ ${worldfootballStyles(D, t, g)}
         min-height: 0 !important; padding: 0 !important; margin: 0 !important; flex: none; }
     .fd-settings .fd-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 3px 0; }
     .fd-settings .fd-label { width: 72px; font-size: 12px; color: ${COLOR.grey2}; }
+    .fd-settings .fd-row.fd-apart { margin-top: 10px; }
+    .fd-settings .fd-row.fd-above { margin-bottom: 6px; }
+    .fd-settings .fd-row.fd-books { margin-top: 8px; }
+    .fd-settings .fd-key { flex: 1; }
+    .fd-settings .fd-file { display: none; }
     .fd-settings .fd-hint { color: ${COLOR.grey6}; font-size: 11px; margin: 2px 0 0; }
+    .fd-settings .fd-hint.fd-intro { margin: 0 0 6px; }
+    .fd-settings .fd-row > .fd-hint { margin: 0; }
     .fd-league-list { border: 1px solid #e0e0e0; border-radius: 4px; max-height: 230px; overflow-y: auto; padding: 4px 8px; }
     .fd-league-list .fd-games { margin-left: auto; color: ${COLOR.panelGreen}; font-weight: bold; font-size: 11px; white-space: nowrap; }
     .fd-err { color: ${COLOR.warning}; font-size: 11px; cursor: help; }
@@ -4637,16 +4665,12 @@ ${sourceOf(x)}` };
   // src/astro/panel/styles.js
   function injectAstroStyles(t) {
     const A = "#fd-astro";
-    const paper = t.dark ? t.subtle : PAPER;
     const g = panelGreens(t.dark);
+    const button4 = buttonColours(g);
     addStyles(
       "fa-style",
-      `
-        ${A} { position: relative; background-color: ${paper}; background-image: ${grainURL(t.dark ? 1 : 0, t.dark ? 0.06 : 0.1)};
-               color: ${t.text}; font-family: ${t.font}; font-size: 13px; line-height: 1.5; text-align: left;
-               border: 1px solid ${t.border}; border-top: 3px solid ${t.accent}; border-radius: 4px; padding: 16px 18px; margin: 0 0 20px; }
-        ${A} * { box-sizing: border-box; }
-        ${A} .fa-title { margin: 0 0 12px; padding: 0; font-size: 16px; font-weight: bold; color: ${g.title}; border: 0; background: none; }
+      `${paperPanel(A, t)}
+        ${A} { position: relative; }
         ${A} .fa-close { position: absolute; top: 8px; right: 10px; border: 0; background: none; color: ${t.muted}; font-size: 15px; cursor: pointer; }
         ${A} .fa-grid { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 6px 16px; margin: 0 0 14px; }
         ${A} .fa-grid dt { color: ${t.muted}; font-weight: normal; margin: 0; }
@@ -4668,8 +4692,8 @@ ${sourceOf(x)}` };
         ${A} .fa-fix-row input { width: 140px; padding: 6px 8px; font: inherit; font-size: 13px; color: ${t.text}; background: ${t.bg};
                border: 1px solid ${t.border}; border-radius: 4px; }
         ${A} .fa-btn { padding: 6px 12px; font: inherit; font-size: 12px; font-weight: bold; border-radius: 4px; cursor: pointer;
-               border: 1px solid ${g.fill}; background: ${g.soft}; color: ${g.softText}; }
-        ${A} .fa-btn.fa-solid { background: ${g.fill}; color: #fff; }
+               border: 1px solid ${g.fill}; ${button4.soft} }
+        ${A} .fa-btn.fa-solid { ${button4.solid} }
         ${A} .fa-btn.fa-solid:hover { background: ${g.fillHover}; }
         ${A} .fa-msg { display: block; margin-top: 6px; font-size: 12px; min-height: 1em; }
         ${A} .fa-next { margin-left: auto; padding: 8px 22px; font-size: 13px; }
@@ -5077,7 +5101,7 @@ ${sourceOf(x)}` };
   function showWholeSignBoard(page, { game, utc, according, lat, lon, back, sripati }) {
     const names = teamNames(game);
     page.replaceChildren(
-      el("h3", { class: "fa-title" }, `🔭 Astro — ${names.teamA} v ${names.teamB}`, game.women ? womenBadge() : null),
+      el("h3", { class: "fd-title" }, `🔭 Astro — ${names.teamA} v ${names.teamB}`, game.women ? womenBadge() : null),
       el(
         "p",
         { class: "fa-muted" },
@@ -5143,7 +5167,7 @@ ${sourceOf(x)}` };
     const names = teamNames(game);
     const sr = charts.map((c) => ({ ...c, ...sripatiTable(c.chart, names) }));
     page.replaceChildren(
-      el("h3", { class: "fa-title" }, `🔭 Astro — Sripati — ${names.teamA} v ${names.teamB}`, game.women ? womenBadge() : null),
+      el("h3", { class: "fd-title" }, `🔭 Astro — Sripati — ${names.teamA} v ${names.teamB}`, game.women ? womenBadge() : null),
       el(
         "p",
         { class: "fa-muted" },
@@ -5587,7 +5611,7 @@ ${sourceOf(x)}` };
       });
     });
     first.append(
-      el("h3", { class: "fa-title" }, "🔭 Astro — next game", game.women ? womenBadge() : null),
+      el("h3", { class: "fd-title" }, "🔭 Astro — next game", game.women ? womenBadge() : null),
       el(
         "dl",
         { class: "fa-grid" },
@@ -5617,7 +5641,7 @@ ${sourceOf(x)}` };
     if (!game) {
       panel.append(
         close,
-        el("h3", { class: "fa-title" }, "🔭 Astro"),
+        el("h3", { class: "fd-title" }, "🔭 Astro"),
         el("p", { class: "fa-muted" }, "No upcoming game on this page: every row in the history already has a score.")
       );
       return;
@@ -5654,7 +5678,7 @@ ${sourceOf(x)}` };
         { class: "fd-row" },
         el(
           "span",
-          { class: "fd-hint", style: "margin:0" },
+          { class: "fd-hint" },
           fixes.length ? `Your fixed venues: ${fixes.length}` : "No fixed venues (enter coordinates in the Astro tab to fix one)."
         ),
         fixes.length ? el(
@@ -5766,7 +5790,7 @@ ${sourceOf(x)}` };
     const file = el("input", {
       type: "file",
       accept: "application/json,.json",
-      style: "display:none",
+      class: "fd-file",
       on: {
         change: async (e) => {
           const f = e.target.files && e.target.files[0];
@@ -5822,7 +5846,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       backupSection({ version, onImported }),
       el(
         "div",
-        { class: "fd-row", style: "margin-top:10px" },
+        { class: "fd-row fd-apart" },
         el("button", { class: "fd-small-btn", type: "button", on: { click: back } }, "← Back to watchlist")
       )
     );
@@ -5957,7 +5981,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   function runDaily({ version }) {
     const pageDate = getPageDate();
     if (!pageDate) return;
-    addStyles("fd-daily-css", WATCHLIST_CSS + MATCH_BROWSER_CSS);
+    addStyles("fd-daily-css", WATCHLIST_CSS + ODDS_CSS + MATCH_BROWSER_CSS);
     const stars = createStars({ pageDate, onToggle: toggle });
     const { infoOf } = stars;
     captureFormLinks({ idOf: (tr) => (infoOf(tr) || {}).id || null });
@@ -6060,7 +6084,12 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   function registerTab(tab) {
     if (!tabs.some((t) => t.id === tab.id)) tabs.push(tab);
   }
-  var FLOAT = `position: fixed !important; right: 30px !important; z-index: ${LAYER.overPage} !important; background: ${COLOR.green} !important; color: #fff !important; padding: 10px 15px !important; border-radius: 5px !important; font-weight: bold !important; text-decoration: none !important; box-shadow: 0 4px 8px rgba(0,0,0,0.3) !important;`;
+  var FLOAT_CSS = `
+    .fd-float-tab { position: fixed !important; right: 30px !important; bottom: calc(100px + 50px * var(--nth)) !important;
+        z-index: ${LAYER.overPage} !important; background: ${COLOR.green} !important; color: #fff !important; padding: 10px 15px !important;
+        border-radius: 5px !important; font-weight: bold !important; text-decoration: none !important;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.3) !important; }
+`;
   function makeLink(tab) {
     const a = document.createElement("a");
     a.id = tab.id;
@@ -6119,9 +6148,11 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       new MutationObserver(refreshTabs).observe(document.body, { childList: true, subtree: true });
       return;
     }
+    addStyles("fd-tabs-css", FLOAT_CSS);
     todo.forEach((t, i) => {
       const a = makeLink(t);
-      a.style.cssText = FLOAT + `bottom: ${100 + 50 * i}px !important;`;
+      a.className = "fd-float-tab";
+      a.style.setProperty("--nth", String(i));
       document.body.appendChild(a);
     });
   }
@@ -6351,6 +6382,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
 
   // src/pages/worldfootball.js
   var LOG3 = "[FBref Tools · worldfootball]";
+  var BUTTON = buttonColours();
   var CSS2 = `
     #fd-wf-bar { position: fixed; left: 16px; bottom: 16px; z-index: ${LAYER.overPage}; max-width: min(560px, calc(100vw - 32px));
         background: #fff; color: #1f2a24; border: 1px solid ${COLOR.greenLine}; border-left: 4px solid ${COLOR.panelGreen}; border-radius: 6px;
@@ -6358,9 +6390,9 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     #fd-wf-bar b { color: ${COLOR.panelGreen}; }
     #fd-wf-bar .fd-wf-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 6px; }
     #fd-wf-bar .fd-wf-btn { display: inline-block; border: 0; font: inherit; cursor: pointer; padding: 4px 10px; border-radius: 4px; font-weight: 600; text-decoration: none;
-        background: ${COLOR.panelGreen}; color: #fff; }
+        ${BUTTON.solid} }
     #fd-wf-bar .fd-wf-btn:hover { background: ${COLOR.panelGreenHover}; }
-    #fd-wf-bar .fd-wf-btn.fd-wf-soft { background: ${COLOR.panelGreenSoft}; color: ${COLOR.panelGreen}; }
+    #fd-wf-bar .fd-wf-btn.fd-wf-soft { ${BUTTON.soft} }
     #fd-wf-bar .fd-wf-x { position: absolute; top: 4px; right: 6px; border: 0; background: none; font-size: 16px; cursor: pointer; color: ${COLOR.grey5}; }
     #fd-wf-bar .fd-wf-warn { color: ${COLOR.warning}; }
     #fd-wf-bar .fd-wf-picks { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; max-height: 40vh; overflow-y: auto; }

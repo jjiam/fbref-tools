@@ -1,5 +1,5 @@
 // Styles for the daily page: stars, the 📋 watchlist panel, odds columns and settings.
-import { COLOR, LAYER } from '../../../infrastructure/dom/index.js';
+import { COLOR, LAYER, buttonColours } from '../../../infrastructure/dom/index.js';
 
 export const WATCHLIST_CSS = `
     .fd-save-btn {
@@ -105,7 +105,7 @@ export const WATCHLIST_CSS = `
     .fd-odds-strip .fd-strip-text { flex: 1 1 100%; cursor: default; }
     .fd-small-btn { font: inherit; font-size: 11px; font-weight: bold; padding: 0 8px; border-radius: 4px; cursor: pointer;
         border: 1px solid ${COLOR.panelGreen}; background: #fff; color: ${COLOR.panelGreen}; height: 24px; line-height: 22px; box-sizing: border-box; margin: 0; }
-    .fd-small-btn.fd-solid { background: ${COLOR.panelGreen}; color: #fff; }
+    .fd-small-btn.fd-solid { ${buttonColours().solid} }
     .fd-small-btn:disabled { opacity: .45; cursor: default; }
     .fd-settings { padding: 10px 15px; background: #fff; }
     .fd-settings h4 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: ${COLOR.grey5}; }
@@ -126,7 +126,14 @@ export const WATCHLIST_CSS = `
         min-height: 0 !important; padding: 0 !important; margin: 0 !important; flex: none; }
     .fd-settings .fd-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 3px 0; }
     .fd-settings .fd-label { width: 72px; font-size: 12px; color: ${COLOR.grey2}; }
+    .fd-settings .fd-row.fd-apart { margin-top: 10px; }
+    .fd-settings .fd-row.fd-above { margin-bottom: 6px; }
+    .fd-settings .fd-row.fd-books { margin-top: 8px; }
+    .fd-settings .fd-key { flex: 1; }
+    .fd-settings .fd-file { display: none; }
     .fd-settings .fd-hint { color: ${COLOR.grey6}; font-size: 11px; margin: 2px 0 0; }
+    .fd-settings .fd-hint.fd-intro { margin: 0 0 6px; }
+    .fd-settings .fd-row > .fd-hint { margin: 0; }
     .fd-league-list { border: 1px solid #e0e0e0; border-radius: 4px; max-height: 230px; overflow-y: auto; padding: 4px 8px; }
     .fd-league-list .fd-games { margin-left: auto; color: ${COLOR.panelGreen}; font-weight: bold; font-size: 11px; white-space: nowrap; }
     .fd-err { color: ${COLOR.warning}; font-size: 11px; cursor: help; }

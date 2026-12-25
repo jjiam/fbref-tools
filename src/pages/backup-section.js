@@ -47,7 +47,7 @@ export function backupSection({ version, onImported }) {
     const file = el('input', {
         type: 'file',
         accept: 'application/json,.json',
-        style: 'display:none',
+        class: 'fd-file',
         on: {
             change: async e => {
                 const f = e.target.files && e.target.files[0];

@@ -28,7 +28,7 @@ export function placesSection(rerender) {
             { class: 'fd-row' },
             el(
                 'span',
-                { class: 'fd-hint', style: 'margin:0' },
+                { class: 'fd-hint' },
                 fixes.length ? `Your fixed venues: ${fixes.length}` : 'No fixed venues (enter coordinates in the Astro tab to fix one).',
             ),
             fixes.length
