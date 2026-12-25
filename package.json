@@ -11,6 +11,7 @@
     "test:unit": "node tools/run-tests.mjs unit",
     "test:browser": "node build/build.mjs && node tools/run-tests.mjs browser",
     "coverage": "node tools/coverage.mjs",
+    "compare": "node build/build.mjs && node tools/compare.mjs",
     "metrics": "node tools/metrics.mjs",
     "mutate": "node tools/mutate.mjs",
     "mdg": "node tools/mdg.js",
