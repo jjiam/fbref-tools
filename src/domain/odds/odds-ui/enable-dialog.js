@@ -2,8 +2,6 @@
 import { el } from '../../../infrastructure/dom/index.js';
 import { womenBadge } from '../../../shared/index.js';
 
-const BTN = 'padding:6px 14px;border-radius:6px;font:bold 13px system-ui,sans-serif;cursor:pointer;';
-
 /** @param {{ league: { name: string, women?: boolean }, keptAgo: string | null, cost: string, canFetch: boolean, womenOff: boolean }} o
  *  @returns {Promise<boolean>} */
 export function askEnableLeague({ league, keptAgo, cost, canFetch, womenOff }) {
@@ -31,7 +29,6 @@ export function askEnableLeague({ league, keptAgo, cost, canFetch, womenOff }) {
             {
                 type: 'button',
                 class: 'fd-enable-yes',
-                style: `${BTN}border:1px solid #1d6b40;background:#1d6b40;color:#fff`,
                 on: { click: () => done(true) },
             },
             'Enable',
@@ -42,24 +39,20 @@ export function askEnableLeague({ league, keptAgo, cost, canFetch, womenOff }) {
                 class: 'fd-enable-dialog',
                 role: 'dialog',
                 'aria-modal': 'true',
-                style:
-                    'max-width:380px;margin:18vh auto 0;padding:18px 20px;border-radius:10px;background:#fff;color:#1a1a1a;' +
-                    'box-shadow:0 10px 40px rgba(0,0,0,.35);font:14px/1.45 system-ui,sans-serif',
             },
-            el('h3', { style: 'margin:0 0 8px;font-size:16px' }, `Enable ${league.name}?`, league.women ? womenBadge() : null),
-            el('p', { style: 'margin:0 0 6px' }, `${league.name} is one of your exceptions, so its odds aren't fetched or shown.`),
-            el('p', { style: 'margin:0 0 6px' }, what),
-            womenOff ? el('p', { style: 'margin:0 0 6px' }, "This also turns on Include women's competitions.") : null,
-            el('p', { style: 'margin:0 0 14px;color:#555;font-size:12px' }, 'The game stays in your watchlist either way.'),
+            el('h3', {}, `Enable ${league.name}?`, league.women ? womenBadge() : null),
+            el('p', {}, `${league.name} is one of your exceptions, so its odds aren't fetched or shown.`),
+            el('p', {}, what),
+            womenOff ? el('p', {}, "This also turns on Include women's competitions.") : null,
+            el('p', { class: 'fd-enable-note' }, 'The game stays in your watchlist either way.'),
             el(
                 'div',
-                { style: 'display:flex;gap:8px;justify-content:flex-end' },
+                { class: 'fd-enable-buttons' },
                 el(
                     'button',
                     {
                         type: 'button',
                         class: 'fd-enable-no',
-                        style: `${BTN}border:1px solid #9aa;background:#fff;color:#234`,
                         on: { click: () => done(false) },
                     },
                     'Not now',
@@ -71,7 +64,6 @@ export function askEnableLeague({ league, keptAgo, cost, canFetch, womenOff }) {
             'div',
             {
                 class: 'fd-enable-overlay',
-                style: 'position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.35)',
                 on: { click: e => e.target === overlay && done(false) },
             },
             box,

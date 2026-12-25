@@ -11,10 +11,6 @@ export const ago = ms => {
     return m < 60 ? `${m} min` : m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`;
 };
 
-const STYLE =
-    'margin-left:8px;padding:0 7px;border:1px solid #9aa;border-radius:4px;background:#fff;cursor:pointer;' +
-    'font:12px/18px system-ui,sans-serif;vertical-align:middle;color:#234';
-
 // refresh(key) buys a held league again; buy(key) buys a league not held yet. busy: a fetch is running.
 export function renderHeadingRefresh({ pageDate, refresh, buy, busy, past }) {
     const s = Odds.settings();
@@ -46,7 +42,6 @@ function buyButton(league, { cost, busy, buy }) {
             class: 'fd-league-buy',
             disabled: !!busy,
             title: `Fetch ${league.name} odds: all its upcoming games, kept until played (${cost}${league.provider === 'oddspapi' ? ', OddsPapi' : '; free if it has no games'}).`,
-            style: STYLE,
             on: {
                 click: e => {
                     e.preventDefault();
@@ -67,7 +62,6 @@ function refreshButton(league, { kept, cost, busy, refresh }) {
             class: 'fd-league-refresh',
             disabled: !!busy,
             title: `${league.name}: odds fetched ${ago(kept.at)} ago. ↻ buys them again (${cost === '1 cr' ? '1 credit' : cost === '1 req' ? '1 OddsPapi request' : cost}).`,
-            style: STYLE,
             on: {
                 click: e => {
                     e.preventDefault();

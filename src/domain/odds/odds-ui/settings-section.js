@@ -7,7 +7,7 @@ import { womenBadge } from '../../../shared/index.js';
 
 // ── Building blocks ──
 const heading = text => el('h4', {}, text);
-const hint = text => el('p', { class: 'fd-hint', style: 'margin:0 0 6px' }, text);
+const hint = text => el('p', { class: 'fd-hint fd-intro' }, text);
 const row = (...content) => el('div', { class: 'fd-row' }, ...content);
 const button = (label, click, solid = '') => el('button', { class: `fd-small-btn${solid}`, type: 'button', on: { click } }, label);
 const saveButton = click => button('Save', click, ' fd-solid');
@@ -22,7 +22,7 @@ const keyInput = (value, placeholder) =>
         value,
         placeholder,
         title: 'Kept in Violentmonkey only, never in the code',
-        style: 'flex:1; min-width:150px',
+        class: 'fd-key',
     });
 
 // "The Odds API · Credits left: 408 (used 92) · 16/12/2026, 00:15"
@@ -77,7 +77,7 @@ function bookmaker(save) {
         el('option', { value: def, selected: true }, `${Odds.BOOK_NAMES[def]} (default)`),
         el('option', { value: other }, Odds.BOOK_NAMES[other]),
     );
-    return el('div', { class: 'fd-row', style: 'margin-top:8px' }, el('span', { class: 'fd-label' }, 'Bookmaker:'), select);
+    return el('div', { class: 'fd-row fd-books' }, el('span', { class: 'fd-label' }, 'Bookmaker:'), select);
 }
 
 // ── Leagues ──
@@ -129,7 +129,7 @@ function leagues(s, save, changed) {
         hint('Exceptions (unticked) are never fetched, whichever way the switch is set.'),
         el(
             'div',
-            { class: 'fd-row', style: 'margin-bottom:6px' },
+            { class: 'fd-row fd-above' },
             button('Clear exceptions', then(Odds.clearExceptions)),
             button('Make all exceptions', then(Odds.exceptAll)),
         ),

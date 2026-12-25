@@ -1,47 +1,18 @@
-import { grainURL } from '../../infrastructure/dom/index.js';
+import { addStyles, buttonColours, panelGreens, paperPanel } from '../../infrastructure/dom/index.js';
 import { worldfootballStyles } from '../history/index.js';
 
 // All rules are scoped to the panel (plus the date badge), so nothing else on the page changes.
 export function injectStyles(t) {
-    let st = document.getElementById('fd-style');
-    if (!st) {
-        st = document.createElement('style');
-        st.id = 'fd-style';
-        document.head.appendChild(st);
-    }
     const D = '#fd-dashboard';
-    // Paper-grain background: warm off-white with fine noise (lighter grain on dark pages).
-    const paper = t.dark ? t.subtle : '#f6f3ec';
-    // Green for the title and the two Analyze buttons (all text ≥ 4.5:1 contrast).
-    const g = t.dark
-        ? {
-              title: '#7ad19b',
-              fill: '#2a7a4b',
-              fillHover: '#33905a',
-              soft: '#203a2b',
-              softHover: '#28503a',
-              softText: '#9be0b5',
-              line: '#4f9e70',
-          }
-        : {
-              title: '#1d6b40',
-              fill: '#1d6b40',
-              fillHover: '#15532f',
-              soft: '#e6f2ea',
-              softHover: '#d3e9da',
-              softText: '#1d6b40',
-              line: '#5f9e78',
-          };
-    const grain = grainURL(t.dark ? 1 : 0, t.dark ? 0.06 : 0.1);
-    st.textContent = `
-        ${D} { background-color: ${paper}; background-image: ${grain}; color: ${t.text}; font-family: ${t.font}; font-size: 13px; line-height: 1.45;
-               border: 1px solid ${t.border}; border-top: 3px solid ${t.accent}; border-radius: 4px;
-               padding: 16px 18px; margin: 0 0 20px; box-sizing: border-box; text-align: left; }
-        ${D} * { box-sizing: border-box; }
+    const g = panelGreens(t.dark);
+    const button = buttonColours(g);
+    addStyles(
+        'fd-style',
+        `${paperPanel(D, t)}
+        ${D} { line-height: 1.45; }
 
         /* Header + help text */
-        ${D} .fd-title { margin: 0 0 6px; padding: 0; font-size: 16px; font-weight: bold; color: ${g.title};
-                         border: 0; background: none; }
+        ${D} .fd-title { margin-bottom: 6px; }
         ${D} .fd-help { margin: 0 0 10px; font-size: 12px; color: ${t.muted}; }
         ${D} .fd-help strong { color: ${t.text}; }
         ${D} .fd-help code { background: ${t.subtle}; color: ${t.text}; padding: 0 3px; border-radius: 2px; font-size: 12px; }
@@ -62,9 +33,9 @@ ${worldfootballStyles(D, t, g)}
         ${D} .fd-btn { font: inherit; font-size: 14px; font-weight: bold; padding: 10px 18px; border-radius: 4px;
                        cursor: pointer; border: 1px solid ${g.line}; white-space: nowrap; }
         ${D} .fd-btn:focus-visible { outline-color: ${g.fill}; }
-        ${D} .fd-primary { background: ${g.fill}; border-color: ${g.fill}; color: #fff; }
+        ${D} .fd-primary { ${button.solid} }
         ${D} .fd-primary:hover { background: ${g.fillHover}; border-color: ${g.fillHover}; }
-        ${D} .fd-secondary { background: ${g.soft}; color: ${g.softText}; }
+        ${D} .fd-secondary { ${button.soft} }
         ${D} .fd-secondary:hover { background: ${g.softHover}; }
 
         /* Results box */
@@ -131,5 +102,6 @@ ${worldfootballStyles(D, t, g)}
         .fd-badge { display: inline-block; margin-left: 5px; padding: 0 4px; font-size: 10px; font-weight: bold;
                     line-height: 15px; vertical-align: 1px; white-space: nowrap; border-radius: 2px;
                     background: ${t.headBg}; color: ${t.text}; border: 1px solid ${t.border}; }
-    `;
+    `,
+    );
 }

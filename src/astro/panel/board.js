@@ -121,7 +121,7 @@ const kickOffText = according => (according ? `kick-off according to ${according
 export function showWholeSignBoard(page, { game, utc, according, lat, lon, back, sripati }) {
     const names = teamNames(game);
     page.replaceChildren(
-        el('h3', { class: 'fa-title' }, `🔭 Astro — ${names.teamA} v ${names.teamB}`, game.women ? womenBadge() : null),
+        el('h3', { class: 'fd-title' }, `🔭 Astro — ${names.teamA} v ${names.teamB}`, game.women ? womenBadge() : null),
         el(
             'p',
             { class: 'fa-muted' },
@@ -194,7 +194,7 @@ export function showSripatiBoard(page, { game, charts, according, back }) {
     const names = teamNames(game);
     const sr = charts.map(c => ({ ...c, ...sripatiTable(c.chart, names) }));
     page.replaceChildren(
-        el('h3', { class: 'fa-title' }, `🔭 Astro — Sripati — ${names.teamA} v ${names.teamB}`, game.women ? womenBadge() : null),
+        el('h3', { class: 'fd-title' }, `🔭 Astro — Sripati — ${names.teamA} v ${names.teamB}`, game.women ? womenBadge() : null),
         el(
             'p',
             { class: 'fa-muted' },

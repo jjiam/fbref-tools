@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.3.2 — 2026-12-25
+
+**The styles tidied up.**
+
+- Shades that were nearly the same are one now: 77 colours became 50. Small grey texts are a little darker, so easier to
+  read; the red and green of recent form, the watchlist and errors are the same everywhere.
+- What features share is in one file, `infrastructure/dom/look.js`: colours, the paper panel, buttons, layers. Nothing is
+  styled on elements any more. `npm run lint` keeps it so.
+
 ## 3.3.1 — 2026-12-25
 
 - worldfootball: "← Back to FBref" is always there when you came from FBref. It was missing when the head-to-head page uses

@@ -21,6 +21,17 @@ holds no logic. Files inside a module import each other directly.
 `index.js`. ESLint's own import patterns are not used because they compare the text of the path and miss `../sibling/file.js`.
 The table is `MAY_USE` in `tools/mdg.js`. The same check refuses FBref addresses and markup outside `adapters/fbref`.
 
+## Styles
+
+A feature's styles are beside the feature, in a `styles.js` or in the file that draws it. What they share is in
+`infrastructure/dom/look.js`: the colours used by more than one file (`COLOR`), the paper panel of DD and Astro, the colours
+of buttons, the font, what lies on top of what (`LAYER`), and `addStyles(id, css)`, the only way styles get on a page.
+FBref's own colours are read by `theme.js`.
+
+`npm run lint` refuses a colour written in two files, a layer number, styles written on an element, and another way to add
+styles. What is drawn inside FBref's own headings (the W badge, the odds buttons, the floating tabs) uses `!important`, so
+FBref's styles don't win.
+
 ## Links that imports don't show
 
 Changing one side breaks the other without any import error:

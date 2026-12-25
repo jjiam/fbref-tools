@@ -5,6 +5,7 @@
 //      would be (FBref leaves its own out when a head-to-head has only a few games);
 //   3. only when there is no table at all: floating buttons.
 // The tab links keep their ids, so everything that looks for them keeps working.
+import { COLOR, LAYER, addStyles } from '../infrastructure/dom/index.js';
 import { fbrefSwitcher, historyTable, switcherSpot, SWITCHER_LINK, makeSwitcher } from '../adapters/fbref/index.js';
 
 const tabs = []; // { id, wrapId, label, panelId, open }
@@ -14,10 +15,13 @@ export function registerTab(tab) {
     if (!tabs.some(t => t.id === tab.id)) tabs.push(tab);
 }
 
-const FLOAT =
-    'position: fixed !important; right: 30px !important; z-index: 2147483646 !important; background: #01371a !important; color: #fff !important; ' +
-    'padding: 10px 15px !important; border-radius: 5px !important; font-weight: bold !important; text-decoration: none !important; ' +
-    'box-shadow: 0 4px 8px rgba(0,0,0,0.3) !important;';
+// The floating buttons, one above the other (--nth: 0, 1, …). Links on FBref's page: its styles must not win.
+const FLOAT_CSS = `
+    .fd-float-tab { position: fixed !important; right: 30px !important; bottom: calc(100px + 50px * var(--nth)) !important;
+        z-index: ${LAYER.overPage} !important; background: ${COLOR.green} !important; color: #fff !important; padding: 10px 15px !important;
+        border-radius: 5px !important; font-weight: bold !important; text-decoration: none !important;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.3) !important; }
+`;
 
 function makeLink(tab) {
     const a = document.createElement('a');
@@ -86,9 +90,11 @@ export function mountTabs() {
     }
 
     // Last resort: no table to attach to.
+    addStyles('fd-tabs-css', FLOAT_CSS);
     todo.forEach((t, i) => {
         const a = makeLink(t);
-        a.style.cssText = FLOAT + `bottom: ${100 + 50 * i}px !important;`;
+        a.className = 'fd-float-tab';
+        a.style.setProperty('--nth', String(i));
         document.body.appendChild(a);
     });
 }

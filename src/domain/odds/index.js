@@ -4,6 +4,7 @@ export { askEnableLeague } from './odds-ui/enable-dialog.js';
 export { OUTCOMES } from './odds-ui/format.js';
 export { ago, renderHeadingRefresh } from './odds-ui/heading.js';
 export { oddsSection } from './odds-ui/settings-section.js';
+export { ODDS_CSS } from './odds-ui/styles.js';
 export { oddsStrip } from './odds-ui/strip.js';
 export { isPastDate, oddsForInfo, oddsTargets } from './odds-ui/targets.js';
 export { acceptOffer, enableOffer } from './enable-league.js';

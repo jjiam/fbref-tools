@@ -1,5 +1,6 @@
 // Daily fixtures page (/en/matches/YYYY-MM-DD): ☆ stars, the 📋 watchlist, odds and xG columns, ⚡ marks.
 // This file puts the parts together and says what is redrawn when something changes.
+import { addStyles } from '../infrastructure/dom/index.js';
 import { onChange } from '../infrastructure/storage/index.js';
 import { Power } from '../domain/dd/index.js';
 import {
@@ -8,6 +9,7 @@ import {
     saveWatchlist,
     toggleMatch,
     updateMatches,
+    ODDS_CSS,
     WATCHLIST_CSS,
     createWatchlistPanel,
     createOddsColumns,
@@ -33,16 +35,10 @@ function look(info) {
     return { power: p && { date: p.powerDate, count: p.count, url: p.url }, odds: oddsForInfo(info) };
 }
 
-function addStyles() {
-    const style = document.createElement('style');
-    style.textContent = WATCHLIST_CSS + MATCH_BROWSER_CSS;
-    document.head.appendChild(style);
-}
-
 export function runDaily({ version }) {
     const pageDate = getPageDate();
     if (!pageDate) return;
-    addStyles();
+    addStyles('fd-daily-css', WATCHLIST_CSS + ODDS_CSS + MATCH_BROWSER_CSS);
 
     // ── The parts ──
     const stars = createStars({ pageDate, onToggle: toggle });
