@@ -11,7 +11,7 @@ holds no logic. Files inside a module import each other directly.
 | fetch odds without paying twice | `domain/odds/buy-odds.js`, `domain/odds/kept-odds.js` | `pages/daily-odds.js`, `domain/odds/odds-ui/columns.js` |
 | pick an odd | `domain/odds/selected-odds.js` | `domain/odds/odds-ui/columns.js`, `domain/xg/xg-ui/h2h-card.js` |
 | see a game's expected goals | `domain/xg/xg.js` | `domain/xg/xg-ui/columns.js`, `domain/xg/xg-ui/h2h-card.js` |
-| see both teams' recent form | `domain/form/form.js` | `domain/form/form-ui/box.js` |
+| see both teams' recent form and Form score | `domain/form/form.js`, `domain/form/form-score.js` | `domain/form/form-ui/box.js` |
 | look at past meetings by day number, and find power dates | `domain/day-numbers/analysis.js` | `domain/day-numbers/panel.js` |
 | add older meetings from worldfootball | `domain/past-meetings/history-merge.js` | `pages/worldfootball.js`, `domain/past-meetings/worldfootball-ui/line.js` |
 | compare the teams' goals over their meetings | `domain/meetings-summary/tally.js` | `domain/meetings-summary/average.js`, `domain/meetings-summary/scorebox.js` |

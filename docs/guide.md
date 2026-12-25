@@ -80,7 +80,10 @@ split** works too. Ctrl/Shift/Alt/middle clicks and Match Report links behave as
 ## Recent form (head-to-head pages)
 
 A **Recent form** box above the head-to-head table shows each team's last 5 results in all competitions, newest
-on the right, with home/away and W/D/L totals; hover a result for the date, competition, opponent and score.
+on the right, with home/away; hover a result for the date, competition, opponent and score.
+The number after them is the **Form score**: the last 5 results as one number, newer ones counting more (win 1, draw 0.5,
+loss 0; weights 0.12, 0.16, 0.20, 0.24, 0.28 from old to new). 0.50 is average; it is green from 0.60, red below 0.40, grey
+between. It describes the results: it doesn't look at the opponents and doesn't predict the next game.
 Its odds are clickable like those on the day's matches page and in the watchlist: one pick per game, shared by all three.
 **OTHER FIXTURES** (top right of the box) opens the day's matches page for the game's date; in the match browser's second tab it
 shows that day on the matches page side instead.
@@ -232,6 +235,7 @@ src/
       xg-ui/                HxG · AxG · xGdiff columns and the ⚙️ xG section (daily pages); the card (head-to-head)
     form/                 recent form
       form.js               team pages: when to read them, request spacing
+      form-score.js         the last 5 results as one number
       form-store.js         saved team links and results, the last request to FBref
       form-ui/              Head-to-Head link capture (daily pages); Recent form box (head-to-head pages)
     day-numbers/          past meetings by day of the month ("DD"): exact, family and power numbers
@@ -298,6 +302,7 @@ test/
   xg.test.js            HxG · AxG: xGaura days, pairing, today/tomorrow pages, a list for another date; the real
                         17 Dec FBref and xGaura pages (every listed game paired)
   xg-requests.test.js   how often xGaura is asked: limits, pauses, when a list is read again
+  form-score.test.js    the Form score: weights, limits, fewer than 5 results
   form.test.js          recent form: links saved from the day's matches, team pages read once and kept, refusals;
                         head-to-head average
   backup.test.js        Export / Import

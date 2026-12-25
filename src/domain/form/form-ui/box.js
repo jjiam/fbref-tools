@@ -3,6 +3,7 @@
 // beside it, xGaura's card for the game (domain/xg/xg-ui/h2h-card.js).
 import { COLOR, addStyles, el } from '../../../infrastructure/dom/index.js';
 import { FORM_GAMES, FormError, formOf, pairKeyOfPage } from '../form.js';
+import { formScore, scoreLevel } from '../form-score.js';
 import { linksFor } from '../form-store.js';
 import {
     historyTable,
@@ -33,6 +34,8 @@ const CSS = `
 #fd-form .fd-fm-w{background:${COLOR.win}}#fd-form .fd-fm-d{background:#8a8f98}#fd-form .fd-fm-l{background:${COLOR.red}}
 #fd-form .fd-form-v{font-size:10px;color:${COLOR.quiet};line-height:1}
 #fd-form .fd-form-sum{color:${COLOR.quiet};font-size:12px}
+#fd-form .fd-form-score{font-size:16px;font-weight:bold;color:${COLOR.quiet};cursor:default}
+#fd-form .fd-form-score.fd-good{color:${COLOR.win}}#fd-form .fd-form-score.fd-poor{color:${COLOR.red}}
 #fd-form .fd-form-note{color:${COLOR.quiet};font-size:12px;margin:2px 0}
 #fd-form .fd-form-err{color:${COLOR.red};font-size:12px}
 `;
@@ -99,15 +102,25 @@ function teamCell(team, side) {
     );
 }
 
+// The Form score as a coloured number; nothing with fewer than 5 results.
+function scoreCell(games) {
+    const score = formScore(games.map(g => g.result));
+    if (score === null) return '';
+    const level = scoreLevel(score);
+    const title =
+        `Form score: ${level}\nLast ${FORM_GAMES} results as one number, newer ones count more: ` +
+        '0 = all lost, 0.50 = average, 1 = all won.\nIt does not look at how strong the opponents were.';
+    return el('span', { class: `fd-form-score fd-${level}`, title }, score.toFixed(2));
+}
+
 function fill(row, team, side, result) {
     const games = result.rec.games.slice(-FORM_GAMES);
-    const count = r => games.filter(g => g.result === r).length;
     row.replaceChildren(
         teamCell(team, side),
         games.length
             ? el('span', { class: 'fd-form-chips' }, games.map(chip))
             : el('span', { class: 'fd-form-note' }, 'No results this season yet.'),
-        games.length ? el('span', { class: 'fd-form-sum' }, `W${count('W')} D${count('D')} L${count('L')}`) : '',
+        scoreCell(games),
         result.stale ? el('span', { class: 'fd-form-err', title: result.stale.message }, '(older copy)') : '',
     );
 }
