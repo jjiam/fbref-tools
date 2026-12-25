@@ -260,3 +260,19 @@ test('the box is on the paper of the Day Numbers panel', async () => {
     assert.deepEqual(await paper('#fd-h2h-boxes'), await paper('#fd-dashboard'));
     await ctx.close();
 });
+
+test('the box starts at the left edge of the Day Numbers panel, at its own size', async () => {
+    const ctx = await withKeptForm();
+    const page = await ctx.newPage();
+    await page.goto('https://fbref.com' + MATCHUP);
+    await page.addStyleTag({ content: '.table_wrapper{padding:0 20px}' }); // indented, as on FBref
+    await runScript(page);
+    await page.click('#fd-btn');
+    const place = id => page.locator(id).evaluate(n => [n.getBoundingClientRect().left, n.getBoundingClientRect().width]);
+    const [left, width] = await place('#fd-h2h-boxes');
+    assert.equal(left, 40, 'the page\u2019s margin and the indent');
+    assert.equal(left, (await place('#fd-dashboard'))[0]);
+    await page.evaluate(() => document.getElementById('fd-h2h-boxes').style.removeProperty('--fd-shift'));
+    assert.deepEqual(await place('#fd-h2h-boxes'), [20, width], 'moved, not resized');
+    await ctx.close();
+});

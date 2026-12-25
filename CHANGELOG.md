@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.4 — 2026-12-25
+
+- The box with Recent form and xG starts at the same left edge as the Day Numbers panel. It is only moved: its size and
+  everything in it stay the same.
+- Tests: 325 → 326.
+
 ## 3.5.3 — 2026-12-25
 
 - The box with Recent form and xG is that of 3.5.0 again. Only its background is new: the paper of the Day Numbers panel.
