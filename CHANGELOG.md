@@ -4,6 +4,7 @@
 
 - The box with Recent form and xG starts at the same left edge as the Day Numbers panel. It is only moved: its size and
   everything in it stay the same.
+- That box has the panel's coloured line on top.
 - Tests: 325 → 326.
 
 ## 3.5.3 — 2026-12-25

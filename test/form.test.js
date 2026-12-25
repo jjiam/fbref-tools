@@ -252,12 +252,16 @@ test('the Form score is green for a good run, red for a poor one, grey between, 
     await ctx.close();
 });
 
-test('the box is on the paper of the Day Numbers panel', async () => {
+test('the box has the paper of the Day Numbers panel and its line on top', async () => {
     const ctx = await withKeptForm();
     const { page } = await open(ctx, 'https://fbref.com' + MATCHUP);
     await page.click('#fd-btn');
-    const paper = id => page.locator(id).evaluate(n => [getComputedStyle(n).backgroundColor, getComputedStyle(n).backgroundImage]);
-    assert.deepEqual(await paper('#fd-h2h-boxes'), await paper('#fd-dashboard'));
+    const look = id =>
+        page.locator(id).evaluate(n => {
+            const { backgroundColor, backgroundImage, borderTop } = getComputedStyle(n);
+            return { backgroundColor, backgroundImage, borderTop };
+        });
+    assert.deepEqual(await look('#fd-h2h-boxes'), await look('#fd-dashboard'));
     await ctx.close();
 });
 

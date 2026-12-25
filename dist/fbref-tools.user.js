@@ -4522,7 +4522,7 @@ ${sourceOf(x)}` };
 
   // src/domain/form/form-ui/box.js
   var CSS = `
-#fd-h2h-boxes{position:relative;left:var(--fd-shift,0);display:flex;flex-wrap:wrap;gap:12px;border:1px solid ${COLOR.line};border-radius:6px;${LIGHT_PAPER}color:${COLOR.text};padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
+#fd-h2h-boxes{position:relative;left:var(--fd-shift,0);display:flex;flex-wrap:wrap;gap:12px;border:1px solid ${COLOR.line};border-top:3px solid var(--fd-accent);border-radius:6px;${LIGHT_PAPER}color:${COLOR.text};padding:6px 12px 8px;margin:10px 0;font-size:13px;max-width:1180px}
 #fd-form{flex:1 1 380px;min-width:300px}
 #fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
 #fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${COLOR.quiet};text-decoration:none}
@@ -4656,6 +4656,7 @@ It does not look at how strong the opponents were.`;
     const wrap = el("div", { id: "fd-h2h-boxes" }, box2);
     anchor.parentNode.insertBefore(wrap, anchor);
     alignLeft(wrap, table2.parentElement);
+    wrap.style.setProperty("--fd-accent", readTheme(table2).accent);
     const links = linksFor(pairKeyOfPage());
     const game = gameOfPage(links, table2);
     box2.firstChild.append(fixturesLink(game));
