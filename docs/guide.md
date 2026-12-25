@@ -349,11 +349,27 @@ Locally, `CHROME_PATH` can point at an installed Chrome; otherwise Playwright's 
 
 ### Making a change
 
-Changes reach `main` through a pull request, because Violentmonkey installs and updates from `main`.
+Two branches stay: **`main`** is the stable version in use, because Violentmonkey installs and updates from it. **`develop`** is
+where fixes and features come together and are tried. Nothing goes to `main` directly, urgent repairs included.
 
-1. Work on a branch; run `npm run check` before pushing. A change to `src/` also needs a new version (`npm version X.Y.Z --no-git-tag-version`), `npm run build` and a line in `CHANGELOG.md`.
-2. Open a pull request. Two checks run on it: **test** (lint, types, format, all tests, `dist/` up to date) and **SonarCloud Code Analysis** (new bugs, vulnerabilities, maintainability issues, duplication).
-3. Merge when both are green. What Sonar looks at, and which of its suggestions not to follow: `docs/code-quality.md`.
+1. Start a branch from `develop`; run `npm run check` before pushing. A change to `src/` also needs a new version
+   (`npm version X.Y.Z --no-git-tag-version`), `npm run build` and a line in `CHANGELOG.md`.
+2. Open a pull request to `develop`. Two checks run on it: **test** (lint, types, format, all tests, `dist/` up to date) and
+   **SonarCloud Code Analysis** (new bugs, vulnerabilities, maintainability issues, duplication). What Sonar looks at, and which
+   of its suggestions not to follow: `docs/code-quality.md`.
+3. Merge when both are green, and try it on the real pages (below).
+4. Accepted as stable: a pull request from `develop` to `main`, merged with a merge commit (no squash), so that the branches
+   keep the same history. Then bring `main` back into `develop`.
+
+### Trying the develop version
+
+Use a **separate browser profile** with its own Violentmonkey, and install
+[the develop version](https://raw.githubusercontent.com/jjiam/matchday-tools/develop/dist/fbref-tools.user.js) there. A private window or
+a container is not enough: it uses the same Violentmonkey, so the develop version would replace the stable one. To begin with your
+own data, export it in the stable profile and import it in the other.
+
+The script looks for updates on `main`, so open the develop link again after each change (GitHub can take a few minutes to serve
+the new file).
 
 ## Storage keys
 
