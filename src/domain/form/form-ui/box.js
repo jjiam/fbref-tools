@@ -18,22 +18,22 @@ import { showXgCard, XG_CARD_CSS } from '../xg-ui/h2h-card.js';
 import { isViewer, askMatchesPageToShow } from '../../../match-browser/index.js';
 
 const CSS = `
-#fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid #ccc;border-radius:6px;background:#fafafa;color:${COLOR.grey2};padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
+#fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid ${COLOR.line};border-radius:6px;background:${COLOR.boxGrey};color:${COLOR.text};padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
 #fd-form{flex:1 1 380px;min-width:300px}
 #fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
-#fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${COLOR.grey6};text-decoration:none}
+#fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${COLOR.quiet};text-decoration:none}
 #fd-form .fd-form-h a.fd-form-fixtures:hover{color:${COLOR.green};text-decoration:underline}
-#fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid #e6e6e6}
+#fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid ${COLOR.rowLine}}
 #fd-form .fd-form-team{min-width:190px;max-width:260px}
 #fd-form .fd-form-team a{font-weight:bold;text-decoration:none}
-#fd-form .fd-form-side{color:${COLOR.grey6};font-size:11px;margin-left:4px}
+#fd-form .fd-form-side{color:${COLOR.quiet};font-size:11px;margin-left:4px}
 #fd-form .fd-form-chips{display:flex;gap:4px}
 #fd-form .fd-form-g{display:flex;flex-direction:column;align-items:center;gap:1px}
 #fd-form .fd-fm{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:4px;color:#fff;font-weight:bold;cursor:default}
-#fd-form .fd-fm-w{background:#1e8a3c}#fd-form .fd-fm-d{background:#8a8f98}#fd-form .fd-fm-l{background:#c62828}
-#fd-form .fd-form-v{font-size:10px;color:${COLOR.grey7};line-height:1}
-#fd-form .fd-form-sum{color:${COLOR.grey4};font-size:12px}
-#fd-form .fd-form-note{color:${COLOR.grey6};font-size:12px;margin:2px 0}
+#fd-form .fd-fm-w{background:${COLOR.win}}#fd-form .fd-fm-d{background:#8a8f98}#fd-form .fd-fm-l{background:${COLOR.red}}
+#fd-form .fd-form-v{font-size:10px;color:${COLOR.quiet};line-height:1}
+#fd-form .fd-form-sum{color:${COLOR.quiet};font-size:12px}
+#fd-form .fd-form-note{color:${COLOR.quiet};font-size:12px;margin:2px 0}
 #fd-form .fd-form-err{color:${COLOR.red};font-size:12px}
 `;
 

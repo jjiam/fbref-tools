@@ -21,7 +21,7 @@ const LOG = '[FBref Tools · worldfootball]';
 const BUTTON = buttonColours();
 const CSS = `
     #fd-wf-bar { position: fixed; left: 16px; bottom: 16px; z-index: ${LAYER.overPage}; max-width: min(560px, calc(100vw - 32px));
-        background: #fff; color: #1f2a24; border: 1px solid ${COLOR.greenLine}; border-left: 4px solid ${COLOR.panelGreen}; border-radius: 6px;
+        background: #fff; color: ${COLOR.text}; border: 1px solid ${COLOR.greenLine}; border-left: 4px solid ${COLOR.panelGreen}; border-radius: 6px;
         box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: 10px 34px 10px 12px; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
     #fd-wf-bar b { color: ${COLOR.panelGreen}; }
     #fd-wf-bar .fd-wf-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 6px; }
@@ -29,13 +29,13 @@ const CSS = `
         ${BUTTON.solid} }
     #fd-wf-bar .fd-wf-btn:hover { background: ${COLOR.panelGreenHover}; }
     #fd-wf-bar .fd-wf-btn.fd-wf-soft { ${BUTTON.soft} }
-    #fd-wf-bar .fd-wf-x { position: absolute; top: 4px; right: 6px; border: 0; background: none; font-size: 16px; cursor: pointer; color: ${COLOR.grey5}; }
-    #fd-wf-bar .fd-wf-warn { color: ${COLOR.warning}; }
+    #fd-wf-bar .fd-wf-x { position: absolute; top: 4px; right: 6px; border: 0; background: none; font-size: 16px; cursor: pointer; color: ${COLOR.quiet}; }
+    #fd-wf-bar .fd-wf-warn { color: ${COLOR.red}; }
     #fd-wf-bar .fd-wf-picks { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; max-height: 40vh; overflow-y: auto; }
     #fd-wf-bar .fd-wf-pick { text-align: left; font: inherit; padding: 4px 8px; border: 1px solid ${COLOR.greenLine}; border-radius: 4px;
-        background: #f6faf7; color: #1f2a24; cursor: pointer; }
+        background: ${COLOR.greenTint}; color: ${COLOR.text}; cursor: pointer; }
     #fd-wf-bar .fd-wf-pick:hover { border-color: ${COLOR.panelGreen}; background: ${COLOR.panelGreenSoft}; }
-    #fd-wf-bar .fd-wf-pick small { color: #5c6b62; }
+    #fd-wf-bar .fd-wf-pick small { color: ${COLOR.quiet}; }
     .fd-wf-target { outline: 3px solid ${COLOR.panelGreen} !important; outline-offset: 2px; border-radius: 3px; }
 `;
 

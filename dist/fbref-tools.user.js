@@ -627,25 +627,27 @@
     // The boxes and buttons on the matches page, and figures added to FBref's own
     green: "#01371a",
     gold: "#d4af37",
-    // The panels on head-to-head pages, dialogs, what can be clicked
+    // The panels on head-to-head pages, dialogs, what can be clicked, the better side
     panelGreen: "#1d6b40",
     panelGreenHover: "#15532f",
     panelGreenSoft: "#e6f2ea",
     greenLine: "#c9dccf",
-    // xG: which side is better
-    homeBetter: "#1e6b3a",
+    greenTint: "#f4f8f5",
+    // behind small boxes
+    boxGrey: "#f9f9f9",
+    // behind larger ones
+    // Won and lost; what went wrong
+    win: "#1a7f37",
+    red: "#b42318",
+    // xG: the away side is better
     awayBetter: "#a8431a",
-    // Something went wrong
-    red: "#b3261e",
-    warning: "#b42318",
-    // Text, dark to light
-    grey2: "#222",
-    grey4: "#444",
-    grey5: "#555",
-    grey6: "#666",
-    grey7: "#777",
+    // Text, and less important text (both readable on white: 16:1 and 6.7:1)
+    text: "#222",
+    quiet: "#5c5c5c",
+    // Lines around boxes, and lighter ones between rows
+    line: "#ccc",
+    rowLine: "#e0e0e0",
     // Quiet buttons
-    buttonText: "#234",
     buttonLine: "#9aa"
   };
   var PAPER = "#f6f3ec";
@@ -1338,7 +1340,7 @@
         background: #fff; border: 2px solid ${COLOR.green}; border-radius: 8px; box-shadow: 0 6px 14px rgba(0,0,0,.25);
         max-width: 340px; padding: 10px 12px; }
     #fd-mb .fd-mb-h { font-weight: bold; margin-bottom: 4px; }
-    #fd-mb .fd-mb-diag { color: ${COLOR.grey6}; font-size: 11px; margin-top: 4px; }
+    #fd-mb .fd-mb-diag { color: ${COLOR.quiet}; font-size: 11px; margin-top: 4px; }
     #fd-mb .fd-mb-btns { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
     #fd-mb button { cursor: pointer; border: 1px solid ${COLOR.green}; background: #fff; color: ${COLOR.green}; border-radius: 4px; padding: 3px 8px; font-size: 12px; }
     #fd-mb button.fd-mb-main { background: ${COLOR.green}; color: #fff; }
@@ -1348,7 +1350,7 @@
     #fd-mb[hidden] { display: none !important; }
 `;
   var SECOND_TAB_CSS = `
-    #fd-mb-placeholder { position: fixed; inset: 0; z-index: ${LAYER.wholePage}; background: #f4f7f5; display: flex; align-items: center;
+    #fd-mb-placeholder { position: fixed; inset: 0; z-index: ${LAYER.wholePage}; background: ${COLOR.greenTint}; display: flex; align-items: center;
         justify-content: center; font: 16px sans-serif; color: ${COLOR.green}; text-align: center; padding: 2em; }
 `;
 
@@ -3443,17 +3445,17 @@ ${worldfootballStyles(D, t, g)}
     /* Inside FBref's own headings, so !important: its styles must not win. */
     .fd-league-buy, .fd-league-refresh { margin-left: 8px !important; padding: 0 7px !important; border: 1px solid ${COLOR.buttonLine} !important;
         border-radius: 4px !important; background: #fff !important; cursor: pointer !important; font: 12px/18px ${FONT} !important;
-        vertical-align: middle !important; color: ${COLOR.buttonText} !important; }
+        vertical-align: middle !important; color: ${COLOR.text} !important; }
 
     .fd-enable-overlay { position: fixed; inset: 0; z-index: ${LAYER.overPage}; background: rgba(0,0,0,.35); }
     .fd-enable-overlay .fd-enable-dialog { max-width: 380px; margin: 18vh auto 0; padding: 18px 20px; border-radius: 10px;
-        background: #fff; color: #1a1a1a; box-shadow: 0 10px 40px rgba(0,0,0,.35); font: 14px/1.45 ${FONT}; }
+        background: #fff; color: ${COLOR.text}; box-shadow: 0 10px 40px rgba(0,0,0,.35); font: 14px/1.45 ${FONT}; }
     .fd-enable-dialog h3 { margin: 0 0 8px; font-size: 16px; }
     .fd-enable-dialog p { margin: 0 0 6px; }
-    .fd-enable-dialog p.fd-enable-note { margin: 0 0 14px; color: ${COLOR.grey5}; font-size: 12px; }
+    .fd-enable-dialog p.fd-enable-note { margin: 0 0 14px; color: ${COLOR.quiet}; font-size: 12px; }
     .fd-enable-buttons { display: flex; gap: 8px; justify-content: flex-end; }
     .fd-enable-dialog .fd-enable-buttons button { padding: 6px 14px; border: 1px solid ${COLOR.buttonLine}; border-radius: 6px;
-        background: #fff; color: ${COLOR.buttonText}; font: bold 13px ${FONT}; cursor: pointer; }
+        background: #fff; color: ${COLOR.text}; font: bold 13px ${FONT}; cursor: pointer; }
     .fd-enable-dialog .fd-enable-buttons .fd-enable-yes { ${buttonColours().solid} }
 `;
 
@@ -3761,7 +3763,7 @@ ${worldfootballStyles(D, t, g)}
         box-shadow: 0 4px 12px rgba(0,0,0,0.3); display: flex;
         align-items: center; justify-content: center;
     }
-    #fd-watchlist-trigger:hover { background: #026937; }
+    #fd-watchlist-trigger:hover { background: ${COLOR.panelGreen}; }
     #fd-watchlist-trigger .fd-badge {
         position: absolute; top: -2px; right: -2px; min-width: 20px; height: 20px;
         padding: 0 5px; box-sizing: border-box; border-radius: 10px;
@@ -3786,33 +3788,33 @@ ${worldfootballStyles(D, t, g)}
         background: transparent; border: none; color: #fff; cursor: pointer; font-size: 16px;
     }
     .fd-panel-header button:disabled { opacity: 0.35; cursor: default; }
-    .fd-panel-body { overflow-y: auto; flex: 1; background: #f9f9f9; }
+    .fd-panel-body { overflow-y: auto; flex: 1; background: ${COLOR.boxGrey}; }
 
     .fd-watch-item {
-        padding: 10px 15px; border-bottom: 1px solid #e0e0e0; display: flex;
+        padding: 10px 15px; border-bottom: 1px solid ${COLOR.rowLine}; display: flex;
         justify-content: space-between; align-items: flex-start; gap: 10px; background: #fff;
     }
     .fd-match-info { flex: 1; line-height: 1.4; }
-    .fd-match-title { color: #000; font-size: 13px; font-weight: bold; }
+    .fd-match-title { color: ${COLOR.text}; font-size: 13px; font-weight: bold; }
     .fd-power { margin-left: 4px; cursor: help; }
     a.fd-match-title { text-decoration: none; }
     a.fd-match-title:hover { text-decoration: underline; }
-    .fd-match-meta { color: ${COLOR.grey6}; font-size: 11px; margin-top: 2px; }
+    .fd-match-meta { color: ${COLOR.quiet}; font-size: 11px; margin-top: 2px; }
     .fd-match-meta a { color: inherit; }
 
     .fd-remove-btn {
-        background: #fff; color: #c00; border: 1px solid #c00; border-radius: 4px;
+        background: #fff; color: ${COLOR.red}; border: 1px solid ${COLOR.red}; border-radius: 4px;
         padding: 2px 6px; cursor: pointer; font-size: 11px; font-weight: bold;
     }
-    .fd-remove-btn:hover { background: #c00; color: #fff; }
+    .fd-remove-btn:hover { background: ${COLOR.red}; color: #fff; }
 
-    .fd-empty { text-align: center; color: #747678; padding: 30px 15px; font-style: italic; }
+    .fd-empty { text-align: center; color: ${COLOR.quiet}; padding: 30px 15px; font-style: italic; }
     /* Odds in watchlist entries: one compact row of small bordered boxes */
     .fd-odds-grid { display: flex; flex-wrap: nowrap; gap: 3px; margin-top: 5px; cursor: help; }
     .fd-pill { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; align-items: baseline; gap: 3px;
-        padding: 1px 2px; border: 1px solid ${COLOR.greenLine}; border-radius: 2px; background: #f4f8f5;
+        padding: 1px 2px; border: 1px solid ${COLOR.greenLine}; border-radius: 2px; background: ${COLOR.greenTint};
         font-size: 10px; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .fd-pill-k { color: #4a5a50; font-size: 9px; }
+    .fd-pill-k { color: ${COLOR.quiet}; font-size: 9px; }
     .fd-pill-v { color: ${COLOR.green}; font-weight: bold; }
     .fd-pill.fd-pill-dc { background: #fff; }
     .fd-pill.fd-pickable { cursor: pointer; }
@@ -3833,24 +3835,24 @@ ${worldfootballStyles(D, t, g)}
     th.fd-xg-col::after { content: attr(data-label); }
     td.fd-xg-col { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; color: #4a3fb5; }
     td.fd-xg-col::after { content: attr(data-v); }
-    td.fd-xg-col[data-sign="home"] { color: ${COLOR.homeBetter}; font-weight: 600; }
+    td.fd-xg-col[data-sign="home"] { color: ${COLOR.panelGreen}; font-weight: 600; }
     td.fd-xg-col[data-sign="away"] { color: ${COLOR.awayBetter}; font-weight: 600; }
     td.fd-odds-col.fd-pickable:hover { box-shadow: inset 0 0 0 1px ${COLOR.panelGreen}; }
     td.fd-odds-col.fd-picked { background: ${COLOR.panelGreen} !important; color: #fff !important; font-weight: bold; }
     td.fd-odds-col::after { content: attr(data-v); }
 
     /* Odds strip (top of watchlist) + settings view */
-    .fd-odds-strip { padding: 8px 15px; background: #eef6f1; border-bottom: 1px solid #cfe3d6; font-size: 12px;
-        display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: #223; }
+    .fd-odds-strip { padding: 8px 15px; background: ${COLOR.panelGreenSoft}; border-bottom: 1px solid ${COLOR.greenLine}; font-size: 12px;
+        display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: ${COLOR.text}; }
     .fd-odds-strip .fd-strip-text { flex: 1 1 100%; cursor: default; }
     .fd-small-btn { font: inherit; font-size: 11px; font-weight: bold; padding: 0 8px; border-radius: 4px; cursor: pointer;
         border: 1px solid ${COLOR.panelGreen}; background: #fff; color: ${COLOR.panelGreen}; height: 24px; line-height: 22px; box-sizing: border-box; margin: 0; }
     .fd-small-btn.fd-solid { ${buttonColours().solid} }
     .fd-small-btn:disabled { opacity: .45; cursor: default; }
     .fd-settings { padding: 10px 15px; background: #fff; }
-    .fd-settings h4 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: ${COLOR.grey5}; }
+    .fd-settings h4 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: ${COLOR.quiet}; }
     .fd-settings h4:first-child { margin-top: 0; }
-    .fd-settings label { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 3px 0; color: ${COLOR.grey2}; cursor: pointer; }
+    .fd-settings label { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 3px 0; color: ${COLOR.text}; cursor: pointer; }
     /* One compact height for keys, dropdowns and buttons; !important so a host page's select/input styles can't win. */
     #fd-saved-list-panel .fd-settings input[type="password"], #fd-saved-list-panel .fd-settings input[type="text"],
     #fd-saved-list-panel .fd-settings select, #fd-saved-list-panel .fd-small-btn {
@@ -3858,25 +3860,25 @@ ${worldfootballStyles(D, t, g)}
         box-sizing: border-box !important; font-size: 12px !important; vertical-align: middle; }
     #fd-saved-list-panel .fd-settings input[type="password"], #fd-saved-list-panel .fd-settings input[type="text"],
     #fd-saved-list-panel .fd-settings select {
-        font-family: inherit; padding: 0 6px !important; border: 1px solid #bbb; border-radius: 4px; background: #fff; color: ${COLOR.grey2}; }
+        font-family: inherit; padding: 0 6px !important; border: 1px solid ${COLOR.line}; border-radius: 4px; background: #fff; color: ${COLOR.text}; }
     #fd-saved-list-panel .fd-settings input[type="password"] { min-width: 0 !important; }
     #fd-saved-list-panel .fd-settings select { width: auto !important; min-width: 0 !important; max-width: 170px !important; padding-right: 2px !important; }
     #fd-saved-list-panel .fd-small-btn { padding: 0 8px !important; font-size: 11px !important; }
     #fd-saved-list-panel input[type="checkbox"] { width: 14px !important; height: 14px !important; min-width: 0 !important;
         min-height: 0 !important; padding: 0 !important; margin: 0 !important; flex: none; }
     .fd-settings .fd-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 3px 0; }
-    .fd-settings .fd-label { width: 72px; font-size: 12px; color: ${COLOR.grey2}; }
+    .fd-settings .fd-label { width: 72px; font-size: 12px; color: ${COLOR.text}; }
     .fd-settings .fd-row.fd-apart { margin-top: 10px; }
     .fd-settings .fd-row.fd-above { margin-bottom: 6px; }
     .fd-settings .fd-row.fd-books { margin-top: 8px; }
     .fd-settings .fd-key { flex: 1; }
     .fd-settings .fd-file { display: none; }
-    .fd-settings .fd-hint { color: ${COLOR.grey6}; font-size: 11px; margin: 2px 0 0; }
+    .fd-settings .fd-hint { color: ${COLOR.quiet}; font-size: 11px; margin: 2px 0 0; }
     .fd-settings .fd-hint.fd-intro { margin: 0 0 6px; }
     .fd-settings .fd-row > .fd-hint { margin: 0; }
-    .fd-league-list { border: 1px solid #e0e0e0; border-radius: 4px; max-height: 230px; overflow-y: auto; padding: 4px 8px; }
+    .fd-league-list { border: 1px solid ${COLOR.rowLine}; border-radius: 4px; max-height: 230px; overflow-y: auto; padding: 4px 8px; }
     .fd-league-list .fd-games { margin-left: auto; color: ${COLOR.panelGreen}; font-weight: bold; font-size: 11px; white-space: nowrap; }
-    .fd-err { color: ${COLOR.warning}; font-size: 11px; cursor: help; }
+    .fd-err { color: ${COLOR.red}; font-size: 11px; cursor: help; }
     .fd-league-list .fd-provider { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: #e3ecf7; color: #1f4a7a; font-size: 10px; font-weight: bold; }
     .fd-league-list .fd-exception { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: #fde2e2; color: #8a1c1c; font-size: 10px; font-weight: bold; }
     .fd-settings label.fd-master { font-weight: bold; margin-bottom: 6px; }
@@ -4147,17 +4149,17 @@ ${worldfootballStyles(D, t, g)}
 
   // src/domain/form/xg-ui/h2h-card.js
   var XG_CARD_CSS = `
-#fd-xg{flex:1 1 360px;min-width:300px;padding:2px 0 2px 14px;border-left:1px solid #ddd}
+#fd-xg{flex:1 1 360px;min-width:300px;padding:2px 0 2px 14px;border-left:1px solid ${COLOR.rowLine}}
 #fd-xg .fd-xg-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:4px}
 #fd-xg .fd-xg-h{font-weight:bold}
 #fd-xg .fd-xg-odds{display:flex;align-items:flex-end;gap:6px}
-#fd-xg .fd-xg-odds .fd-xg-c b{background:#fff;border:1px solid #d5d5d5;min-width:34px}
+#fd-xg .fd-xg-odds .fd-xg-c b{background:#fff;border:1px solid ${COLOR.line};min-width:34px}
 #fd-xg .fd-xg-odds .fd-xg-c.fd-pickable b{cursor:pointer}
 #fd-xg .fd-xg-odds .fd-xg-c.fd-pickable b:hover{border-color:${COLOR.panelGreen}}
 #fd-xg .fd-xg-odds .fd-xg-c.fd-picked b{background:${COLOR.panelGreen};border-color:${COLOR.panelGreen};color:#fff;font-weight:bold}
-#fd-xg .fd-xg-odds > small{font-size:10px;color:${COLOR.grey7};padding-bottom:5px}
-#fd-xg .fd-xg-nodds{font-size:11px;color:#888;max-width:220px;text-align:right}
-#fd-xg .fd-xg-lg{color:${COLOR.grey6};font-size:12px;margin-bottom:6px}
+#fd-xg .fd-xg-odds > small{font-size:10px;color:${COLOR.quiet};padding-bottom:5px}
+#fd-xg .fd-xg-nodds{font-size:11px;color:${COLOR.quiet};max-width:220px;text-align:right}
+#fd-xg .fd-xg-lg{color:${COLOR.quiet};font-size:12px;margin-bottom:6px}
 #fd-xg .fd-xg-grid{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #fd-xg .fd-xg-teams{display:grid;grid-template-columns:auto auto;column-gap:8px;row-gap:2px;font-size:13px}
 #fd-xg .fd-xg-teams .fd-xg-n{font-weight:600}
@@ -4165,17 +4167,17 @@ ${worldfootballStyles(D, t, g)}
 #fd-xg .fd-xg-sc{font-weight:bold}
 #fd-xg .fd-xg-cells{display:flex;gap:4px;align-items:flex-end}
 #fd-xg .fd-xg-c{display:flex;flex-direction:column;align-items:center;gap:1px}
-#fd-xg .fd-xg-c small{font-size:10px;color:${COLOR.grey7}}
-#fd-xg .fd-xg-c b{display:inline-block;min-width:30px;padding:4px 2px;text-align:center;border-radius:5px;background:#e6e3fb;color:${COLOR.grey2};font-variant-numeric:tabular-nums}
+#fd-xg .fd-xg-c small{font-size:10px;color:${COLOR.quiet}}
+#fd-xg .fd-xg-c b{display:inline-block;min-width:30px;padding:4px 2px;text-align:center;border-radius:5px;background:#e6e3fb;color:${COLOR.text};font-variant-numeric:tabular-nums}
 #fd-xg .fd-xg-goals .fd-xg-c b{background:#d6e2ec}
 #fd-xg .fd-xg-c.fd-top b{outline:2px solid #7c6ff7}
-#fd-xg .fd-xg-diff{font-size:12px;color:${COLOR.grey4}}
-#fd-xg .fd-xg-diff b[data-sign="home"]{color:${COLOR.homeBetter}}#fd-xg .fd-xg-diff b[data-sign="away"]{color:${COLOR.awayBetter}}
+#fd-xg .fd-xg-diff{font-size:12px;color:${COLOR.quiet}}
+#fd-xg .fd-xg-diff b[data-sign="home"]{color:${COLOR.panelGreen}}#fd-xg .fd-xg-diff b[data-sign="away"]{color:${COLOR.awayBetter}}
 #fd-xg .fd-xg-pick{border-left:3px solid #7c6ff7;border-radius:5px;background:#f6f5fe;padding:4px 8px;font-size:12px;line-height:1.35}
-#fd-xg .fd-xg-pick small{display:block;color:${COLOR.grey6};text-transform:uppercase;letter-spacing:.04em;font-size:10px}
-#fd-xg .fd-xg-pick .fd-ev-up{color:${COLOR.homeBetter}}#fd-xg .fd-xg-pick .fd-ev-dn{color:${COLOR.red}}
+#fd-xg .fd-xg-pick small{display:block;color:${COLOR.quiet};text-transform:uppercase;letter-spacing:.04em;font-size:10px}
+#fd-xg .fd-xg-pick .fd-ev-up{color:${COLOR.panelGreen}}#fd-xg .fd-xg-pick .fd-ev-dn{color:${COLOR.red}}
 #fd-xg .fd-xg-foot{margin-top:6px;font-size:12px}
-#fd-xg .fd-xg-note{color:${COLOR.grey6};font-size:12px}
+#fd-xg .fd-xg-note{color:${COLOR.quiet};font-size:12px}
 `;
   var pct = (n2) => n2 === null || n2 === void 0 ? "–" : `${n2}`;
   var kickoff = (utc) => utc ? new Date(utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
@@ -4349,22 +4351,22 @@ ${worldfootballStyles(D, t, g)}
 
   // src/domain/form/form-ui/box.js
   var CSS = `
-#fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid #ccc;border-radius:6px;background:#fafafa;color:${COLOR.grey2};padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
+#fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid ${COLOR.line};border-radius:6px;background:${COLOR.boxGrey};color:${COLOR.text};padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
 #fd-form{flex:1 1 380px;min-width:300px}
 #fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
-#fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${COLOR.grey6};text-decoration:none}
+#fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${COLOR.quiet};text-decoration:none}
 #fd-form .fd-form-h a.fd-form-fixtures:hover{color:${COLOR.green};text-decoration:underline}
-#fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid #e6e6e6}
+#fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid ${COLOR.rowLine}}
 #fd-form .fd-form-team{min-width:190px;max-width:260px}
 #fd-form .fd-form-team a{font-weight:bold;text-decoration:none}
-#fd-form .fd-form-side{color:${COLOR.grey6};font-size:11px;margin-left:4px}
+#fd-form .fd-form-side{color:${COLOR.quiet};font-size:11px;margin-left:4px}
 #fd-form .fd-form-chips{display:flex;gap:4px}
 #fd-form .fd-form-g{display:flex;flex-direction:column;align-items:center;gap:1px}
 #fd-form .fd-fm{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:4px;color:#fff;font-weight:bold;cursor:default}
-#fd-form .fd-fm-w{background:#1e8a3c}#fd-form .fd-fm-d{background:#8a8f98}#fd-form .fd-fm-l{background:#c62828}
-#fd-form .fd-form-v{font-size:10px;color:${COLOR.grey7};line-height:1}
-#fd-form .fd-form-sum{color:${COLOR.grey4};font-size:12px}
-#fd-form .fd-form-note{color:${COLOR.grey6};font-size:12px;margin:2px 0}
+#fd-form .fd-fm-w{background:${COLOR.win}}#fd-form .fd-fm-d{background:#8a8f98}#fd-form .fd-fm-l{background:${COLOR.red}}
+#fd-form .fd-form-v{font-size:10px;color:${COLOR.quiet};line-height:1}
+#fd-form .fd-form-sum{color:${COLOR.quiet};font-size:12px}
+#fd-form .fd-form-note{color:${COLOR.quiet};font-size:12px;margin:2px 0}
 #fd-form .fd-form-err{color:${COLOR.red};font-size:12px}
 `;
   var VENUE = { H: "Home", A: "Away", N: "Neutral" };
@@ -6385,7 +6387,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   var BUTTON = buttonColours();
   var CSS2 = `
     #fd-wf-bar { position: fixed; left: 16px; bottom: 16px; z-index: ${LAYER.overPage}; max-width: min(560px, calc(100vw - 32px));
-        background: #fff; color: #1f2a24; border: 1px solid ${COLOR.greenLine}; border-left: 4px solid ${COLOR.panelGreen}; border-radius: 6px;
+        background: #fff; color: ${COLOR.text}; border: 1px solid ${COLOR.greenLine}; border-left: 4px solid ${COLOR.panelGreen}; border-radius: 6px;
         box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: 10px 34px 10px 12px; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
     #fd-wf-bar b { color: ${COLOR.panelGreen}; }
     #fd-wf-bar .fd-wf-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 6px; }
@@ -6393,13 +6395,13 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
         ${BUTTON.solid} }
     #fd-wf-bar .fd-wf-btn:hover { background: ${COLOR.panelGreenHover}; }
     #fd-wf-bar .fd-wf-btn.fd-wf-soft { ${BUTTON.soft} }
-    #fd-wf-bar .fd-wf-x { position: absolute; top: 4px; right: 6px; border: 0; background: none; font-size: 16px; cursor: pointer; color: ${COLOR.grey5}; }
-    #fd-wf-bar .fd-wf-warn { color: ${COLOR.warning}; }
+    #fd-wf-bar .fd-wf-x { position: absolute; top: 4px; right: 6px; border: 0; background: none; font-size: 16px; cursor: pointer; color: ${COLOR.quiet}; }
+    #fd-wf-bar .fd-wf-warn { color: ${COLOR.red}; }
     #fd-wf-bar .fd-wf-picks { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; max-height: 40vh; overflow-y: auto; }
     #fd-wf-bar .fd-wf-pick { text-align: left; font: inherit; padding: 4px 8px; border: 1px solid ${COLOR.greenLine}; border-radius: 4px;
-        background: #f6faf7; color: #1f2a24; cursor: pointer; }
+        background: ${COLOR.greenTint}; color: ${COLOR.text}; cursor: pointer; }
     #fd-wf-bar .fd-wf-pick:hover { border-color: ${COLOR.panelGreen}; background: ${COLOR.panelGreenSoft}; }
-    #fd-wf-bar .fd-wf-pick small { color: #5c6b62; }
+    #fd-wf-bar .fd-wf-pick small { color: ${COLOR.quiet}; }
     .fd-wf-target { outline: 3px solid ${COLOR.panelGreen} !important; outline-offset: 2px; border-radius: 3px; }
 `;
   function bar(...children) {

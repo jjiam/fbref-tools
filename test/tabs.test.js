@@ -82,7 +82,13 @@ test('no table at all: floating buttons are the last resort', async () => {
     await ctx.route('https://fbref.com' + SMALL, r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html }));
     const { page } = await open(ctx, 'https://fbref.com' + SMALL);
     assert.equal(await page.locator('[data-fd-switcher]').count(), 0);
-    assert.match((await page.locator('#fd-btn').getAttribute('style')) || '', /position:\s*fixed/);
-    assert.match((await page.locator('#fd-astro-btn').getAttribute('style')) || '', /position:\s*fixed/);
+    const placed = id => page.locator(id).evaluate(a => [getComputedStyle(a).position, getComputedStyle(a).bottom]);
+    assert.deepEqual(
+        [await placed('#fd-btn'), await placed('#fd-astro-btn')],
+        [
+            ['fixed', '100px'],
+            ['fixed', '150px'],
+        ],
+    );
     await ctx.close();
 });

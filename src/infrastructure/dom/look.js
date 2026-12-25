@@ -8,25 +8,25 @@ export const COLOR = {
     // The boxes and buttons on the matches page, and figures added to FBref's own
     green: '#01371a',
     gold: '#d4af37',
-    // The panels on head-to-head pages, dialogs, what can be clicked
+    // The panels on head-to-head pages, dialogs, what can be clicked, the better side
     panelGreen: '#1d6b40',
     panelGreenHover: '#15532f',
     panelGreenSoft: '#e6f2ea',
     greenLine: '#c9dccf',
-    // xG: which side is better
-    homeBetter: '#1e6b3a',
+    greenTint: '#f4f8f5', // behind small boxes
+    boxGrey: '#f9f9f9', // behind larger ones
+    // Won and lost; what went wrong
+    win: '#1a7f37',
+    red: '#b42318',
+    // xG: the away side is better
     awayBetter: '#a8431a',
-    // Something went wrong
-    red: '#b3261e',
-    warning: '#b42318',
-    // Text, dark to light
-    grey2: '#222',
-    grey4: '#444',
-    grey5: '#555',
-    grey6: '#666',
-    grey7: '#777',
+    // Text, and less important text (both readable on white: 16:1 and 6.7:1)
+    text: '#222',
+    quiet: '#5c5c5c',
+    // Lines around boxes, and lighter ones between rows
+    line: '#ccc',
+    rowLine: '#e0e0e0',
     // Quiet buttons
-    buttonText: '#234',
     buttonLine: '#9aa',
 };
 

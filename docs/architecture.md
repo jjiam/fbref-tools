@@ -23,15 +23,14 @@ The table is `MAY_USE` in `tools/mdg.js`. The same check refuses FBref addresses
 
 ## Styles
 
-A feature's styles are beside the feature. What they share is in `infrastructure/dom/look.js`: colours used by more than one
-file (`COLOR`), the panels' greens and paper, the font, what lies on top of what (`LAYER`), and `addStyles(id, css)`, the
-only way styles get on a page. `npm run lint` refuses a colour written in two files, a layer number, or another way to add
-styles. FBref's own colours are read by `theme.js`.
+A feature's styles are beside the feature, in a `styles.js` or in the file that draws it. What they share is in
+`infrastructure/dom/look.js`: the colours used by more than one file (`COLOR`), the paper panel of DD and Astro, the colours
+of buttons, the font, what lies on top of what (`LAYER`), and `addStyles(id, css)`, the only way styles get on a page.
+FBref's own colours are read by `theme.js`.
 
-- [x] 1. Shared values in one file (3.3.2). Nothing changes on screen.
-- [ ] 2. The paper panel and the buttons once; styles written on elements move to their feature's style file. Nothing
-      changes on screen.
-- [ ] 3. Fewer colours: shades that are nearly the same become one. This is visible: before and after are shown first.
+`npm run lint` refuses a colour written in two files, a layer number, styles written on an element, and another way to add
+styles. What is drawn inside FBref's own headings (the W badge, the odds buttons, the floating tabs) uses `!important`, so
+FBref's styles don't win.
 
 ## Links that imports don't show
 

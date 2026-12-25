@@ -11,7 +11,7 @@ export const MATCH_BROWSER_CSS = `
         background: #fff; border: 2px solid ${COLOR.green}; border-radius: 8px; box-shadow: 0 6px 14px rgba(0,0,0,.25);
         max-width: 340px; padding: 10px 12px; }
     #fd-mb .fd-mb-h { font-weight: bold; margin-bottom: 4px; }
-    #fd-mb .fd-mb-diag { color: ${COLOR.grey6}; font-size: 11px; margin-top: 4px; }
+    #fd-mb .fd-mb-diag { color: ${COLOR.quiet}; font-size: 11px; margin-top: 4px; }
     #fd-mb .fd-mb-btns { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
     #fd-mb button { cursor: pointer; border: 1px solid ${COLOR.green}; background: #fff; color: ${COLOR.green}; border-radius: 4px; padding: 3px 8px; font-size: 12px; }
     #fd-mb button.fd-mb-main { background: ${COLOR.green}; color: #fff; }
@@ -23,6 +23,6 @@ export const MATCH_BROWSER_CSS = `
 
 // The empty first page of the second tab.
 export const SECOND_TAB_CSS = `
-    #fd-mb-placeholder { position: fixed; inset: 0; z-index: ${LAYER.wholePage}; background: #f4f7f5; display: flex; align-items: center;
+    #fd-mb-placeholder { position: fixed; inset: 0; z-index: ${LAYER.wholePage}; background: ${COLOR.greenTint}; display: flex; align-items: center;
         justify-content: center; font: 16px sans-serif; color: ${COLOR.green}; text-align: center; padding: 2em; }
 `;
