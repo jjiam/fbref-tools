@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.4.0 — 2026-12-25
+
+- The DD panel is called **Day Numbers**. "DD" still stands for the day you type.
+- The code's folders are named after what the script is about: `watchlist`, `odds`, `xg`, `form`, `day-numbers`,
+  `past-meetings`, `meetings-summary`. It works as before, and what is saved stays the same.
+- `docs/architecture.md` says for everything you can do where it happens.
+
 ## 3.3.2 — 2026-12-25
 
 **The styles tidied up.**

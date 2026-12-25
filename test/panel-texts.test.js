@@ -1,12 +1,12 @@
 // What the panels say and decide, without a page: DD, the worldfootball line, the watchlist, credits, Astro's coordinates.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { meeting } from '../src/domain/history/meeting.js';
-import { analyze } from '../src/domain/dd/analysis.js';
-import { adviceText, badgeText, errorText, powerText, sourceText, sumText } from '../src/domain/dd/texts.js';
-import { detailsHTML, resultsHTML, shellHTML } from '../src/domain/dd/draw.js';
-import { checkText } from '../src/domain/history/worldfootball-ui/line.js';
-import { resultText, sortMatches } from '../src/domain/odds/watchlist/saved-matches.js';
+import { meeting } from '../src/domain/past-meetings/meeting.js';
+import { analyze } from '../src/domain/day-numbers/analysis.js';
+import { adviceText, badgeText, errorText, powerText, sourceText, sumText } from '../src/domain/day-numbers/texts.js';
+import { detailsHTML, resultsHTML, shellHTML } from '../src/domain/day-numbers/draw.js';
+import { checkText } from '../src/domain/past-meetings/worldfootball-ui/line.js';
+import { resultText, sortMatches } from '../src/domain/watchlist/saved-matches.js';
 import { creditsText } from '../src/domain/odds/odds-ui/settings-section.js';
 import { readCoordinates } from '../src/astro/geo.js';
 

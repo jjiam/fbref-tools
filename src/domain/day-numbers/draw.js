@@ -1,4 +1,4 @@
-// The DD panel's markup, from an analysis to HTML text. Pure: what is shown depends on what comes in only.
+// The Day Numbers panel's markup, from an analysis to HTML text. Pure: what is shown depends on what comes in only.
 // Every name, date and score goes through esc().
 import { esc } from '../../infrastructure/dom/index.js';
 import { adviceText, errorText, historyText, recordsText, sourceText, sumText } from './texts.js';
@@ -7,7 +7,7 @@ import { adviceText, errorText, historyText, recordsText, sourceText, sumText } 
 export function shellHTML(history) {
     const [teamA, teamB] = history.teams;
     return `
-        <h3 class="fd-title">📅 DD Sum Match Predictor</h3>
+        <h3 class="fd-title">📅 Day Numbers</h3>
         <p class="fd-help">
             <strong>Analyze Exact Date</strong> = only that exact day (5 → only DD 5).<br>
             <strong>Analyze Date</strong> = all days sharing the fully-reduced digit sum

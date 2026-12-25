@@ -5,7 +5,7 @@
 //   • Same meeting = same two teams within one day of each other (time zones can shift the date).
 //   • Before anything is added, enough of FBref's own meetings must be found in the worldfootball
 //     list with the same home team and score, so a list for the wrong teams is never merged by itself.
-//   • A list that fails this check can still be accepted by hand (the DD panel shows it for review).
+//   • A list that fails this check can still be accepted by hand (the Day Numbers panel shows it for review).
 import { bestSimilarity, DAY } from '../../shared/index.js';
 
 const MIN_NAME = 0.6; // team-name similarity needed when there is nothing to compare

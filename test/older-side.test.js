@@ -2,8 +2,8 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, fbrefContext, open, fixture } from './helpers/browser.js';
-import { meeting } from '../src/domain/history/meeting.js';
-import { tally } from '../src/domain/h2h-summary/tally.js';
+import { meeting } from '../src/domain/past-meetings/meeting.js';
+import { tally } from '../src/domain/meetings-summary/tally.js';
 
 const PATH = '/en/stathead/matchup/teams/c8ad3091/37fcbb73/Trabzonspor-vs-Kocaelispor-History';
 const ROUTES = { [PATH]: 'matchup-trabzonspor-kocaelispor.html' };

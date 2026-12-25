@@ -53,7 +53,7 @@ export function matchHistory(table) {
 
 // Call this when a page's history is shown: a saved list that checks out is linked to the page, and the detour to
 // worldfootball that fetched it is over. history: matchHistory().
-export function settleTrip({ pairKey, saved }) {
+export function settleWorldfootballDetour({ pairKey, saved }) {
     if (!saved || !saved.ok) return;
     if (!saved.linked) linkHistory(saved.key, pairKey);
     const detour = currentWorldfootballDetour();

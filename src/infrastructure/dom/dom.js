@@ -16,7 +16,7 @@ export function el(tag, props = {}, ...children) {
     return node;
 }
 
-// Escapes text for the few places that still build HTML strings (the DD panel).
+// Escapes text for the few places that still build HTML strings (the Day Numbers panel).
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // Collapses whitespace.

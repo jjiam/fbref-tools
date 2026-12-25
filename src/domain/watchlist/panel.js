@@ -1,7 +1,7 @@
 // The 📋 button, its count badge and the watchlist panel (list view and ⚙️ settings view).
-import { el, todayISO } from '../../../infrastructure/dom/index.js';
-import { loadWatchlist } from '../watchlist-store.js';
-import { selectedOdds } from '../selected-odds.js';
+import { el, todayISO } from '../../infrastructure/dom/index.js';
+import { loadWatchlist } from './watchlist-store.js';
+import { selectedOdds } from '../odds/index.js';
 import { isPastMatch, sortMatches, withoutPast } from './saved-matches.js';
 import { matchItem } from './item.js';
 

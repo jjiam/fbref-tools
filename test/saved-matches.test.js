@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gmMemory } from './helpers/tabs.js';
-import { matchOf, toggleMatch, updateMatches, withoutPast, isPastMatch } from '../src/domain/odds/watchlist/saved-matches.js';
+import { matchOf, toggleMatch, updateMatches, withoutPast, isPastMatch } from '../src/domain/watchlist/saved-matches.js';
 import { enableOffer, acceptOffer } from '../src/domain/odds/enable-league.js';
 
 const nothing = () => ({ power: null, odds: null });

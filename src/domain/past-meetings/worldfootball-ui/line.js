@@ -5,7 +5,7 @@
 //      its worldfootball head-to-head page (or to the right day list if it isn't saved yet).
 //   3. worldfootball head-to-head page: the script saves every meeting and offers "← Back to FBref".
 //   4. Back here: the meetings FBref doesn't have join the match history.
-// The line is drawn inside the DD panel.
+// The line is drawn inside the Day Numbers panel.
 import { el, todayISO, addDays, dottedDate } from '../../../infrastructure/dom/index.js';
 import { findGame, saveWorldfootballDetour, saveWorldfootballSettings, acceptHistory } from '../worldfootball-store.js';
 import { WORLDFOOTBALL } from '../worldfootball.js';

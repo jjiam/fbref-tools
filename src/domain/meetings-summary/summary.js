@@ -1,7 +1,7 @@
 // Head-to-head page: what the past meetings add up to — the average under the form rows and the figures beside FBref's
 // scorebox. Both follow "Include older matches from worldfootball".
 import { addStyles } from '../../infrastructure/dom/index.js';
-import { matchHistory, onHistoryChange } from '../history/index.js';
+import { matchHistory, onHistoryChange } from '../past-meetings/index.js';
 import { averageBlock, AVERAGE_CSS } from './average.js';
 import { renderScoreboxSide, SCOREBOX_CSS } from './scorebox.js';
 import { tally } from './tally.js';

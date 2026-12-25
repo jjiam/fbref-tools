@@ -1,4 +1,4 @@
-// Head-to-head page: Analyze tab, DD panel, power dates, and the ⚡ back on the daily page.
+// Head-to-head page: Analyze tab, Day Numbers panel, power dates, and the ⚡ back on the daily page.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, fbrefContext, open, gmGet } from './helpers/browser.js';
@@ -28,7 +28,7 @@ const analysed = async (day, mode) => {
     return { ctx, page, errors };
 };
 
-test('the Analyze tab opens the DD panel with the page’s played matches', async () => {
+test('the Analyze tab opens the Day Numbers panel with the page’s played matches', async () => {
     const ctx = await fbrefContext(browser, ROUTES);
     const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP);
 

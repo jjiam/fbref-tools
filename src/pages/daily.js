@@ -2,24 +2,27 @@
 // This file puts the parts together and says what is redrawn when something changes.
 import { addStyles } from '../infrastructure/dom/index.js';
 import { onChange } from '../infrastructure/storage/index.js';
-import { Power } from '../domain/dd/index.js';
+import { Power } from '../domain/day-numbers/index.js';
 import {
-    toggleSelectedOdd,
+    WATCHLIST_CSS,
+    createWatchlistPanel,
     loadWatchlist,
     saveWatchlist,
     toggleMatch,
     updateMatches,
+} from '../domain/watchlist/index.js';
+import {
     ODDS_CSS,
-    WATCHLIST_CSS,
-    createWatchlistPanel,
     createOddsColumns,
-    oddsStrip,
-    oddsForInfo,
     isPastDate,
+    oddsForInfo,
+    oddsStrip,
     renderHeadingRefresh,
+    toggleSelectedOdd,
 } from '../domain/odds/index.js';
 import { getPageDate, DAILY_PAGES } from '../adapters/fbref/index.js';
-import { captureFormLinks, createXgColumns } from '../domain/form/index.js';
+import { captureFormLinks } from '../domain/form/index.js';
+import { XG_COLUMNS_CSS, createXgColumns } from '../domain/xg/index.js';
 import { isViewer, createMatchBrowser, MATCH_BROWSER_CSS } from '../match-browser/index.js';
 import { settingsView } from './settings-view.js';
 import { createStars, onLateTables } from './daily-stars.js';
@@ -38,7 +41,7 @@ function look(info) {
 export function runDaily({ version }) {
     const pageDate = getPageDate();
     if (!pageDate) return;
-    addStyles('fd-daily-css', WATCHLIST_CSS + ODDS_CSS + MATCH_BROWSER_CSS);
+    addStyles('fd-daily-css', WATCHLIST_CSS + ODDS_CSS + XG_COLUMNS_CSS + MATCH_BROWSER_CSS);
 
     // ── The parts ──
     const stars = createStars({ pageDate, onToggle: toggle });

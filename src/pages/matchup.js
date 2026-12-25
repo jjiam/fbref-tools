@@ -1,9 +1,9 @@
 // Head-to-head page (/en/stathead/matchup/teams/<id>/<id>/...): adds the "Analyze" and "Astro" tabs
 // and the recent-form box.
 import { registerTab, mountTabs, refreshTabs } from './tabs.js';
-import { openDDPanel } from '../domain/dd/index.js';
-import { RETURN_HASH } from '../domain/history/index.js';
-import { showSummary } from '../domain/h2h-summary/index.js';
+import { openDayNumbers } from '../domain/day-numbers/index.js';
+import { RETURN_HASH } from '../domain/past-meetings/index.js';
+import { showSummary } from '../domain/meetings-summary/index.js';
 import { openAstroPanel } from '../astro/index.js';
 import { showForm } from '../domain/form/index.js';
 import { kickOffsOf } from './kick-offs.js';
@@ -12,7 +12,7 @@ export { MATCHUP_PAGES } from '../adapters/fbref/index.js';
 
 // Analyze and Astro are tabs (see tabs.js): in FBref's tab row, or in a replacement switcher when FBref has none.
 function registerTabs() {
-    registerTab({ id: 'fd-btn', wrapId: 'fd-tab-wrap', label: 'Analyze', panelId: 'fd-dashboard', open: openDDPanel });
+    registerTab({ id: 'fd-btn', wrapId: 'fd-tab-wrap', label: 'Analyze', panelId: 'fd-dashboard', open: openDayNumbers });
     registerTab({
         id: 'fd-astro-btn',
         wrapId: 'fd-astro-wrap',
@@ -26,7 +26,7 @@ function registerTabs() {
 function openIfReturning() {
     if (location.hash !== RETURN_HASH) return;
     history.replaceState(null, '', location.pathname + location.search);
-    openDDPanel();
+    openDayNumbers();
     const dash = document.getElementById('fd-dashboard');
     if (dash) dash.scrollIntoView({ block: 'start' });
     refreshTabs();

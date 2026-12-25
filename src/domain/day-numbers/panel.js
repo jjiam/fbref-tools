@@ -1,10 +1,10 @@
-// The DD Sum Match Predictor panel, inserted above the history table when "Analyze" is clicked. This file handles the
-// clicks and what is saved: the meetings come from domain/history, what they mean from analysis.js, the markup from draw.js.
+// The Day Numbers panel, inserted above the history table when "Analyze" is clicked. This file handles the
+// clicks and what is saved: the meetings come from domain/past-meetings, what they mean from analysis.js, the markup from draw.js.
 import { readTheme } from '../../infrastructure/dom/index.js';
 import { historyTable, historyDates, readUpcoming, isWomenMatchup } from '../../adapters/fbref/index.js';
-import { matchHistory, historyChanged, settleTrip, worldfootballLine } from '../history/index.js';
+import { matchHistory, historyChanged, settleWorldfootballDetour, worldfootballLine } from '../past-meetings/index.js';
 import { womenBadge } from '../../shared/index.js';
-import { getDDDigitSum, reduceToRoot } from './numbers.js';
+import { digitSum, reduceToRoot } from './numbers.js';
 import { analyze, powerDate, readDay } from './analysis.js';
 import { detailsHTML, errorHTML, powerHTML, resultsHTML, shellHTML } from './draw.js';
 import { badgeText, powerText, sourceText } from './texts.js';
@@ -15,7 +15,7 @@ import { injectStyles } from './styles.js';
 function addBadges(table) {
     for (const { cell, dateStr } of historyDates(table)) {
         const dd = dateStr.split(/[-/]/).pop();
-        const sum = getDDDigitSum(dd);
+        const sum = digitSum(dd);
         if (sum === null || cell.querySelector('.fd-badge')) continue;
         const root = reduceToRoot(sum);
         const badge = document.createElement('span');
@@ -45,7 +45,7 @@ function createDashboard(history, table) {
     return dashboard;
 }
 
-export function openDDPanel() {
+export function openDayNumbers() {
     if (document.getElementById('fd-dashboard')) return;
     const table = historyTable();
     if (!table) {
@@ -108,7 +108,7 @@ export function openDDPanel() {
         if (mode !== null) run(mode);
     }
     function showWorldfootball() {
-        settleTrip(history);
+        settleWorldfootballDetour(history);
         const onDecide = () => {
             reload();
             showWorldfootball();

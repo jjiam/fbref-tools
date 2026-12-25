@@ -1,8 +1,8 @@
 // One saved match in the watchlist.
-import { el } from '../../../infrastructure/dom/index.js';
-import { dayPath } from '../../../adapters/fbref/index.js';
-import { womenLabel } from '../../../shared/index.js';
-import { oddsBoxes } from '../odds-ui/format.js';
+import { el } from '../../infrastructure/dom/index.js';
+import { dayPath } from '../../adapters/fbref/index.js';
+import { womenLabel } from '../../shared/index.js';
+import { oddsBoxes } from '../odds/index.js';
 import { resultText } from './saved-matches.js';
 
 function joinWithDots(parts) {

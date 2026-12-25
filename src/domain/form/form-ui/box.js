@@ -1,6 +1,6 @@
 // Head-to-head page: a box above the history table with "Recent form" — each team's last results
 // (all competitions) from its FBref team page, using the links saved on the day's matches page — and,
-// beside it, xGaura's card for the game (domain/form/xg-ui/h2h-card.js).
+// beside it, xGaura's card for the game (domain/xg/xg-ui/h2h-card.js).
 import { COLOR, addStyles, el } from '../../../infrastructure/dom/index.js';
 import { FORM_GAMES, FormError, formOf, pairKeyOfPage } from '../form.js';
 import { linksFor } from '../form-store.js';
@@ -14,7 +14,7 @@ import {
     dayPath,
     fullNameOfPath,
 } from '../../../adapters/fbref/index.js';
-import { showXgCard, XG_CARD_CSS } from '../xg-ui/h2h-card.js';
+import { showXgCard, XG_CARD_CSS } from '../../xg/index.js';
 import { isViewer, askMatchesPageToShow } from '../../../match-browser/index.js';
 
 const CSS = `

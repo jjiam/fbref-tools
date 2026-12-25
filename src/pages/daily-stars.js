@@ -1,6 +1,7 @@
 // The ☆ on every fixture row of the daily page, and what was read from each row.
 import { el } from '../infrastructure/dom/index.js';
-import { Odds, matchOf } from '../domain/odds/index.js';
+import { Odds } from '../domain/odds/index.js';
+import { matchOf } from '../domain/watchlist/index.js';
 import { scheduleTables, compIdOf, compNameOf, readRow, starCell, isWomenTable, headingOf } from '../adapters/fbref/index.js';
 import { womenBadge } from '../shared/index.js';
 

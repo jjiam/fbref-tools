@@ -2,7 +2,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, fbrefContext, open, settled, fixture, gmSet } from './helpers/browser.js';
-import { dayUrl, titleDate, xgDateOf } from '../src/domain/form/xgaura.js';
+import { dayUrl, titleDate, xgDateOf } from '../src/domain/xg/xgaura.js';
 
 const ROUTES = { '/en/matches/2026-12-16': 'daily-2026-12-16.html' };
 const DAY16 = fixture('xgaura-2026-12-16.html');
