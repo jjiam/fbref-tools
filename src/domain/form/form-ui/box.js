@@ -1,7 +1,7 @@
 // Head-to-head page: a box above the history table with "Recent form" — each team's last results
 // (all competitions) from its FBref team page, using the links saved on the day's matches page — and,
 // beside it, xGaura's card for the game (domain/xg/xg-ui/h2h-card.js).
-import { COLOR, addStyles, el, paper, readTheme } from '../../../infrastructure/dom/index.js';
+import { COLOR, LIGHT_PAPER, addStyles, el } from '../../../infrastructure/dom/index.js';
 import { FORM_GAMES, FormError, formOf, pairKeyOfPage } from '../form.js';
 import { formScore, scoreLevel } from '../form-score.js';
 import { linksFor } from '../form-store.js';
@@ -19,7 +19,7 @@ import { showXgCard, XG_CARD_CSS } from '../../xg/index.js';
 import { isViewer, askMatchesPageToShow } from '../../../match-browser/index.js';
 
 const CSS = `
-#fd-h2h-boxes{box-sizing:border-box;display:flex;flex-wrap:wrap;gap:12px;color:${COLOR.text};padding:8px 12px;margin:10px 0 10px var(--fd-left,0);font-size:13px;width:var(--fd-width,auto);max-width:var(--fd-width,1180px)}
+#fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid ${COLOR.line};border-radius:6px;${LIGHT_PAPER}color:${COLOR.text};padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
 #fd-form{flex:1 1 380px;min-width:300px}
 #fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
 #fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${COLOR.quiet};text-decoration:none}
@@ -155,22 +155,6 @@ function fixturesLink(game) {
     );
 }
 
-// Gives the box the left and right edges of FBref's table, also after its size changes. FBref hides the table while another
-// of its tabs is open: then the box stays as it is.
-const NARROW = 700; // a narrower table gives only the left edge, so form and xG still fit side by side
-function lineUp(box, table) {
-    const update = () => {
-        const to = table.getBoundingClientRect();
-        if (!to.width) return;
-        const margin = Number.parseFloat(getComputedStyle(box).marginLeft) || 0;
-        box.style.setProperty('--fd-left', `${margin + to.left - box.getBoundingClientRect().left}px`);
-        if (to.width < NARROW) box.style.removeProperty('--fd-width');
-        else box.style.setProperty('--fd-width', `${to.width}px`);
-    };
-    update();
-    new ResizeObserver(update).observe(table);
-}
-
 // Draws the box → { box, table, game } for what else goes in it (pages/matchup.js), or null.
 export function showForm() {
     if (document.getElementById('fd-form')) return null;
@@ -178,13 +162,10 @@ export function showForm() {
     if (!table) return null;
     const anchor = blockOf(table);
 
-    // The paper and border of the Day Numbers panel; always the light paper, as the texts in the box are dark.
-    const sheet = paper({ ...readTheme(table), dark: false });
-    addStyles('fd-form-css', `#fd-h2h-boxes{${sheet}}${CSS}${XG_CARD_CSS}`);
+    addStyles('fd-form-css', CSS + XG_CARD_CSS);
     const box = el('div', { id: 'fd-form' }, el('div', { class: 'fd-form-h' }, 'Recent form'));
     const wrap = el('div', { id: 'fd-h2h-boxes' }, box);
     anchor.parentNode.insertBefore(wrap, anchor);
-    lineUp(wrap, table);
 
     const links = linksFor(pairKeyOfPage());
     const game = gameOfPage(links, table);

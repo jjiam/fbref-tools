@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + Day Numbers
 // @namespace    http://tampermonkey.net/
-// @version      3.5.2
+// @version      3.5.3
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: Day Numbers (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/matchday-tools
@@ -676,12 +676,12 @@
     solid: `background: ${g.fill}; border-color: ${g.fill}; color: #fff;`,
     soft: `background: ${g.soft}; color: ${g.softText};`
   });
-  var paper = (t) => `background-color: ${t.dark ? t.subtle : PAPER}; background-image: ${grainURL(t.dark ? 1 : 0, t.dark ? 0.06 : 0.1)};
-               border: 1px solid ${t.border}; border-top: 3px solid ${t.accent}; border-radius: 4px;`;
+  var paperOf = (t) => `background-color: ${t.dark ? t.subtle : PAPER}; background-image: ${grainURL(t.dark ? 1 : 0, t.dark ? 0.06 : 0.1)};`;
+  var LIGHT_PAPER = paperOf({ dark: false });
   var paperPanel = (id, t) => `
-        ${id} { ${paper(t)}
+        ${id} { ${paperOf(t)}
                color: ${t.text}; font-family: ${t.font}; font-size: 13px; line-height: 1.5; text-align: left;
-               padding: 16px 18px; margin: 0 0 20px; }
+               border: 1px solid ${t.border}; border-top: 3px solid ${t.accent}; border-radius: 4px; padding: 16px 18px; margin: 0 0 20px; }
         ${id}, ${id} * { box-sizing: border-box; }
         ${id} .fd-title { margin: 0 0 12px; padding: 0; font-size: 16px; font-weight: bold; color: ${panelGreens(t.dark).title};
                          border: 0; background: none; }`;
@@ -4522,7 +4522,7 @@ ${sourceOf(x)}` };
 
   // src/domain/form/form-ui/box.js
   var CSS = `
-#fd-h2h-boxes{box-sizing:border-box;display:flex;flex-wrap:wrap;gap:12px;color:${COLOR.text};padding:8px 12px;margin:10px 0 10px var(--fd-left,0);font-size:13px;width:var(--fd-width,auto);max-width:var(--fd-width,1180px)}
+#fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid ${COLOR.line};border-radius:6px;${LIGHT_PAPER}color:${COLOR.text};padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
 #fd-form{flex:1 1 380px;min-width:300px}
 #fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
 #fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${COLOR.quiet};text-decoration:none}
@@ -4642,30 +4642,15 @@ It does not look at how strong the opponents were.`;
       "Other fixtures"
     );
   }
-  var NARROW = 700;
-  function lineUp(box2, table2) {
-    const update = () => {
-      const to = table2.getBoundingClientRect();
-      if (!to.width) return;
-      const margin = Number.parseFloat(getComputedStyle(box2).marginLeft) || 0;
-      box2.style.setProperty("--fd-left", `${margin + to.left - box2.getBoundingClientRect().left}px`);
-      if (to.width < NARROW) box2.style.removeProperty("--fd-width");
-      else box2.style.setProperty("--fd-width", `${to.width}px`);
-    };
-    update();
-    new ResizeObserver(update).observe(table2);
-  }
   function showForm() {
     if (document.getElementById("fd-form")) return null;
     const table2 = historyTable();
     if (!table2) return null;
     const anchor = blockOf(table2);
-    const sheet = paper({ ...readTheme(table2), dark: false });
-    addStyles("fd-form-css", `#fd-h2h-boxes{${sheet}}${CSS}${XG_CARD_CSS}`);
+    addStyles("fd-form-css", CSS + XG_CARD_CSS);
     const box2 = el("div", { id: "fd-form" }, el("div", { class: "fd-form-h" }, "Recent form"));
     const wrap = el("div", { id: "fd-h2h-boxes" }, box2);
     anchor.parentNode.insertBefore(wrap, anchor);
-    lineUp(wrap, table2);
     const links = linksFor(pairKeyOfPage());
     const game = gameOfPage(links, table2);
     box2.firstChild.append(fixturesLink(game));
@@ -6614,7 +6599,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.5.2";
+  var VERSION = "3.5.3";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

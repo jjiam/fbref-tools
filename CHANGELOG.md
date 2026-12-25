@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.5.3 — 2026-12-25
+
+- The box with Recent form and xG is that of 3.5.0 again. Only its background is new: the paper of the Day Numbers panel.
+
 ## 3.5.2 — 2026-12-25
 
 - The box with Recent form and xG ends where FBref's table ends; in 3.5.1 it was stretched across the page.

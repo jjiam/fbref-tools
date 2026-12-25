@@ -15,7 +15,6 @@ const browser = Object.fromEntries(
         'clearTimeout',
         'getComputedStyle',
         'MutationObserver',
-        'ResizeObserver',
         'URL',
         'URLSearchParams',
         'fetch',
