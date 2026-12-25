@@ -1,7 +1,7 @@
 // Code quality as SonarQube Cloud measured it, now and over time:   npm run metrics [-- --issues]
 // It measures main after each push. Counts are per 1,000 lines of code: totals grow with every feature.
 // What the numbers mean and which issues are accepted: docs/code-quality.md.
-const PROJECT = 'jjiam_fbref-tools';
+const PROJECT = 'jjiam_fbref-tools'; // SonarQube Cloud keeps the key from before the repository was renamed
 const API = 'https://sonarcloud.io/api';
 const FIRST = Date.parse('2026-12-24T19:54:00Z'); // the measurement before this still counted dist/ too
 const SHOWN = 12; // measurements, the latest

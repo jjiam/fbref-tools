@@ -1,7 +1,7 @@
 {
-  "name": "fbref-tools",
-  "version": "3.4.1",
-  "description": "Violentmonkey userscript for FBref: daily match watchlist with odds and power dates, the DD Sum analyzer and the Astro board on head-to-head pages.",
+  "name": "matchday-tools",
+  "version": "3.4.2",
+  "description": "Browser script that adds a watchlist, odds, expected goals, recent form and past meetings to football match pages.",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-or-later",
@@ -32,6 +32,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/jjiam/fbref-tools.git"
+    "url": "https://github.com/jjiam/matchday-tools.git"
   }
 }

@@ -14,7 +14,7 @@ const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, im
 const { worldfootballTrip, ...SAME } = fixture('storage-3.0.0.json');
 const SAVED = { ...SAME, worldfootballDetour: worldfootballTrip }; // renamed in 3.3.0
 const BACKUP = fixture('backup-3.0.0.json');
-const README = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+const GUIDE = readFileSync(new URL('../docs/guide.md', import.meta.url), 'utf8');
 const names = /** @type {any[]} */ (Object.keys(ITEMS));
 const all = () => Object.fromEntries(names.map(name => [name, read(name)]));
 const items = saved =>
@@ -96,18 +96,18 @@ test('damaged data: only the bad entry, field or game is lost', () => {
 
 // ── How long it is kept ──
 const DAY = 864e5;
-// README.md, "Storage keys": | `fbt_<item>` | holds | kept | in the backup | file (compared by npm run lint) |
-const OVERVIEW = [...README.matchAll(/^\| `fbt_(\w+)` \|(.*)\|$/gm)].map(([, name, rest]) => {
+// docs/guide.md, "Storage keys": | `fbt_<item>` | holds | kept | in the backup | file (compared by npm run lint) |
+const OVERVIEW = [...GUIDE.matchAll(/^\| `fbt_(\w+)` \|(.*)\|$/gm)].map(([, name, rest]) => {
     const [, kept, backup] = rest.split('|').map(cell => cell.trim());
     return { name, kept, backup };
 });
 
-test('README lists every item, and whether it is in the backup', () => {
+test('the guide lists every item, and whether it is in the backup', () => {
     assert.deepEqual(OVERVIEW.map(o => o.name).sort(), [...names].sort());
     for (const { name, backup } of OVERVIEW) assert.equal(backup, BACKED_UP.includes(name) ? 'yes' : 'no', name);
 });
 
-test('what README says is kept for 5 days is left out after that; the rest stays', () => {
+test('what the guide says is kept for 5 days is left out after that; the rest stays', () => {
     for (const { name, kept } of OVERVIEW) {
         items(SAVED);
         mock.timers.setTime(Date.parse('2027-02-01T00:00:00Z'));

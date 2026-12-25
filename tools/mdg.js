@@ -188,11 +188,11 @@ for (const f of real) {
 for (const [item, users] of savedIn)
     if (users.size > 1) problems.push(`"${item}" is read or saved by ${[...users].join(' and ')}: one file should, for the others`);
 
-// README.md's table "Storage keys" names that file.
-const readme = readFileSync(path.join(src, '../README.md'), 'utf8');
+// The table "Storage keys" in docs/guide.md names that file.
+const guide = readFileSync(path.join(src, '../docs/guide.md'), 'utf8');
 for (const [item, [file]] of [...savedIn].map(([name, users]) => /** @type {const} */ ([name, [...users]])))
-    if (!new RegExp(`^\\| \`fbt_${item}\` .*\`${file}\` \\|$`, 'm').test(readme))
-        problems.push(`README.md, Storage keys: "${item}" should name ${file}`);
+    if (!new RegExp(`^\\| \`fbt_${item}\` .*\`${file}\` \\|$`, 'm').test(guide))
+        problems.push(`docs/guide.md, Storage keys: "${item}" should name ${file}`);
 
 // Colours used by more than one file, layers, and putting styles on a page are in look.js (theme.js reads FBref's colours).
 const LOOK = 'infrastructure/dom/look.js';

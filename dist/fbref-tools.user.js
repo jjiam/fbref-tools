@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + Day Numbers
 // @namespace    http://tampermonkey.net/
-// @version      3.4.1
+// @version      3.4.2
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: Day Numbers (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
-// @homepageURL  https://github.com/jjiam/fbref-tools
-// @supportURL   https://github.com/jjiam/fbref-tools/issues
-// @updateURL    https://raw.githubusercontent.com/jjiam/fbref-tools/main/dist/fbref-tools.user.js
-// @downloadURL  https://raw.githubusercontent.com/jjiam/fbref-tools/main/dist/fbref-tools.user.js
+// @homepageURL  https://github.com/jjiam/matchday-tools
+// @supportURL   https://github.com/jjiam/matchday-tools/issues
+// @updateURL    https://raw.githubusercontent.com/jjiam/matchday-tools/main/dist/fbref-tools.user.js
+// @downloadURL  https://raw.githubusercontent.com/jjiam/matchday-tools/main/dist/fbref-tools.user.js
 // @license      AGPL-3.0-or-later
 // @match        https://fbref.com/en/matches
 // @match        https://fbref.com/en/matches/*
@@ -31,7 +31,7 @@
 // @noframes
 // ==/UserScript==
 //
-// BUILT FILE — do not edit here. Edit src/ and run `npm run build` (see README).
+// BUILT FILE — do not edit here. Edit src/ and run `npm run build` (see docs/guide.md).
 'use strict';
 (() => {
   // src/infrastructure/storage/items.js
@@ -6571,7 +6571,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.4.1";
+  var VERSION = "3.4.2";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
