@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.1 — 2026-12-25
+
+- The box with Recent form and xG on head-to-head pages looks like the Day Numbers panel: the same paper, grain and border,
+  and the same left and right edges, also after the window is resized. On a dark page it is dark, with readable texts.
+- Tests: 324 → 325.
+
 ## 3.5.0 — 2026-12-25
 
 - **Form score** in the Recent form box: a team's last 5 results as one number from 0 to 1, newer ones counting more. 0.50 is

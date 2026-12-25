@@ -1,7 +1,7 @@
 // Head-to-head page: a box above the history table with "Recent form" — each team's last results
 // (all competitions) from its FBref team page, using the links saved on the day's matches page — and,
 // beside it, xGaura's card for the game (domain/xg/xg-ui/h2h-card.js).
-import { COLOR, addStyles, el } from '../../../infrastructure/dom/index.js';
+import { COLOR, addStyles, el, panelGreens, paperPanel, readTheme } from '../../../infrastructure/dom/index.js';
 import { FORM_GAMES, FormError, formOf, pairKeyOfPage } from '../form.js';
 import { formScore, scoreLevel } from '../form-score.js';
 import { linksFor } from '../form-store.js';
@@ -18,26 +18,36 @@ import {
 import { showXgCard, XG_CARD_CSS } from '../../xg/index.js';
 import { isViewer, askMatchesPageToShow } from '../../../match-browser/index.js';
 
+// The box is on the same paper as the Day Numbers and Astro panels, with their border. The colours that differ on a dark
+// page are handed to what is in it (this file, xGaura's card, the head-to-head average) as --fd-… .
+const BOX = '#fd-h2h-boxes';
+function boxStyles(t) {
+    const g = panelGreens(t.dark);
+    return `${paperPanel(BOX, t)}
+${BOX}{--fd-quiet:${t.dark ? t.muted : COLOR.quiet};--fd-line:${t.border};--fd-green:${t.dark ? g.title : COLOR.green};
+--fd-win:${t.win};--fd-loss:${t.loss};--fd-home-better:${g.title};--fd-away-better:${t.dark ? g.warn : COLOR.awayBetter};
+display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 14px var(--fd-left,0);width:var(--fd-width,auto)}`;
+}
+
 const CSS = `
-#fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid ${COLOR.line};border-radius:6px;background:${COLOR.boxGrey};color:${COLOR.text};padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
 #fd-form{flex:1 1 380px;min-width:300px}
 #fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
-#fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${COLOR.quiet};text-decoration:none}
-#fd-form .fd-form-h a.fd-form-fixtures:hover{color:${COLOR.green};text-decoration:underline}
-#fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid ${COLOR.rowLine}}
+#fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--fd-quiet);text-decoration:none}
+#fd-form .fd-form-h a.fd-form-fixtures:hover{color:var(--fd-green);text-decoration:underline}
+#fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid var(--fd-line)}
 #fd-form .fd-form-team{min-width:190px;max-width:260px}
 #fd-form .fd-form-team a{font-weight:bold;text-decoration:none}
-#fd-form .fd-form-side{color:${COLOR.quiet};font-size:11px;margin-left:4px}
+#fd-form .fd-form-side{color:var(--fd-quiet);font-size:11px;margin-left:4px}
 #fd-form .fd-form-chips{display:flex;gap:4px}
 #fd-form .fd-form-g{display:flex;flex-direction:column;align-items:center;gap:1px}
 #fd-form .fd-fm{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:4px;color:#fff;font-weight:bold;cursor:default}
 #fd-form .fd-fm-w{background:${COLOR.win}}#fd-form .fd-fm-d{background:#8a8f98}#fd-form .fd-fm-l{background:${COLOR.red}}
-#fd-form .fd-form-v{font-size:10px;color:${COLOR.quiet};line-height:1}
-#fd-form .fd-form-sum{color:${COLOR.quiet};font-size:12px}
-#fd-form .fd-form-score{font-size:16px;font-weight:bold;color:${COLOR.quiet};cursor:default}
-#fd-form .fd-form-score.fd-good{color:${COLOR.win}}#fd-form .fd-form-score.fd-poor{color:${COLOR.red}}
-#fd-form .fd-form-note{color:${COLOR.quiet};font-size:12px;margin:2px 0}
-#fd-form .fd-form-err{color:${COLOR.red};font-size:12px}
+#fd-form .fd-form-v{font-size:10px;color:var(--fd-quiet);line-height:1}
+#fd-form .fd-form-sum{color:var(--fd-quiet);font-size:12px}
+#fd-form .fd-form-score{font-size:16px;font-weight:bold;color:var(--fd-quiet);cursor:default}
+#fd-form .fd-form-score.fd-good{color:var(--fd-win)}#fd-form .fd-form-score.fd-poor{color:var(--fd-loss)}
+#fd-form .fd-form-note{color:var(--fd-quiet);font-size:12px;margin:2px 0}
+#fd-form .fd-form-err{color:var(--fd-loss);font-size:12px}
 `;
 
 const VENUE = { H: 'Home', A: 'Away', N: 'Neutral' };
@@ -155,6 +165,21 @@ function fixturesLink(game) {
     );
 }
 
+// Gives the box the left and right edges of the table's area, where the Day Numbers and Astro panels are, also after the
+// window changes. FBref hides that area while another of its tabs is open: then the box stays as it is.
+const NARROW = 700; // an area narrower than this gives only the left edge, so form and xG still fit side by side
+function lineUp(box, area) {
+    const update = () => {
+        const to = area.getBoundingClientRect();
+        if (!to.width) return;
+        const margin = Number.parseFloat(getComputedStyle(box).marginLeft) || 0;
+        box.style.setProperty('--fd-left', `${margin + to.left - box.getBoundingClientRect().left}px`);
+        box.style.setProperty('--fd-width', to.width < NARROW ? 'auto' : `${to.width}px`);
+    };
+    update();
+    new ResizeObserver(update).observe(area);
+}
+
 // Draws the box → { box, table, game } for what else goes in it (pages/matchup.js), or null.
 export function showForm() {
     if (document.getElementById('fd-form')) return null;
@@ -162,10 +187,11 @@ export function showForm() {
     if (!table) return null;
     const anchor = blockOf(table);
 
-    addStyles('fd-form-css', CSS + XG_CARD_CSS);
+    addStyles('fd-form-css', boxStyles(readTheme(table)) + CSS + XG_CARD_CSS);
     const box = el('div', { id: 'fd-form' }, el('div', { class: 'fd-form-h' }, 'Recent form'));
     const wrap = el('div', { id: 'fd-h2h-boxes' }, box);
     anchor.parentNode.insertBefore(wrap, anchor);
+    lineUp(wrap, table.parentElement);
 
     const links = linksFor(pairKeyOfPage());
     const game = gameOfPage(links, table);
