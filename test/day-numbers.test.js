@@ -1,8 +1,8 @@
-// Match history as data (domain/history) and the DD analysis (domain/dd): no browser.
+// Match history as data (domain/past-meetings) and the Day Numbers analysis (domain/day-numbers): no browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { meeting } from '../src/domain/history/meeting.js';
+import { meeting } from '../src/domain/past-meetings/meeting.js';
 import {
     exactNumbers,
     familyNumbers,
@@ -13,8 +13,8 @@ import {
     teamRecord,
     verdict,
     analyze,
-} from '../src/domain/dd/analysis.js';
-import { goalAverages } from '../src/domain/h2h-summary/average.js';
+} from '../src/domain/day-numbers/analysis.js';
+import { goalAverages } from '../src/domain/meetings-summary/average.js';
 
 const list = [
     ['2019-12-17', 'A', 'B', '2–1'],
@@ -107,13 +107,13 @@ test('goal averages leave out meetings without a plain score', () => {
 });
 
 test('history knows nothing about the features that use it', () => {
-    const src = f => readFileSync(new URL(`../src/domain/history/${f}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    const src = f => readFileSync(new URL(`../src/domain/past-meetings/${f}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
     for (const f of ['meeting.js', 'match-history.js', 'history-merge.js', 'worldfootball-store.js'])
         assert.doesNotMatch(src(f), /digit|ddSum|ddRoot|power|dateCell|querySelector|advice/i, f);
 });
 
 test('a meeting has goals only when the score is two numbers', async () => {
-    const { meeting: read } = await import('../src/domain/history/meeting.js');
+    const { meeting: read } = await import('../src/domain/past-meetings/meeting.js');
     const goals = score => read({ dateStr: '2020-01-13', home: 'A', away: 'B', score }).goals;
     assert.deepEqual(['2–1', '0-0', '10—2'].map(goals), [[2, 1], [0, 0], [10, 2]]); // prettier-ignore
     assert.deepEqual(['', '2', '2–', '–1', 'Awarded', null].map(goals), [null, null, null, null, null, null]);

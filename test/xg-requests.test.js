@@ -1,9 +1,9 @@
-// How often xGaura is asked for a day's list, and for the rest of a list it cuts short (domain/form/xg.js).
+// How often xGaura is asked for a day's list, and for the rest of a list it cuts short (domain/xg/xg.js).
 // No browser: the clock, storage and xGaura's pages are stand-ins; reading real pages is tested in xg.test.js.
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { gmMemory, pass, keepGlobals } from './helpers/tabs.js';
-import { loadDay } from '../src/domain/form/xg.js';
+import { loadDay } from '../src/domain/xg/xg.js';
 
 // The pause between requests is remembered from test to test, so each test starts later than the one before.
 let clock = Date.parse('2026-12-17T09:00:00Z');

@@ -1,6 +1,6 @@
 // What the sites say about a game's kick-off, from what is saved already: nothing is requested or bought for it.
 import { kickOffTimes } from '../shared/index.js';
-import { keptXgKickOff } from '../domain/form/index.js';
+import { keptXgKickOff } from '../domain/xg/index.js';
 import { ago, keptKickOff } from '../domain/odds/index.js';
 
 // game: a fixture of the head-to-head page → [{ utc, sources }], the time to use first (shared/kick-offs.js)

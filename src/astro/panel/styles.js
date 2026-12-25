@@ -1,4 +1,4 @@
-// Astro panel styles: same paper look and greens as the DD panel, scoped to #fd-astro.
+// Astro panel styles: same paper look and greens as the Day Numbers panel, scoped to #fd-astro.
 import { addStyles, buttonColours, panelGreens, paperPanel } from '../../infrastructure/dom/index.js';
 
 export function injectAstroStyles(t) {

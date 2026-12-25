@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         FBref Tools — Daily Watchlist + DD Analyzer
+// @name         FBref Tools — Daily Watchlist + Day Numbers
 // @namespace    http://tampermonkey.net/
-// @version      3.3.2
-// @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: DD Sum Predictor (with older meetings from worldfootball.net) and the Astro board.
+// @version      3.4.0
+// @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: Day Numbers (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/fbref-tools
 // @supportURL   https://github.com/jjiam/fbref-tools/issues
@@ -1432,7 +1432,7 @@
     return true;
   }
 
-  // src/domain/history/history-merge.js
+  // src/domain/past-meetings/history-merge.js
   var MIN_NAME = 0.6;
   var MIN_OVERLAP = 0.6;
   var dayNum = (iso) => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY2);
@@ -1495,7 +1495,7 @@
     return out;
   }
 
-  // src/domain/history/worldfootball-store.js
+  // src/domain/past-meetings/worldfootball-store.js
   var KEEP_HISTORIES = 300;
   var DETOUR_TTL = 3 * HOUR;
   var wfPairKey = (a, b) => [a, b].sort(ascending).join("/");
@@ -1597,7 +1597,7 @@
     write("worldfootballSettings", { ...worldfootballSettings(), ...patch });
   }
 
-  // src/domain/history/meeting.js
+  // src/domain/past-meetings/meeting.js
   function goalsOf(score) {
     const [h, a] = String(score || "").replace(/[–—]/g, "-").split("-").map((x) => Number.parseInt(x, 10));
     return Number.isInteger(h) && Number.isInteger(a) ? [h, a] : null;
@@ -1624,7 +1624,7 @@
     };
   }
 
-  // src/domain/history/match-history.js
+  // src/domain/past-meetings/match-history.js
   var tables = /* @__PURE__ */ new WeakMap();
   function fbrefPart(table2) {
     if (!tables.has(table2)) {
@@ -1650,7 +1650,7 @@
     const { include } = worldfootballSettings();
     return { pairKey: pairKey2, teams, fbref, older, include, meetings: include && older.length ? [...fbref, ...older] : fbref, saved };
   }
-  function settleTrip({ pairKey: pairKey2, saved }) {
+  function settleWorldfootballDetour({ pairKey: pairKey2, saved }) {
     if (!saved || !saved.ok) return;
     if (!saved.linked) linkHistory(saved.key, pairKey2);
     const detour = currentWorldfootballDetour();
@@ -1664,7 +1664,7 @@
     onChange("worldfootballLists", () => fn());
   }
 
-  // src/domain/history/worldfootball.js
+  // src/domain/past-meetings/worldfootball.js
   var WORLDFOOTBALL = "https://www.worldfootball.net";
   var WORLDFOOTBALL_DAY_PAGES = /^\/matches-today(\/.*)?$/;
   var WORLDFOOTBALL_H2H_PAGES = /^\/match-report\/[^/]+\/[^/]+\/ma\d+\/[^/]+\/head-to-head\/?$/;
@@ -1770,7 +1770,7 @@
     };
   }
 
-  // src/domain/history/worldfootball-ui/review.js
+  // src/domain/past-meetings/worldfootball-ui/review.js
   function worldfootballReview({ pairKey: pairKey2, saved }, onDecide) {
     const { list: list2, merge, key } = saved;
     const [x, y] = list2.teams;
@@ -1845,7 +1845,7 @@
     );
   }
 
-  // src/domain/history/worldfootball-ui/line.js
+  // src/domain/past-meetings/worldfootball-ui/line.js
   var RETURN_HASH = "#fbref-tools-dd";
   var shortDate = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
   function detourLink(label, href, detour, title) {
@@ -1945,7 +1945,7 @@
     return [findPart(next, detour)];
   }
 
-  // src/domain/history/worldfootball-ui/styles.js
+  // src/domain/past-meetings/worldfootball-ui/styles.js
   var worldfootballStyles = (D, t, g) => `
         /* Older matches from worldfootball.net */
         ${D} .fd-wf { margin: -8px 0 14px; font-size: 12px; color: ${t.muted}; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
@@ -1963,39 +1963,39 @@
         ${D} .fd-review-pairs { font-weight: bold; }
         ${D} .fd-review .fd-btn { font-size: 13px; padding: 6px 14px; }`;
 
-  // src/domain/dd/numbers.js
+  // src/domain/day-numbers/numbers.js
   function reduceToRoot(n2) {
     while (n2 > 9) {
       n2 = String(n2).split("").reduce((a, b) => a + Number.parseInt(b, 10), 0);
     }
     return n2;
   }
-  function getDDDigitSum(ddStr) {
-    const digits = String(ddStr).replace(/\D/g, "");
+  function digitSum(day2) {
+    const digits = String(day2).replace(/\D/g, "");
     if (digits.length === 0) return null;
     return digits.split("").reduce((a, b) => a + Number.parseInt(b, 10), 0);
   }
-  function getMatchingDDs(targetRoot) {
+  function daysWithRoot(targetRoot) {
     const matches = [];
     for (let i = 1; i <= 31; i++) {
-      const raw = getDDDigitSum(String(i));
+      const raw = digitSum(String(i));
       if (reduceToRoot(raw) === targetRoot) matches.push(i);
     }
     return matches;
   }
   var powerLabel = (monthIndex, dd) => `${String(monthIndex + 1).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
 
-  // src/domain/dd/analysis.js
+  // src/domain/day-numbers/analysis.js
   var exactNumbers = (meetings2, dd) => meetings2.filter((m) => m.day === dd);
   function familyNumbers(meetings2, dd) {
     const root = rootOf(dd);
     return meetings2.filter((m) => rootOf(m.day) === root);
   }
   var powerNumbers = (meetings2, dd, month) => meetings2.filter((m) => m.day === dd && m.month === month);
-  var rootOf = (day2) => reduceToRoot(getDDDigitSum(day2));
+  var rootOf = (day2) => reduceToRoot(digitSum(day2));
   function dayNumber(dd) {
     const root = rootOf(dd);
-    return { dd, sum: getDDDigitSum(dd), root, family: getMatchingDDs(root) };
+    return { dd, sum: digitSum(dd), root, family: daysWithRoot(root) };
   }
   function readDay(text3) {
     if (!/^\d{1,2}$/.test(text3)) return { error: "not a number" };
@@ -2032,7 +2032,7 @@
     return { mode, day: dayNumber(dd), meetings: [...found].sort((a, b) => a.time - b.time), records, verdict: verdict(records[0]) };
   }
 
-  // src/domain/dd/texts.js
+  // src/domain/day-numbers/texts.js
   var ERRORS = {
     "not a number": "⚠️ Please enter a day number (1–31).",
     "out of range": "⚠️ Day must be between 1 and 31."
@@ -2067,11 +2067,11 @@ ${games}
 Saved: matching watchlist entries get ⚡.`;
   }
 
-  // src/domain/dd/draw.js
+  // src/domain/day-numbers/draw.js
   function shellHTML(history2) {
     const [teamA, teamB] = history2.teams;
     return `
-        <h3 class="fd-title">📅 DD Sum Match Predictor</h3>
+        <h3 class="fd-title">📅 Day Numbers</h3>
         <p class="fd-help">
             <strong>Analyze Exact Date</strong> = only that exact day (5 → only DD 5).<br>
             <strong>Analyze Date</strong> = all days sharing the fully-reduced digit sum
@@ -2183,13 +2183,13 @@ Saved: matching watchlist entries get ⚡.`;
                 </div>
             </div>`;
 
-  // src/domain/dd/power-store.js
+  // src/domain/day-numbers/power-store.js
   var Power = {
     get: (key) => key && read("powerDates")[key] || null,
     set: (key, found) => write("powerDates", { ...read("powerDates"), [key]: found })
   };
 
-  // src/domain/dd/styles.js
+  // src/domain/day-numbers/styles.js
   function injectStyles(t) {
     const D = "#fd-dashboard";
     const g = panelGreens(t.dark);
@@ -2294,11 +2294,11 @@ ${worldfootballStyles(D, t, g)}
     );
   }
 
-  // src/domain/dd/panel.js
+  // src/domain/day-numbers/panel.js
   function addBadges(table2) {
     for (const { cell, dateStr } of historyDates(table2)) {
       const dd = dateStr.split(/[-/]/).pop();
-      const sum = getDDDigitSum(dd);
+      const sum = digitSum(dd);
       if (sum === null || cell.querySelector(".fd-badge")) continue;
       const root = reduceToRoot(sum);
       const badge = document.createElement("span");
@@ -2324,7 +2324,7 @@ ${worldfootballStyles(D, t, g)}
     table2.parentNode.insertBefore(dashboard, table2);
     return dashboard;
   }
-  function openDDPanel() {
+  function openDayNumbers() {
     if (document.getElementById("fd-dashboard")) return;
     const table2 = historyTable();
     if (!table2) {
@@ -2380,7 +2380,7 @@ ${worldfootballStyles(D, t, g)}
       if (mode !== null) run(mode);
     }
     function showWorldfootball() {
-      settleTrip(history2);
+      settleWorldfootballDetour(history2);
       const onDecide = () => {
         reload();
         showWorldfootball();
@@ -2394,6 +2394,15 @@ ${worldfootballStyles(D, t, g)}
     });
     part("#fd-analyze-exact-btn").addEventListener("click", () => run("exact"));
     part("#fd-analyze-btn").addEventListener("click", () => run("family"));
+  }
+
+  // src/domain/watchlist/watchlist-store.js
+  function loadWatchlist() {
+    const seen = /* @__PURE__ */ new Set();
+    return read("watchlist").filter((m) => !seen.has(m.id) && seen.add(m.id));
+  }
+  function saveWatchlist(list2) {
+    write("watchlist", list2);
   }
 
   // src/domain/odds/odds-leagues.js
@@ -3442,6 +3451,40 @@ ${worldfootballStyles(D, t, g)}
 
   // src/domain/odds/odds-ui/styles.js
   var ODDS_CSS = `
+    /* Odds in watchlist entries: one compact row of small bordered boxes */
+    .fd-odds-grid { display: flex; flex-wrap: nowrap; gap: 3px; margin-top: 5px; cursor: help; }
+    .fd-pill { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; align-items: baseline; gap: 3px;
+        padding: 1px 2px; border: 1px solid ${COLOR.greenLine}; border-radius: 2px; background: ${COLOR.greenTint};
+        font-size: 10px; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .fd-pill-k { color: ${COLOR.quiet}; font-size: 9px; }
+    .fd-pill-v { color: ${COLOR.green}; font-weight: bold; }
+    .fd-pill.fd-pill-dc { background: #fff; }
+    .fd-pill.fd-pickable { cursor: pointer; }
+    .fd-pill.fd-pickable:hover { border-color: ${COLOR.panelGreen}; }
+    /* Selected odd (style D: solid green fill) */
+    .fd-pill.fd-picked { background: ${COLOR.panelGreen}; border-color: ${COLOR.panelGreen}; }
+    .fd-pill.fd-picked .fd-pill-k, .fd-pill.fd-picked .fd-pill-v { color: #fff; }
+
+    /* Odds columns appended to FBref tables. Values are drawn from data attributes,
+       so FBref's own cell text (and its CSV export) is unchanged. */
+    th.fd-odds-col, td.fd-odds-col { min-width: 2.8em; padding-left: .45em !important; padding-right: .45em !important; }
+    th.fd-odds-col { text-align: center !important; white-space: nowrap; cursor: default; }
+    th.fd-odds-col::after { content: attr(data-label); }
+    td.fd-odds-col { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; }
+    td.fd-odds-col.fd-pickable { cursor: pointer; }
+    td.fd-odds-col.fd-pickable:hover { box-shadow: inset 0 0 0 1px ${COLOR.panelGreen}; }
+    td.fd-odds-col.fd-picked { background: ${COLOR.panelGreen} !important; color: #fff !important; font-weight: bold; }
+    td.fd-odds-col::after { content: attr(data-v); }
+
+    /* The line on top of the watchlist, and the leagues in the settings */
+    .fd-odds-strip { padding: 8px 15px; background: ${COLOR.panelGreenSoft}; border-bottom: 1px solid ${COLOR.greenLine}; font-size: 12px;
+        display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: ${COLOR.text}; }
+    .fd-odds-strip .fd-strip-text { flex: 1 1 100%; cursor: default; }
+    .fd-league-list { border: 1px solid ${COLOR.rowLine}; border-radius: 4px; max-height: 230px; overflow-y: auto; padding: 4px 8px; }
+    .fd-league-list .fd-games { margin-left: auto; color: ${COLOR.panelGreen}; font-weight: bold; font-size: 11px; white-space: nowrap; }
+    .fd-league-list .fd-provider { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: #e3ecf7; color: #1f4a7a; font-size: 10px; font-weight: bold; }
+    .fd-league-list .fd-exception { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: #fde2e2; color: #8a1c1c; font-size: 10px; font-weight: bold; }
+
     /* Inside FBref's own headings, so !important: its styles must not win. */
     .fd-league-buy, .fd-league-refresh { margin-left: 8px !important; padding: 0 7px !important; border: 1px solid ${COLOR.buttonLine} !important;
         border-radius: 4px !important; background: #fff !important; cursor: pointer !important; font: 12px/18px ${FONT} !important;
@@ -3550,16 +3593,7 @@ ${worldfootballStyles(D, t, g)}
     if (womenOff) saveSettings({ includeWomen: true });
   }
 
-  // src/domain/odds/watchlist-store.js
-  function loadWatchlist() {
-    const seen = /* @__PURE__ */ new Set();
-    return read("watchlist").filter((m) => !seen.has(m.id) && seen.add(m.id));
-  }
-  function saveWatchlist(list2) {
-    write("watchlist", list2);
-  }
-
-  // src/domain/odds/watchlist/saved-matches.js
+  // src/domain/watchlist/saved-matches.js
   function matchOf(row2) {
     const { pageDate, comp, home, away, time, score, notes, url } = row2;
     return {
@@ -3606,7 +3640,7 @@ ${worldfootballStyles(D, t, g)}
   var isPastMatch = (m, today) => !!m.date && m.date < today;
   var withoutPast = (list2, today) => list2.filter((m) => !isPastMatch(m, today));
 
-  // src/domain/odds/watchlist/item.js
+  // src/domain/watchlist/item.js
   function joinWithDots(parts) {
     const out = [];
     parts.filter(Boolean).forEach((p, i) => {
@@ -3640,7 +3674,7 @@ ${worldfootballStyles(D, t, g)}
     );
   }
 
-  // src/domain/odds/watchlist/panel.js
+  // src/domain/watchlist/panel.js
   var headerButton = (label, title, click, more = {}) => el("button", { type: "button", title, on: { click }, ...more }, label);
   function redraw(panel, view2, header, body) {
     const same = panel.dataset.view === view2;
@@ -3742,7 +3776,7 @@ ${worldfootballStyles(D, t, g)}
     };
   }
 
-  // src/domain/odds/watchlist/styles.js
+  // src/domain/watchlist/styles.js
   var WATCHLIST_CSS = `
     .fd-save-btn {
         cursor: pointer; background: transparent; border: none; font-size: 18px;
@@ -3809,42 +3843,7 @@ ${worldfootballStyles(D, t, g)}
     .fd-remove-btn:hover { background: ${COLOR.red}; color: #fff; }
 
     .fd-empty { text-align: center; color: ${COLOR.quiet}; padding: 30px 15px; font-style: italic; }
-    /* Odds in watchlist entries: one compact row of small bordered boxes */
-    .fd-odds-grid { display: flex; flex-wrap: nowrap; gap: 3px; margin-top: 5px; cursor: help; }
-    .fd-pill { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; align-items: baseline; gap: 3px;
-        padding: 1px 2px; border: 1px solid ${COLOR.greenLine}; border-radius: 2px; background: ${COLOR.greenTint};
-        font-size: 10px; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .fd-pill-k { color: ${COLOR.quiet}; font-size: 9px; }
-    .fd-pill-v { color: ${COLOR.green}; font-weight: bold; }
-    .fd-pill.fd-pill-dc { background: #fff; }
-    .fd-pill.fd-pickable { cursor: pointer; }
-    .fd-pill.fd-pickable:hover { border-color: ${COLOR.panelGreen}; }
-    /* Selected odd (style D: solid green fill) */
-    .fd-pill.fd-picked { background: ${COLOR.panelGreen}; border-color: ${COLOR.panelGreen}; }
-    .fd-pill.fd-picked .fd-pill-k, .fd-pill.fd-picked .fd-pill-v { color: #fff; }
-
-    /* Odds columns appended to FBref tables. Values are drawn from data attributes,
-       so FBref's own cell text (and its CSV export) is unchanged. */
-    th.fd-odds-col, td.fd-odds-col { min-width: 2.8em; padding-left: .45em !important; padding-right: .45em !important; }
-    th.fd-odds-col { text-align: center !important; white-space: nowrap; cursor: default; }
-    th.fd-odds-col::after { content: attr(data-label); }
-    td.fd-odds-col { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; }
-    td.fd-odds-col.fd-pickable { cursor: pointer; }
-    th.fd-xg-col, td.fd-xg-col { min-width: 2.6em; padding-left: .45em !important; padding-right: .45em !important; }
-    th.fd-xg-col { text-align: center !important; white-space: nowrap; cursor: default; }
-    th.fd-xg-col::after { content: attr(data-label); }
-    td.fd-xg-col { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; color: #4a3fb5; }
-    td.fd-xg-col::after { content: attr(data-v); }
-    td.fd-xg-col[data-sign="home"] { color: ${COLOR.panelGreen}; font-weight: 600; }
-    td.fd-xg-col[data-sign="away"] { color: ${COLOR.awayBetter}; font-weight: 600; }
-    td.fd-odds-col.fd-pickable:hover { box-shadow: inset 0 0 0 1px ${COLOR.panelGreen}; }
-    td.fd-odds-col.fd-picked { background: ${COLOR.panelGreen} !important; color: #fff !important; font-weight: bold; }
-    td.fd-odds-col::after { content: attr(data-v); }
-
-    /* Odds strip (top of watchlist) + settings view */
-    .fd-odds-strip { padding: 8px 15px; background: ${COLOR.panelGreenSoft}; border-bottom: 1px solid ${COLOR.greenLine}; font-size: 12px;
-        display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: ${COLOR.text}; }
-    .fd-odds-strip .fd-strip-text { flex: 1 1 100%; cursor: default; }
+    /* Settings view, and the small buttons */
     .fd-small-btn { font: inherit; font-size: 11px; font-weight: bold; padding: 0 8px; border-radius: 4px; cursor: pointer;
         border: 1px solid ${COLOR.panelGreen}; background: #fff; color: ${COLOR.panelGreen}; height: 24px; line-height: 22px; box-sizing: border-box; margin: 0; }
     .fd-small-btn.fd-solid { ${buttonColours().solid} }
@@ -3876,11 +3875,7 @@ ${worldfootballStyles(D, t, g)}
     .fd-settings .fd-hint { color: ${COLOR.quiet}; font-size: 11px; margin: 2px 0 0; }
     .fd-settings .fd-hint.fd-intro { margin: 0 0 6px; }
     .fd-settings .fd-row > .fd-hint { margin: 0; }
-    .fd-league-list { border: 1px solid ${COLOR.rowLine}; border-radius: 4px; max-height: 230px; overflow-y: auto; padding: 4px 8px; }
-    .fd-league-list .fd-games { margin-left: auto; color: ${COLOR.panelGreen}; font-weight: bold; font-size: 11px; white-space: nowrap; }
     .fd-err { color: ${COLOR.red}; font-size: 11px; cursor: help; }
-    .fd-league-list .fd-provider { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: #e3ecf7; color: #1f4a7a; font-size: 10px; font-weight: bold; }
-    .fd-league-list .fd-exception { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: #fde2e2; color: #8a1c1c; font-size: 10px; font-weight: bold; }
     .fd-settings label.fd-master { font-weight: bold; margin-bottom: 6px; }
     .fd-settings .fd-ok { color: ${COLOR.panelGreen}; font-size: 11px; margin: 4px 0 0; }
 `;
@@ -3980,7 +3975,7 @@ ${worldfootballStyles(D, t, g)}
   }
   var pairKeyOfPage = () => keyFromHref(location.pathname);
 
-  // src/domain/form/xgaura.js
+  // src/domain/xg/xgaura.js
   var XG_ORIGIN = "https://www.xgaura.com";
   var WAT = HOUR;
   var ymd = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -4051,7 +4046,7 @@ ${worldfootballStyles(D, t, g)}
     return { date: titleDate(doc.title), games: [...games.values()], next: restOf(doc) };
   }
 
-  // src/domain/form/xg-store.js
+  // src/domain/xg/xg-store.js
   var xgSettings = () => read("xgSettings");
   function saveXgSettings(patch) {
     write("xgSettings", { ...xgSettings(), ...patch });
@@ -4059,7 +4054,7 @@ ${worldfootballStyles(D, t, g)}
   var keptDay = (date) => read("xgDays")[date];
   var keepDay = (date, rec) => write("xgDays", { ...read("xgDays"), [date]: rec });
 
-  // src/domain/form/xg.js
+  // src/domain/xg/xg.js
   var MAX_PARTS = 4;
   var xgDiff = (x) => Math.round((x.home - x.away) * 100) / 100;
   var fmtDiff = (d) => (d > 0 ? "+" : d < 0 ? "−" : "") + Math.abs(d).toFixed(2);
@@ -4147,7 +4142,120 @@ ${worldfootballStyles(D, t, g)}
     return found && found.game.t || null;
   }
 
-  // src/domain/form/xg-ui/h2h-card.js
+  // src/domain/xg/xg-ui/columns.js
+  var ALL = [
+    { label: "HxG", tip: "Home team’s expected goals (xGaura model)" },
+    { label: "AxG", tip: "Away team’s expected goals (xGaura model)" },
+    { label: "xGdiff", tip: "xGdiff = HxG − AxG: positive = home team better, negative = away team better" }
+  ];
+  var shown2 = () => ({ full: ALL, basic: ALL.slice(0, 2), off: [] })[xgSettings().show];
+  var sourceOf = ({ game: g, swapped }) => `xGaura: ${g.h} v ${g.a} · xG ${g.xh.toFixed(2)}–${g.xa.toFixed(2)}${swapped ? " (listed the other way round)" : ""}`;
+  var gameTitle = (x) => `${sourceOf(x)}
+${XG_ORIGIN}${x.game.path}`;
+  function diffContent(x, info) {
+    const d = xgDiff(x);
+    const [sign, who] = [
+      ["away", `advantage ${info.awayNames[0]} (away)`],
+      ["level", "level"],
+      ["home", `advantage ${info.homeNames[0]} (home)`]
+    ][Math.sign(d) + 1];
+    const sum = `xGdiff = HxG − AxG = ${x.home.toFixed(2)} − ${x.away.toFixed(2)} = ${fmtDiff(d)}`;
+    return { v: fmtDiff(d), sign, title: `${sum} · ${who}
+${sourceOf(x)}` };
+  }
+  function createXgColumns({ infoOf, pageDate }) {
+    let games = null;
+    let short = false;
+    let loading2 = null;
+    let infosAtLoad = [];
+    const paired = /* @__PURE__ */ new Map();
+    function place(tr, header, cols) {
+      let cells3 = [...tr.querySelectorAll(":scope > .fd-xg-col")];
+      const want = cols.map((c) => c.label).join("|");
+      if (cells3.map((c) => c.getAttribute("data-col")).join("|") !== want) {
+        cells3.forEach((c) => c.remove());
+        const tag = header || isHeaderRow(tr) ? "th" : "td";
+        cells3 = cols.map(({ label, tip }) => {
+          const c = document.createElement(tag);
+          c.className = "fd-xg-col";
+          c.setAttribute("data-col", label);
+          if (header) {
+            c.setAttribute("scope", "col");
+            c.setAttribute("data-label", label);
+            c.title = tip;
+            c.addEventListener(
+              "click",
+              (e) => {
+                e.stopPropagation();
+                e.preventDefault();
+              },
+              true
+            );
+          }
+          return c;
+        });
+      }
+      cells3.forEach((c) => tr.appendChild(c));
+      return cells3;
+    }
+    function pairing(info) {
+      if (!paired.has(info.id)) paired.set(info.id, xgFor(info, pageDate, games));
+      return paired.get(info.id);
+    }
+    function content(label, x, info) {
+      if (!info) return { v: "", title: "" };
+      if (!x) {
+        const partly = "Not found: part of xGaura’s list could not be read. Reload the page to try again.";
+        return { v: "", title: short ? partly : "Not on xGaura’s list" };
+      }
+      return label === "xGdiff" ? diffContent(x, info) : { v: (label === "HxG" ? x.home : x.away).toFixed(2), title: gameTitle(x) };
+    }
+    function fill2(c, { v, title, sign }) {
+      c.setAttribute("data-v", v);
+      c.title = title;
+      if (sign) c.setAttribute("data-sign", sign);
+      else c.removeAttribute("data-sign");
+    }
+    function render() {
+      const cols = shown2();
+      if (!cols.length || !games || !games.length) {
+        document.querySelectorAll(".fd-xg-col").forEach((c) => c.remove());
+        return;
+      }
+      scheduleTables().forEach((t) => {
+        t.querySelectorAll("thead tr").forEach((tr) => place(tr, true, cols));
+        t.querySelectorAll("tbody tr").forEach((tr) => {
+          const cells3 = place(tr, false, cols);
+          const info = infoOf(tr);
+          const x = info ? pairing(info) : null;
+          cells3.forEach((c, i) => fill2(c, content(cols[i].label, x, info)));
+        });
+      });
+    }
+    async function load(infos) {
+      infosAtLoad = infos;
+      if (xgSettings().show === "off") {
+        render();
+        return null;
+      }
+      loading2 = loadDays(infos, pageDate);
+      const res = await loading2;
+      if (res.errors.length) console.warn("[FBref Tools] xGaura:", res.errors.join("; "));
+      games = res.games;
+      short = res.short.length > 0;
+      paired.clear();
+      render();
+      return res;
+    }
+    function apply() {
+      if (xgSettings().show !== "off" && !games && !loading2) return load(infosAtLoad);
+      render();
+      return null;
+    }
+    return { render, load, apply };
+  }
+
+  // src/domain/xg/xg-ui/h2h-card.js
   var XG_CARD_CSS = `
 #fd-xg{flex:1 1 360px;min-width:300px;padding:2px 0 2px 14px;border-left:1px solid ${COLOR.rowLine}}
 #fd-xg .fd-xg-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:4px}
@@ -4349,6 +4457,51 @@ ${worldfootballStyles(D, t, g)}
     }
   }
 
+  // src/domain/xg/xg-ui/settings-section.js
+  var CHOICES = [
+    ["full", "HxG · AxG · xGdiff"],
+    ["basic", "HxG · AxG"],
+    ["off", "Off"]
+  ];
+  function xgSection({ applyXg }) {
+    const cur = xgSettings().show;
+    return [
+      el("h4", {}, "xG (xGaura)"),
+      el(
+        "div",
+        { class: "fd-row" },
+        el("span", { class: "fd-label" }, "Columns:"),
+        el(
+          "select",
+          {
+            class: "fd-xg-show",
+            title: "Which xG columns the day’s matches page shows. Off asks nothing from xGaura.",
+            on: {
+              change: (e) => {
+                saveXgSettings({ show: e.target.value });
+                applyXg();
+              }
+            }
+          },
+          CHOICES.map(([v, label]) => el("option", { value: v, selected: v === cur }, label))
+        )
+      ),
+      el("p", { class: "fd-hint" }, "xGdiff = HxG − AxG: positive = home team better, negative = away team better.")
+    ];
+  }
+
+  // src/domain/xg/xg-ui/styles.js
+  var XG_COLUMNS_CSS = `
+    /* Values are drawn from data attributes, so FBref's own cell text (and its CSV export) is unchanged. */
+    th.fd-xg-col, td.fd-xg-col { min-width: 2.6em; padding-left: .45em !important; padding-right: .45em !important; }
+    th.fd-xg-col { text-align: center !important; white-space: nowrap; cursor: default; }
+    th.fd-xg-col::after { content: attr(data-label); }
+    td.fd-xg-col { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; color: #4a3fb5; }
+    td.fd-xg-col::after { content: attr(data-v); }
+    td.fd-xg-col[data-sign="home"] { color: ${COLOR.panelGreen}; font-weight: 600; }
+    td.fd-xg-col[data-sign="away"] { color: ${COLOR.awayBetter}; font-weight: 600; }
+`;
+
   // src/domain/form/form-ui/box.js
   var CSS = `
 #fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid ${COLOR.line};border-radius:6px;background:${COLOR.boxGrey};color:${COLOR.text};padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
@@ -4516,152 +4669,6 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
     const onActivate = (e) => saveGame(e, idOf);
     document.addEventListener("mousedown", onActivate, true);
     document.addEventListener("click", onActivate, true);
-  }
-
-  // src/domain/form/xg-ui/columns.js
-  var ALL = [
-    { label: "HxG", tip: "Home team’s expected goals (xGaura model)" },
-    { label: "AxG", tip: "Away team’s expected goals (xGaura model)" },
-    { label: "xGdiff", tip: "xGdiff = HxG − AxG: positive = home team better, negative = away team better" }
-  ];
-  var shown2 = () => ({ full: ALL, basic: ALL.slice(0, 2), off: [] })[xgSettings().show];
-  var sourceOf = ({ game: g, swapped }) => `xGaura: ${g.h} v ${g.a} · xG ${g.xh.toFixed(2)}–${g.xa.toFixed(2)}${swapped ? " (listed the other way round)" : ""}`;
-  var gameTitle = (x) => `${sourceOf(x)}
-${XG_ORIGIN}${x.game.path}`;
-  function diffContent(x, info) {
-    const d = xgDiff(x);
-    const [sign, who] = [
-      ["away", `advantage ${info.awayNames[0]} (away)`],
-      ["level", "level"],
-      ["home", `advantage ${info.homeNames[0]} (home)`]
-    ][Math.sign(d) + 1];
-    const sum = `xGdiff = HxG − AxG = ${x.home.toFixed(2)} − ${x.away.toFixed(2)} = ${fmtDiff(d)}`;
-    return { v: fmtDiff(d), sign, title: `${sum} · ${who}
-${sourceOf(x)}` };
-  }
-  function createXgColumns({ infoOf, pageDate }) {
-    let games = null;
-    let short = false;
-    let loading2 = null;
-    let infosAtLoad = [];
-    const paired = /* @__PURE__ */ new Map();
-    function place(tr, header, cols) {
-      let cells3 = [...tr.querySelectorAll(":scope > .fd-xg-col")];
-      const want = cols.map((c) => c.label).join("|");
-      if (cells3.map((c) => c.getAttribute("data-col")).join("|") !== want) {
-        cells3.forEach((c) => c.remove());
-        const tag = header || isHeaderRow(tr) ? "th" : "td";
-        cells3 = cols.map(({ label, tip }) => {
-          const c = document.createElement(tag);
-          c.className = "fd-xg-col";
-          c.setAttribute("data-col", label);
-          if (header) {
-            c.setAttribute("scope", "col");
-            c.setAttribute("data-label", label);
-            c.title = tip;
-            c.addEventListener(
-              "click",
-              (e) => {
-                e.stopPropagation();
-                e.preventDefault();
-              },
-              true
-            );
-          }
-          return c;
-        });
-      }
-      cells3.forEach((c) => tr.appendChild(c));
-      return cells3;
-    }
-    function pairing(info) {
-      if (!paired.has(info.id)) paired.set(info.id, xgFor(info, pageDate, games));
-      return paired.get(info.id);
-    }
-    function content(label, x, info) {
-      if (!info) return { v: "", title: "" };
-      if (!x) {
-        const partly = "Not found: part of xGaura’s list could not be read. Reload the page to try again.";
-        return { v: "", title: short ? partly : "Not on xGaura’s list" };
-      }
-      return label === "xGdiff" ? diffContent(x, info) : { v: (label === "HxG" ? x.home : x.away).toFixed(2), title: gameTitle(x) };
-    }
-    function fill2(c, { v, title, sign }) {
-      c.setAttribute("data-v", v);
-      c.title = title;
-      if (sign) c.setAttribute("data-sign", sign);
-      else c.removeAttribute("data-sign");
-    }
-    function render() {
-      const cols = shown2();
-      if (!cols.length || !games || !games.length) {
-        document.querySelectorAll(".fd-xg-col").forEach((c) => c.remove());
-        return;
-      }
-      scheduleTables().forEach((t) => {
-        t.querySelectorAll("thead tr").forEach((tr) => place(tr, true, cols));
-        t.querySelectorAll("tbody tr").forEach((tr) => {
-          const cells3 = place(tr, false, cols);
-          const info = infoOf(tr);
-          const x = info ? pairing(info) : null;
-          cells3.forEach((c, i) => fill2(c, content(cols[i].label, x, info)));
-        });
-      });
-    }
-    async function load(infos) {
-      infosAtLoad = infos;
-      if (xgSettings().show === "off") {
-        render();
-        return null;
-      }
-      loading2 = loadDays(infos, pageDate);
-      const res = await loading2;
-      if (res.errors.length) console.warn("[FBref Tools] xGaura:", res.errors.join("; "));
-      games = res.games;
-      short = res.short.length > 0;
-      paired.clear();
-      render();
-      return res;
-    }
-    function apply() {
-      if (xgSettings().show !== "off" && !games && !loading2) return load(infosAtLoad);
-      render();
-      return null;
-    }
-    return { render, load, apply };
-  }
-
-  // src/domain/form/xg-ui/settings-section.js
-  var CHOICES = [
-    ["full", "HxG · AxG · xGdiff"],
-    ["basic", "HxG · AxG"],
-    ["off", "Off"]
-  ];
-  function xgSection({ applyXg }) {
-    const cur = xgSettings().show;
-    return [
-      el("h4", {}, "xG (xGaura)"),
-      el(
-        "div",
-        { class: "fd-row" },
-        el("span", { class: "fd-label" }, "Columns:"),
-        el(
-          "select",
-          {
-            class: "fd-xg-show",
-            title: "Which xG columns the day’s matches page shows. Off asks nothing from xGaura.",
-            on: {
-              change: (e) => {
-                saveXgSettings({ show: e.target.value });
-                applyXg();
-              }
-            }
-          },
-          CHOICES.map(([v, label]) => el("option", { value: v, selected: v === cur }, label))
-        )
-      ),
-      el("p", { class: "fd-hint" }, "xGdiff = HxG − AxG: positive = home team better, negative = away team better.")
-    ];
   }
 
   // src/astro/panel/styles.js
@@ -5983,7 +5990,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   function runDaily({ version }) {
     const pageDate = getPageDate();
     if (!pageDate) return;
-    addStyles("fd-daily-css", WATCHLIST_CSS + ODDS_CSS + MATCH_BROWSER_CSS);
+    addStyles("fd-daily-css", WATCHLIST_CSS + ODDS_CSS + XG_COLUMNS_CSS + MATCH_BROWSER_CSS);
     const stars = createStars({ pageDate, onToggle: toggle });
     const { infoOf } = stars;
     captureFormLinks({ idOf: (tr) => (infoOf(tr) || {}).id || null });
@@ -6159,7 +6166,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     });
   }
 
-  // src/domain/h2h-summary/average.js
+  // src/domain/meetings-summary/average.js
   var AVERAGE_CSS = `
 #fd-form .fd-h2h-avg{margin-top:10px}
 #fd-form .fd-h2h-v{min-width:42px;font-variant-numeric:tabular-nums}
@@ -6231,7 +6238,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     );
   }
 
-  // src/domain/h2h-summary/scorebox.js
+  // src/domain/meetings-summary/scorebox.js
   var SCOREBOX_CSS = `
 .fd-sb-line{position:relative}
 .fd-sb-new{position:absolute;left:50%;margin-left:64px;white-space:nowrap;text-align:left;font-weight:bold;color:${COLOR.green};border-left:3px solid ${COLOR.green};padding-left:8px}
@@ -6281,7 +6288,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       );
   }
 
-  // src/domain/h2h-summary/tally.js
+  // src/domain/meetings-summary/tally.js
   function tally(entries2, names) {
     const t = names.map((name) => ({ name, w: 0, d: 0, l: 0, goals: 0 }));
     const by = new Map(t.map((x) => [x.name, x]));
@@ -6308,7 +6315,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     return { games, teams: t };
   }
 
-  // src/domain/h2h-summary/summary.js
+  // src/domain/meetings-summary/summary.js
   function olderTotals({ teams, older, include, saved }) {
     if (!include || !older.length) return null;
     return { teams, extra: tally(older, teams), added: older.length, savedAt: saved.list.at };
@@ -6346,7 +6353,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
 
   // src/pages/matchup.js
   function registerTabs() {
-    registerTab({ id: "fd-btn", wrapId: "fd-tab-wrap", label: "Analyze", panelId: "fd-dashboard", open: openDDPanel });
+    registerTab({ id: "fd-btn", wrapId: "fd-tab-wrap", label: "Analyze", panelId: "fd-dashboard", open: openDayNumbers });
     registerTab({
       id: "fd-astro-btn",
       wrapId: "fd-astro-wrap",
@@ -6358,7 +6365,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   function openIfReturning() {
     if (location.hash !== RETURN_HASH) return;
     history.replaceState(null, "", location.pathname + location.search);
-    openDDPanel();
+    openDayNumbers();
     const dash = document.getElementById("fd-dashboard");
     if (dash) dash.scrollIntoView({ block: "start" });
     refreshTabs();
@@ -6564,11 +6571,11 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.3.2";
+  var VERSION = "3.4.0";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
-    { name: "DD Sum Predictor", host: "fbref.com", pages: MATCHUP_PAGES, run: () => runMatchup() },
+    { name: "Day Numbers", host: "fbref.com", pages: MATCHUP_PAGES, run: () => runMatchup() },
     { name: "Worldfootball capture", host: "www.worldfootball.net", pages: WORLDFOOTBALL_PAGES, run: () => runWorldfootball() }
   ];
   console.info(`[FBref Tools] v${VERSION} loaded on ${location.pathname}`);

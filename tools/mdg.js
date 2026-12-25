@@ -22,15 +22,15 @@ function moduleOf(file) {
 }
 
 // What each group, or a single module, may import besides itself. Folders not listed here are not checked.
-// domain/history is data: it may not know the features that use it.
+// domain/past-meetings is data: it may not know the features that use it.
 const MAY_USE = {
     infrastructure: ['infrastructure'],
     shared: ['infrastructure'],
     adapters: ['infrastructure', 'shared'],
     'match-browser': ['infrastructure', 'shared', 'adapters'],
-    'domain/history': ['infrastructure', 'shared', 'adapters'],
-    'domain/dd': ['infrastructure', 'shared', 'adapters', 'domain/history'],
-    'domain/h2h-summary': ['infrastructure', 'shared', 'adapters', 'domain/history'],
+    'domain/past-meetings': ['infrastructure', 'shared', 'adapters'],
+    'domain/day-numbers': ['infrastructure', 'shared', 'adapters', 'domain/past-meetings'],
+    'domain/meetings-summary': ['infrastructure', 'shared', 'adapters', 'domain/past-meetings'],
     domain: ['infrastructure', 'shared', 'adapters', 'match-browser', 'domain'],
     astro: ['infrastructure', 'shared', 'adapters'],
     pages: ['infrastructure', 'shared', 'adapters', 'match-browser', 'domain', 'astro'],
@@ -210,6 +210,11 @@ const look = readFileSync(path.join(src, LOOK), 'utf8');
 for (const [colour, users] of usedIn)
     if (users.size > 1 || look.includes(`'${colour}'`))
         problems.push(`${colour} is written in ${[...users].join(' and ')}: colours that are shared belong in ${LOOK}`);
+
+// docs/architecture.md says where each thing you can do happens.
+const architecture = readFileSync(path.join(src, '../docs/architecture.md'), 'utf8');
+for (const [, file] of architecture.matchAll(/`((?:pages|domain|astro|match-browser|adapters|shared|infrastructure)\/[\w/-]+\.js)`/g))
+    if (!known.has(file)) problems.push(`docs/architecture.md names ${file}, which does not exist`);
 
 // ── Report ──
 const sign = n => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(3)}`;

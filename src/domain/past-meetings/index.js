@@ -1,5 +1,5 @@
-// What other modules may import from domain/history/ (re-exports only).
-export { historyChanged, matchHistory, onHistoryChange, settleTrip } from './match-history.js';
+// What other modules may import from domain/past-meetings/ (re-exports only).
+export { historyChanged, matchHistory, onHistoryChange, settleWorldfootballDetour } from './match-history.js';
 export {
     candidateGames,
     findGame,

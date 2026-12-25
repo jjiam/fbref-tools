@@ -1,6 +1,6 @@
 // Wins, draws, losses and goals of two teams over a list of meetings. Pure.
 
-// entries: meetings (domain/history), [{ home, away, goals }] with the two teams' names; names: [A, B].
+// entries: meetings (domain/past-meetings), [{ home, away, goals }] with the two teams' names; names: [A, B].
 // → { games, teams: [{ name, w, d, l, goals }, …] } in the order of `names`. Meetings with another name or no score are skipped.
 export function tally(entries, names) {
     const t = names.map(name => ({ name, w: 0, d: 0, l: 0, goals: 0 }));

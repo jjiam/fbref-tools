@@ -3,15 +3,15 @@
 A Violentmonkey userscript for [FBref](https://fbref.com):
 
 - **Daily Match Watchlist** on `/en/matches/YYYY-MM-DD` pages: a ☆ on every fixture, a 📋 watchlist, odds columns (1 · X · 2 · 1X · 12 · X2) from The Odds API, selected odds, and ⚡ on matches with a power date.
-- **DD Sum Predictor** on `/en/stathead/matchup/teams/<id>/<id>/…` pages: an **Analyze** tab that opens the DD panel and saves power dates (current month + the DD you type). The tabs sit in FBref's tab switcher; on pages with only a few games, where FBref draws none, a copy of it holding just Analyze and Astro is drawn above the table.
+- **Day Numbers** on `/en/stathead/matchup/teams/<id>/<id>/…` pages: an **Analyze** tab that opens the Day Numbers panel and saves power dates (current month + the day, DD, you type). The tabs sit in FBref's tab switcher; on pages with only a few games, where FBref draws none, a copy of it holding just Analyze and Astro is drawn above the table.
 - **Astro tab** on head-to-head pages: the next game's local kick-off, UTC offset and location (the input for the astro calculations).
-- **Older meetings from worldfootball.net**: FBref's head-to-head often starts around 2014; worldfootball goes back much further. The script saves worldfootball's lists and adds the meetings FBref is missing to the DD analysis.
+- **Older meetings from worldfootball.net**: FBref's head-to-head often starts around 2014; worldfootball goes back much further. The script saves worldfootball's lists and adds the meetings FBref is missing to the Day Numbers analysis.
 
 ## Install
 
 1. Install [Violentmonkey](https://violentmonkey.github.io/).
 2. Open **[dist/fbref-tools.user.js](https://raw.githubusercontent.com/jjiam/fbref-tools/main/dist/fbref-tools.user.js)**; Violentmonkey offers to install it.
-3. If an older copy is installed (pasted by hand), this replaces it in place (same name and namespace), so your saved data is kept.
+3. If an older copy is installed (pasted by hand), this replaces it in place (same name and namespace), so your saved data is kept. Versions before 3.4.0 had another name ("… + DD Analyzer"): if you see both, export your settings from the old one, import them in the new one, and remove the old one.
 
 From then on Violentmonkey updates the script itself: the header's `@updateURL` points at that file, and each release raises `@version`.
 Bump `version` in `package.json` for every release; the build copies it into the header.
@@ -55,7 +55,7 @@ league table: `docs/oddspapi.md`.
 
 FBref's daily page heads some women's competitions with the plain name (the Women's Champions League is just
 "Champions League"). The script marks them with "(Women)" and a **W** badge on FBref's headings, in the watchlist,
-in ⚙️ Odds and on the DD / Astro panels of a women's head-to-head. ⚙️ Odds → **Include women's competitions**
+in ⚙️ Odds and on the Day Numbers and Astro panels of a women's head-to-head. ⚙️ Odds → **Include women's competitions**
 (on by default) decides whether their odds are fetched.
 
 ## xG (day's matches page)
@@ -206,8 +206,12 @@ src/
     backup-section.js     Export, Import, Purge
     kick-offs.js          what other sites say about a kick-off, from saved data
     backup.js             the backup file: what goes in, what comes out, what a file must be
-  domain/
-    odds/                 odds, picks and the watchlist
+  domain/               what the script is about, one folder each
+    watchlist/            the matches you starred
+      saved-matches.js      the rules: star, un-star, sort, what is past, what a match takes over from the page
+      watchlist-store.js    saved matches
+      panel.js, item.js     📋 button and panel; one match in it
+    odds/                 fetching, keeping and showing odds; your picks
       odds.js               what the rest of the script uses (puts the files below together)
       odds-settings.js      keys, bookmaker, exceptions
       buy-odds.js           which leagues need buying, what it costs, one tab at a time
@@ -220,31 +224,30 @@ src/
       odds-leagues.js       FBref competition ID → The Odds API league or OddsPapi tournament (edit to add/remove)
       odds-summary.js       the chosen bookmaker's prices, double chance
       selected-odds.js      selected odds
-      watchlist-store.js    saved matches
       odds-ui/              columns, odds line, heading buttons, "Enable <league>?", Odds settings section
-      watchlist/            📋 button, panel, styles
-    form/                 recent form and xG
+    xg/                   expected goals from xGaura
+      xg.js                 the lists: when to read them; paired with FBref rows
+      xg-store.js           saved lists, which columns to show
+      xgaura.js             reads xGaura day lists: each game's model xG; xGaura's day of a kick-off; list addresses
+      xg-ui/                HxG · AxG · xGdiff columns and the ⚙️ xG section (daily pages); the card (head-to-head)
+    form/                 recent form
       form.js               team pages: when to read them, request spacing
       form-store.js         saved team links and results, the last request to FBref
-      xg.js                 xGaura lists: when to read them; paired with FBref rows
-      xg-store.js           saved xGaura lists, which columns to show
-      xgaura.js             reads xGaura day lists: each game's model xG; xGaura's day of a kick-off; list addresses
       form-ui/              Head-to-Head link capture (daily pages); Recent form box (head-to-head pages)
-      xg-ui/                HxG · AxG · xGdiff columns and the ⚙️ xG section (daily pages); xGaura card (head-to-head)
-    history/              past meetings of two teams: data, used by dd/ and h2h-summary/
+    day-numbers/          past meetings by day of the month ("DD"): exact, family and power numbers
+      analysis.js           the three functions; team records; verdict
+      numbers.js            digit sums
+      power-store.js        saved power dates (⚡)
+      texts.js, draw.js     what the panel says; its markup
+      panel.js, styles.js   the panel: clicks, and what is saved
+    past-meetings/        all earlier meetings of two teams: data, used by day-numbers/ and meetings-summary/
       match-history.js      the one place to ask: FBref's meetings plus the saved older ones, once checked
       meeting.js            one meeting as plain data
       history-merge.js      merging worldfootball meetings into FBref's (with the safety checks)
       worldfootball.js      everything that reads worldfootball.net (day lists, head-to-head)
       worldfootball-store.js      saved day lists, head-to-head lists, the detour to worldfootball
-      worldfootball-ui/     the worldfootball line in the DD panel, review of a list that fails the check
-    dd/                   DD analysis
-      analysis.js           exact, family and power numbers; team records; verdict
-      numbers.js            digit sums
-      power-store.js        saved power dates (⚡)
-      texts.js, draw.js     what the panel says; its markup
-      panel.js, styles.js   the panel: clicks, and what is saved
-    h2h-summary/          head-to-head average, and the older meetings beside FBref's scorebox
+      worldfootball-ui/     the worldfootball line in the Day Numbers panel, review of a list that fails the check
+    meetings-summary/     head-to-head average, and the older meetings beside FBref's scorebox
   astro/
     ephemeris.js          loads @swisseph/browser from jsDelivr; whole-sign chart for 7 planets
     significators.js      Tables of Significators and Significator Aspects (rulers, aspects, merge, sort)
@@ -287,7 +290,7 @@ test/
   bookmakers.test.js    1xBet first, Marathonbet fallback, on both providers; old settings switch once
   oddspapi.test.js      OddsPapi: 5 leagues per request, bookmaker in tooltips, requests left, costs
   star-odds.test.js     ☆ buys a league's odds; "Enable <league>?" popup for exceptions
-  matchup.test.js       DD panel, power dates, ⚡ round trip, page routing
+  matchup.test.js       Day Numbers panel, power dates, ⚡ round trip, page routing
   match-browser-session.test.js  its rules, without a browser
   match-browser.test.js ⇆ Match browser: second tab, split message, clicks, modified clicks, closed tab, off
   xg-h2h.test.js        xGaura card on head-to-head pages: saved game or next fixture, not listed, xG Off,
@@ -298,8 +301,8 @@ test/
   form.test.js          recent form: links saved from the day's matches, team pages read once and kept, refusals;
                         head-to-head average
   backup.test.js        Export / Import
-  history-dd.test.js    match history as data; exact, family and power numbers, verdict
-  history-uses.test.js  DD panel, averages and scorebox against a record of 2.27.1: every day, six pages
+  day-numbers.test.js   match history as data; exact, family and power numbers, verdict
+  history-uses.test.js  Day Numbers panel, averages and scorebox against a record of 2.27.1: every day, six pages
   odds-requests.test.js every request to both providers, and what is saved, as 2.29.0 did
   daily-page.test.js    un-star, clear, other tabs, late tables, "today" page, odds switches
   saved-matches.test.js the rules for the saved list and "Enable <league>?", without a page
@@ -351,23 +354,23 @@ Changes reach `main` through a pull request, because Violentmonkey installs and 
 
 | Key | Holds | Kept | In the backup | Saved by (`src/`) |
 |---|---|---|---|---|
-| `fbt_watchlist` | saved matches | 5 days after the match | yes | `domain/odds/watchlist-store.js` |
+| `fbt_watchlist` | saved matches | 5 days after the match | yes | `domain/watchlist/watchlist-store.js` |
 | `fbt_selectedOdds` | selected odd per match | 5 days after the match | yes | `domain/odds/selected-odds.js` |
 | `fbt_keptOdds` | fetched odds per league, with the prices from before kick-off | 5 days after kick-off | yes | `domain/odds/kept-odds.js` |
-| `fbt_powerDates` | head-to-head pages with a power date | 5 days after it was found | yes | `domain/dd/power-store.js` |
+| `fbt_powerDates` | head-to-head pages with a power date | 5 days after it was found | yes | `domain/day-numbers/power-store.js` |
 | `fbt_teamLinks` | both teams' links from a Head-to-Head link | 5 days | no | `domain/form/form-store.js` |
 | `fbt_teamForm` | each team's last results from its FBref page; read again once it has played | 5 days after reading | no | `domain/form/form-store.js` |
-| `fbt_xgDays` | xGaura's lists per day | 5 days after reading | no | `domain/form/xg-store.js` |
-| `fbt_worldfootballDays` | worldfootball day lists | 5 days after that day | no | `domain/history/worldfootball-store.js` |
-| `fbt_worldfootballLists` | older meetings of two teams, linked to FBref pages | the 300 saved last | yes | `domain/history/worldfootball-store.js` |
-| `fbt_worldfootballDetour` | during a detour to worldfootball: the FBref page to return to, and the game | 3 hours | no | `domain/history/worldfootball-store.js` |
+| `fbt_xgDays` | xGaura's lists per day | 5 days after reading | no | `domain/xg/xg-store.js` |
+| `fbt_worldfootballDays` | worldfootball day lists | 5 days after that day | no | `domain/past-meetings/worldfootball-store.js` |
+| `fbt_worldfootballLists` | older meetings of two teams, linked to FBref pages | the 300 saved last | yes | `domain/past-meetings/worldfootball-store.js` |
+| `fbt_worldfootballDetour` | during a detour to worldfootball: the FBref page to return to, and the game | 3 hours | no | `domain/past-meetings/worldfootball-store.js` |
 | `fbt_venueTeams` | teams and their grounds from Wikidata; looked up again after 90 days | always | no | `astro/place-store.js` |
 | `fbt_venues` | places found for venue names | always | no | `astro/place-store.js` |
 | `fbt_venueFixes` | your own coordinates for a venue | until you remove them | yes | `astro/place-store.js` |
 | `fbt_teamNames` | team names learned from your picks ("Braga" = "S.C. Braga") | always | yes | `shared/team-names.js` |
 | `fbt_oddsSettings` | odds options, API keys, exceptions | always | yes | `domain/odds/odds-settings.js` |
-| `fbt_xgSettings` | which xG columns are shown (all three, HxG · AxG, or off) | always | yes | `domain/form/xg-store.js` |
-| `fbt_worldfootballSettings` | include worldfootball meetings or not | always | yes | `domain/history/worldfootball-store.js` |
+| `fbt_xgSettings` | which xG columns are shown (all three, HxG · AxG, or off) | always | yes | `domain/xg/xg-store.js` |
+| `fbt_worldfootballSettings` | include worldfootball meetings or not | always | yes | `domain/past-meetings/worldfootball-store.js` |
 | `fbt_placeSettings` | OpenStreetMap on/off | always | yes | `astro/place-store.js` |
 | `fbt_matchBrowser` | match browser on/off | always | no | `match-browser/match-browser.js` |
 | `fbt_oddsCredits` | credits left, from the last request | until the next request | no | `domain/odds/the-odds-api.js` |

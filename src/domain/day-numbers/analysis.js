@@ -1,6 +1,6 @@
-// The DD analysis: which past meetings a day number (DD) points to, and what they say about the two teams.
-// Pure: past meetings in (domain/history), results out. Nothing here knows about the page or the panel.
-import { getDDDigitSum, reduceToRoot, getMatchingDDs, powerLabel } from './numbers.js';
+// The Day Numbers analysis: which past meetings a day number (DD) points to, and what they say about the two teams.
+// Pure: past meetings in (domain/past-meetings), results out. Nothing here knows about the page or the panel.
+import { digitSum, reduceToRoot, daysWithRoot, powerLabel } from './numbers.js';
 
 // ── The three functions ──
 
@@ -17,12 +17,12 @@ export function familyNumbers(meetings, dd) {
 export const powerNumbers = (meetings, dd, month) => meetings.filter(m => m.day === dd && m.month === month);
 
 // ── About a day number ──
-const rootOf = day => reduceToRoot(getDDDigitSum(day));
+const rootOf = day => reduceToRoot(digitSum(day));
 
 // → { dd, sum, root, family: the days 1–31 in its family }
 export function dayNumber(dd) {
     const root = rootOf(dd);
-    return { dd, sum: getDDDigitSum(dd), root, family: getMatchingDDs(root) };
+    return { dd, sum: digitSum(dd), root, family: daysWithRoot(root) };
 }
 
 // What was typed → { dd } or { error: 'not a number' | 'out of range' }.

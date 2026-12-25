@@ -91,7 +91,7 @@ test('a name learned on worldfootball counts for odds and xG too', async () => {
     gmMemory();
     const { learnAlias } = await import('../src/shared/team-names.js');
     const { Odds } = await import('../src/domain/odds/odds.js');
-    const { findGame } = await import('../src/domain/history/worldfootball-store.js');
+    const { findGame } = await import('../src/domain/past-meetings/worldfootball-store.js');
     const utc = Date.now() + 864e5;
     const start = new Date(utc).toISOString();
     const h2h = { home: 2, draw: 3, away: 4 };

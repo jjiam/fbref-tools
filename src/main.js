@@ -12,7 +12,7 @@ const WORLDFOOTBALL_PAGES = { test: p => WORLDFOOTBALL_DAY_PAGES.test(p) || WORL
 
 const MODULES = [
     { name: 'Daily Match Watchlist', host: 'fbref.com', pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
-    { name: 'DD Sum Predictor', host: 'fbref.com', pages: MATCHUP_PAGES, run: () => runMatchup() },
+    { name: 'Day Numbers', host: 'fbref.com', pages: MATCHUP_PAGES, run: () => runMatchup() },
     { name: 'Worldfootball capture', host: 'www.worldfootball.net', pages: WORLDFOOTBALL_PAGES, run: () => runWorldfootball() },
 ];
 

@@ -161,8 +161,8 @@ Order and contents follow the Leiden, Clean Architecture and Clean Code audits (
 
 Counting meetings that went to penalties in the head-to-head average (owner, Dec 2026): "(4) 1–1 (3)" stays left out.
 
-A separate Astro package, one generic odds provider, interfaces everywhere, nightly tests on live sites, renaming DD, a
-function-length limit. Splitting `geo.js` only if it becomes hard to change.
+A separate Astro package, one generic odds provider, interfaces everywhere, nightly tests on live sites, a
+function-length limit. (Renaming DD was here too; since 3.4.0 it is Day Numbers.) Splitting `geo.js` only if it becomes hard to change.
 
 See `docs/architecture.md` for the modules, the links that imports don't show, and the decisions behind the layout.
 

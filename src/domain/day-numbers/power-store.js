@@ -1,4 +1,4 @@
-// Head-to-head pages where power numbers were found. The DD panel saves them; the watchlist marks the matching entries
+// Head-to-head pages where power numbers were found. The Day Numbers panel saves them; the watchlist marks the matching entries
 // with ⚡. Pages are keyed by their two team IDs (shared/pair-key.js).
 import { read, write } from '../../infrastructure/storage/index.js';
 

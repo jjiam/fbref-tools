@@ -11,7 +11,7 @@ import {
     currentWorldfootballDetour,
     saveWorldfootballDetour,
     saveHistory,
-} from '../domain/history/index.js';
+} from '../domain/past-meetings/index.js';
 import { learnAlias, withAliases, pairTeams, BOTH_TEAMS } from '../shared/index.js';
 
 export { WORLDFOOTBALL_DAY_PAGES, WORLDFOOTBALL_H2H_PAGES };

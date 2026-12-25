@@ -1,4 +1,4 @@
-// Theme for the DD panel: reads the page's own colors and keeps text legible (contrast ≥ 4.5:1).
+// Theme for the Day Numbers panel: reads the page's own colors and keeps text legible (contrast ≥ 4.5:1).
 
 function parseRGB(c) {
     const m = c && c.match(/rgba?\(([^)]+)\)/);

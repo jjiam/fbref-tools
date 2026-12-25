@@ -1,5 +1,5 @@
 import { addStyles, buttonColours, panelGreens, paperPanel } from '../../infrastructure/dom/index.js';
-import { worldfootballStyles } from '../history/index.js';
+import { worldfootballStyles } from '../past-meetings/index.js';
 
 // All rules are scoped to the panel (plus the date badge), so nothing else on the page changes.
 export function injectStyles(t) {

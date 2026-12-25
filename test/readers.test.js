@@ -14,9 +14,9 @@ const FILE = new URL('./fixtures/readers-2.31.0.json', import.meta.url);
 // One reading per kind of page, run in the page itself.
 const READERS = `
 import * as fbref from './adapters/fbref/index.js';
-import { matchOf } from './domain/odds/watchlist/saved-matches.js';
-import { readDay } from './domain/form/xgaura.js';
-import { readDayPage, readH2HPage } from './domain/history/worldfootball.js';
+import { matchOf } from './domain/watchlist/saved-matches.js';
+import { readDay } from './domain/xg/xgaura.js';
+import { readDayPage, readH2HPage } from './domain/past-meetings/worldfootball.js';
 
 export const daily = () => {
     const pageDate = fbref.getPageDate();

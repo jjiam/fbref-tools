@@ -3,7 +3,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, fbrefContext, open, follow, runScript, fixture, gmGet } from './helpers/browser.js';
-import { mergeHistory } from '../src/domain/history/history-merge.js';
+import { mergeHistory } from '../src/domain/past-meetings/history-merge.js';
 
 const WF = 'https://www.worldfootball.net';
 const FB_PATH = '/en/stathead/matchup/teams/9eb5fbc7/01888db1/Helmond-Sport-vs-Emmen-History';

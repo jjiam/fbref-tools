@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { reduceToRoot, getDDDigitSum, getMatchingDDs, powerLabel } from '../src/domain/dd/numbers.js';
+import { reduceToRoot, digitSum, daysWithRoot, powerLabel } from '../src/domain/day-numbers/numbers.js';
 import { similarity, bestSimilarity, norm } from '../src/shared/team-match.js';
 import { summarize, dutch } from '../src/domain/odds/odds-summary.js';
 import { LEAGUES, leagueForComp } from '../src/domain/odds/odds-leagues.js';
-import { Power } from '../src/domain/dd/power-store.js';
+import { Power } from '../src/domain/day-numbers/power-store.js';
 import { keyFromHref } from '../src/adapters/fbref/addresses.js';
 import { pairKey } from '../src/shared/pair-key.js';
 
@@ -19,13 +19,13 @@ function gmMemory() {
 }
 
 test('DD digit sums reduce fully', () => {
-    assert.equal(reduceToRoot(getDDDigitSum('28')), 1);
-    assert.equal(reduceToRoot(getDDDigitSum('29')), 2);
-    assert.equal(getDDDigitSum('23'), 5);
-    assert.equal(getDDDigitSum('x'), null);
-    assert.deepEqual(getMatchingDDs(5), [5, 14, 23]);
-    assert.deepEqual(getMatchingDDs(1), [1, 10, 19, 28]);
-    assert.deepEqual(getMatchingDDs(2), [2, 11, 20, 29]);
+    assert.equal(reduceToRoot(digitSum('28')), 1);
+    assert.equal(reduceToRoot(digitSum('29')), 2);
+    assert.equal(digitSum('23'), 5);
+    assert.equal(digitSum('x'), null);
+    assert.deepEqual(daysWithRoot(5), [5, 14, 23]);
+    assert.deepEqual(daysWithRoot(1), [1, 10, 19, 28]);
+    assert.deepEqual(daysWithRoot(2), [2, 11, 20, 29]);
     assert.equal(powerLabel(11, 3), '12-03');
 });
 
@@ -92,7 +92,7 @@ test('power dates: keyed by sorted team ids, expire after 5 days', () => {
 });
 
 test('history merge: adds only missing meetings, and refuses a list for other teams', async () => {
-    const { mergeHistory } = await import('../src/domain/history/history-merge.js');
+    const { mergeHistory } = await import('../src/domain/past-meetings/history-merge.js');
     const fb = [
         { dateStr: '2025-12-12', home: 'Emmen', away: 'Helmond Sport', score: '4–1' },
         { dateStr: '2025-08-22', home: 'Helmond Sport', away: 'Emmen', score: '2–0' },
@@ -147,7 +147,7 @@ test('history merge: adds only missing meetings, and refuses a list for other te
 
 // Meetings of FBref (dates, home, away, score) and the same ones as worldfootball could list them: [home, away, goals].
 const scoreCheck = async (rows, teams = ['Emmen', 'Helmond Sport']) => {
-    const { mergeHistory } = await import('../src/domain/history/history-merge.js');
+    const { mergeHistory } = await import('../src/domain/past-meetings/history-merge.js');
     const fb = rows.map(([home, away, score], i) => ({ dateStr: `202${i}-03-01`, home, away, score }));
     const matches = rows.map(([, , , [home, away, hg, ag]], i) => ({ date: `202${i}-03-01`, home, away, hg, ag }));
     const wfTeams = ['te1', 'te2'].map(id => ({ id, name: 'Unknown' }));
@@ -174,7 +174,7 @@ test('history merge: a meeting counts as found only with the same home team and 
 });
 
 test('history merge: a list that fails the check counts only when accepted for these two teams', async () => {
-    const { mergeHistory } = await import('../src/domain/history/history-merge.js');
+    const { mergeHistory } = await import('../src/domain/past-meetings/history-merge.js');
     const teams = [
         { id: 'te1', name: 'Ajax' },
         { id: 'te2', name: 'PSV' },
@@ -201,7 +201,7 @@ test('history merge: the scores decide which team is which when the names do not
 
 test('finding an FBref fixture in a worldfootball day list', async () => {
     gmMemory();
-    const { findGame } = await import('../src/domain/history/worldfootball-store.js');
+    const { findGame } = await import('../src/domain/past-meetings/worldfootball-store.js');
     const t = Date.parse('2026-12-14T19:00:00Z');
     const games = [
         { id: '1', t, tk: true, h: 'FC Volendam', a: 'FC Eindhoven', hs: 'FC Volendam', as: 'FC Eindhoven' },
@@ -232,7 +232,7 @@ test('names with dotted initials and club prefixes', () => {
 
 test('worldfootball lookup: Benfica v Braga, same-kick-off rule, learned names', async () => {
     gmMemory();
-    const { findGame, candidateGames } = await import('../src/domain/history/worldfootball-store.js');
+    const { findGame, candidateGames } = await import('../src/domain/past-meetings/worldfootball-store.js');
     const { learnAlias } = await import('../src/shared/team-names.js');
     const at = iso => Date.parse(iso);
     const games = [
