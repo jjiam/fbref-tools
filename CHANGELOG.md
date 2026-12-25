@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.7 — 2026-12-25
+
+- No change on screen. The code for worldfootball's day lists is split by what can happen: nothing looked for, game found, game
+  not recognised.
+- Tests: 332 → 334. New: a picked game that worldfootball lists the other way round, and no game to offer.
+
 ## 3.5.6 — 2026-12-25
 
 - No change on screen. The box on head-to-head pages has a file of its own (`pages/matchup-box.js`): the frame, and which game
