@@ -210,6 +210,49 @@ test('an unrecognised name: pick the game once, it is remembered', async () => {
     await ctx.close();
 });
 
+test('a picked game that worldfootball lists the other way round: each name is remembered for its own team', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, { now: NOW });
+    const detour = onDetour({
+        fbrefUrl: '/en/stathead/matchup/teams/aaaaaaaa/bbbbbbbb/x#fbref-tools-dd',
+        pairKey: 'aaaaaaaa/bbbbbbbb',
+        teams: ['Totnm', 'Hull City'],
+        homeNames: ['Totnm'],
+        awayNames: ['Hull City'],
+        date: '2026-12-14',
+        utc: Date.parse('2026-12-14T20:00:00Z'),
+    });
+    const { page } = await open(ctx, WF + '/matches-today/dn2026-12-14/', { before: detour });
+    const pick = page.locator('#fd-wf-bar .fd-wf-pick', { hasText: 'Hull City – Tottenham Hotspur' });
+    await Promise.all([page.waitForNavigation(), pick.click()]);
+    assert.deepEqual(JSON.parse(ctx.__gm.fbt_teamNames), { totnm: ['Tottenham Hotspur', 'Tottenham'], 'hull city': ['Hull City'] });
+    await ctx.close();
+});
+
+test('no game to offer: the days before and after, and the way back', async () => {
+    const ctx = await fbrefContext(browser, ROUTES, { now: NOW });
+    const detour = onDetour({
+        fbrefUrl: '/en/stathead/matchup/teams/aaaaaaaa/bbbbbbbb/x#fbref-tools-dd',
+        pairKey: 'aaaaaaaa/bbbbbbbb',
+        teams: ['Qqqq', 'Zzzz'],
+        homeNames: ['Qqqq'],
+        awayNames: ['Zzzz'],
+        date: '2026-12-14',
+        utc: Date.parse('2026-12-14T03:00:00Z'),
+    });
+    const { page, errors } = await open(ctx, WF + '/matches-today/dn2026-12-14/', { before: detour });
+    const bar = page.locator('#fd-wf-bar');
+    assert.match(await bar.textContent(), /Couldn't recognise Qqqq v Zzzz in the 14\.12\.2026 list\./);
+    assert.equal(await bar.locator('.fd-wf-pick').count(), 0);
+    const links = await bar.locator('a').evaluateAll(all => all.map(a => [a.textContent, a.getAttribute('href')]));
+    assert.deepEqual(links, [
+        ['Try 13.12.2026', '/matches-today/dn2026-12-13/'],
+        ['Try 15.12.2026', '/matches-today/dn2026-12-15/'],
+        ['← Back to FBref (Qqqq v Zzzz)', 'https://fbref.com/en/stathead/matchup/teams/aaaaaaaa/bbbbbbbb/x#fbref-tools-dd'],
+    ]);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
 // worldfootball's head-to-head page can call the teams quite differently than its own day list does (Nassaji v Sanat Naft:
 // "FC Nassaji Mazandaran – Sanat Naft FC" in the list, "Mazandaran" and "Naft Abadan" there).
 const otherNames = async (ctx, path = H2H_PATH) => {
