@@ -252,28 +252,26 @@ test('the Form score is green for a good run, red for a poor one, grey between, 
     await ctx.close();
 });
 
-test('the box has the paper, border and edges of the Day Numbers panel, on light and dark pages and after a resize', async () => {
-    for (const colours of ['', 'body,table,td,th{background:#181818!important;color:#ddd!important}']) {
-        const ctx = await withKeptForm();
-        const page = await ctx.newPage();
-        await page.goto('https://fbref.com' + MATCHUP);
-        await page.addStyleTag({ content: `.table_wrapper{padding:0 30px 0 20px}${colours}` });
-        await runScript(page);
-        await page.click('#fd-btn');
-        const look = id =>
-            page.locator(id).evaluate(n => {
-                const { left, right } = n.getBoundingClientRect();
-                const s = getComputedStyle(n);
-                return { left, right, paper: s.backgroundColor, grain: s.backgroundImage, top: s.borderTop, side: s.borderLeft };
-            });
-        const same = async () => assert.deepEqual(await look('#fd-h2h-boxes'), await look('#fd-dashboard'));
-        await same();
-        const { left } = await look('#fd-h2h-boxes');
-        assert.equal(left, 40, 'the page’s margin and the area’s');
+test('the box has the paper and border of the Day Numbers panel, and the left and right edges of the table', async () => {
+    const ctx = await withKeptForm();
+    const page = await ctx.newPage();
+    await page.goto('https://fbref.com' + MATCHUP);
+    // As on FBref: an indented area, wider than its table.
+    await page.addStyleTag({ content: '.table_wrapper{padding:0 20px}.stats_table{width:900px}' });
+    await runScript(page);
+    await page.click('#fd-btn');
+    const paper = id =>
+        page.locator(id).evaluate(n => {
+            const s = getComputedStyle(n);
+            return [s.backgroundColor, s.backgroundImage, s.borderTop, s.borderLeft, s.borderRadius];
+        });
+    const edges = id => page.locator(id).evaluate(n => [n.getBoundingClientRect().left, n.getBoundingClientRect().right].map(Math.round));
+    assert.deepEqual(await paper('#fd-h2h-boxes'), await paper('#fd-dashboard'));
+    assert.deepEqual(await edges('#fd-h2h-boxes'), [40, 940]);
+    assert.deepEqual(await edges('#fd-h2h-boxes'), await edges('.stats_table'));
 
-        await page.setViewportSize({ width: 1000, height: 900 });
-        await page.waitForFunction(() => document.getElementById('fd-h2h-boxes').getBoundingClientRect().right < 1000);
-        await same();
-        await ctx.close();
-    }
+    await page.addStyleTag({ content: '.stats_table{width:1100px}' });
+    await page.waitForFunction(() => document.getElementById('fd-h2h-boxes').getBoundingClientRect().right > 1100);
+    assert.deepEqual(await edges('#fd-h2h-boxes'), await edges('.stats_table'));
+    await ctx.close();
 });

@@ -10,9 +10,8 @@ import { Odds, OUTCOMES, ago, keptKickOff, selectedOdds, toggleSelectedOdd } fro
 import { onChange } from '../../../infrastructure/storage/index.js';
 import { kickOffTimes } from '../../../shared/index.js';
 
-// Its colours --fd-… come from the box it is in (domain/form/form-ui/box.js).
 export const XG_CARD_CSS = `
-#fd-xg{flex:1 1 360px;min-width:300px;padding:2px 0 2px 14px;border-left:1px solid var(--fd-line)}
+#fd-xg{flex:1 1 360px;min-width:300px;padding:2px 0 2px 14px;border-left:1px solid ${COLOR.rowLine}}
 #fd-xg .fd-xg-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:4px}
 #fd-xg .fd-xg-h{font-weight:bold}
 #fd-xg .fd-xg-odds{display:flex;align-items:flex-end;gap:6px}
@@ -20,9 +19,9 @@ export const XG_CARD_CSS = `
 #fd-xg .fd-xg-odds .fd-xg-c.fd-pickable b{cursor:pointer}
 #fd-xg .fd-xg-odds .fd-xg-c.fd-pickable b:hover{border-color:${COLOR.panelGreen}}
 #fd-xg .fd-xg-odds .fd-xg-c.fd-picked b{background:${COLOR.panelGreen};border-color:${COLOR.panelGreen};color:#fff;font-weight:bold}
-#fd-xg .fd-xg-odds > small{font-size:10px;color:var(--fd-quiet);padding-bottom:5px}
-#fd-xg .fd-xg-nodds{font-size:11px;color:var(--fd-quiet);max-width:220px;text-align:right}
-#fd-xg .fd-xg-lg{color:var(--fd-quiet);font-size:12px;margin-bottom:6px}
+#fd-xg .fd-xg-odds > small{font-size:10px;color:${COLOR.quiet};padding-bottom:5px}
+#fd-xg .fd-xg-nodds{font-size:11px;color:${COLOR.quiet};max-width:220px;text-align:right}
+#fd-xg .fd-xg-lg{color:${COLOR.quiet};font-size:12px;margin-bottom:6px}
 #fd-xg .fd-xg-grid{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #fd-xg .fd-xg-teams{display:grid;grid-template-columns:auto auto;column-gap:8px;row-gap:2px;font-size:13px}
 #fd-xg .fd-xg-teams .fd-xg-n{font-weight:600}
@@ -30,17 +29,17 @@ export const XG_CARD_CSS = `
 #fd-xg .fd-xg-sc{font-weight:bold}
 #fd-xg .fd-xg-cells{display:flex;gap:4px;align-items:flex-end}
 #fd-xg .fd-xg-c{display:flex;flex-direction:column;align-items:center;gap:1px}
-#fd-xg .fd-xg-c small{font-size:10px;color:var(--fd-quiet)}
+#fd-xg .fd-xg-c small{font-size:10px;color:${COLOR.quiet}}
 #fd-xg .fd-xg-c b{display:inline-block;min-width:30px;padding:4px 2px;text-align:center;border-radius:5px;background:#e6e3fb;color:${COLOR.text};font-variant-numeric:tabular-nums}
 #fd-xg .fd-xg-goals .fd-xg-c b{background:#d6e2ec}
 #fd-xg .fd-xg-c.fd-top b{outline:2px solid #7c6ff7}
-#fd-xg .fd-xg-diff{font-size:12px;color:var(--fd-quiet)}
-#fd-xg .fd-xg-diff b[data-sign="home"]{color:var(--fd-home-better)}#fd-xg .fd-xg-diff b[data-sign="away"]{color:var(--fd-away-better)}
-#fd-xg .fd-xg-pick{border-left:3px solid #7c6ff7;border-radius:5px;background:#f6f5fe;color:${COLOR.text};padding:4px 8px;font-size:12px;line-height:1.35}
+#fd-xg .fd-xg-diff{font-size:12px;color:${COLOR.quiet}}
+#fd-xg .fd-xg-diff b[data-sign="home"]{color:${COLOR.panelGreen}}#fd-xg .fd-xg-diff b[data-sign="away"]{color:${COLOR.awayBetter}}
+#fd-xg .fd-xg-pick{border-left:3px solid #7c6ff7;border-radius:5px;background:#f6f5fe;padding:4px 8px;font-size:12px;line-height:1.35}
 #fd-xg .fd-xg-pick small{display:block;color:${COLOR.quiet};text-transform:uppercase;letter-spacing:.04em;font-size:10px}
 #fd-xg .fd-xg-pick .fd-ev-up{color:${COLOR.panelGreen}}#fd-xg .fd-xg-pick .fd-ev-dn{color:${COLOR.red}}
 #fd-xg .fd-xg-foot{margin-top:6px;font-size:12px}
-#fd-xg .fd-xg-note{color:var(--fd-quiet);font-size:12px}
+#fd-xg .fd-xg-note{color:${COLOR.quiet};font-size:12px}
 `;
 
 const pct = n => (n === null || n === undefined ? '–' : `${n}`);
