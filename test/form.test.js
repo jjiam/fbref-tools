@@ -252,11 +252,31 @@ test('the Form score is green for a good run, red for a poor one, grey between, 
     await ctx.close();
 });
 
-test('the box is on the paper of the Day Numbers panel', async () => {
+test('the box has the paper of the Day Numbers panel and its line on top', async () => {
     const ctx = await withKeptForm();
     const { page } = await open(ctx, 'https://fbref.com' + MATCHUP);
     await page.click('#fd-btn');
-    const paper = id => page.locator(id).evaluate(n => [getComputedStyle(n).backgroundColor, getComputedStyle(n).backgroundImage]);
-    assert.deepEqual(await paper('#fd-h2h-boxes'), await paper('#fd-dashboard'));
+    const look = id =>
+        page.locator(id).evaluate(n => {
+            const { backgroundColor, backgroundImage, borderTop } = getComputedStyle(n);
+            return { backgroundColor, backgroundImage, borderTop };
+        });
+    assert.deepEqual(await look('#fd-h2h-boxes'), await look('#fd-dashboard'));
+    await ctx.close();
+});
+
+test('the box starts at the left edge of the Day Numbers panel, at its own size', async () => {
+    const ctx = await withKeptForm();
+    const page = await ctx.newPage();
+    await page.goto('https://fbref.com' + MATCHUP);
+    await page.addStyleTag({ content: '.table_wrapper{padding:0 20px}' }); // indented, as on FBref
+    await runScript(page);
+    await page.click('#fd-btn');
+    const place = id => page.locator(id).evaluate(n => [n.getBoundingClientRect().left, n.getBoundingClientRect().width]);
+    const [left, width] = await place('#fd-h2h-boxes');
+    assert.equal(left, 40, 'the page\u2019s margin and the indent');
+    assert.equal(left, (await place('#fd-dashboard'))[0]);
+    await page.evaluate(() => document.getElementById('fd-h2h-boxes').style.removeProperty('--fd-shift'));
+    assert.deepEqual(await place('#fd-h2h-boxes'), [20, width], 'moved, not resized');
     await ctx.close();
 });

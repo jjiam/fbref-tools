@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + Day Numbers
 // @namespace    http://tampermonkey.net/
-// @version      3.5.3
+// @version      3.5.4
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: Day Numbers (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/matchday-tools
@@ -4522,7 +4522,7 @@ ${sourceOf(x)}` };
 
   // src/domain/form/form-ui/box.js
   var CSS = `
-#fd-h2h-boxes{display:flex;flex-wrap:wrap;gap:12px;border:1px solid ${COLOR.line};border-radius:6px;${LIGHT_PAPER}color:${COLOR.text};padding:8px 12px;margin:10px 0;font-size:13px;max-width:1180px}
+#fd-h2h-boxes{position:relative;left:var(--fd-shift,0);display:flex;flex-wrap:wrap;gap:12px;border:1px solid ${COLOR.line};border-top:3px solid var(--fd-accent);border-radius:6px;${LIGHT_PAPER}color:${COLOR.text};padding:6px 12px 8px;margin:10px 0;font-size:13px;max-width:1180px}
 #fd-form{flex:1 1 380px;min-width:300px}
 #fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
 #fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${COLOR.quiet};text-decoration:none}
@@ -4642,6 +4642,10 @@ It does not look at how strong the opponents were.`;
       "Other fixtures"
     );
   }
+  function alignLeft(box2, area) {
+    const to = area.getBoundingClientRect();
+    if (to.width) box2.style.setProperty("--fd-shift", `${to.left - box2.getBoundingClientRect().left}px`);
+  }
   function showForm() {
     if (document.getElementById("fd-form")) return null;
     const table2 = historyTable();
@@ -4651,6 +4655,8 @@ It does not look at how strong the opponents were.`;
     const box2 = el("div", { id: "fd-form" }, el("div", { class: "fd-form-h" }, "Recent form"));
     const wrap = el("div", { id: "fd-h2h-boxes" }, box2);
     anchor.parentNode.insertBefore(wrap, anchor);
+    alignLeft(wrap, table2.parentElement);
+    wrap.style.setProperty("--fd-accent", readTheme(table2).accent);
     const links = linksFor(pairKeyOfPage());
     const game = gameOfPage(links, table2);
     box2.firstChild.append(fixturesLink(game));
@@ -6599,7 +6605,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.5.3";
+  var VERSION = "3.5.4";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
