@@ -29,8 +29,8 @@ The script shows and compares; it does not predict results or work out value bet
 | `domain/watchlist` | the matches you starred | infrastructure, shared, adapters, match-browser, other domain modules |
 | `domain/odds` | fetching, keeping and showing odds; your picks | same |
 | `domain/xg` | expected goals from xGaura | same |
-| `domain/form` | recent form | same |
 | `domain/past-meetings` | **data**: past meetings of two teams, from FBref and worldfootball.net | infrastructure, shared, adapters |
+| `domain/form` | recent form and the Form score | infrastructure, shared, adapters |
 | `domain/day-numbers` | past meetings by day of the month ("DD"): exact, family and power numbers | the same, and `domain/past-meetings` |
 | `domain/meetings-summary` | head-to-head average, figures beside the scorebox | the same, and `domain/past-meetings` |
 | `astro` | charts, venue look-up, Astro tab | infrastructure, shared, adapters |
@@ -74,6 +74,8 @@ Changing one side breaks the other without any import error:
   nothing about them (`npm run lint` checks this). Collecting, checking and merging belong to it, analysis does not.
 - **Day Numbers has three functions**, in `domain/day-numbers/analysis.js`: exact numbers (that day of the month), family numbers (days with the
   same reduced digit sum) and power numbers (that day of the current month, any year). The panel only draws.
+- **The box on head-to-head pages is in `pages/matchup-box.js`**: the frame, and which game the page is about. Recent form, xG and
+  the average each make their own part and don't know the others; a new part is added there.
 - **The settings view is in `pages/`**: it puts together sections from odds, xG and astro, and holds the backup.
 - **Saved data is checked when it is read** (`infrastructure/storage/items.js`), so the rest of the code can rely on its shape.
   A change of shape gets a new `SCHEMA` and a step in `startStorage`, or a new item name.

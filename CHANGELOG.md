@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.5.6 — 2026-12-25
+
+- No change on screen. The box on head-to-head pages has a file of its own (`pages/matchup-box.js`): the frame, and which game
+  the page is about. Recent form only makes its own part and no longer knows about xG or the second tab.
+
 ## 3.5.5 — 2026-12-25
 
 - The Recent form box goes by your own date. It used the date in UTC, so between midnight and 1:00 (in UTC+1) it could take

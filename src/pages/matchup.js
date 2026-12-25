@@ -1,12 +1,11 @@
 // Head-to-head page (/en/stathead/matchup/teams/<id>/<id>/...): adds the "Analyze" and "Astro" tabs
-// and the recent-form box.
+// and the box with recent form and xG.
 import { registerTab, mountTabs, refreshTabs } from './tabs.js';
 import { openDayNumbers } from '../domain/day-numbers/index.js';
 import { RETURN_HASH } from '../domain/past-meetings/index.js';
-import { showSummary } from '../domain/meetings-summary/index.js';
 import { openAstroPanel } from '../astro/index.js';
-import { showForm } from '../domain/form/index.js';
 import { kickOffsOf } from './kick-offs.js';
+import { showMatchupBox } from './matchup-box.js';
 
 export { MATCHUP_PAGES } from '../adapters/fbref/index.js';
 
@@ -37,8 +36,7 @@ export function runMatchup() {
         registerTabs();
         mountTabs();
         try {
-            const form = showForm();
-            if (form) showSummary(form);
+            showMatchupBox();
         } catch (err) {
             console.error('[FBref Tools] Recent form failed:', err);
         }

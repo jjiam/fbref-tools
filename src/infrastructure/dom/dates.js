@@ -38,5 +38,12 @@ export function longDate(iso) {
     return `${DAY_ABBR[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH_ABBR[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
+// "2026-12-15" → "Tue, Dec 15, 2026", the way the visitor's language writes it; other text stays as it is
+export function localDate(iso) {
+    const d = new Date(iso + 'T12:00:00Z');
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
 // "2026-12-14" → "14.12.2026" (worldfootball's style)
 export const dottedDate = iso => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
