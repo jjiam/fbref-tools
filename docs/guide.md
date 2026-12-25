@@ -358,7 +358,7 @@ where fixes and features come together and are tried. Nothing goes to `main` dir
 1. Start a branch from `develop`; run `npm run check` before pushing. A change to `src/` also needs a new version
    (`npm version X.Y.Z --no-git-tag-version`), `npm run build` and a line in `CHANGELOG.md`.
    A change of how something looks: `npm run compare` before the commit lists every element that moved, changed size or looks
-   different, on nine pages in a few seconds. Only what was asked for should be in it. `-- --shots <dir>` also saves pictures.
+   different, on nine pages in a few seconds. Only what was asked for should be in it. `-- --shots` also saves pictures.
 2. Open a pull request to `develop`. Two checks run on it: **test** (lint, types, format, all tests, `dist/` up to date) and
    **SonarCloud Code Analysis** (new bugs, vulnerabilities, maintainability issues, duplication). What Sonar looks at, and which
    of its suggestions not to follow: `docs/code-quality.md`.

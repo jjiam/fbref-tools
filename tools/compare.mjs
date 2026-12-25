@@ -1,20 +1,38 @@
 // What a change does to the pages: npm run compare                  (your files against the last commit)
 //                                  npm run compare -- origin/main   (against another branch, tag or commit)
-//                                  npm run compare -- --shots <dir> (also pictures, before and after)
+//                                  npm run compare -- --shots       (also pictures, in a new temporary folder)
 //                                  npm run compare -- --all         (every line, not the 12 that say most)
 // Both scripts run on the saved pages. Every element of the script, and FBref's tables and headings, is measured: place, size,
 // colours, fonts, borders. A line per difference; use it for every change of how something looks, to see that only that changed.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { SCRIPT, fbrefContext, fixture, gmSet, launch, open, settled } from '../test/helpers/browser.js';
 import { layoutDiff } from './layout-diff.mjs';
 
 const MOST_LINES = 12; // for each page
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { shots: { type: 'string' }, all: { type: 'boolean' } } });
-const ref = positionals[0] || 'HEAD';
-const before = execFileSync('git', ['show', `${ref}:dist/fbref-tools.user.js`], { encoding: 'utf8', maxBuffer: 2 ** 26 });
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { shots: { type: 'boolean' }, all: { type: 'boolean' } } });
+
+// The version to compare with is looked up among git's own branches, tags and commits: nothing typed goes to git as it is.
+const GIT = ['/usr/bin/git', '/usr/local/bin/git', '/opt/homebrew/bin/git'].find(file => existsSync(file));
+if (!GIT) throw new Error('git not found');
+const git = (...args) => execFileSync(GIT, args, { encoding: 'utf8', maxBuffer: 2 ** 26 });
+function findVersion(name) {
+    if (!name) return 'HEAD';
+    const refs = git('for-each-ref', '--format=%(refname:short)').split('\n');
+    const commit =
+        /^[0-9a-f]{7,40}$/.test(name) &&
+        git('rev-list', '--all')
+            .split('\n')
+            .find(id => id.startsWith(name));
+    const found = refs.find(r => r === name) || commit;
+    if (!found) throw new Error('No such branch, tag or commit');
+    return found;
+}
+const ref = findVersion(positionals[0]);
+const before = git('show', `${ref}:dist/fbref-tools.user.js`);
 
 // ── The pages: a game with form, xG, odds and past meetings; a day with odds ──
 const DAY = '/en/matches/2026-12-17';
@@ -134,9 +152,9 @@ async function measure(browser, script, { url, act, css = '', width = 1400 }, sh
     return elements;
 }
 
-const picture = (view, when) => values.shots && path.join(values.shots, `${view.name.replace(/\W+/g, '-')}-${when}.png`);
+const shots = values.shots ? mkdtempSync(path.join(os.tmpdir(), 'compare-')) : null;
+const picture = (view, when) => shots && path.join(shots, `${view.name.replace(/\W+/g, '-')}-${when}.png`);
 
-if (values.shots) mkdirSync(values.shots, { recursive: true });
 const browser = await launch();
 try {
     console.log(`Your files (built) against ${ref}:\n`);
@@ -155,6 +173,7 @@ try {
         for (const line of shown) console.log(`   ${line}`);
         if (lines.length > shown.length) console.log(`   … ${lines.length - shown.length} more (--all)`);
     }
+    if (shots) console.log(`\nPictures: ${shots}`);
 } finally {
     await browser.close();
 }
