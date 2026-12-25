@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + Day Numbers
 // @namespace    http://tampermonkey.net/
-// @version      3.5.4
+// @version      3.5.5
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: Day Numbers (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/matchday-tools
@@ -4559,8 +4559,7 @@ ${sourceOf(x)}` };
         women
       };
     }
-    const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-    const up = nextGame(readUpcoming(table2), today);
+    const up = nextGame(readUpcoming(table2), todayISO());
     return up ? {
       utc: up.utc,
       home: up.home,
@@ -4618,7 +4617,7 @@ It does not look at how strong the opponents were.`;
     row2.replaceChildren(teamCell(team, side), el("span", { class: "fd-form-err" }, msg));
   }
   function fixturesLink(game) {
-    const date = game && game.date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    const date = game && game.date || todayISO();
     const href = FBREF + dayPath(date);
     return el(
       "a",
@@ -6605,7 +6604,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.5.4";
+  var VERSION = "3.5.5";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
