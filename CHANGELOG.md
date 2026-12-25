@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.0 — 2026-12-25
+
+- **Form score** in the Recent form box: a team's last 5 results as one number from 0 to 1, newer ones counting more. 0.50 is
+  average; green from 0.60, red below 0.40, grey between. It replaces "W1 D2 L2", which repeated the letters.
+- Tests: 319 → 324.
+
 ## 3.4.2 — 2026-12-25
 
 - The repository is now https://github.com/jjiam/matchday-tools, and the script looks for updates there. Its name in

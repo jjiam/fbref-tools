@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + Day Numbers
 // @namespace    http://tampermonkey.net/
-// @version      3.4.2
+// @version      3.5.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: Day Numbers (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/matchday-tools
@@ -965,11 +965,11 @@
   var playedRows = (table2) => [...table2.querySelectorAll("tbody tr")].map((row2) => ({ row: row2, ...cells(row2) })).filter((c) => c.dateCell && c.scoreCell && c.homeCell && c.awayCell && /[–-]/.test(c.scoreCell.textContent));
   var dateText = (cell) => (cell.textContent.match(/\d{4}[-/]\d{1,2}[-/]\d{1,2}/) || [cell.textContent.trim()])[0];
   function readHistory(table2) {
-    const matches = playedRows(table2).map(({ row: row2, dateCell, scoreCell, homeCell, awayCell }) => {
+    const matches = playedRows(table2).map(({ row: row2, dateCell, scoreCell: scoreCell2, homeCell, awayCell }) => {
       const venueCell = row2.querySelector('[data-stat="venue"]');
       return {
         dateStr: dateText(dateCell),
-        score: scoreCell.textContent.trim(),
+        score: scoreCell2.textContent.trim(),
         home: homeCell.textContent.trim(),
         away: awayCell.textContent.trim(),
         venue: venueCell ? venueCell.textContent.trim() : ""
@@ -988,11 +988,11 @@
       return c ? c.textContent.trim() : "";
     };
     table2.querySelectorAll("tbody tr").forEach((row2) => {
-      const { dateCell, scoreCell, homeCell, awayCell } = cells(row2);
+      const { dateCell, scoreCell: scoreCell2, homeCell, awayCell } = cells(row2);
       if (!dateCell || !homeCell || !awayCell) return;
       const date = (dateCell.textContent.match(/\d{4}-\d{2}-\d{2}/) || [])[0];
       const home = homeCell.textContent.trim(), away = awayCell.textContent.trim();
-      if (!date || !home || !away || scoreCell && /\d/.test(scoreCell.textContent)) return;
+      if (!date || !home || !away || scoreCell2 && /\d/.test(scoreCell2.textContent)) return;
       const vt = row2.querySelector(".venuetime[data-venue-epoch]");
       out.push({
         date,
@@ -3975,6 +3975,22 @@ ${worldfootballStyles(D, t, g)}
   }
   var pairKeyOfPage = () => keyFromHref(location.pathname);
 
+  // src/domain/form/form-score.js
+  var VALUE = { W: 1, D: 0.5, L: 0 };
+  var WEIGHTS = [0.12, 0.16, 0.2, 0.24, 0.28];
+  var GOOD = 0.6;
+  var POOR = 0.4;
+  function formScore(results) {
+    const last = results.slice(-WEIGHTS.length);
+    if (last.length < WEIGHTS.length) return null;
+    const score = last.reduce((sum, result, i) => sum + VALUE[result] * WEIGHTS[i], 0);
+    return Math.round(score * 100) / 100;
+  }
+  function scoreLevel(score) {
+    if (score >= GOOD) return "good";
+    return score < POOR ? "poor" : "average";
+  }
+
   // src/domain/xg/xgaura.js
   var XG_ORIGIN = "https://www.xgaura.com";
   var WAT = HOUR;
@@ -4519,6 +4535,8 @@ ${sourceOf(x)}` };
 #fd-form .fd-fm-w{background:${COLOR.win}}#fd-form .fd-fm-d{background:#8a8f98}#fd-form .fd-fm-l{background:${COLOR.red}}
 #fd-form .fd-form-v{font-size:10px;color:${COLOR.quiet};line-height:1}
 #fd-form .fd-form-sum{color:${COLOR.quiet};font-size:12px}
+#fd-form .fd-form-score{font-size:16px;font-weight:bold;color:${COLOR.quiet};cursor:default}
+#fd-form .fd-form-score.fd-good{color:${COLOR.win}}#fd-form .fd-form-score.fd-poor{color:${COLOR.red}}
 #fd-form .fd-form-note{color:${COLOR.quiet};font-size:12px;margin:2px 0}
 #fd-form .fd-form-err{color:${COLOR.red};font-size:12px}
 `;
@@ -4575,13 +4593,21 @@ ${where}${g.opp} · ${g.gf}–${g.ga}`;
       el("span", { class: "fd-form-side" }, side)
     );
   }
+  function scoreCell(games) {
+    const score = formScore(games.map((g) => g.result));
+    if (score === null) return "";
+    const level = scoreLevel(score);
+    const title = `Form score: ${level}
+Last ${FORM_GAMES} results as one number, newer ones count more: 0 = all lost, 0.50 = average, 1 = all won.
+It does not look at how strong the opponents were.`;
+    return el("span", { class: `fd-form-score fd-${level}`, title }, score.toFixed(2));
+  }
   function fill(row2, team, side, result) {
     const games = result.rec.games.slice(-FORM_GAMES);
-    const count2 = (r) => games.filter((g) => g.result === r).length;
     row2.replaceChildren(
       teamCell(team, side),
       games.length ? el("span", { class: "fd-form-chips" }, games.map(chip)) : el("span", { class: "fd-form-note" }, "No results this season yet."),
-      games.length ? el("span", { class: "fd-form-sum" }, `W${count2("W")} D${count2("D")} L${count2("L")}`) : "",
+      scoreCell(games),
       result.stale ? el("span", { class: "fd-form-err", title: result.stale.message }, "(older copy)") : ""
     );
   }
@@ -6571,7 +6597,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.4.2";
+  var VERSION = "3.5.0";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

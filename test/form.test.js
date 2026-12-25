@@ -1,7 +1,7 @@
 // Recent form (R17): team links saved from the day's matches, team pages read on the head-to-head page.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, fbrefContext, open, settled, gmGet, gmSet } from './helpers/browser.js';
+import { launch, fbrefContext, open, runScript, settled, gmGet, gmSet } from './helpers/browser.js';
 import { isFresh } from '../src/domain/form/form.js';
 
 const MATCHUP = '/en/stathead/matchup/teams/47c64c55/19538871/Crystal-Palace-vs-Manchester-United-History';
@@ -69,8 +69,8 @@ test('the head-to-head page reads both teams’ pages once and shows their last 
     assert.equal(await venues(0), 'HAAAH');
     assert.equal(await chips(1), 'WDWLL');
     assert.equal(await venues(1), 'HAHHA');
-    assert.match(await rowText(page, 0), /Crystal Palace\s*home[\s\S]*W1 D2 L2/);
-    assert.match(await rowText(page, 1), /Manchester Utd\s*away[\s\S]*W2 D1 L2/);
+    assert.match(await rowText(page, 0), /Crystal Palace\s*home[\s\S]*0\.50$/);
+    assert.match(await rowText(page, 1), /Manchester Utd\s*away[\s\S]*0\.40$/);
     const tip = await page.locator('#fd-form .fd-form-row').nth(1).locator('.fd-fm').nth(2).getAttribute('title');
     assert.match(tip, /2026 · Champions Lg\nHome v Porto · 3–1$/);
     assert.deepEqual(seen, [PALACE, UNITED], 'one request per team');
@@ -215,5 +215,39 @@ test('head-to-head average: goals per game for each team over the meetings in FB
         ['Sunderland', 'Nottingham'],
     );
     assert.deepEqual(from.errors, []);
+    await ctx.close();
+});
+
+test('the Form score is green for a good run, red for a poor one, grey between, and missing with fewer than 5 results', async () => {
+    const ctx = await withKeptForm();
+    const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP);
+    const scores = page.locator('#fd-form .fd-form-score');
+    const colour = i => scores.nth(i).evaluate(n => getComputedStyle(n).color);
+    await scores.nth(1).waitFor();
+    assert.deepEqual(await scores.allTextContents(), ['1.00', '1.00'], 'ten wins kept');
+    assert.equal(await colour(0), 'rgb(26, 127, 55)');
+
+    const kept = await gmGet(page, 'fbt_teamForm');
+    const played = results => [...results].map(result => ({ ...kept['47c64c55'].games[0], result }));
+    const show = async (home, away) => {
+        kept['47c64c55'].games = played(home);
+        kept['19538871'].games = played(away);
+        await gmSet(page, 'fbt_teamForm', kept);
+        await page.evaluate(() => document.getElementById('fd-h2h-boxes').remove());
+        await runScript(page);
+        await page
+            .locator('#fd-form .fd-fm')
+            .nth(home.length + away.length - 1)
+            .waitFor();
+    };
+    await show('LWLDL', 'LDWLW');
+    assert.deepEqual(await scores.allTextContents(), ['0.28', '0.56']);
+    assert.equal(await colour(0), 'rgb(180, 35, 24)');
+    assert.equal(await colour(1), 'rgb(92, 92, 92)');
+    assert.match(await scores.nth(0).getAttribute('title'), /^Form score: poor\n/);
+
+    await show('WWWW', 'LDWLW');
+    assert.deepEqual(await scores.allTextContents(), ['0.56'], 'four results: only the letters');
+    assert.deepEqual(errors, []);
     await ctx.close();
 });
