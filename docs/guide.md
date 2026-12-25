@@ -202,7 +202,8 @@ src/
     daily.js              daily pages: puts the parts together, says what is redrawn when
     daily-stars.js        the ☆ on every row, and what was read from it
     daily-odds.js         buying odds from the page; "Enable <league>?" after a star
-    matchup.js            adds the Analyze and Astro tabs and the Recent form + xGaura box on head-to-head pages
+    matchup.js            head-to-head pages: adds the Analyze and Astro tabs and the box above the table
+    matchup-box.js        that box: its frame, which game the page is about; puts in form, xG and the average
     tabs.js               the tab row on head-to-head pages, and its replacement when FBref draws none
     worldfootball.js      saves lists on worldfootball.net and shows the small bar there
     settings-view.js      ⚙️ settings: puts together the Odds, xG, Places and Backup sections

@@ -4,7 +4,7 @@
 import { inTurn, sleep } from '../../infrastructure/http/index.js';
 import { HOUR } from '../../shared/index.js';
 import { isChallenge, keyFromHref, readTeamGames } from '../../adapters/fbref/index.js';
-import { keptTeam, keepTeam, lastRequest, noteRequest, pausedUntil, pauseUntil } from './form-store.js';
+import { keptTeam, keepTeam, lastRequest, linksFor, noteRequest, pausedUntil, pauseUntil } from './form-store.js';
 
 export const FORM_GAMES = 5; // results shown per team
 
@@ -103,4 +103,5 @@ export async function formOf(team) {
     }
 }
 
-export const pairKeyOfPage = () => keyFromHref(location.pathname);
+// Both teams' links for this head-to-head page, saved when it was opened from the day's matches; or null.
+export const linksOfPage = () => linksFor(keyFromHref(location.pathname));

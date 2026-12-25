@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + Day Numbers
 // @namespace    http://tampermonkey.net/
-// @version      3.5.5
+// @version      3.5.6
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: Day Numbers (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/matchday-tools
@@ -461,6 +461,11 @@
   function longDate(iso) {
     const d = /* @__PURE__ */ new Date(iso + "T12:00:00Z");
     return `${DAY_ABBR[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH_ABBR[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  }
+  function localDate(iso) {
+    const d = /* @__PURE__ */ new Date(iso + "T12:00:00Z");
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString(void 0, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   }
   var dottedDate = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 
@@ -3975,7 +3980,7 @@ ${worldfootballStyles(D, t, g)}
       throw err;
     }
   }
-  var pairKeyOfPage = () => keyFromHref(location.pathname);
+  var linksOfPage = () => linksFor(keyFromHref(location.pathname));
 
   // src/domain/form/form-score.js
   var VALUE = { W: 1, D: 0.5, L: 0 };
@@ -3991,6 +3996,109 @@ ${worldfootballStyles(D, t, g)}
   function scoreLevel(score) {
     if (score >= GOOD) return "good";
     return score < POOR ? "poor" : "average";
+  }
+
+  // src/domain/form/form-ui/box.js
+  var FORM_CSS = `
+#fd-form{flex:1 1 380px;min-width:300px}
+#fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
+#fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${COLOR.quiet};text-decoration:none}
+#fd-form .fd-form-h a.fd-form-fixtures:hover{color:${COLOR.green};text-decoration:underline}
+#fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid ${COLOR.rowLine}}
+#fd-form .fd-form-team{min-width:190px;max-width:260px}
+#fd-form .fd-form-team a{font-weight:bold;text-decoration:none}
+#fd-form .fd-form-side{color:${COLOR.quiet};font-size:11px;margin-left:4px}
+#fd-form .fd-form-chips{display:flex;gap:4px}
+#fd-form .fd-form-g{display:flex;flex-direction:column;align-items:center;gap:1px}
+#fd-form .fd-fm{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:4px;color:#fff;font-weight:bold;cursor:default}
+#fd-form .fd-fm-w{background:${COLOR.win}}#fd-form .fd-fm-d{background:#8a8f98}#fd-form .fd-fm-l{background:${COLOR.red}}
+#fd-form .fd-form-v{font-size:10px;color:${COLOR.quiet};line-height:1}
+#fd-form .fd-form-sum{color:${COLOR.quiet};font-size:12px}
+#fd-form .fd-form-score{font-size:16px;font-weight:bold;color:${COLOR.quiet};cursor:default}
+#fd-form .fd-form-score.fd-good{color:${COLOR.win}}#fd-form .fd-form-score.fd-poor{color:${COLOR.red}}
+#fd-form .fd-form-note{color:${COLOR.quiet};font-size:12px;margin:2px 0}
+#fd-form .fd-form-err{color:${COLOR.red};font-size:12px}
+`;
+  var VENUE = { H: "Home", A: "Away", N: "Neutral" };
+  function chip(g) {
+    const where = VENUE[g.venue] ? `${VENUE[g.venue]} v ` : "v ";
+    const title = `${localDate(g.date)} · ${g.comp}
+${where}${g.opp} · ${g.gf}–${g.ga}`;
+    return el(
+      "span",
+      { class: "fd-form-g" },
+      el("span", { class: `fd-fm fd-fm-${g.result.toLowerCase()}`, title }, g.result),
+      el("span", { class: "fd-form-v" }, g.venue || "·")
+    );
+  }
+  function teamCell(team, side) {
+    return el(
+      "span",
+      { class: "fd-form-team" },
+      el("a", { href: team.path, title: "FBref team page" }, team.name),
+      el("span", { class: "fd-form-side" }, side)
+    );
+  }
+  function scoreCell(games) {
+    const score = formScore(games.map((g) => g.result));
+    if (score === null) return "";
+    const level = scoreLevel(score);
+    const title = `Form score: ${level}
+Last ${FORM_GAMES} results as one number, newer ones count more: 0 = all lost, 0.50 = average, 1 = all won.
+It does not look at how strong the opponents were.`;
+    return el("span", { class: `fd-form-score fd-${level}`, title }, score.toFixed(2));
+  }
+  function fill(row2, team, side, result) {
+    const games = result.rec.games.slice(-FORM_GAMES);
+    row2.replaceChildren(
+      teamCell(team, side),
+      games.length ? el("span", { class: "fd-form-chips" }, games.map(chip)) : el("span", { class: "fd-form-note" }, "No results this season yet."),
+      scoreCell(games),
+      result.stale ? el("span", { class: "fd-form-err", title: result.stale.message }, "(older copy)") : ""
+    );
+  }
+  function failed(row2, team, side, err) {
+    const msg = err instanceof FormError ? err.message : "Could not read the team page.";
+    row2.replaceChildren(teamCell(team, side), el("span", { class: "fd-form-err" }, msg));
+  }
+  function formPart(links, more) {
+    const part = el("div", { id: "fd-form" }, el("div", { class: "fd-form-h" }, "Recent form", more));
+    if (!links) {
+      const how = "Open this page from the day’s matches (its Head-to-Head link) to see each team’s recent form.";
+      part.append(el("p", { class: "fd-form-note" }, how));
+      return part;
+    }
+    const sides = [
+      [links.home, "home"],
+      [links.away, "away"]
+    ];
+    for (const [team, side] of sides) {
+      const row2 = el("div", { class: "fd-form-row" }, teamCell(team, side), el("span", { class: "fd-form-note" }, "Loading…"));
+      part.append(row2);
+      formOf(team).then(
+        (result) => fill(row2, team, side, result),
+        (err) => failed(row2, team, side, err)
+      );
+    }
+    return part;
+  }
+
+  // src/domain/form/form-ui/capture.js
+  function saveGame(e, idOf) {
+    const link = matchupLinkAt(e.target);
+    const game = link && gameOfMatchupLink(link);
+    if (!game) return;
+    const { key, row: row2, home, away, utc, compId } = game;
+    try {
+      saveLinks(key, { home, away, utc, compId, date: getPageDate(), matchId: idOf(row2) });
+    } catch (err) {
+      console.warn("[FBref Tools] Could not save team links:", err);
+    }
+  }
+  function captureFormLinks({ idOf }) {
+    const onActivate = (e) => saveGame(e, idOf);
+    document.addEventListener("mousedown", onActivate, true);
+    document.addEventListener("click", onActivate, true);
   }
 
   // src/domain/xg/xgaura.js
@@ -4519,190 +4627,6 @@ ${sourceOf(x)}` };
     td.fd-xg-col[data-sign="home"] { color: ${COLOR.panelGreen}; font-weight: 600; }
     td.fd-xg-col[data-sign="away"] { color: ${COLOR.awayBetter}; font-weight: 600; }
 `;
-
-  // src/domain/form/form-ui/box.js
-  var CSS = `
-#fd-h2h-boxes{position:relative;left:var(--fd-shift,0);display:flex;flex-wrap:wrap;gap:12px;border:1px solid ${COLOR.line};border-top:3px solid var(--fd-accent);border-radius:6px;${LIGHT_PAPER}color:${COLOR.text};padding:6px 12px 8px;margin:10px 0;font-size:13px;max-width:1180px}
-#fd-form{flex:1 1 380px;min-width:300px}
-#fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
-#fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${COLOR.quiet};text-decoration:none}
-#fd-form .fd-form-h a.fd-form-fixtures:hover{color:${COLOR.green};text-decoration:underline}
-#fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid ${COLOR.rowLine}}
-#fd-form .fd-form-team{min-width:190px;max-width:260px}
-#fd-form .fd-form-team a{font-weight:bold;text-decoration:none}
-#fd-form .fd-form-side{color:${COLOR.quiet};font-size:11px;margin-left:4px}
-#fd-form .fd-form-chips{display:flex;gap:4px}
-#fd-form .fd-form-g{display:flex;flex-direction:column;align-items:center;gap:1px}
-#fd-form .fd-fm{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:4px;color:#fff;font-weight:bold;cursor:default}
-#fd-form .fd-fm-w{background:${COLOR.win}}#fd-form .fd-fm-d{background:#8a8f98}#fd-form .fd-fm-l{background:${COLOR.red}}
-#fd-form .fd-form-v{font-size:10px;color:${COLOR.quiet};line-height:1}
-#fd-form .fd-form-sum{color:${COLOR.quiet};font-size:12px}
-#fd-form .fd-form-score{font-size:16px;font-weight:bold;color:${COLOR.quiet};cursor:default}
-#fd-form .fd-form-score.fd-good{color:${COLOR.win}}#fd-form .fd-form-score.fd-poor{color:${COLOR.red}}
-#fd-form .fd-form-note{color:${COLOR.quiet};font-size:12px;margin:2px 0}
-#fd-form .fd-form-err{color:${COLOR.red};font-size:12px}
-`;
-  var VENUE = { H: "Home", A: "Away", N: "Neutral" };
-  function gameOfPage(links, table2) {
-    const women = isWomenMatchup(table2);
-    if (links && (links.utc || links.date)) {
-      const side = (t) => [t.name, fullNameOfPath(t.path)].filter(Boolean);
-      return {
-        utc: links.utc,
-        home: links.home.name,
-        away: links.away.name,
-        homeNames: side(links.home),
-        awayNames: side(links.away),
-        compId: links.compId || null,
-        date: links.date || null,
-        matchId: links.matchId || null,
-        women
-      };
-    }
-    const up = nextGame(readUpcoming(table2), todayISO());
-    return up ? {
-      utc: up.utc,
-      home: up.home,
-      away: up.away,
-      homeNames: up.homeNames,
-      awayNames: up.awayNames,
-      compId: up.compId,
-      date: up.date,
-      women
-    } : null;
-  }
-  var fmtDate = (d) => {
-    const t = /* @__PURE__ */ new Date(d + "T12:00:00Z");
-    return Number.isNaN(t.getTime()) ? d : t.toLocaleDateString(void 0, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-  };
-  function chip(g) {
-    const where = VENUE[g.venue] ? `${VENUE[g.venue]} v ` : "v ";
-    const title = `${fmtDate(g.date)} · ${g.comp}
-${where}${g.opp} · ${g.gf}–${g.ga}`;
-    return el(
-      "span",
-      { class: "fd-form-g" },
-      el("span", { class: `fd-fm fd-fm-${g.result.toLowerCase()}`, title }, g.result),
-      el("span", { class: "fd-form-v" }, g.venue || "·")
-    );
-  }
-  function teamCell(team, side) {
-    return el(
-      "span",
-      { class: "fd-form-team" },
-      el("a", { href: team.path, title: "FBref team page" }, team.name),
-      el("span", { class: "fd-form-side" }, side)
-    );
-  }
-  function scoreCell(games) {
-    const score = formScore(games.map((g) => g.result));
-    if (score === null) return "";
-    const level = scoreLevel(score);
-    const title = `Form score: ${level}
-Last ${FORM_GAMES} results as one number, newer ones count more: 0 = all lost, 0.50 = average, 1 = all won.
-It does not look at how strong the opponents were.`;
-    return el("span", { class: `fd-form-score fd-${level}`, title }, score.toFixed(2));
-  }
-  function fill(row2, team, side, result) {
-    const games = result.rec.games.slice(-FORM_GAMES);
-    row2.replaceChildren(
-      teamCell(team, side),
-      games.length ? el("span", { class: "fd-form-chips" }, games.map(chip)) : el("span", { class: "fd-form-note" }, "No results this season yet."),
-      scoreCell(games),
-      result.stale ? el("span", { class: "fd-form-err", title: result.stale.message }, "(older copy)") : ""
-    );
-  }
-  function failed(row2, team, side, err) {
-    const msg = err instanceof FormError ? err.message : "Could not read the team page.";
-    row2.replaceChildren(teamCell(team, side), el("span", { class: "fd-form-err" }, msg));
-  }
-  function fixturesLink(game) {
-    const date = game && game.date || todayISO();
-    const href = FBREF + dayPath(date);
-    return el(
-      "a",
-      {
-        class: "fd-form-fixtures",
-        href,
-        title: `All matches on ${fmtDate(date)} · last ${FORM_GAMES} results, newest on the right, all competitions`,
-        on: {
-          click: (e) => {
-            if (!isViewer() || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-            e.preventDefault();
-            const to = (
-              /** @type {HTMLAnchorElement} */
-              e.currentTarget.href
-            );
-            const goHere = () => location.assign(to);
-            askMatchesPageToShow(to).then((shown3) => shown3 || goHere(), goHere);
-          }
-        }
-      },
-      "Other fixtures"
-    );
-  }
-  function alignLeft(box2, area) {
-    const to = area.getBoundingClientRect();
-    if (to.width) box2.style.setProperty("--fd-shift", `${to.left - box2.getBoundingClientRect().left}px`);
-  }
-  function showForm() {
-    if (document.getElementById("fd-form")) return null;
-    const table2 = historyTable();
-    if (!table2) return null;
-    const anchor = blockOf(table2);
-    addStyles("fd-form-css", CSS + XG_CARD_CSS);
-    const box2 = el("div", { id: "fd-form" }, el("div", { class: "fd-form-h" }, "Recent form"));
-    const wrap = el("div", { id: "fd-h2h-boxes" }, box2);
-    anchor.parentNode.insertBefore(wrap, anchor);
-    alignLeft(wrap, table2.parentElement);
-    wrap.style.setProperty("--fd-accent", readTheme(table2).accent);
-    const links = linksFor(pairKeyOfPage());
-    const game = gameOfPage(links, table2);
-    box2.firstChild.append(fixturesLink(game));
-    const shown3 = { box: box2, table: table2, game };
-    showXgCard(wrap, game).catch((err) => console.warn("[FBref Tools] xGaura card:", err));
-    if (!links) {
-      box2.append(
-        el(
-          "p",
-          { class: "fd-form-note" },
-          "Open this page from the day’s matches (its Head-to-Head link) to see each team’s recent form."
-        )
-      );
-      return shown3;
-    }
-    const sides = [
-      [links.home, "home"],
-      [links.away, "away"]
-    ];
-    for (const [team, side] of sides) {
-      const row2 = el("div", { class: "fd-form-row" }, teamCell(team, side), el("span", { class: "fd-form-note" }, "Loading…"));
-      box2.append(row2);
-      formOf(team).then(
-        (result) => fill(row2, team, side, result),
-        (err) => failed(row2, team, side, err)
-      );
-    }
-    return shown3;
-  }
-
-  // src/domain/form/form-ui/capture.js
-  function saveGame(e, idOf) {
-    const link = matchupLinkAt(e.target);
-    const game = link && gameOfMatchupLink(link);
-    if (!game) return;
-    const { key, row: row2, home, away, utc, compId } = game;
-    try {
-      saveLinks(key, { home, away, utc, compId, date: getPageDate(), matchId: idOf(row2) });
-    } catch (err) {
-      console.warn("[FBref Tools] Could not save team links:", err);
-    }
-  }
-  function captureFormLinks({ idOf }) {
-    const onActivate = (e) => saveGame(e, idOf);
-    document.addEventListener("mousedown", onActivate, true);
-    document.addEventListener("click", onActivate, true);
-  }
 
   // src/astro/panel/styles.js
   function injectAstroStyles(t) {
@@ -6199,6 +6123,17 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     });
   }
 
+  // src/pages/kick-offs.js
+  function kickOffsOf(game) {
+    const odds = keptKickOff(game);
+    return kickOffTimes([
+      // Its age is told: a match moved since then still has the old time.
+      { source: odds ? `odds site (fetched ${ago(odds.at)} ago)` : "", utc: odds && odds.utc },
+      { source: "FBref", utc: game.utc },
+      { source: "xGaura", utc: keptXgKickOff({ ...game, utc: game.utc || odds && odds.utc }) }
+    ]);
+  }
+
   // src/domain/meetings-summary/average.js
   var AVERAGE_CSS = `
 #fd-form .fd-h2h-avg{margin-top:10px}
@@ -6373,15 +6308,81 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     onHistoryChange(draw);
   }
 
-  // src/pages/kick-offs.js
-  function kickOffsOf(game) {
-    const odds = keptKickOff(game);
-    return kickOffTimes([
-      // Its age is told: a match moved since then still has the old time.
-      { source: odds ? `odds site (fetched ${ago(odds.at)} ago)` : "", utc: odds && odds.utc },
-      { source: "FBref", utc: game.utc },
-      { source: "xGaura", utc: keptXgKickOff({ ...game, utc: game.utc || odds && odds.utc }) }
-    ]);
+  // src/pages/matchup-box.js
+  var FRAME_CSS = `
+#fd-h2h-boxes{position:relative;left:var(--fd-shift,0);display:flex;flex-wrap:wrap;gap:12px;border:1px solid ${COLOR.line};border-top:3px solid var(--fd-accent);border-radius:6px;${LIGHT_PAPER}color:${COLOR.text};padding:6px 12px 8px;margin:10px 0;font-size:13px;max-width:1180px}
+`;
+  function gameOfPage(links, table2) {
+    const women = isWomenMatchup(table2);
+    if (links && (links.utc || links.date)) {
+      const side = (t) => [t.name, fullNameOfPath(t.path)].filter(Boolean);
+      return {
+        utc: links.utc,
+        home: links.home.name,
+        away: links.away.name,
+        homeNames: side(links.home),
+        awayNames: side(links.away),
+        compId: links.compId || null,
+        date: links.date || null,
+        matchId: links.matchId || null,
+        women
+      };
+    }
+    const up = nextGame(readUpcoming(table2), todayISO());
+    return up ? {
+      utc: up.utc,
+      home: up.home,
+      away: up.away,
+      homeNames: up.homeNames,
+      awayNames: up.awayNames,
+      compId: up.compId,
+      date: up.date,
+      women
+    } : null;
+  }
+  function fixturesLink(game) {
+    const date = game && game.date || todayISO();
+    const href = FBREF + dayPath(date);
+    return el(
+      "a",
+      {
+        class: "fd-form-fixtures",
+        href,
+        title: `All matches on ${localDate(date)} · last ${FORM_GAMES} results, newest on the right, all competitions`,
+        on: {
+          click: (e) => {
+            if (!isViewer() || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            const to = (
+              /** @type {HTMLAnchorElement} */
+              e.currentTarget.href
+            );
+            const goHere = () => location.assign(to);
+            askMatchesPageToShow(to).then((shown3) => shown3 || goHere(), goHere);
+          }
+        }
+      },
+      "Other fixtures"
+    );
+  }
+  function alignLeft(box2, area) {
+    const to = area.getBoundingClientRect();
+    if (to.width) box2.style.setProperty("--fd-shift", `${to.left - box2.getBoundingClientRect().left}px`);
+  }
+  function showMatchupBox() {
+    if (document.getElementById("fd-h2h-boxes")) return;
+    const table2 = historyTable();
+    if (!table2) return;
+    const links = linksOfPage();
+    const game = gameOfPage(links, table2);
+    addStyles("fd-form-css", FRAME_CSS + FORM_CSS + XG_CARD_CSS);
+    const form = formPart(links, fixturesLink(game));
+    const box2 = el("div", { id: "fd-h2h-boxes" }, form);
+    blockOf(table2).before(box2);
+    alignLeft(box2, table2.parentElement);
+    box2.style.setProperty("--fd-accent", readTheme(table2).accent);
+    showXgCard(box2, game).catch((err) => console.warn("[FBref Tools] xGaura card:", err));
+    showSummary({ box: form, table: table2, game });
   }
 
   // src/pages/matchup.js
@@ -6408,8 +6409,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       registerTabs();
       mountTabs();
       try {
-        const form = showForm();
-        if (form) showSummary(form);
+        showMatchupBox();
       } catch (err) {
         console.error("[FBref Tools] Recent form failed:", err);
       }
@@ -6425,7 +6425,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   // src/pages/worldfootball.js
   var LOG3 = "[FBref Tools · worldfootball]";
   var BUTTON = buttonColours();
-  var CSS2 = `
+  var CSS = `
     #fd-wf-bar { position: fixed; left: 16px; bottom: 16px; z-index: ${LAYER.overPage}; max-width: min(560px, calc(100vw - 32px));
         background: #fff; color: ${COLOR.text}; border: 1px solid ${COLOR.greenLine}; border-left: 4px solid ${COLOR.panelGreen}; border-radius: 6px;
         box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: 10px 34px 10px 12px; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -6445,7 +6445,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     .fd-wf-target { outline: 3px solid ${COLOR.panelGreen} !important; outline-offset: 2px; border-radius: 3px; }
 `;
   function bar(...children) {
-    addStyles("fd-wf-style", CSS2);
+    addStyles("fd-wf-style", CSS);
     const old = document.getElementById("fd-wf-bar");
     if (old) old.remove();
     const b = el(
@@ -6604,7 +6604,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.5.5";
+  var VERSION = "3.5.6";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
