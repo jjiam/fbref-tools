@@ -302,6 +302,7 @@ test/
   xg.test.js            HxG · AxG: xGaura days, pairing, today/tomorrow pages, a list for another date; the real
                         17 Dec FBref and xGaura pages (every listed game paired)
   xg-requests.test.js   how often xGaura is asked: limits, pauses, when a list is read again
+  layout-diff.test.js   what npm run compare says about two measurements
   form-score.test.js    the Form score: weights, limits, fewer than 5 results
   form.test.js          recent form: links saved from the day's matches, team pages read once and kept, refusals;
                         head-to-head average
@@ -327,6 +328,8 @@ tools/
   mdg.js                module dependency graph: cycles, boundaries, shared fd- names (npm run mdg)
   run-tests.mjs         runs the unit or the browser tests only
   coverage.mjs          how much of the code the tests run (npm run coverage; `-- unit` for the fast tests)
+  compare.mjs           what a change does to the pages: moved, resized, restyled elements (npm run compare)
+  layout-diff.mjs       the difference between two measurements of a page, in words
   metrics.mjs           code quality as SonarQube Cloud measured it, over time (npm run metrics)
   mutate.mjs            do the fast tests notice faults in a file? (npm run mutate -- src/<file>.js)
 ```
@@ -354,6 +357,8 @@ where fixes and features come together and are tried. Nothing goes to `main` dir
 
 1. Start a branch from `develop`; run `npm run check` before pushing. A change to `src/` also needs a new version
    (`npm version X.Y.Z --no-git-tag-version`), `npm run build` and a line in `CHANGELOG.md`.
+   A change of how something looks: `npm run compare` before the commit lists every element that moved, changed size or looks
+   different, on nine pages in a few seconds. Only what was asked for should be in it. `-- --shots <dir>` also saves pictures.
 2. Open a pull request to `develop`. Two checks run on it: **test** (lint, types, format, all tests, `dist/` up to date) and
    **SonarCloud Code Analysis** (new bugs, vulnerabilities, maintainability issues, duplication). What Sonar looks at, and which
    of its suggestions not to follow: `docs/code-quality.md`.

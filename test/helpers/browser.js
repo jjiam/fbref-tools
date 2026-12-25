@@ -139,7 +139,8 @@ export async function fbrefContext(browser, routes, { now = '2026-12-13T09:00:00
 
 // Runs the userscript on the page that is loaded now (after a navigation).
 // mock: [[regex source, JSON body or page text], ...] answers for other sites (Wikidata, OpenStreetMap, xGaura).
-export async function runScript(page, { before, api, mock, oddspapi } = {}) {
+// script: another version than the built one, for `npm run compare`.
+export async function runScript(page, { before, api, mock, oddspapi, script = SCRIPT } = {}) {
     const ctx = page.context();
     await page.waitForLoadState('domcontentloaded');
     await page.evaluate(
@@ -162,7 +163,7 @@ export async function runScript(page, { before, api, mock, oddspapi } = {}) {
             window.__MOCK = m;
         }, mock);
     if (before) await before(page);
-    await page.addScriptTag({ content: SCRIPT });
+    await page.addScriptTag({ content: script });
     await settled(page, 400);
 }
 
