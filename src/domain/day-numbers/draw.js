@@ -34,20 +34,27 @@ export function shellHTML(history) {
     `;
 }
 
-// Spatial Domination: a line for the rows picked in FBref's table (left out when none are) and one for the last games.
-// exact, any: spatial(), or null.
+// Spatial Domination as one table: the counts on the left, the weighted percentages on the right; a row for the rows picked in
+// FBref's table (left out when none are) and one for the last games. exact, any: spatial(), or null.
 export function spatialHTML({ exact, any }, teams) {
-    const results = ({ wins, draws }, unit) => `
-                <strong class="fd-team-a">${esc(teams[0])} ${wins[0]}${unit}</strong>
-                <strong class="fd-team-b">${esc(teams[1])} ${wins[1]}${unit}</strong>
-                <strong class="fd-drawn">Draw ${draws}${unit}</strong>`;
-    const line = (name, games, counts) => `
-                <span><strong>${name}</strong> <span class="fd-muted">(${games})</span></span>${results(counts, '')}
-                <span class="fd-muted fd-weighted" title="${WEIGHTED_HINT}">🧪 weighted</span>${results(counts.weighted, '%')}`;
+    const classes = ['fd-team-a', 'fd-team-b', 'fd-drawn'];
+    // Three cells: first team, second team, draw. The first cell of the right half has the line between the halves.
+    const three = (texts, half = '') => texts.map((s, i) => `<strong class="${classes[i]} ${i ? '' : half}">${s}</strong>`).join('');
+    const names = [esc(teams[0]), esc(teams[1]), 'Draw'];
+    const row = (name, games, { wins, draws, weighted }) => `
+                <span class="fd-sp-row"><strong>${name}</strong> <span class="fd-muted">(${games})</span></span>
+                ${three([...wins, draws])}
+                ${three(
+                    [...weighted.wins, weighted.draws].map(n => `${n}%`),
+                    'fd-sp-right',
+                )}`;
     return `
-            <div class="fd-spatial-lines">
-                ${exact ? line('Spatial exact', rowsText(exact.count), exact) : ''}
-                ${any ? line('Spatial any', lastText(any.count), any) : ''}
+            <div class="fd-sp">
+                <span></span><span class="fd-sp-head">Count</span>
+                <span class="fd-sp-head fd-sp-right" title="${WEIGHTED_HINT}">🧪 Weighted</span>
+                <span></span>${three(names)}${three(names, 'fd-sp-right')}
+                ${exact ? row('Spatial exact', rowsText(exact.count), exact) : ''}
+                ${any ? row('Spatial any', lastText(any.count), any) : ''}
             </div>`;
 }
 

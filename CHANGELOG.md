@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.11.1 — 2026-12-26
+
+- Spatial Domination is one table: the counts on the left, the weighted percentages on the right.
+
 ## 3.11.0 — 2026-12-26
 
 - Spatial Domination has two lines: **Spatial exact** (the rows picked in FBref's table, as before) and **Spatial any** (the last 5

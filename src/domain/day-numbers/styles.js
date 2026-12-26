@@ -100,8 +100,12 @@ ${worldfootballStyles(D, t, g)}
 
         /* Advice line */
         ${D} #fd-spatial { margin-top: 10px; overflow-x: auto; }
-        ${D} .fd-spatial-lines { display: grid; grid-template-columns: repeat(8, max-content); gap: 8px 16px; align-items: baseline; }
-        ${D} .fd-weighted { border-left: 1px solid ${t.border}; padding-left: 16px; cursor: help; }
+        ${D} .fd-sp { display: grid; grid-template-columns: repeat(7, max-content); text-align: center; }
+        ${D} .fd-sp > * { padding: 5px 12px; }
+        ${D} .fd-sp > .fd-sp-row { padding-left: 0; text-align: left; }
+        ${D} .fd-sp-row, ${D} .fd-sp-row ~ strong { border-top: 1px solid ${t.border}; }
+        ${D} .fd-sp-head { grid-column: span 3; color: ${t.muted}; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+        ${D} .fd-sp > .fd-sp-right { border-left: 1px solid ${t.border}; }
         ${D} .fd-advice { background: ${t.bg}; padding: 10px; border: 1px solid ${t.border}; border-radius: 4px; font-size: 13px; }
 
         .fd-badge { display: inline-block; margin-left: 5px; padding: 0 4px; font-size: 10px; font-weight: bold;

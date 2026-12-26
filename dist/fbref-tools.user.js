@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + Day Numbers
 // @namespace    http://tampermonkey.net/
-// @version      3.11.0
+// @version      3.11.1
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: Day Numbers (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/matchday-tools
@@ -5837,17 +5837,23 @@ Saved: matching watchlist entries get ⚡.`;
     `;
   }
   function spatialHTML({ exact, any }, teams) {
-    const results = ({ wins, draws }, unit) => `
-                <strong class="fd-team-a">${esc(teams[0])} ${wins[0]}${unit}</strong>
-                <strong class="fd-team-b">${esc(teams[1])} ${wins[1]}${unit}</strong>
-                <strong class="fd-drawn">Draw ${draws}${unit}</strong>`;
-    const line2 = (name, games, counts) => `
-                <span><strong>${name}</strong> <span class="fd-muted">(${games})</span></span>${results(counts, "")}
-                <span class="fd-muted fd-weighted" title="${WEIGHTED_HINT}">🧪 weighted</span>${results(counts.weighted, "%")}`;
+    const classes = ["fd-team-a", "fd-team-b", "fd-drawn"];
+    const three = (texts, half = "") => texts.map((s, i) => `<strong class="${classes[i]} ${i ? "" : half}">${s}</strong>`).join("");
+    const names = [esc(teams[0]), esc(teams[1]), "Draw"];
+    const row3 = (name, games, { wins, draws, weighted }) => `
+                <span class="fd-sp-row"><strong>${name}</strong> <span class="fd-muted">(${games})</span></span>
+                ${three([...wins, draws])}
+                ${three(
+      [...weighted.wins, weighted.draws].map((n2) => `${n2}%`),
+      "fd-sp-right"
+    )}`;
     return `
-            <div class="fd-spatial-lines">
-                ${exact ? line2("Spatial exact", rowsText(exact.count), exact) : ""}
-                ${any ? line2("Spatial any", lastText(any.count), any) : ""}
+            <div class="fd-sp">
+                <span></span><span class="fd-sp-head">Count</span>
+                <span class="fd-sp-head fd-sp-right" title="${WEIGHTED_HINT}">🧪 Weighted</span>
+                <span></span>${three(names)}${three(names, "fd-sp-right")}
+                ${exact ? row3("Spatial exact", rowsText(exact.count), exact) : ""}
+                ${any ? row3("Spatial any", lastText(any.count), any) : ""}
             </div>`;
   }
   var errorHTML = (error) => `<span class="fd-error">${errorText(error)}</span>`;
@@ -6045,8 +6051,12 @@ ${worldfootballStyles(D, t, g)}
 
         /* Advice line */
         ${D} #fd-spatial { margin-top: 10px; overflow-x: auto; }
-        ${D} .fd-spatial-lines { display: grid; grid-template-columns: repeat(8, max-content); gap: 8px 16px; align-items: baseline; }
-        ${D} .fd-weighted { border-left: 1px solid ${t.border}; padding-left: 16px; cursor: help; }
+        ${D} .fd-sp { display: grid; grid-template-columns: repeat(7, max-content); text-align: center; }
+        ${D} .fd-sp > * { padding: 5px 12px; }
+        ${D} .fd-sp > .fd-sp-row { padding-left: 0; text-align: left; }
+        ${D} .fd-sp-row, ${D} .fd-sp-row ~ strong { border-top: 1px solid ${t.border}; }
+        ${D} .fd-sp-head { grid-column: span 3; color: ${t.muted}; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+        ${D} .fd-sp > .fd-sp-right { border-left: 1px solid ${t.border}; }
         ${D} .fd-advice { background: ${t.bg}; padding: 10px; border: 1px solid ${t.border}; border-radius: 4px; font-size: 13px; }
 
         .fd-badge { display: inline-block; margin-left: 5px; padding: 0 4px; font-size: 10px; font-weight: bold;
@@ -6913,7 +6923,7 @@ ${worldfootballStyles(D, t, g)}
   }
 
   // src/main.js
-  var VERSION = "3.11.0";
+  var VERSION = "3.11.1";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

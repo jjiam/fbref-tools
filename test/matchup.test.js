@@ -143,18 +143,16 @@ test('Spatial: the last 5 games always, and the rows left by FBref’s "Show Onl
         }, wanted);
     const isolate = on => page.evaluate(v => document.querySelector('table.stats_table').classList.toggle('isolate', v), on);
     const words = async () => (await page.locator('#fd-spatial').innerText()).replace(/\s+/g, ' ').trim();
+    const HEAD = 'COUNT 🧪 WEIGHTED Nottingham Sunderland Draw Nottingham Sunderland Draw';
     // Newest first: draw, Nottingham, Sunderland, Nottingham, draw.
-    const ANY = 'Spatial any (last 5 games) Nottingham 2 Sunderland 1 Draw 2 🧪 weighted Nottingham 40% Sunderland 20% Draw 40%';
+    const ANY = 'Spatial any (last 5 games) 2 1 2 40% 20% 40%';
 
     await pick('all'); // the fixture still to be played as well
-    assert.equal(await words(), ANY, 'picked only: not yet');
+    assert.equal(await words(), `${HEAD} ${ANY}`, 'picked only: not yet');
     await isolate(true);
     const all = await words();
-    assert.match(
-        all,
-        /^Spatial exact \(6 selected rows\) Nottingham 2 Sunderland 2 Draw 2 🧪 weighted Nottingham \d+% Sunderland \d+% Draw \d+% /,
-    );
-    assert.ok(all.endsWith(ANY));
+    assert.match(all, /Draw Spatial exact \(6 selected rows\) 2 2 2 \d+% \d+% \d+% Spatial any/);
+    assert.ok(all.startsWith(HEAD) && all.endsWith(ANY));
     // They stay the last part of the results when another day is analysed, or something else is typed.
     for (const day of ['4', 'x']) {
         await page.fill('#fd-input', day);
@@ -163,14 +161,10 @@ test('Spatial: the last 5 games always, and the rows left by FBref’s "Show Onl
         assert.equal(await words(), all);
     }
     await isolate(false);
-    assert.equal(await words(), ANY);
+    assert.equal(await words(), `${HEAD} ${ANY}`);
     await pick(['1903-12-13']);
     await isolate(true);
-    assert.ok(
-        (await words()).startsWith(
-            'Spatial exact (1 selected row) Nottingham 1 Sunderland 0 Draw 0 🧪 weighted Nottingham 100% Sunderland 0% Draw 0% ',
-        ),
-    );
+    assert.equal(await words(), `${HEAD} Spatial exact (1 selected row) 1 0 0 100% 0% 0% ${ANY}`);
     assert.deepEqual(errors, []);
     await ctx.close();
 });
