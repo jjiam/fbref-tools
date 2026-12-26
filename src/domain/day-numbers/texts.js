@@ -45,3 +45,7 @@ export function powerText({ label, hits }, dd) {
     const games = hits.map(m => `${m.dateStr}  ${m.home} ${m.score} ${m.away}`).join('\n');
     return `Power date ${label}:\n${games}\nSaved: matching watchlist entries get ⚡.`;
 }
+
+// Spatial Domination: the line about the rows picked in FBref's table.
+export const SPATIAL_HINT = 'Spatial Domination: who won the matches in the rows left by “Show Only Selected Rows”';
+export const rowsText = count => `${count} selected ${count === 1 ? 'row' : 'rows'}`;

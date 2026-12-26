@@ -169,6 +169,11 @@ about 2 MB from jsDelivr, once per page) and calculates with them: these files a
 ephemeris. If they can't be loaded, the built-in Moshier ephemeris is used. The line under the board title says which one was used.
 Licence: `@swisseph/browser` is AGPL-3.0, and the Swiss Ephemeris is dual-licensed by Astrodienst (AGPL or commercial).
 
+**Spatial Domination.** Click rows in FBref's table, then FBref's own button **Show Only Selected Rows**. The last line of the Day
+Numbers panel counts the matches left: *Spatial (8 selected rows) Aston Villa 3 · Leeds United 2 · Draw 3*. Fixtures without a score
+don't count, and neither do worldfootball's meetings, which have no row there. **Show All Rows** takes the line away. It works on the
+*All Matches* tab; nothing is saved. (FBref marks picked rows with the class `rowSum` and the table with `isolate`.)
+
 ## Older meetings from worldfootball.net
 
 1. Open worldfootball's **Today** page (or any day: `/matches-today/dnYYYY-MM-DD/`). The script saves that day's games; a small bar confirms it.

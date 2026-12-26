@@ -72,3 +72,9 @@ export function analyze(meetings, teams, dd, mode) {
     const records = teams.map(t => teamRecord(found, t));
     return { mode, day: dayNumber(dd), meetings: [...found].sort((a, b) => a.time - b.time), records, verdict: verdict(records[0]) };
 }
+
+// Spatial Domination: who won the meetings picked in FBref's table → { count, wins: [first team, second team], draws }.
+export function spatial(meetings, teams) {
+    const wonBy = winner => meetings.filter(m => m.winner === winner).length;
+    return { count: meetings.length, wins: teams.map(wonBy), draws: wonBy('Draw') };
+}

@@ -23,8 +23,10 @@ export {
     historyTable,
     makeSwitcher,
     nextGame,
+    onSelection,
     readHistory,
     readUpcoming,
+    selectedMatches,
     switcherSpot,
     tellingTexts,
 } from './matchup-page.js';

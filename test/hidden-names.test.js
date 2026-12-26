@@ -254,6 +254,11 @@ test('head-to-head: what is opened later is hidden too: Day Numbers with its res
     await page.fill('#fd-input', '13');
     await page.click('#fd-analyze-btn');
     await page.locator('.fd-team-card').first().click();
+    await page.evaluate(() => {
+        document.querySelectorAll('table.stats_table tbody tr').forEach(row => row.classList.add('rowSum'));
+        document.querySelector('table.stats_table').classList.add('isolate');
+    });
+    assert.equal(await page.locator('#fd-spatial').isVisible(), true);
     const names = /Helmond|Emmen|Staalwerken/;
     assert.doesNotMatch(await readable(page), names);
     assert.match(

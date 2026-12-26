@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.10.0 — 2026-12-26
+
+- **Spatial Domination:** pick rows in FBref's head-to-head table and click its **Show Only Selected Rows**: the Day Numbers panel
+  counts them, wins of each team and draws.
+- Tests: 352 → 354.
+
 ## 3.9.0 — 2026-12-26
 
 - ⚙️ xG → Columns has a fourth choice: **xGdiff** only. Hovering over a value still shows HxG and AxG.
