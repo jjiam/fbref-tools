@@ -1,5 +1,5 @@
 // Popup when a game is starred in an exception league: "Enable <league>?" → Promise<boolean>.
-import { el } from '../../../infrastructure/dom/index.js';
+import { button, el } from '../../../infrastructure/dom/index.js';
 import { womenBadge } from '../../../shared/index.js';
 
 /** @param {{ league: { name: string, women?: boolean }, keptAgo: string | null, cost: string, canFetch: boolean, womenOff: boolean }} o
@@ -24,15 +24,7 @@ export function askEnableLeague({ league, keptAgo, cost, canFetch, womenOff }) {
                   ? 'Its odds will be fetched: 1 OddsPapi request.'
                   : `Its odds will be fetched: ${cost === '1 cr' ? '1 credit' : cost} (free if it has no games).`
               : 'No odds are kept for it yet. Add its provider key in ⚙️ to fetch them.';
-        const yes = el(
-            'button',
-            {
-                type: 'button',
-                class: 'fd-enable-yes',
-                on: { click: () => done(true) },
-            },
-            'Enable',
-        );
+        const yes = button('Enable', () => done(true), { class: 'fd-enable-yes' });
         const box = el(
             'div',
             {
@@ -48,15 +40,7 @@ export function askEnableLeague({ league, keptAgo, cost, canFetch, womenOff }) {
             el(
                 'div',
                 { class: 'fd-enable-buttons' },
-                el(
-                    'button',
-                    {
-                        type: 'button',
-                        class: 'fd-enable-no',
-                        on: { click: () => done(false) },
-                    },
-                    'Not now',
-                ),
+                button('Not now', () => done(false), { class: 'fd-enable-no' }),
                 yes,
             ),
         );

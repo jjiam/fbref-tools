@@ -19,7 +19,7 @@ import { HOUR, MINUTE } from './time.js';
 export const BOTH_TEAMS = 0.6;
 const CLEAR = 0.9;
 const LOOSE = 0.4;
-export const SAME_KICKOFF = 5 * MINUTE;
+const SAME_KICKOFF = 5 * MINUTE;
 const SAME_GAME = 3 * HOUR; // kick-offs this close can be one game (a late change, a wrong hour)
 const SAME_DAY = 36 * HOUR; // around noon of the fixture's date, when a kick-off is missing
 

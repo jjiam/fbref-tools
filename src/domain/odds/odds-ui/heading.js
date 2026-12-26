@@ -2,7 +2,7 @@
 //   ↻            its odds are kept: buys that league again (1 request);
 //   Odds · 1 cr  "All leagues on the page" is off and the league isn't held yet: buys it (1 request).
 // Exceptions get neither.
-import { el } from '../../../infrastructure/dom/index.js';
+import { button } from '../../../infrastructure/dom/index.js';
 import { Odds } from '../odds.js';
 import { scheduleTables, compIdOf, gamesToPlay, headingOf } from '../../../adapters/fbref/index.js';
 
@@ -35,41 +35,33 @@ export function renderHeadingRefresh({ pageDate, refresh, buy, busy, past }) {
 }
 
 function buyButton(league, { cost, busy, buy }) {
-    return el(
-        'button',
+    return button(
+        `Odds · ${cost}`,
+        e => {
+            e.preventDefault();
+            e.stopPropagation();
+            buy(league.key);
+        },
         {
-            type: 'button',
             class: 'fd-league-buy',
             disabled: !!busy,
             title: `Fetch ${league.name} odds: all its upcoming games, kept until played (${cost}${league.provider === 'oddspapi' ? ', OddsPapi' : '; free if it has no games'}).`,
-            on: {
-                click: e => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    buy(league.key);
-                },
-            },
         },
-        `Odds · ${cost}`,
     );
 }
 
 function refreshButton(league, { kept, cost, busy, refresh }) {
-    return el(
-        'button',
+    return button(
+        '↻',
+        e => {
+            e.preventDefault();
+            e.stopPropagation();
+            refresh(league.key);
+        },
         {
-            type: 'button',
             class: 'fd-league-refresh',
             disabled: !!busy,
             title: `${league.name}: odds fetched ${ago(kept.at)} ago. ↻ buys them again (${cost === '1 cr' ? '1 credit' : cost === '1 req' ? '1 OddsPapi request' : cost}).`,
-            on: {
-                click: e => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    refresh(league.key);
-                },
-            },
         },
-        '↻',
     );
 }

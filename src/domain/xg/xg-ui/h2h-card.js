@@ -2,7 +2,7 @@
 // to score and the model pick, as xGaura lists them — and, at the top, the game's odds as already fetched for the
 // day's matches page (1xBet, Marathonbet where 1xBet has none; nothing is bought here). Read from xGaura's day list (the one the day's matches page
 // reads for its xG columns), so usually nothing new is asked. Hidden while ⚙️ xG is Off.
-import { COLOR, el } from '../../../infrastructure/dom/index.js';
+import { COLOR, el, localClock, localStamp } from '../../../infrastructure/dom/index.js';
 import { loadDay, xgFor, xgDiff, fmtDiff } from '../xg.js';
 import { xgSettings } from '../xg-store.js';
 import { XG_ORIGIN, xgDateOf } from '../xgaura.js';
@@ -43,7 +43,6 @@ export const XG_CARD_CSS = `
 `;
 
 const pct = n => (n === null || n === undefined ? '–' : `${n}`);
-const kickoff = utc => (utc ? new Date(utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
 
 // The kick-off to go by, and beside it what other sites say when they differ: "14:00 (FBref: 13:45)".
 function kickOffPart(match, xgaura) {
@@ -54,12 +53,12 @@ function kickOffPart(match, xgaura) {
         { source: 'xGaura', utc: xgaura },
     ]);
     if (!first) return '';
-    const others = rest.map(t => `${t.sources.join(', ')}: ${kickoff(t.utc)}`).join(', ');
+    const others = rest.map(t => `${t.sources.join(', ')}: ${localClock(t.utc)}`).join(', ');
     const age = first.sources.includes('odds site') ? `, fetched ${ago(odds.at)} ago (↻ on the day’s matches page gets the latest)` : '';
     return el(
         'span',
         { title: `Kick-off according to ${first.sources.join(', ')}${age}` },
-        kickoff(first.utc) + (others ? ` (${others})` : ''),
+        localClock(first.utc) + (others ? ` (${others})` : ''),
     );
 }
 
@@ -90,7 +89,7 @@ function oddsRow(match) {
     });
     const matchId = match.matchId || null;
     const picked = matchId ? selectedOdds()[matchId] : null;
-    const at = o.at ? ` · fetched ${new Date(o.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}` : '';
+    const at = o.at ? ` · fetched ${localStamp(o.at)}` : '';
     return el(
         'span',
         { class: 'fd-xg-odds', title: `${o.source} · ${o.league}${at}` },

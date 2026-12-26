@@ -1,7 +1,18 @@
 // Astro tab: the next game's when and where — the input for the astro calculations — and the two boards.
 //   When:  FBref's venue time (local kick-off) and the UTC moment → UTC offset at the venue that day.
 //   Where: place-form.js.
-import { el, todayISO, longDate, utcOffsetMinutes, formatOffset, utcClock, utcStamp, readTheme } from '../../infrastructure/dom/index.js';
+import {
+    button,
+    el,
+    todayISO,
+    longDate,
+    utcOffsetMinutes,
+    formatOffset,
+    utcClock,
+    utcStamp,
+    readTheme,
+    localClock,
+} from '../../infrastructure/dom/index.js';
 import { historyTable, readUpcoming, nextGame } from '../../adapters/fbref/index.js';
 import { kickOffTimes, womenBadge } from '../../shared/index.js';
 import { injectAstroStyles } from './styles.js';
@@ -33,13 +44,12 @@ const aboutGame = game => [
 // The sites disagree about the kick-off, or FBref has none: says so, and lets you choose the time to calculate with.
 // onChoose({ utc, sources }): another time was chosen; the first one is chosen already.
 function kickOffWarning(times, fromFbref, onChoose) {
-    const clock = utc => new Date(utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const option = (time, n) =>
         el(
             'label',
             { title: `${yourTime(time.utc)} · ${utcStamp(time.utc)}` },
             el('input', { type: 'radio', name: 'fa-kick-off', checked: n === 0, on: { change: () => onChoose(time) } }),
-            strong(clock(time.utc)),
+            strong(localClock(time.utc)),
             ` ${time.sources.join(', ')}`,
         );
     const why = fromFbref ? '⚠️ Kick-off differs (your time).' : '⚠️ FBref has no kick-off time yet (your time).';
@@ -108,7 +118,7 @@ export function openAstroPanel(kickOffsOf = fbrefOnly) {
     }
     injectAstroStyles(readTheme(table));
     const panel = el('div', { id: 'fd-astro' });
-    const close = el('button', { class: 'fa-close', type: 'button', title: 'Close', on: { click: () => panel.remove() } }, '✕');
+    const close = button('✕', () => panel.remove(), { class: 'fa-close', title: 'Close' });
     const anchor = document.getElementById('fd-dashboard') || table;
     anchor.parentNode.insertBefore(panel, anchor);
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.8 — 2026-12-26
+
+- No change on screen. Five things that were done in several places are done in one: extra columns in the tables, turning a game
+  round that a site lists the other way round, buttons and times, the Astro boards' table, and what is being fetched.
+- Tests: 334 → 335. New: the xG card of a game that xGaura lists the other way round.
+
 ## 3.5.7 — 2026-12-25
 
 - No change on screen. The code for worldfootball's day lists is split by what can happen: nothing looked for, game found, game

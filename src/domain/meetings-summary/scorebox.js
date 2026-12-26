@@ -1,7 +1,7 @@
 // FBref's scorebox: the older meetings (worldfootball.net) counted next to FBref's own numbers, which are never changed.
 // When FBref has no meeting of the two teams its scorebox holds no counts: FBref's column stays empty and
 // worldfootball's figures keep their place at the side.
-import { COLOR, el } from '../../infrastructure/dom/index.js';
+import { COLOR, el, localDay } from '../../infrastructure/dom/index.js';
 import { bestSimilarity } from '../../shared/index.js';
 import { readScorebox } from '../../adapters/fbref/index.js';
 
@@ -10,8 +10,6 @@ export const SCOREBOX_CSS = `
 .fd-sb-new{position:absolute;left:50%;margin-left:64px;white-space:nowrap;text-align:left;font-weight:bold;color:${COLOR.green};border-left:3px solid ${COLOR.green};padding-left:8px}
 .fd-sb-note{font-size:12px;color:${COLOR.green};margin-top:4px}
 `;
-
-const shortDate = ms => new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short' });
 
 // Which of the two teams a name is: exact, else the most similar.
 function sideOf(name, teams) {
@@ -61,8 +59,8 @@ export function renderScoreboxSide(totals) {
                 'div',
                 { class: 'fd-sb-note' },
                 own
-                    ? `Green-bar figures: ${meetings(totals.added)} from worldfootball, FBref has none (saved ${shortDate(totals.savedAt)}).`
-                    : `Green-bar figures: FBref's totals plus ${totals.added} older meeting${totals.added === 1 ? '' : 's'} from worldfootball (saved ${shortDate(totals.savedAt)}).`,
+                    ? `Green-bar figures: ${meetings(totals.added)} from worldfootball, FBref has none (saved ${localDay(totals.savedAt)}).`
+                    : `Green-bar figures: FBref's totals plus ${totals.added} older meeting${totals.added === 1 ? '' : 's'} from worldfootball (saved ${localDay(totals.savedAt)}).`,
             ),
         );
 }

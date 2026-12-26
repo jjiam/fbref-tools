@@ -1,10 +1,10 @@
 // The odds line at the top of the watchlist: coverage for the day, "Fetch odds", "Refresh all", errors.
-import { el } from '../../../infrastructure/dom/index.js';
+import { button, el } from '../../../infrastructure/dom/index.js';
 import { Odds } from '../odds.js';
 import { pageLeagues, oddsTargets, isPastDate } from './targets.js';
 
-// state: { busy, lastErrors }; fetchMissing(): buys what isn't held yet; refreshAll(): buys every enabled league again
-export function oddsStrip({ pageDate, state, fetchMissing, refreshAll }) {
+// status: { busy: what is being fetched, errors: of the last time }; fetchMissing(): buys what isn't held yet; refreshAll(): buys every enabled league again
+export function oddsStrip({ pageDate, status, fetchMissing, refreshAll }) {
     const s = Odds.settings();
     if (!s.enabled) return null;
     if (!s.apiKey && !s.oddspapiKey) {
@@ -14,7 +14,7 @@ export function oddsStrip({ pageDate, state, fetchMissing, refreshAll }) {
             el('span', { class: 'fd-strip-text' }, '⚽ Odds: add your The Odds API key (and/or OddsPapi key) in ⚙️ settings.'),
         );
     }
-    const busy = state.busy;
+    const busy = status.busy;
     const all = pageLeagues();
     const covered = all.filter(p => p.league && p.games);
     const targets = oddsTargets(pageDate);
@@ -44,46 +44,28 @@ export function oddsStrip({ pageDate, state, fetchMissing, refreshAll }) {
         'div',
         { class: 'fd-odds-strip' },
         el('span', { class: 'fd-strip-text', title: tip }, text),
-        el(
-            'button',
-            {
-                class: 'fd-small-btn fd-solid',
-                type: 'button',
-                disabled: !!busy || past || !missing.length,
-                title:
-                    `The Odds API: one request per league not held yet, 1 credit each, free when a league has no games. ` +
-                    'OddsPapi: one request per 5 leagues ("req"), counted even when empty. ' +
-                    'Odds are kept until the games are played, so other days reuse them.',
-                on: { click: fetchMissing },
+        button(`Fetch odds (${cost})`, fetchMissing, {
+            class: 'fd-small-btn fd-solid',
+            disabled: !!busy || past || !missing.length,
+            title:
+                `The Odds API: one request per league not held yet, 1 credit each, free when a league has no games. ` +
+                'OddsPapi: one request per 5 leagues ("req"), counted even when empty. ' +
+                'Odds are kept until the games are played, so other days reuse them.',
+        }),
+        button(
+            'Refresh all',
+            () => {
+                if (confirm(`Refresh odds for ${targets.length} league(s)? Uses ${Odds.costText(Odds.costOf(targets.map(t => t.key)))}.`))
+                    refreshAll();
             },
-            `Fetch odds (${cost})`,
-        ),
-        el(
-            'button',
             {
                 class: 'fd-small-btn',
-                type: 'button',
                 disabled: !!busy || past || !targets.length,
                 title: `Fetch again for all ${targets.length} enabled leagues`,
-                on: {
-                    click: () => {
-                        if (
-                            confirm(
-                                `Refresh odds for ${targets.length} league(s)? Uses ${Odds.costText(Odds.costOf(targets.map(t => t.key)))}.`,
-                            )
-                        )
-                            refreshAll();
-                    },
-                },
             },
-            'Refresh all',
         ),
-        state.lastErrors.length
-            ? el(
-                  'div',
-                  { class: 'fd-err', title: state.lastErrors.join('\n') },
-                  `⚠️ ${state.lastErrors.length} error(s) — hover for details`,
-              )
+        status.errors.length
+            ? el('div', { class: 'fd-err', title: status.errors.join('\n') }, `⚠️ ${status.errors.length} error(s) — hover for details`)
             : null,
     );
 }

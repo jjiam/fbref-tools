@@ -1,5 +1,5 @@
 // ⚙️ Settings view inside the watchlist panel: Odds, xG, Places (Astro tab) and Backup sections.
-import { el } from '../infrastructure/dom/index.js';
+import { button, el } from '../infrastructure/dom/index.js';
 import { oddsSection } from '../domain/odds/index.js';
 import { placesSection } from '../astro/index.js';
 import { xgSection } from '../domain/xg/index.js';
@@ -16,10 +16,6 @@ export function settingsView({ version, rerender, applyOdds, applyXg = () => {},
         xgSection({ applyXg }),
         placesSection(rerender),
         backupSection({ version, onImported }),
-        el(
-            'div',
-            { class: 'fd-row fd-apart' },
-            el('button', { class: 'fd-small-btn', type: 'button', on: { click: back } }, '← Back to watchlist'),
-        ),
+        el('div', { class: 'fd-row fd-apart' }, button('← Back to watchlist', back, { class: 'fd-small-btn' })),
     );
 }

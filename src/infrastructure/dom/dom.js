@@ -16,6 +16,9 @@ export function el(tag, props = {}, ...children) {
     return node;
 }
 
+// A button: button('Save', save, { class: 'fd-solid', title: 'Keeps it' })
+export const button = (label, click, props = {}) => el('button', { type: 'button', ...props, on: { click } }, label);
+
 // Escapes text for the few places that still build HTML strings (the Day Numbers panel).
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 

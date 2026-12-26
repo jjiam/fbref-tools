@@ -91,4 +91,6 @@ Changing one side breaks the other without any import error:
 - **One "same match" rule** (`shared/same-match.js`) pairs FBref fixtures with every other site. xG, and odds within
   the game's own league, accept a match on one team alone; past meetings and a search across leagues don't, because another
   country may have a club of the same name.
+- **A game listed the other way round is turned where it is found** (`xg.js`, `find-odds.js`, `worldfootball-store.js`). What
+  they return is in FBref's home/away order, so nothing that shows it has to think of it.
 - **Tests import files directly**, not through `index.js`.

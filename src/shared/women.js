@@ -14,8 +14,7 @@ export const WOMEN_COMPS = new Set(
 );
 
 // "Champions League" → "Champions League (Women)"; names that already say so are left alone.
-export const womenName = name =>
-    /\b(women|womens|ladies|femenin[ao]|feminin[ao]|frauen|dames)\b|\(w\)/i.test(name) ? name : `${name} (Women)`;
+const womenName = name => (/\b(women|womens|ladies|femenin[ao]|feminin[ao]|frauen|dames)\b|\(w\)/i.test(name) ? name : `${name} (Women)`);
 
 // The W badge. It is also put on FBref's own headings, so !important: their styles must not win.
 const BADGE_CSS = `

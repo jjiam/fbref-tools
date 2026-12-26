@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + Day Numbers
 // @namespace    http://tampermonkey.net/
-// @version      3.5.7
+// @version      3.5.8
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: Day Numbers (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/matchday-tools
@@ -483,6 +483,7 @@
     }
     return node;
   }
+  var button = (label, click, props = {}) => el("button", { type: "button", ...props, on: { click } }, label);
   var esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var clean = (s) => (s || "").replace(/\s+/g, " ").trim();
   var cellText = (cell) => cell ? clean(cell.textContent) : "";
@@ -726,6 +727,9 @@
     const a = Math.abs(min);
     return `UTC${min > 0 ? "+" : "−"}${Math.floor(a / 60)}${a % 60 ? ":" + String(a % 60).padStart(2, "0") : ""}`;
   }
+  var localClock = (ms) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  var localDay = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
+  var localStamp = (ms) => new Date(ms).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
   var utcClock = (ms) => new Date(ms).toISOString().slice(11, 16) + " UTC";
   var utcStamp = (ms) => `${new Date(ms).toISOString().slice(0, 10)} ${utcClock(ms)}`;
 
@@ -1161,7 +1165,6 @@
   }
 
   // src/match-browser/ui/status-box.js
-  var button = (label, click, more = {}) => el("button", { type: "button", ...more, on: { click } }, label);
   var OFF = { title: "Turn the match browser off" };
   var steps = ({ text: text3, canOpen }, on) => [
     el("div", { class: "fd-mb-h" }, "⇆ Match browser: open Split View"),
@@ -1825,7 +1828,6 @@
       discardHistory(key);
       done();
     };
-    const button4 = (cls, label, title, click) => el("button", { type: "button", class: `fd-btn ${cls}`, title, on: { click } }, label);
     const pairing = el("span", { class: "fd-review-pairs" });
     const drawPairing = () => {
       pairing.textContent = `${x.name} = ${names[x.id]} · ${y.name} = ${names[y.id]}`;
@@ -1851,7 +1853,7 @@
         { class: "fd-review-line" },
         el("span", {}, "Teams (worldfootball = FBref): "),
         pairing,
-        el("button", { type: "button", class: "fd-link", title: "Pair the teams the other way round", on: { click: swap } }, "⇄ swap")
+        button("⇄ swap", swap, { class: "fd-link", title: "Pair the teams the other way round" })
       ),
       el(
         "div",
@@ -1868,20 +1870,17 @@
       el(
         "div",
         { class: "fd-review-line" },
-        button4(
-          "fd-primary",
-          `Accept ${n2} meeting${n2 === 1 ? "" : "s"}`,
-          "Merge the list; meetings FBref also has stay as FBref's",
-          accept
-        ),
-        button4("fd-secondary", "Reject", "Discard the saved list", reject)
+        button(`Accept ${n2} meeting${n2 === 1 ? "" : "s"}`, accept, {
+          class: "fd-btn fd-primary",
+          title: "Merge the list; meetings FBref also has stay as FBref's"
+        }),
+        button("Reject", reject, { class: "fd-btn fd-secondary", title: "Discard the saved list" })
       )
     );
   }
 
   // src/domain/past-meetings/worldfootball-ui/line.js
   var RETURN_HASH = "#fbref-tools-dd";
-  var shortDate = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
   function detourLink(label, href, detour, title) {
     return el(
       "a",
@@ -1923,7 +1922,7 @@
       acceptHistory(saved.key, pairKey2, null);
       onDecide();
     };
-    const undo = el("button", { type: "button", class: "fd-link", title: "Review this list again", on: { click } }, "undo");
+    const undo = button("undo", click, { class: "fd-link", title: "Review this list again" });
     return el("span", { title }, "accepted by you · ", undo);
   }
   function savedParts(history2, detour, { onToggle, onDecide }) {
@@ -1937,7 +1936,7 @@
     );
     return [
       includeBox(history2, tip, onToggle),
-      el("span", {}, `saved ${shortDate(list2.at)} · `, refresh),
+      el("span", {}, `saved ${localDay(list2.at)} · `, refresh),
       merge.byHand ? acceptedByYou(history2, tip, onDecide) : null
     ].filter(Boolean);
   }
@@ -2227,7 +2226,7 @@ Saved: matching watchlist entries get ⚡.`;
   function injectStyles(t) {
     const D = "#fd-dashboard";
     const g = panelGreens(t.dark);
-    const button4 = buttonColours(g);
+    const button2 = buttonColours(g);
     addStyles(
       "fd-style",
       `${paperPanel(D, t)}
@@ -2255,9 +2254,9 @@ ${worldfootballStyles(D, t, g)}
         ${D} .fd-btn { font: inherit; font-size: 14px; font-weight: bold; padding: 10px 18px; border-radius: 4px;
                        cursor: pointer; border: 1px solid ${g.line}; white-space: nowrap; }
         ${D} .fd-btn:focus-visible { outline-color: ${g.fill}; }
-        ${D} .fd-primary { ${button4.solid} }
+        ${D} .fd-primary { ${button2.solid} }
         ${D} .fd-primary:hover { background: ${g.fillHover}; border-color: ${g.fillHover}; }
-        ${D} .fd-secondary { ${button4.soft} }
+        ${D} .fd-secondary { ${button2.soft} }
         ${D} .fd-secondary:hover { background: ${g.softHover}; }
 
         /* Results box */
@@ -3092,7 +3091,7 @@ ${worldfootballStyles(D, t, g)}
   function oddsTitle(o) {
     const lines = [`${o.source} · ${o.league}`];
     if (o.dc) lines.push("Double chance = splitting a stake across both results at these 1X2 prices");
-    if (o.at) lines.push("Fetched " + new Date(o.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" }));
+    if (o.at) lines.push("Fetched " + localStamp(o.at));
     return lines.join("\n");
   }
   function oddsBoxes(o, picked, onPick) {
@@ -3203,15 +3202,7 @@ ${worldfootballStyles(D, t, g)}
         }
       };
       const what = keptAgo ? `Its odds are already kept (fetched ${keptAgo} ago) and will fill the table. No credits.` : canFetch ? cost === "1 req" ? "Its odds will be fetched: 1 OddsPapi request." : `Its odds will be fetched: ${cost === "1 cr" ? "1 credit" : cost} (free if it has no games).` : "No odds are kept for it yet. Add its provider key in ⚙️ to fetch them.";
-      const yes = el(
-        "button",
-        {
-          type: "button",
-          class: "fd-enable-yes",
-          on: { click: () => done(true) }
-        },
-        "Enable"
-      );
+      const yes = button("Enable", () => done(true), { class: "fd-enable-yes" });
       const box2 = el(
         "div",
         {
@@ -3227,15 +3218,7 @@ ${worldfootballStyles(D, t, g)}
         el(
           "div",
           { class: "fd-enable-buttons" },
-          el(
-            "button",
-            {
-              type: "button",
-              class: "fd-enable-no",
-              on: { click: () => done(false) }
-            },
-            "Not now"
-          ),
+          button("Not now", () => done(false), { class: "fd-enable-no" }),
           yes
         )
       );
@@ -3280,41 +3263,33 @@ ${worldfootballStyles(D, t, g)}
     });
   }
   function buyButton(league2, { cost, busy, buy: buy2 }) {
-    return el(
-      "button",
+    return button(
+      `Odds · ${cost}`,
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        buy2(league2.key);
+      },
       {
-        type: "button",
         class: "fd-league-buy",
         disabled: !!busy,
-        title: `Fetch ${league2.name} odds: all its upcoming games, kept until played (${cost}${league2.provider === "oddspapi" ? ", OddsPapi" : "; free if it has no games"}).`,
-        on: {
-          click: (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            buy2(league2.key);
-          }
-        }
-      },
-      `Odds · ${cost}`
+        title: `Fetch ${league2.name} odds: all its upcoming games, kept until played (${cost}${league2.provider === "oddspapi" ? ", OddsPapi" : "; free if it has no games"}).`
+      }
     );
   }
   function refreshButton(league2, { kept, cost, busy, refresh }) {
-    return el(
-      "button",
+    return button(
+      "↻",
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        refresh(league2.key);
+      },
       {
-        type: "button",
         class: "fd-league-refresh",
         disabled: !!busy,
-        title: `${league2.name}: odds fetched ${ago(kept.at)} ago. ↻ buys them again (${cost === "1 cr" ? "1 credit" : cost === "1 req" ? "1 OddsPapi request" : cost}).`,
-        on: {
-          click: (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            refresh(league2.key);
-          }
-        }
-      },
-      "↻"
+        title: `${league2.name}: odds fetched ${ago(kept.at)} ago. ↻ buys them again (${cost === "1 cr" ? "1 credit" : cost === "1 req" ? "1 OddsPapi request" : cost}).`
+      }
     );
   }
 
@@ -3322,8 +3297,8 @@ ${worldfootballStyles(D, t, g)}
   var heading = (text3) => el("h4", {}, text3);
   var hint = (text3) => el("p", { class: "fd-hint fd-intro" }, text3);
   var row = (...content) => el("div", { class: "fd-row" }, ...content);
-  var button2 = (label, click, solid = "") => el("button", { class: `fd-small-btn${solid}`, type: "button", on: { click } }, label);
-  var saveButton = (click) => button2("Save", click, " fd-solid");
+  var smallButton = (label, click) => button(label, click, { class: "fd-small-btn" });
+  var saveButton = (click) => button("Save", click, { class: "fd-small-btn fd-solid" });
   var checkbox = (checked, onChange2, more = {}) => el("input", { type: "checkbox", checked, ...more, on: { change: (e) => onChange2(e.target.checked) } });
   var keyInput = (value, placeholder) => el("input", {
     type: "password",
@@ -3334,7 +3309,7 @@ ${worldfootballStyles(D, t, g)}
   });
   function creditsText(who, credits2, none) {
     if (!credits2) return `${who} · ${none}`;
-    const at = new Date(credits2.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+    const at = localStamp(credits2.at);
     return `${who} · Credits left: ${credits2.remaining} (used ${credits2.used}) · ${at}`;
   }
   function provider({ name, setting, credits: credits2, check }, s, save) {
@@ -3415,8 +3390,8 @@ ${worldfootballStyles(D, t, g)}
       el(
         "div",
         { class: "fd-row fd-above" },
-        button2("Clear exceptions", then(Odds.clearExceptions)),
-        button2("Make all exceptions", then(Odds.exceptAll))
+        smallButton("Clear exceptions", then(Odds.clearExceptions)),
+        smallButton("Make all exceptions", then(Odds.exceptAll))
       ),
       el(
         "label",
@@ -3517,7 +3492,7 @@ ${worldfootballStyles(D, t, g)}
 `;
 
   // src/domain/odds/odds-ui/strip.js
-  function oddsStrip({ pageDate, state, fetchMissing, refreshAll }) {
+  function oddsStrip({ pageDate, status, fetchMissing, refreshAll }) {
     const s = Odds.settings();
     if (!s.enabled) return null;
     if (!s.apiKey && !s.oddspapiKey) {
@@ -3527,7 +3502,7 @@ ${worldfootballStyles(D, t, g)}
         el("span", { class: "fd-strip-text" }, "⚽ Odds: add your The Odds API key (and/or OddsPapi key) in ⚙️ settings.")
       );
     }
-    const busy = state.busy;
+    const busy = status.busy;
     const all = pageLeagues();
     const covered = all.filter((p) => p.league && p.games);
     const targets = oddsTargets(pageDate);
@@ -3549,40 +3524,24 @@ ${worldfootballStyles(D, t, g)}
       "div",
       { class: "fd-odds-strip" },
       el("span", { class: "fd-strip-text", title: tip }, text3),
-      el(
-        "button",
-        {
-          class: "fd-small-btn fd-solid",
-          type: "button",
-          disabled: !!busy || past || !missing.length,
-          title: `The Odds API: one request per league not held yet, 1 credit each, free when a league has no games. OddsPapi: one request per 5 leagues ("req"), counted even when empty. Odds are kept until the games are played, so other days reuse them.`,
-          on: { click: fetchMissing }
+      button(`Fetch odds (${cost})`, fetchMissing, {
+        class: "fd-small-btn fd-solid",
+        disabled: !!busy || past || !missing.length,
+        title: `The Odds API: one request per league not held yet, 1 credit each, free when a league has no games. OddsPapi: one request per 5 leagues ("req"), counted even when empty. Odds are kept until the games are played, so other days reuse them.`
+      }),
+      button(
+        "Refresh all",
+        () => {
+          if (confirm(`Refresh odds for ${targets.length} league(s)? Uses ${Odds.costText(Odds.costOf(targets.map((t) => t.key)))}.`))
+            refreshAll();
         },
-        `Fetch odds (${cost})`
-      ),
-      el(
-        "button",
         {
           class: "fd-small-btn",
-          type: "button",
           disabled: !!busy || past || !targets.length,
-          title: `Fetch again for all ${targets.length} enabled leagues`,
-          on: {
-            click: () => {
-              if (confirm(
-                `Refresh odds for ${targets.length} league(s)? Uses ${Odds.costText(Odds.costOf(targets.map((t) => t.key)))}.`
-              ))
-                refreshAll();
-            }
-          }
-        },
-        "Refresh all"
+          title: `Fetch again for all ${targets.length} enabled leagues`
+        }
       ),
-      state.lastErrors.length ? el(
-        "div",
-        { class: "fd-err", title: state.lastErrors.join("\n") },
-        `⚠️ ${state.lastErrors.length} error(s) — hover for details`
-      ) : null
+      status.errors.length ? el("div", { class: "fd-err", title: status.errors.join("\n") }, `⚠️ ${status.errors.length} error(s) — hover for details`) : null
     );
   }
 
@@ -3684,12 +3643,11 @@ ${worldfootballStyles(D, t, g)}
         result ? el("div", { class: "fd-match-meta" }, result) : null,
         m.odds ? oddsBoxes(m.odds, picked, onPick) : null
       ),
-      el("button", { type: "button", class: "fd-remove-btn", title: "Remove", on: { click: onRemove } }, "✕")
+      button("✕", onRemove, { class: "fd-remove-btn", title: "Remove" })
     );
   }
 
   // src/domain/watchlist/panel.js
-  var headerButton = (label, title, click, more = {}) => el("button", { type: "button", title, on: { click }, ...more }, label);
   function redraw(panel, view, header, body) {
     const same = panel.dataset.view === view;
     const topOf = (selector) => same && panel.querySelector(selector)?.scrollTop || 0;
@@ -3701,7 +3659,8 @@ ${worldfootballStyles(D, t, g)}
     const leagues3 = body.querySelector(".fd-league-list");
     if (listTop && leagues3) leagues3.scrollTop = listTop;
   }
-  function createWatchlistPanel({ state, update, onPick, matchBrowser: matchBrowser2, strip, settings: settings3 }) {
+  function createWatchlistPanel({ update, onPick, matchBrowser: matchBrowser2, strip, settings: settings3 }) {
+    let view = "list";
     const badge = el("span", { class: "fd-badge", hidden: true });
     const panel = el("div", { id: "fd-saved-list-panel" });
     const isOpen = () => panel.classList.contains("open");
@@ -3721,8 +3680,8 @@ ${worldfootballStyles(D, t, g)}
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") close();
     });
-    function show(view) {
-      state.view = view;
+    function show(next) {
+      view = next;
       render();
     }
     function removePast() {
@@ -3738,10 +3697,10 @@ ${worldfootballStyles(D, t, g)}
         matchBrowser2.toggle();
         render();
       };
-      return el("button", { type: "button", class: on ? "fd-mb-on" : "", title, on: { click } }, "⇆");
+      return button("⇆", click, { class: on ? "fd-mb-on" : "", title });
     }
     function header(list2, today) {
-      const inSettings = state.view === "settings";
+      const inSettings = view === "settings";
       const hasPast = list2.some((m) => isPastMatch(m, today));
       return el(
         "div",
@@ -3750,11 +3709,11 @@ ${worldfootballStyles(D, t, g)}
         el(
           "div",
           {},
-          inSettings ? headerButton("📋", "Back to watchlist", () => show("list")) : headerButton("⚙️", "Settings (odds, leagues, backup)", () => show("settings")),
+          inSettings ? button("📋", () => show("list"), { title: "Back to watchlist" }) : button("⚙️", () => show("settings"), { title: "Settings (odds, leagues, backup)" }),
           matchBrowser2 ? matchBrowserButton() : null,
-          headerButton("🧹", "Remove matches from before today", removePast, { disabled: !hasPast }),
-          headerButton("🗑️", "Clear all", removeAll, { disabled: list2.length === 0 }),
-          headerButton("✕", "Close", close)
+          button("🧹", removePast, { title: "Remove matches from before today", disabled: !hasPast }),
+          button("🗑️", removeAll, { title: "Clear all", disabled: list2.length === 0 }),
+          button("✕", close, { title: "Close" })
         )
       );
     }
@@ -3772,8 +3731,8 @@ ${worldfootballStyles(D, t, g)}
     }
     function render(list2 = loadWatchlist()) {
       const today = todayISO();
-      const content = state.view === "settings" ? [settings3()] : [strip(), matches(list2, today)].flat();
-      redraw(panel, state.view, header(list2, today), el("div", { class: "fd-panel-body" }, content));
+      const content = view === "settings" ? [settings3()] : [strip(), matches(list2, today)].flat();
+      redraw(panel, view, header(list2, today), el("div", { class: "fd-panel-body" }, content));
     }
     return {
       render,
@@ -4409,7 +4368,6 @@ ${sourceOf(x)}` };
 #fd-xg .fd-xg-note{color:${COLOR.quiet};font-size:12px}
 `;
   var pct = (n2) => n2 === null || n2 === void 0 ? "–" : `${n2}`;
-  var kickoff = (utc) => utc ? new Date(utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
   function kickOffPart(match, xgaura) {
     const odds = keptKickOff(match);
     const [first, ...rest] = kickOffTimes([
@@ -4418,12 +4376,12 @@ ${sourceOf(x)}` };
       { source: "xGaura", utc: xgaura }
     ]);
     if (!first) return "";
-    const others = rest.map((t) => `${t.sources.join(", ")}: ${kickoff(t.utc)}`).join(", ");
+    const others = rest.map((t) => `${t.sources.join(", ")}: ${localClock(t.utc)}`).join(", ");
     const age = first.sources.includes("odds site") ? `, fetched ${ago(odds.at)} ago (↻ on the day’s matches page gets the latest)` : "";
     return el(
       "span",
       { title: `Kick-off according to ${first.sources.join(", ")}${age}` },
-      kickoff(first.utc) + (others ? ` (${others})` : "")
+      localClock(first.utc) + (others ? ` (${others})` : "")
     );
   }
   function cells2(labels, values, cls, top2 = -1) {
@@ -4450,7 +4408,7 @@ ${sourceOf(x)}` };
     });
     const matchId = match.matchId || null;
     const picked = matchId ? selectedOdds()[matchId] : null;
-    const at = o.at ? ` · fetched ${new Date(o.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : "";
+    const at = o.at ? ` · fetched ${localStamp(o.at)}` : "";
     return el(
       "span",
       { class: "fd-xg-odds", title: `${o.source} · ${o.league}${at}` },
@@ -4619,7 +4577,7 @@ ${sourceOf(x)}` };
   function injectAstroStyles(t) {
     const A = "#fd-astro";
     const g = panelGreens(t.dark);
-    const button4 = buttonColours(g);
+    const button2 = buttonColours(g);
     addStyles(
       "fa-style",
       `${paperPanel(A, t)}
@@ -4645,8 +4603,8 @@ ${sourceOf(x)}` };
         ${A} .fa-fix-row input { width: 140px; padding: 6px 8px; font: inherit; font-size: 13px; color: ${t.text}; background: ${t.bg};
                border: 1px solid ${t.border}; border-radius: 4px; }
         ${A} .fa-btn { padding: 6px 12px; font: inherit; font-size: 12px; font-weight: bold; border-radius: 4px; cursor: pointer;
-               border: 1px solid ${g.fill}; ${button4.soft} }
-        ${A} .fa-btn.fa-solid { ${button4.solid} }
+               border: 1px solid ${g.fill}; ${button2.soft} }
+        ${A} .fa-btn.fa-solid { ${button2.solid} }
         ${A} .fa-btn.fa-solid:hover { background: ${g.fillHover}; }
         ${A} .fa-msg { display: block; margin-top: 6px; font-size: 12px; min-height: 1em; }
         ${A} .fa-next { margin-left: auto; padding: 8px 22px; font-size: 13px; }
@@ -4997,6 +4955,10 @@ ${sourceOf(x)}` };
     title: r.ruler.retro ? "ᴿ retrograde" : r.ruler.station ? "ˢ stationary" : ""
   });
   var n = (text3) => ({ text: text3, cls: "fa-num" });
+  var significators = (rows, planets) => table(
+    ["House", "Designate", "Planets", "Ruler"],
+    rows.map((r) => [n(String(r.house)), r.designate, planets(r).join("; ") || "—", rulerCell(r)])
+  );
   function aspectsBox(merged) {
     const content = merged.rows.length ? table(
       ["Significator", "Aspect", ...merged.labels.map((l) => `Orb ${l}`)],
@@ -5010,7 +4972,7 @@ ${sourceOf(x)}` };
     );
   }
   var actions = (...buttons) => el("div", { class: "fa-actions" }, ...buttons);
-  var button3 = (label, onClick, cls = "fa-btn") => el("button", { class: cls, type: "button", on: { click: onClick } }, label);
+  var backButton = (back) => button("← Back", back, { class: "fa-btn" });
   function positionsBox(charts) {
     const angle = (name, lon, chart) => [
       name,
@@ -5062,7 +5024,7 @@ ${sourceOf(x)}` };
         el("span", { class: "fa-eph" })
       ),
       el("div", { class: "fa-status" }, "Loading the Swiss Ephemeris…"),
-      actions(button3("← Back", back))
+      actions(backButton(back))
     );
     const status = page.querySelector(".fa-status");
     const times = [
@@ -5086,15 +5048,7 @@ ${sourceOf(x)}` };
             ...charts.map(
               (c) => box(
                 `Table of Significators — ${c.label} (${c.desc})`,
-                table(
-                  ["House", "Designate", "Planets", "Ruler"],
-                  c.rows.map((r) => [
-                    n(String(r.house)),
-                    r.designate,
-                    r.planets.length ? r.planets.join("; ") : "—",
-                    rulerCell(r)
-                  ])
-                ),
+                significators(c.rows, (r) => r.planets),
                 `${utcClock(c.utc)} · Ascendant ${signOf(c.chart.asc).glyph} ${signOf(c.chart.asc).text}`
               )
             ),
@@ -5104,8 +5058,8 @@ ${sourceOf(x)}` };
         );
         page.querySelector(".fa-actions").replaceWith(
           actions(
-            button3("← Back", back),
-            button3("Sripati →", () => sripati(charts), "fa-btn fa-solid fa-next")
+            backButton(back),
+            button("Sripati →", () => sripati(charts), { class: "fa-btn fa-solid fa-next" })
           )
         );
         page.append(page.querySelector(".fa-actions"));
@@ -5132,15 +5086,7 @@ ${sourceOf(x)}` };
         ...sr.map(
           (c) => box(
             `Sripati Table of Significators — ${c.label} (${c.desc})`,
-            table(
-              ["House", "Designate", "Planets", "Ruler"],
-              c.rows.map((r) => [
-                n(String(r.house)),
-                r.designate,
-                r.planets.length ? r.planets.map((p) => p.text).join("; ") : "—",
-                rulerCell(r)
-              ])
-            ),
+            significators(c.rows, (r) => r.planets.map((p) => p.text)),
             `${utcClock(c.utc)} · Ascendant ${signDegree(c.chart.asc)} · MC ${signDegree(c.chart.mc)}`
           )
         ),
@@ -5162,7 +5108,7 @@ ${sourceOf(x)}` };
           )
         )
       ),
-      actions(button3("← Back", back))
+      actions(backButton(back))
     );
   }
 
@@ -5483,7 +5429,6 @@ ${sourceOf(x)}` };
       say("Your fix removed.");
       lookUp2();
     }
-    const button4 = (label, cls, title, click) => el("button", { class: `fa-btn${cls}`, type: "button", ...title ? { title } : {}, on: { click } }, label);
     const fields = el(
       "div",
       { class: "fa-fix" },
@@ -5493,9 +5438,12 @@ ${sourceOf(x)}` };
         { class: "fa-fix-row" },
         el("label", {}, "Latitude", lat),
         el("label", {}, "Longitude", lon),
-        button4("Save", " fa-solid", "", save),
-        button4("Use looked-up", "", "Forget your fix and look the venue up again", reset),
-        button4("Continue →", " fa-solid fa-next", "Calculate the positions for this kick-off and place", onContinue)
+        button("Save", save, { class: "fa-btn fa-solid" }),
+        button("Use looked-up", reset, { class: "fa-btn", title: "Forget your fix and look the venue up again" }),
+        button("Continue →", onContinue, {
+          class: "fa-btn fa-solid fa-next",
+          title: "Calculate the positions for this kick-off and place"
+        })
       ),
       message
     );
@@ -5522,12 +5470,11 @@ ${sourceOf(x)}` };
     ["Your time", game.utc ? yourTime(game.utc) : "—"]
   ];
   function kickOffWarning(times, fromFbref, onChoose) {
-    const clock = (utc) => new Date(utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const option = (time, n2) => el(
       "label",
       { title: `${yourTime(time.utc)} · ${utcStamp(time.utc)}` },
       el("input", { type: "radio", name: "fa-kick-off", checked: n2 === 0, on: { change: () => onChoose(time) } }),
-      strong(clock(time.utc)),
+      strong(localClock(time.utc)),
       ` ${time.sources.join(", ")}`
     );
     const why = fromFbref ? "⚠️ Kick-off differs (your time)." : "⚠️ FBref has no kick-off time yet (your time).";
@@ -5587,7 +5534,7 @@ ${sourceOf(x)}` };
     }
     injectAstroStyles(readTheme(table2));
     const panel = el("div", { id: "fd-astro" });
-    const close = el("button", { class: "fa-close", type: "button", title: "Close", on: { click: () => panel.remove() } }, "✕");
+    const close = button("✕", () => panel.remove(), { class: "fa-close", title: "Close" });
     const anchor = document.getElementById("fd-dashboard") || table2;
     anchor.parentNode.insertBefore(panel, anchor);
     const game = nextGame(readUpcoming(table2), todayISO());
@@ -5634,22 +5581,15 @@ ${sourceOf(x)}` };
           { class: "fd-hint" },
           fixes.length ? `Your fixed venues: ${fixes.length}` : "No fixed venues (enter coordinates in the Astro tab to fix one)."
         ),
-        fixes.length ? el(
-          "button",
-          {
-            class: "fd-small-btn",
-            type: "button",
-            title: fixes.join("\n"),
-            on: {
-              click: () => {
-                if (confirm(`Remove your ${fixes.length} fixed venue(s)?`)) {
-                  fixes.forEach((v) => setManualPlace(v, null));
-                  rerender();
-                }
-              }
+        fixes.length ? button(
+          "Clear",
+          () => {
+            if (confirm(`Remove your ${fixes.length} fixed venue(s)?`)) {
+              fixes.forEach((v) => setManualPlace(v, null));
+              rerender();
             }
           },
-          "Clear"
+          { class: "fd-small-btn", title: fixes.join("\n") }
         ) : null
       )
     ];
@@ -5773,14 +5713,10 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       el(
         "div",
         { class: "fd-row" },
-        el("button", { class: "fd-small-btn", type: "button", on: { click: () => download(true) } }, "Export"),
-        el("button", { class: "fd-small-btn", type: "button", on: { click: () => download(false) } }, "Export without keys"),
-        el("button", { class: "fd-small-btn", type: "button", on: { click: () => file.click() } }, "Import"),
-        el(
-          "button",
-          { class: "fd-small-btn", type: "button", title: "Delete everything saved except your API keys", on: { click: purgeAll } },
-          "Purge"
-        ),
+        button("Export", () => download(true), { class: "fd-small-btn" }),
+        button("Export without keys", () => download(false), { class: "fd-small-btn" }),
+        button("Import", () => file.click(), { class: "fd-small-btn" }),
+        button("Purge", purgeAll, { class: "fd-small-btn", title: "Delete everything saved except your API keys" }),
         file
       ),
       status
@@ -5797,11 +5733,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       xgSection({ applyXg }),
       placesSection(rerender),
       backupSection({ version, onImported }),
-      el(
-        "div",
-        { class: "fd-row fd-apart" },
-        el("button", { class: "fd-small-btn", type: "button", on: { click: back } }, "← Back to watchlist")
-      )
+      el("div", { class: "fd-row fd-apart" }, button("← Back to watchlist", back, { class: "fd-small-btn" }))
     );
   }
 
@@ -5881,7 +5813,9 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/pages/daily-odds.js
-  function createOddsBuying({ pageDate, state, onBusy, onChange: onChange2 }) {
+  function createOddsBuying({ pageDate, onBusy, onChange: onChange2 }) {
+    let busy = "";
+    let errors = [];
     const past = () => isPastDate(pageDate);
     const pageKeys = () => oddsTargets(pageDate).map((t) => t.key);
     const fetchMissing = () => buy2(pageKeys());
@@ -5889,23 +5823,23 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     const buyLeague = (key) => buy2([key]);
     const refreshLeague = (key) => buy2([key], { force: true });
     function showBusy(text3) {
-      state.busy = text3;
+      busy = text3;
       onBusy();
     }
     async function buy2(keys, { force = false } = {}) {
-      if (state.busy || past() || !keys.length) return;
-      state.lastErrors = [];
+      if (busy || past() || !keys.length) return;
+      errors = [];
       showBusy("Fetching odds…");
       try {
-        const { errors } = await Odds.fetchOdds(pageDate, keys, {
+        const bought = await Odds.fetchOdds(pageDate, keys, {
           force,
           onProgress: (i, n2, name) => showBusy(`Fetching odds ${i}/${n2}: ${name}…`)
         });
-        state.lastErrors = errors;
+        errors = bought.errors;
       } catch (err) {
-        state.lastErrors = [err.message];
+        errors = [err.message];
       }
-      state.busy = "";
+      busy = "";
       onChange2();
     }
     function fetchOnOpen() {
@@ -5922,7 +5856,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       if (offer.mustBuy) await buyLeague(leagueKey);
       else onChange2();
     }
-    return { fetchMissing, refreshAll, buyLeague, refreshLeague, fetchOnOpen, offerToEnable };
+    return { status: () => ({ busy, errors }), fetchMissing, refreshAll, buyLeague, refreshLeague, fetchOnOpen, offerToEnable };
   }
 
   // src/pages/daily.js
@@ -5939,16 +5873,14 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     const { infoOf } = stars;
     captureFormLinks({ idOf: (tr) => (infoOf(tr) || {}).id || null });
     const matchBrowser2 = isViewer() ? null : createMatchBrowser();
-    const state = { view: "list", busy: "", lastErrors: [] };
-    const buying = createOddsBuying({ pageDate, state, onBusy: showBuying, onChange: applyOdds });
+    const buying = createOddsBuying({ pageDate, onBusy: showBuying, onChange: applyOdds });
     const oddsColumns = createOddsColumns({ infoOf, onPick: (info, label) => pick(info.id, label) });
     const xgColumns = createXgColumns({ infoOf, pageDate });
     const panel = createWatchlistPanel({
-      state,
       update: (fn) => save(fn(loadWatchlist())),
       onPick: pick,
       matchBrowser: matchBrowser2,
-      strip: () => oddsStrip({ pageDate, state, fetchMissing: buying.fetchMissing, refreshAll: buying.refreshAll }),
+      strip: () => oddsStrip({ pageDate, status: buying.status(), fetchMissing: buying.fetchMissing, refreshAll: buying.refreshAll }),
       settings: () => settingsView({
         version,
         rerender: () => panel.render(),
@@ -5973,7 +5905,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     function showHeadings() {
       renderHeadingRefresh({
         pageDate,
-        busy: state.busy,
+        busy: buying.status().busy,
         past: isPastDate(pageDate),
         refresh: buying.refreshLeague,
         buy: buying.buyLeague
@@ -6199,7 +6131,6 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
 .fd-sb-new{position:absolute;left:50%;margin-left:64px;white-space:nowrap;text-align:left;font-weight:bold;color:${COLOR.green};border-left:3px solid ${COLOR.green};padding-left:8px}
 .fd-sb-note{font-size:12px;color:${COLOR.green};margin-top:4px}
 `;
-  var shortDate2 = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
   function sideOf(name, teams) {
     const i = teams.indexOf(name);
     if (i >= 0) return i;
@@ -6238,7 +6169,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
         el(
           "div",
           { class: "fd-sb-note" },
-          own ? `Green-bar figures: ${meetings(totals.added)} from worldfootball, FBref has none (saved ${shortDate2(totals.savedAt)}).` : `Green-bar figures: FBref's totals plus ${totals.added} older meeting${totals.added === 1 ? "" : "s"} from worldfootball (saved ${shortDate2(totals.savedAt)}).`
+          own ? `Green-bar figures: ${meetings(totals.added)} from worldfootball, FBref has none (saved ${localDay(totals.savedAt)}).` : `Green-bar figures: FBref's totals plus ${totals.added} older meeting${totals.added === 1 ? "" : "s"} from worldfootball (saved ${localDay(totals.savedAt)}).`
         )
       );
   }
@@ -6438,7 +6369,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     const b = el(
       "div",
       { id: "fd-wf-bar", role: "status" },
-      el("button", { class: "fd-wf-x", type: "button", title: "Close", on: { click: () => b.remove() } }, "×"),
+      button("×", () => b.remove(), { class: "fd-wf-x", title: "Close" }),
       ...children
     );
     document.body.append(b);
@@ -6493,9 +6424,9 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     );
   }
   function pickList(picks, detour) {
-    const time = detour.utc && new Date(detour.utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const time = detour.utc && localClock(detour.utc);
     const kickOff = time ? ` (kick-off ${time})` : "";
-    const button4 = (game) => el(
+    const pick = (game) => el(
       "button",
       { class: "fd-wf-pick", type: "button", on: { click: () => choose(game, detour) } },
       `${game.h} – ${game.a} `,
@@ -6505,7 +6436,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       "div",
       {},
       el("div", {}, `Is it one of these${kickOff}? Your pick is remembered.`),
-      el("div", { class: "fd-wf-picks" }, picks.map(button4))
+      el("div", { class: "fd-wf-picks" }, picks.map(pick))
     );
   }
   function choose(game, detour) {
@@ -6549,10 +6480,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     };
     const [home, away] = p.teams;
     const question = home ? `Is this ${home} v ${away}, the game you came from?` : "Are these the two teams you came from?";
-    return [
-      el("div", {}, question),
-      row2(el("button", { class: "fd-wf-btn", type: "button", on: { click: use } }, "Yes, use them there"), backLink(p))
-    ];
+    return [el("div", {}, question), row2(button("Yes, use them there", use, { class: "fd-wf-btn" }), backLink(p))];
   }
   function runWorldfootball() {
     if (WORLDFOOTBALL_H2H_PAGES.test(location.pathname)) runH2H();
@@ -6560,7 +6488,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.5.7";
+  var VERSION = "3.5.8";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
