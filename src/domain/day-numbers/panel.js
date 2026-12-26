@@ -5,7 +5,7 @@ import { historyTable, historyDates, onSelection, readUpcoming, isWomenMatchup, 
 import { matchHistory, historyChanged, meeting, settleWorldfootballDetour, worldfootballLine } from '../past-meetings/index.js';
 import { womenBadge } from '../../shared/index.js';
 import { digitSum, reduceToRoot } from './numbers.js';
-import { analyze, powerDate, readDay, spatial } from './analysis.js';
+import { analyze, lastMeetings, powerDate, readDay, spatial } from './analysis.js';
 import { detailsHTML, errorHTML, powerHTML, resultsHTML, shellHTML, spatialHTML } from './draw.js';
 import { badgeText, powerText, sourceText, SPATIAL_HINT } from './texts.js';
 import { Power } from './power-store.js';
@@ -63,16 +63,19 @@ export function openDayNumbers() {
     const part = id => dashboard.querySelector(id);
     const results = part('#fd-results-area');
 
-    // Spatial Domination: the last line of the results, there while FBref shows only the rows picked in its table.
-    const spatialLine = el('div', { id: 'fd-spatial', class: 'fd-advice', title: SPATIAL_HINT });
+    // Spatial Domination, the last part of the results: the last games always, the rows picked in FBref's table while it shows
+    // only those. FBref's meetings only.
+    const spatialPart = el('div', { id: 'fd-spatial', class: 'fd-advice', title: SPATIAL_HINT });
     function showSpatial() {
-        const picked = selectedMatches(table);
-        spatialLine.hidden = !picked;
-        if (picked) spatialLine.innerHTML = spatialHTML(spatial(picked.map(meeting).filter(Boolean), teams), teams);
+        const count = meetings => (meetings.length ? spatial(meetings, teams) : null);
+        const picked = selectedMatches(table) || [];
+        const lines = { exact: count(picked.map(meeting).filter(Boolean)), any: count(lastMeetings(history.fbref)) };
+        spatialPart.hidden = !lines.any;
+        if (lines.any) spatialPart.innerHTML = spatialHTML(lines, teams);
     }
     const showResults = html => {
         results.innerHTML = html;
-        results.append(spatialLine);
+        results.append(spatialPart);
     };
 
     let mode = null; // of the last analysis run, so it can be redone when the history changes
@@ -131,7 +134,7 @@ export function openDayNumbers() {
     }
 
     showWorldfootball();
-    results.append(spatialLine);
+    results.append(spatialPart);
     showSpatial();
     onSelection(table, showSpatial);
     results.addEventListener('click', e => {

@@ -50,6 +50,7 @@ function collect() {
         ]) {
             $('#fd-input').value = String(d);
             $(btn).click();
+            $('#fd-spatial').remove(); // newer than the record (3.10.0)
             const cards = [...document.querySelectorAll('.fd-team-card')];
             const details = cards.map(c => {
                 c.click();

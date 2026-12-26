@@ -1,7 +1,7 @@
 // The Day Numbers panel's markup, from an analysis to HTML text. Pure: what is shown depends on what comes in only.
 // Every name, date and score goes through esc().
 import { esc } from '../../infrastructure/dom/index.js';
-import { adviceText, errorText, historyText, recordsText, rowsText, sourceText, sumText } from './texts.js';
+import { adviceText, errorText, historyText, lastText, recordsText, rowsText, sourceText, sumText, WEIGHTED_HINT } from './texts.js';
 
 // The panel before anything is analysed. history: matchHistory().
 export function shellHTML(history) {
@@ -34,12 +34,22 @@ export function shellHTML(history) {
     `;
 }
 
-// The line about the rows picked in FBref's table. counts: spatial().
-export const spatialHTML = ({ count, wins, draws }, teams) => `
-            <strong>Spatial</strong> <span class="fd-muted">(${rowsText(count)})</span>&ensp;
-            <span class="fd-team-a">${esc(teams[0])} ${wins[0]}</span> ·
-            <span class="fd-team-b">${esc(teams[1])} ${wins[1]}</span> ·
-            <strong class="fd-drawn">Draw ${draws}</strong>`;
+// Spatial Domination: a line for the rows picked in FBref's table (left out when none are) and one for the last games.
+// exact, any: spatial(), or null.
+export function spatialHTML({ exact, any }, teams) {
+    const results = ({ wins, draws }, unit) => `
+                <strong class="fd-team-a">${esc(teams[0])} ${wins[0]}${unit}</strong>
+                <strong class="fd-team-b">${esc(teams[1])} ${wins[1]}${unit}</strong>
+                <strong class="fd-drawn">Draw ${draws}${unit}</strong>`;
+    const line = (name, games, counts) => `
+                <span><strong>${name}</strong> <span class="fd-muted">(${games})</span></span>${results(counts, '')}
+                <span class="fd-muted fd-weighted" title="${WEIGHTED_HINT}">🧪 weighted</span>${results(counts.weighted, '%')}`;
+    return `
+            <div class="fd-spatial-lines">
+                ${exact ? line('Spatial exact', rowsText(exact.count), exact) : ''}
+                ${any ? line('Spatial any', lastText(any.count), any) : ''}
+            </div>`;
+}
 
 export const errorHTML = error => `<span class="fd-error">${errorText(error)}</span>`;
 

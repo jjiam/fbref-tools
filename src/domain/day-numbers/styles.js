@@ -99,7 +99,9 @@ ${worldfootballStyles(D, t, g)}
         ${D} .fd-lost { color: ${t.muted}; }
 
         /* Advice line */
-        ${D} #fd-spatial { margin-top: 10px; }
+        ${D} #fd-spatial { margin-top: 10px; overflow-x: auto; }
+        ${D} .fd-spatial-lines { display: grid; grid-template-columns: repeat(8, max-content); gap: 8px 16px; align-items: baseline; }
+        ${D} .fd-weighted { border-left: 1px solid ${t.border}; padding-left: 16px; cursor: help; }
         ${D} .fd-advice { background: ${t.bg}; padding: 10px; border: 1px solid ${t.border}; border-radius: 4px; font-size: 13px; }
 
         .fd-badge { display: inline-block; margin-left: 5px; padding: 0 4px; font-size: 10px; font-weight: bold;
