@@ -2,6 +2,50 @@
 
 Ideas that are agreed but not built. What is built is in `CHANGELOG.md`.
 
+## R44 — Older meetings with one click (planned for 26 Dec 2026)
+
+**What for:** today the older meetings need a detour by hand: FBref → worldfootball's day list → head-to-head page → back. With one
+click on the FBref page, a background tab does it and closes itself; the Day Numbers panel updates where you are.
+
+**Why a tab, not a request:** worldfootball answers a script's request with a browser check (Cloudflare; seen on 26 Dec 2026). The
+script doesn't work around it. In a tab, the owner's browser opens the pages as it does by hand.
+
+**Only after a click.** Nothing is fetched by itself when a page opens: that would load pages nobody asked for, and could get the
+owner blocked.
+
+### Steps of the background tab
+
+1. The click saves the detour, marked as automatic, and opens a tab in the background: the game's head-to-head page when it is in
+   a saved day list, else the list of its day.
+2. Day list: the games are saved as now. The game is found: on to its head-to-head page.
+3. Head-to-head page: the meetings are saved as now, the tab closes, and the panel on FBref redraws (it already listens for that).
+
+### When it can't go on (the owner's decisions)
+
+Every alert stands in the panel, where the click was, says what happened, and offers what can be done instead.
+
+| What happens | What the script does | Offered |
+|---|---|---|
+| The game is not recognised | left for the owner: alert, the tab stays open with the list to pick from | go to the tab · another day · stop |
+| worldfootball asks for a browser check | alert | go to the tab and confirm · try again · stop |
+| worldfootball blocks the visitor | alert; no new try by itself, and no button to repeat it at once | open by hand · stop |
+| The list doesn't match FBref's meetings | alert, with the review there is now | review · reject |
+| FBref knows no next game | alert at once, no tab is opened | open today's list by hand · stop |
+| No answer after a while (tab closed, no network) | alert | try again · open by hand · stop |
+
+The way by hand stays for all of these.
+
+### To find out while building
+
+- [ ] Does the script run on the page of the browser check? If not, only "no answer" can be told, with the check named as a likely
+      reason.
+- [ ] "Go to the tab": a page can't bring another tab to the front. Closing the background tab and opening the same page in front
+      should do the same.
+- [ ] Can the tab be closed by the script in Firefox and Chrome (`GM_openInTab` gives it a `close()`)?
+- [ ] Does the match browser's second tab (which can show the FBref page) work with it?
+
+The real browser check can only be tried by the owner, on `develop`.
+
 ## R43 — Letdown check (low priority)
 
 **What for:** a reality check on both teams before a bet, not a prediction. It shows how often a team recently got less than its
