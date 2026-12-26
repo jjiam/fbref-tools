@@ -127,6 +127,34 @@ export function headingOf(table) {
 // A row inside the table that repeats its column names.
 export const isHeaderRow = tr => tr.classList.contains('thead');
 
+// Extra cells at the end of a row, one for each column; made once, then found again.
+//   columns  [{ label, tip }]; cls: the cells' class, their own to these columns
+//   heading  the row is one of the table's headings: these cells get the label, and a click on them doesn't sort
+//   onNew(cell, column)  what else a new cell needs
+export function extraCells(row, { cls, columns, heading, onNew }) {
+    const old = [...row.querySelectorAll(`:scope > .${cls}`)];
+    if (old.length === columns.length) return old;
+    old.forEach(cell => cell.remove());
+    return columns.map(column => {
+        const cell = document.createElement(heading || isHeaderRow(row) ? 'th' : 'td');
+        cell.className = cls;
+        if (heading) asHeading(cell, column);
+        onNew(cell, column);
+        row.append(cell);
+        return cell;
+    });
+}
+function asHeading(cell, { label, tip }) {
+    cell.setAttribute('scope', 'col');
+    cell.setAttribute('data-label', label);
+    cell.title = tip;
+    const keepFromSorting = e => {
+        e.stopPropagation();
+        e.preventDefault();
+    };
+    cell.addEventListener('click', keepFromSorting, true);
+}
+
 // The columns that matter least when there is little room, as CSS selectors.
 export const SPARE_COLUMNS = ['score', 'attendance', 'referee', 'gameweek', 'round'].map(name => `[data-stat="${name}"]`);
 

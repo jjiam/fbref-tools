@@ -914,6 +914,29 @@
     return wrap && wrap.querySelector(".section_heading h2");
   }
   var isHeaderRow = (tr) => tr.classList.contains("thead");
+  function extraCells(row3, { cls, columns, heading: heading2, onNew }) {
+    const old = [...row3.querySelectorAll(`:scope > .${cls}`)];
+    if (old.length === columns.length) return old;
+    old.forEach((cell) => cell.remove());
+    return columns.map((column2) => {
+      const cell = document.createElement(heading2 || isHeaderRow(row3) ? "th" : "td");
+      cell.className = cls;
+      if (heading2) asHeading(cell, column2);
+      onNew(cell, column2);
+      row3.append(cell);
+      return cell;
+    });
+  }
+  function asHeading(cell, { label, tip }) {
+    cell.setAttribute("scope", "col");
+    cell.setAttribute("data-label", label);
+    cell.title = tip;
+    const keepFromSorting = (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    cell.addEventListener("click", keepFromSorting, true);
+  }
   var SPARE_COLUMNS = ["score", "attendance", "referee", "gameweek", "round"].map((name) => `[data-stat="${name}"]`);
   var starCell = (row3) => row3.querySelector('[data-stat="notes"]') || row3.querySelector('[data-stat="match_report"]') || row3.lastElementChild;
 
@@ -1166,11 +1189,11 @@
   function createStatusBox(on) {
     let box2 = null;
     let drawn = "";
-    return function show(view2) {
-      const next = view2 ? JSON.stringify(view2) : "";
+    return function show(view) {
+      const next = view ? JSON.stringify(view) : "";
       if (next === drawn) return;
       drawn = next;
-      if (!view2) {
+      if (!view) {
         box2.hidden = true;
         return;
       }
@@ -1179,8 +1202,8 @@
         document.body.appendChild(box2);
       }
       box2.hidden = false;
-      box2.dataset.mode = view2.mode;
-      box2.replaceChildren(...(view2.mode === "prompt" ? steps(view2, on) : line(view2, on)).filter(Boolean));
+      box2.dataset.mode = view.mode;
+      box2.replaceChildren(...(view.mode === "prompt" ? steps(view, on) : line(view, on)).filter(Boolean));
     };
   }
 
@@ -1530,13 +1553,17 @@
     const hit = findSameMatch(fixtureOf(fx), list2.map(candidateOf));
     return hit ? hit.candidate.game : null;
   }
+  function namesInFBrefOrder(g, swapped) {
+    const { home, away } = candidateOf(g);
+    return swapped ? { home: away, away: home } : { home, away };
+  }
   function candidateGames(fx, games) {
     const fixture = fixtureOf(fx);
     const scored = games.map((g) => ({ g, sc: pairTeams(fixture, candidateOf(g)) }));
     let pick;
     if (fx.utc) pick = scored.filter((x) => x.g.t && Math.abs(x.g.t - fx.utc) <= 15 * MINUTE);
     if (!pick || !pick.length) pick = scored.filter((x) => x.sc.hi >= 0.5);
-    return pick.sort((a, b) => b.sc.hi + b.sc.lo - a.sc.hi - a.sc.lo).slice(0, 8).map((x) => ({ ...x.g, swapped: x.sc.swapped }));
+    return pick.sort((a, b) => b.sc.hi + b.sc.lo - a.sc.hi - a.sc.lo).slice(0, 8).map(({ g, sc }) => ({ ...g, names: namesInFBrefOrder(g, sc.swapped) }));
   }
   function saveWorldfootballDetour(p) {
     write("worldfootballDetour", { ...p, at: Date.now() });
@@ -3120,37 +3147,17 @@ ${worldfootballStyles(D, t, g)}
   }
 
   // src/domain/odds/odds-ui/columns.js
+  var COLUMNS = OUTCOMES.map(({ label, tip }, i) => ({ label, tip: tip + (i >= 3 ? " — calculated from the 1X2 prices" : "") }));
   function createOddsColumns({ infoOf, onPick }) {
-    function ensureCells(tr, header) {
-      const cells3 = tr.querySelectorAll(":scope > .fd-odds-col");
-      if (cells3.length === OUTCOMES.length) return cells3;
-      cells3.forEach((c) => c.remove());
-      const tag = header || isHeaderRow(tr) ? "th" : "td";
-      OUTCOMES.forEach(({ label, tip }, i) => {
-        const c = document.createElement(tag);
-        c.className = "fd-odds-col";
-        if (!header && tag === "td") {
-          c.addEventListener("click", () => {
-            const info = infoOf(tr);
-            if (info && c.getAttribute("data-v")) onPick(info, label);
-          });
-        }
-        if (header) {
-          c.setAttribute("scope", "col");
-          c.setAttribute("data-label", label);
-          c.title = tip + (i >= 3 ? " — calculated from the 1X2 prices" : "");
-          c.addEventListener(
-            "click",
-            (e) => {
-              e.stopPropagation();
-              e.preventDefault();
-            },
-            true
-          );
-        }
-        tr.appendChild(c);
-      });
-      return tr.querySelectorAll(":scope > .fd-odds-col");
+    function place(row3, heading2) {
+      const onNew = (cell, { label }) => {
+        if (cell.tagName !== "TD") return;
+        cell.addEventListener("click", () => {
+          const info = infoOf(row3);
+          if (info && cell.getAttribute("data-v")) onPick(info, label);
+        });
+      };
+      return extraCells(row3, { cls: "fd-odds-col", columns: COLUMNS, heading: heading2, onNew });
     }
     function render() {
       const on = Odds.settings().enabled;
@@ -3162,9 +3169,9 @@ ${worldfootballStyles(D, t, g)}
           t.querySelectorAll(".fd-odds-col").forEach((c) => c.remove());
           return;
         }
-        t.querySelectorAll("thead tr").forEach((tr) => ensureCells(tr, true));
+        t.querySelectorAll("thead tr").forEach((tr) => place(tr, true));
         t.querySelectorAll("tbody tr").forEach((tr) => {
-          const cells3 = ensureCells(tr, false);
+          const cells3 = place(tr, false);
           const info = infoOf(tr);
           const odds = info ? oddsForInfo(info) : null;
           cells3.forEach((c, i) => {
@@ -3683,13 +3690,13 @@ ${worldfootballStyles(D, t, g)}
 
   // src/domain/watchlist/panel.js
   var headerButton = (label, title, click, more = {}) => el("button", { type: "button", title, on: { click }, ...more }, label);
-  function redraw(panel, view2, header, body) {
-    const same = panel.dataset.view === view2;
+  function redraw(panel, view, header, body) {
+    const same = panel.dataset.view === view;
     const topOf = (selector) => same && panel.querySelector(selector)?.scrollTop || 0;
     const top2 = topOf(".fd-panel-body");
     const listTop = topOf(".fd-league-list");
     panel.replaceChildren(header, body);
-    panel.dataset.view = view2;
+    panel.dataset.view = view;
     if (top2) body.scrollTop = top2;
     const leagues3 = body.querySelector(".fd-league-list");
     if (listTop && leagues3) leagues3.scrollTop = listTop;
@@ -3714,8 +3721,8 @@ ${worldfootballStyles(D, t, g)}
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") close();
     });
-    function show(view2) {
-      state.view = view2;
+    function show(view) {
+      state.view = view;
       render();
     }
     function removePast() {
@@ -4248,14 +4255,25 @@ It does not look at how strong the opponents were.`;
     }
     return { games, short, errors };
   }
+  function inFBrefOrder(game, swapped) {
+    const turned = (list2) => swapped ? [...list2].reverse() : list2;
+    const [home, away] = turned([game.xh, game.xa]);
+    const [homeName, awayName] = turned([game.h, game.a]);
+    return {
+      home,
+      away,
+      names: { home: homeName, away: awayName },
+      p: turned(game.p || []),
+      score: game.score && turned(game.score),
+      game,
+      swapped
+    };
+  }
   function xgFor(info, pageDate, games) {
     const fixture = { utc: info.utc, date: pageDate, home: withAliases(info.homeNames), away: withAliases(info.awayNames) };
     const candidates = games.map((g) => ({ utc: g.t, near: g.t || Date.parse(g.day + "T12:00:00Z"), home: [g.h], away: [g.a], game: g }));
     const hit = findSameMatch(fixture, candidates, { oneTeam: true });
-    if (!hit) return null;
-    const { swapped } = hit;
-    const { game } = hit.candidate;
-    return swapped ? { home: game.xa, away: game.xh, game, swapped } : { home: game.xh, away: game.xa, game, swapped };
+    return hit ? inFBrefOrder(hit.candidate.game, hit.swapped) : null;
   }
   function keptXgKickOff(info) {
     const date = info.utc ? xgDateOf(info.utc) : info.date;
@@ -4295,33 +4313,10 @@ ${sourceOf(x)}` };
     let loading2 = null;
     let infosAtLoad = [];
     const paired = /* @__PURE__ */ new Map();
-    function place(tr, header, cols) {
-      let cells3 = [...tr.querySelectorAll(":scope > .fd-xg-col")];
-      const want = cols.map((c) => c.label).join("|");
-      if (cells3.map((c) => c.getAttribute("data-col")).join("|") !== want) {
-        cells3.forEach((c) => c.remove());
-        const tag = header || isHeaderRow(tr) ? "th" : "td";
-        cells3 = cols.map(({ label, tip }) => {
-          const c = document.createElement(tag);
-          c.className = "fd-xg-col";
-          c.setAttribute("data-col", label);
-          if (header) {
-            c.setAttribute("scope", "col");
-            c.setAttribute("data-label", label);
-            c.title = tip;
-            c.addEventListener(
-              "click",
-              (e) => {
-                e.stopPropagation();
-                e.preventDefault();
-              },
-              true
-            );
-          }
-          return c;
-        });
-      }
-      cells3.forEach((c) => tr.appendChild(c));
+    function place(row3, heading2, columns) {
+      const onNew = (cell, { label }) => cell.setAttribute("data-col", label);
+      const cells3 = extraCells(row3, { cls: "fd-xg-col", columns, heading: heading2, onNew });
+      row3.append(...cells3);
       return cells3;
     }
     function pairing(info) {
@@ -4440,12 +4435,6 @@ ${sourceOf(x)}` };
       )
     );
   }
-  function view(x) {
-    const g = x.game;
-    const flip = (arr) => x.swapped && arr && arr.length === 3 ? [arr[2], arr[1], arr[0]] : arr || [];
-    const score = g.score ? x.swapped ? [g.score[1], g.score[0]] : g.score : null;
-    return { g, p: flip(g.p), score };
-  }
   function oddsRow(match) {
     if (!Odds.settings().enabled) return "";
     let o = null;
@@ -4497,14 +4486,12 @@ ${sourceOf(x)}` };
     if (old && match) old.replaceWith(oddsRow(match) || "");
   }
   var top = (title, match) => el("div", { class: "fd-xg-top" }, el("div", { class: "fd-xg-h" }, title), match ? oddsRow(match) : "");
-  function teamsPart(match, x, score) {
-    const { game: g, swapped } = x;
-    const [home, away] = swapped ? [g.a, g.h] : [g.h, g.a];
+  function teamsPart(match, { home, away, names, score }) {
     const line2 = (name, listed, xg, i) => [
       el("span", { class: "fd-xg-n", title: `xGaura: ${listed}` }, name),
       el("span", { class: "fd-xg-v" }, xg.toFixed(2), score ? el("span", { class: "fd-xg-sc" }, `  ${score[i]}`) : "")
     ];
-    return el("span", { class: "fd-xg-teams" }, line2(match.home, home, x.home, 0), line2(match.away, away, x.away, 1));
+    return el("span", { class: "fd-xg-teams" }, line2(match.home, names.home, home, 0), line2(match.away, names.away, away, 1));
   }
   function pickPart(pk) {
     if (!pk || !pk.label) return "";
@@ -4521,7 +4508,7 @@ ${sourceOf(x)}` };
     );
   }
   function card(box2, match, x) {
-    const { g, p, score } = view(x);
+    const { game: g, p } = x;
     const d = xgDiff(x);
     const fav = p.length === 3 ? p.indexOf(Math.max(...p)) : -1;
     const when = g.status || kickOffPart(match, g.t);
@@ -4537,7 +4524,7 @@ ${sourceOf(x)}` };
       el(
         "div",
         { class: "fd-xg-grid" },
-        teamsPart(match, x, score),
+        teamsPart(match, x),
         cells2(["1", "X", "2"], p, "fd-xg-1x2", fav),
         cells2(["O2.5", "BTTS"], [g.o25, g.btts], "fd-xg-goals"),
         pickPart(g.pick)
@@ -6522,13 +6509,8 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     );
   }
   function choose(game, detour) {
-    const listed = [
-      [game.h, game.hs],
-      [game.a, game.as]
-    ];
-    const [home, away] = game.swapped ? listed.reverse() : listed;
-    learnAlias(detour.teams[0], home);
-    learnAlias(detour.teams[1], away);
+    learnAlias(detour.teams[0], game.names.home);
+    learnAlias(detour.teams[1], game.names.away);
     saveWorldfootballDetour({ ...detour, wfMatchId: game.id });
     location.href = h2hPageOf(game);
   }

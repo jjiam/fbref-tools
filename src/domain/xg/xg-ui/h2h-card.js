@@ -73,14 +73,6 @@ function cells(labels, values, cls, top = -1) {
     );
 }
 
-// The game on xGaura, turned to FBref's home/away order.
-function view(x) {
-    const g = x.game;
-    const flip = arr => (x.swapped && arr && arr.length === 3 ? [arr[2], arr[1], arr[0]] : arr || []);
-    const score = g.score ? (x.swapped ? [g.score[1], g.score[0]] : g.score) : null;
-    return { g, p: flip(g.p), score };
-}
-
 // The game's odds as kept from the day's matches page (same prices as its odds columns), found by kick-off and
 // team names in every kept league. Nothing is bought; no key is needed to show what is kept.
 function oddsRow(match) {
@@ -140,14 +132,12 @@ function refreshOdds(match) {
 const top = (title, match) => el('div', { class: 'fd-xg-top' }, el('div', { class: 'fd-xg-h' }, title), match ? oddsRow(match) : '');
 
 // Both teams with their xG, and the score once there is one.
-function teamsPart(match, x, score) {
-    const { game: g, swapped } = x;
-    const [home, away] = swapped ? [g.a, g.h] : [g.h, g.a];
+function teamsPart(match, { home, away, names, score }) {
     const line = (name, listed, xg, i) => [
         el('span', { class: 'fd-xg-n', title: `xGaura: ${listed}` }, name),
         el('span', { class: 'fd-xg-v' }, xg.toFixed(2), score ? el('span', { class: 'fd-xg-sc' }, `  ${score[i]}`) : ''),
     ];
-    return el('span', { class: 'fd-xg-teams' }, line(match.home, home, x.home, 0), line(match.away, away, x.away, 1));
+    return el('span', { class: 'fd-xg-teams' }, line(match.home, names.home, home, 0), line(match.away, names.away, away, 1));
 }
 
 // xGaura's own pick for the game, if it has one.
@@ -167,7 +157,7 @@ function pickPart(pk) {
 }
 
 function card(box, match, x) {
-    const { g, p, score } = view(x);
+    const { game: g, p } = x;
     const d = xgDiff(x);
     const fav = p.length === 3 ? p.indexOf(Math.max(...p)) : -1;
     const when = g.status || kickOffPart(match, g.t);
@@ -183,7 +173,7 @@ function card(box, match, x) {
         el(
             'div',
             { class: 'fd-xg-grid' },
-            teamsPart(match, x, score),
+            teamsPart(match, x),
             cells(['1', 'X', '2'], p, 'fd-xg-1x2', fav),
             cells(['O2.5', 'BTTS'], [g.o25, g.btts], 'fd-xg-goals'),
             pickPart(g.pick),

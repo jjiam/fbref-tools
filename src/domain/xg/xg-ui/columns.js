@@ -1,7 +1,7 @@
 // HxG · AxG · xGdiff columns (xGaura model) after the odds columns on the day's matches page.
 // ⚙️ xG decides which are shown: all three, HxG and AxG only, or none (then nothing is asked from xGaura).
 // Values are drawn from data attributes, so FBref's cell text and CSV export stay unchanged.
-import { scheduleTables, isHeaderRow } from '../../../adapters/fbref/index.js';
+import { extraCells, scheduleTables } from '../../../adapters/fbref/index.js';
 import { loadDays, xgFor, xgDiff, fmtDiff } from '../xg.js';
 import { xgSettings } from '../xg-store.js';
 import { XG_ORIGIN } from '../xgaura.js';
@@ -37,34 +37,10 @@ export function createXgColumns({ infoOf, pageDate }) {
     const paired = new Map(); // info.id → pairing (or null)
 
     // The row's cells for these columns, moved to the end so they always follow the odds columns.
-    function place(tr, header, cols) {
-        let cells = [...tr.querySelectorAll(':scope > .fd-xg-col')];
-        const want = cols.map(c => c.label).join('|');
-        if (cells.map(c => c.getAttribute('data-col')).join('|') !== want) {
-            cells.forEach(c => c.remove());
-            const tag = header || isHeaderRow(tr) ? 'th' : 'td';
-            cells = cols.map(({ label, tip }) => {
-                const c = document.createElement(tag);
-                c.className = 'fd-xg-col';
-                c.setAttribute('data-col', label);
-                if (header) {
-                    c.setAttribute('scope', 'col');
-                    c.setAttribute('data-label', label);
-                    c.title = tip;
-                    // Keep FBref's column sorting away from these headers.
-                    c.addEventListener(
-                        'click',
-                        e => {
-                            e.stopPropagation();
-                            e.preventDefault();
-                        },
-                        true,
-                    );
-                }
-                return c;
-            });
-        }
-        cells.forEach(c => tr.appendChild(c));
+    function place(row, heading, columns) {
+        const onNew = (cell, { label }) => cell.setAttribute('data-col', label);
+        const cells = extraCells(row, { cls: 'fd-xg-col', columns, heading, onNew });
+        row.append(...cells);
         return cells;
     }
 

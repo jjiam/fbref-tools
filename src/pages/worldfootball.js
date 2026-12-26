@@ -134,13 +134,8 @@ function pickList(picks, detour) {
 
 // A pick teaches the script the worldfootball names, so the game is found by itself next time.
 function choose(game, detour) {
-    const listed = [
-        [game.h, game.hs],
-        [game.a, game.as],
-    ];
-    const [home, away] = game.swapped ? listed.reverse() : listed;
-    learnAlias(detour.teams[0], home);
-    learnAlias(detour.teams[1], away);
+    learnAlias(detour.teams[0], game.names.home);
+    learnAlias(detour.teams[1], game.names.away);
     saveWorldfootballDetour({ ...detour, wfMatchId: game.id });
     location.href = h2hPageOf(game);
 }
