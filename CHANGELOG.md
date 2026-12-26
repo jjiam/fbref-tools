@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.0 — 2026-12-26
+
+- **Hide team names** (⚙️, off at first): codes in place of the names on the day's matches and in the watchlist, so you can judge
+  a match before you know who plays. New codes every day; the eye beside a match shows its names. Head-to-head pages follow.
+- Tests: 335 → 341.
+
 ## 3.5.8 — 2026-12-26
 
 - No change on screen. Five things that were done in several places are done in one: extra columns in the tables, turning a game

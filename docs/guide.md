@@ -77,6 +77,18 @@ Open in Split View). A userscript can't create a split or read Firefox's split-v
 second tab whether it is on screen (both sides of a split are) and removes its message when it is; **Continue without
 split** works too. Ctrl/Shift/Alt/middle clicks and Match Report links behave as usual; while ⇆ is on the tables hide Score, Attendance, Referee, Wk and Round to give the games more room; turning ⇆ off brings them back and asks the second tab to close.
 
+## Hidden team names (the day's matches and the watchlist)
+
+⚙️ → **Hide team names** (off at first) shows a code of four signs in place of each team name, so you can judge a match before you
+know who plays. The venue and the country are hidden too, and so are names in FBref's notes and in the hover texts of the xG
+columns. The eye (👁) beside a match shows its names, there and in the watchlist; another click hides them again.
+
+A team has the same code all day and another one the next day, and every browser has its own codes, so they can't be learned.
+Only what is shown changes: FBref's cells keep their text, so odds, xG, saved matches and FBref's CSV export work as before.
+
+Still to be seen: the names in the address of a link (at the bottom of the browser when you point at it), for a moment while the
+page loads, and on head-to-head pages.
+
 ## Recent form (head-to-head pages)
 
 A **Recent form** box above the head-to-head table shows each team's last 5 results in all competitions, newest
@@ -234,6 +246,11 @@ src/
       xg-store.js           saved lists, which columns to show
       xgaura.js             reads xGaura day lists: each game's model xG; xGaura's day of a kick-off; list addresses
       xg-ui/                HxG · AxG · xGdiff columns and the ⚙️ xG section (daily pages); the card (head-to-head)
+    hidden-names/         codes in place of team names
+      code.js               the code of a team for a day
+      hidden-names.js       which matches are hidden, and what to show of them
+      hidden-names-store.js the switch, the secret number, the matches you chose to see
+      rows.js, eye.js       the marks in FBref's tables; the eye
     form/                 recent form
       form.js               team pages: when to read them, request spacing
       form-score.js         the last 5 results as one number
@@ -304,6 +321,7 @@ test/
                         17 Dec FBref and xGaura pages (every listed game paired)
   xg-requests.test.js   how often xGaura is asked: limits, pauses, when a list is read again
   layout-diff.test.js   what npm run compare says about two measurements
+  hidden-names.test.js  hidden team names: codes, no name left to read, the eye, the switch
   form-score.test.js    the Form score: weights, limits, fewer than 5 results
   form.test.js          recent form: links saved from the day's matches, team pages read once and kept, refusals;
                         head-to-head average
@@ -397,6 +415,8 @@ the new file).
 | `fbt_teamNames` | team names learned from your picks ("Braga" = "S.C. Braga") | always | yes | `shared/team-names.js` |
 | `fbt_oddsSettings` | odds options, API keys, exceptions | always | yes | `domain/odds/odds-settings.js` |
 | `fbt_xgSettings` | which xG columns are shown (all three, HxG · AxG, or off) | always | yes | `domain/xg/xg-store.js` |
+| `fbt_hiddenNames` | team names hidden or not, and the secret number behind the codes | always | no | `domain/hidden-names/hidden-names-store.js` |
+| `fbt_revealedNames` | matches whose names you chose to see | 5 days after the match | no | `domain/hidden-names/hidden-names-store.js` |
 | `fbt_worldfootballSettings` | include worldfootball meetings or not | always | yes | `domain/past-meetings/worldfootball-store.js` |
 | `fbt_placeSettings` | OpenStreetMap on/off | always | yes | `astro/place-store.js` |
 | `fbt_matchBrowser` | match browser on/off | always | no | `match-browser/match-browser.js` |

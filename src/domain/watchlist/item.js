@@ -2,6 +2,7 @@
 import { button, el } from '../../infrastructure/dom/index.js';
 import { dayPath } from '../../adapters/fbref/index.js';
 import { womenLabel } from '../../shared/index.js';
+import { eyeButton, shownNames } from '../hidden-names/index.js';
 import { oddsBoxes } from '../odds/index.js';
 import { resultText } from './saved-matches.js';
 
@@ -19,19 +20,23 @@ function powerMark({ date, count }) {
     return el('span', { class: 'fd-power', title }, '⚡');
 }
 
-// picked: label of the selected odd, if any; onPick(label): an odd was clicked; onRemove(): ✕ was clicked.
-export function matchItem(m, { today, picked, onPick, onRemove }) {
-    const title = `${m.home || '?'} vs ${m.away || '?'}`;
+// picked: label of the selected odd, if any; onPick(label): an odd was clicked; onRemove(): ✕ was clicked;
+// onNames(): the eye was clicked, to show or hide the team names. hiding: names are hidden, unless shown for a match.
+export function matchItem(m, { today, picked, hiding, onPick, onRemove, onNames }) {
+    const { hidden, home, away, notes } = shownNames(m);
+    const title = `${home || '?'} vs ${away || '?'}`;
+    const titleClass = `fd-match-title${hidden ? ' fd-code' : ''}`;
     const day = m.date ? el('a', { href: dayPath(m.date) }, m.date) : null;
     const comp = m.women ? el('span', {}, ...womenLabel(m.comp)) : m.comp;
-    const result = resultText(m, today);
+    const result = resultText({ ...m, notes }, today);
     return el(
         'div',
         { class: 'fd-watch-item' },
         el(
             'div',
             { class: 'fd-match-info' },
-            m.url ? el('a', { class: 'fd-match-title', href: m.url }, title) : el('span', { class: 'fd-match-title' }, title),
+            m.url ? el('a', { class: titleClass, href: m.url }, title) : el('span', { class: titleClass }, title),
+            hiding ? eyeButton(hidden, onNames) : null,
             m.power ? powerMark(m.power) : null,
             el('div', { class: 'fd-match-meta' }, joinWithDots([day, m.time, comp])),
             result ? el('div', { class: 'fd-match-meta' }, result) : null,

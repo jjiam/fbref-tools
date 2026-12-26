@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + Day Numbers
 // @namespace    http://tampermonkey.net/
-// @version      3.5.8
+// @version      3.6.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: Day Numbers (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/matchday-tools
@@ -112,6 +112,10 @@
     worldfootballSettings: settings({ include: [true, flag] }),
     placeSettings: settings({ osm: [true, flag] }),
     matchBrowser: settings({ on: [false, flag] }),
+    // Team names hidden; the secret makes this browser's codes its own
+    hiddenNames: settings({ on: [false, flag], secret: ["", text] }),
+    // "<match id>": when you chose to see its names (until 5 days after the match)
+    revealedNames: forDays(entries(number), (_, id) => endOfDay(id)),
     // "<FBref name, lower case>": the names you taught the script for it
     teamNames: entries(listOf(text)),
     // "<venue, lower case>": your own coordinates for it
@@ -903,6 +907,12 @@
       h2hKey: h2hLink && keyFromHref(h2hLink.getAttribute("href")) || pairKey(squadIdOf(homeCell), squadIdOf(awayCell))
     };
   }
+  var nameCells = (row3) => ({
+    home: row3.querySelector('[data-stat="home_team"]'),
+    away: row3.querySelector('[data-stat="away_team"]'),
+    venue: row3.querySelector('[data-stat="venue"]'),
+    star: starCell(row3)
+  });
   function gameOfMatchupLink(link) {
     const row3 = link.closest("tr");
     if (!row3) return null;
@@ -2438,6 +2448,125 @@ ${worldfootballStyles(D, t, g)}
     write("watchlist", list2);
   }
 
+  // src/domain/hidden-names/styles.js
+  var CODE = "font: 600 13px ui-monospace, Consolas, monospace; letter-spacing: .06em;";
+  var HIDDEN_NAMES_CSS = `
+    [data-fd-code] { font-size: 0 !important; }
+    [data-fd-code] > * { display: none !important; }
+    [data-fd-code]::before { content: attr(data-fd-code); ${CODE} color: ${COLOR.text}; }
+    .fd-hidden-note { font-size: 0 !important; }
+    .fd-match-title.fd-code { ${CODE} }
+    .fd-eye { cursor: pointer; background: transparent; border: none; margin: 0 0 0 4px; padding: 0 4px; font-size: 15px; line-height: 1;
+        vertical-align: middle; opacity: .45; }
+    .fd-eye::before { content: '👁'; }
+    .fd-eye:hover, .fd-eye.fd-eye-open { opacity: 1; }
+`;
+
+  // src/domain/hidden-names/eye.js
+  function eyeButton(hidden, onToggle) {
+    const title = hidden ? "Show the team names of this match" : "Hide the team names of this match";
+    const click = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      onToggle();
+    };
+    return button("", click, { class: `fd-eye${hidden ? "" : " fd-eye-open"}`, title, "aria-label": title });
+  }
+
+  // src/domain/hidden-names/code.js
+  var SIGNS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  var LENGTH = 4;
+  function numberOf(text3) {
+    let n2 = 2166136261;
+    for (const sign of text3) n2 = Math.imul(n2 ^ sign.codePointAt(0), 16777619);
+    n2 = Math.imul(n2 ^ n2 >>> 15, 739982445);
+    n2 = Math.imul(n2 ^ n2 >>> 12, 695872825);
+    return (n2 ^ n2 >>> 15) >>> 0;
+  }
+  function codeOf(name, date, secret) {
+    const n2 = numberOf(`${secret}|${date}|${name}`);
+    return Array.from({ length: LENGTH }, (_, i) => SIGNS[(n2 >>> 5 * i) % SIGNS.length]).join("");
+  }
+
+  // src/domain/hidden-names/hidden-names-store.js
+  var hidingSettings = () => read("hiddenNames");
+  var saveHidingSettings = (settings3) => write("hiddenNames", { ...hidingSettings(), ...settings3 });
+  var isRevealed = (id) => id in read("revealedNames");
+  function saveRevealed(id, revealed) {
+    const all = { ...read("revealedNames") };
+    if (revealed) all[id] = Date.now();
+    else delete all[id];
+    write("revealedNames", all);
+  }
+
+  // src/domain/hidden-names/hidden-names.js
+  var isHiding = () => hidingSettings().on;
+  var isHidden = (id) => isHiding() && !isRevealed(id);
+  var toggleNames = (id) => saveRevealed(id, isHidden(id));
+  function switchHiding(on) {
+    const secret = hidingSettings().secret || crypto.randomUUID();
+    saveHidingSettings({ on, secret });
+  }
+  function shownNames({ id, date, home, away, notes = "" }) {
+    if (!isHidden(id)) return { hidden: false, home, away, notes };
+    const { secret } = hidingSettings();
+    const [homeCode, awayCode] = [home, away].map((name) => codeOf(name, date, secret));
+    return { hidden: true, home: homeCode, away: awayCode, notes: notes.replaceAll(home, homeCode).replaceAll(away, awayCode) };
+  }
+
+  // src/domain/hidden-names/rows.js
+  var MARK = "data-fd-code";
+  function createHiddenRows({ infoOf, onToggle }) {
+    function mark(row3, info) {
+      const { hidden, home, away, notes } = shownNames({ id: info.id, ...info.record });
+      const cells3 = nameCells(row3);
+      const codes = [
+        [cells3.home, home],
+        [cells3.away, away],
+        [cells3.venue, "–"]
+      ];
+      for (const [cell, code] of codes) {
+        if (!cell) continue;
+        if (hidden) cell.setAttribute(MARK, code);
+        else cell.removeAttribute(MARK);
+      }
+      cells3.star.classList.toggle("fd-hidden-note", hidden && notes !== info.record.notes);
+      const eye = row3.querySelector(".fd-eye");
+      if (eye) eye.remove();
+      if (!isHiding()) return;
+      const toggle = () => {
+        toggleNames(info.id);
+        onToggle();
+      };
+      cells3.star.append(eyeButton(hidden, toggle));
+    }
+    function render() {
+      for (const table2 of scheduleTables())
+        for (const row3 of table2.querySelectorAll("tbody tr")) {
+          const info = infoOf(row3);
+          if (info) mark(row3, info);
+        }
+    }
+    return { render };
+  }
+
+  // src/domain/hidden-names/settings-section.js
+  function hiddenNamesSection({ apply }) {
+    const change = (e) => {
+      switchHiding(e.target.checked);
+      apply();
+    };
+    return [
+      el("h4", {}, "Team names"),
+      el("label", {}, el("input", { type: "checkbox", class: "fd-hide-names", checked: isHiding(), on: { change } }), "Hide team names"),
+      el(
+        "p",
+        { class: "fd-hint" },
+        "Codes in place of the names, new ones every day, so you judge a match before you know who plays. The eye beside a match shows its names."
+      )
+    ];
+  }
+
   // src/domain/odds/odds-leagues.js
   var LEAGUES = [
     [9, "soccer_epl", "Premier League"],
@@ -3626,18 +3755,21 @@ ${worldfootballStyles(D, t, g)}
     const title = `Power date ${date}: ${count2} match${count2 === 1 ? "" : "es"} on that day in the head-to-head`;
     return el("span", { class: "fd-power", title }, "⚡");
   }
-  function matchItem(m, { today, picked, onPick, onRemove }) {
-    const title = `${m.home || "?"} vs ${m.away || "?"}`;
+  function matchItem(m, { today, picked, hiding, onPick, onRemove, onNames }) {
+    const { hidden, home, away, notes } = shownNames(m);
+    const title = `${home || "?"} vs ${away || "?"}`;
+    const titleClass = `fd-match-title${hidden ? " fd-code" : ""}`;
     const day2 = m.date ? el("a", { href: dayPath(m.date) }, m.date) : null;
     const comp = m.women ? el("span", {}, ...womenLabel(m.comp)) : m.comp;
-    const result = resultText(m, today);
+    const result = resultText({ ...m, notes }, today);
     return el(
       "div",
       { class: "fd-watch-item" },
       el(
         "div",
         { class: "fd-match-info" },
-        m.url ? el("a", { class: "fd-match-title", href: m.url }, title) : el("span", { class: "fd-match-title" }, title),
+        m.url ? el("a", { class: titleClass, href: m.url }, title) : el("span", { class: titleClass }, title),
+        hiding ? eyeButton(hidden, onNames) : null,
         m.power ? powerMark(m.power) : null,
         el("div", { class: "fd-match-meta" }, joinWithDots([day2, m.time, comp])),
         result ? el("div", { class: "fd-match-meta" }, result) : null,
@@ -3659,7 +3791,7 @@ ${worldfootballStyles(D, t, g)}
     const leagues3 = body.querySelector(".fd-league-list");
     if (listTop && leagues3) leagues3.scrollTop = listTop;
   }
-  function createWatchlistPanel({ update, onPick, matchBrowser: matchBrowser2, strip, settings: settings3 }) {
+  function createWatchlistPanel({ update, onPick, onNames, matchBrowser: matchBrowser2, strip, settings: settings3 }) {
     let view = "list";
     const badge = el("span", { class: "fd-badge", hidden: true });
     const panel = el("div", { id: "fd-saved-list-panel" });
@@ -3720,11 +3852,17 @@ ${worldfootballStyles(D, t, g)}
     function matches(list2, today) {
       if (!list2.length) return el("div", { class: "fd-empty" }, "No matches saved.", el("br"), "Click the ☆ on any row to add one.");
       const picked = selectedOdds();
+      const hiding = isHiding();
       return sortMatches(list2).map(
         (m) => matchItem(m, {
           today,
           picked: picked[m.id],
+          hiding,
           onPick: (label) => onPick(m.id, label),
+          onNames: () => {
+            toggleNames(m.id);
+            onNames();
+          },
           onRemove: () => update((all) => all.filter((x) => x.id !== m.id))
         })
       );
@@ -4284,6 +4422,10 @@ ${sourceOf(x)}` };
     }
     function content(label, x, info) {
       if (!info) return { v: "", title: "" };
+      const shows = valueOf(label, x, info);
+      return x && isHidden(info.id) ? { ...shows, title: "The team names are hidden (👁 shows them)" } : shows;
+    }
+    function valueOf(label, x, info) {
       if (!x) {
         const partly = "Not found: part of xGaura’s list could not be read. Reload the page to try again.";
         return { v: "", title: short ? partly : "Not on xGaura’s list" };
@@ -4631,7 +4773,7 @@ ${sourceOf(x)}` };
   }
 
   // src/astro/zodiac.js
-  var SIGNS = [
+  var SIGNS2 = [
     "Aries",
     "Taurus",
     "Gemini",
@@ -4663,11 +4805,11 @@ ${sourceOf(x)}` };
     }
     return {
       index,
-      name: SIGNS[index],
+      name: SIGNS2[index],
       glyph: SIGN_GLYPHS[index],
       deg,
       min,
-      text: `${deg}°${String(min).padStart(2, "0")}′ ${SIGNS[index]}`
+      text: `${deg}°${String(min).padStart(2, "0")}′ ${SIGNS2[index]}`
     };
   }
   function houseFromCusps(lon, cusps) {
@@ -4882,7 +5024,7 @@ ${sourceOf(x)}` };
       d = 0;
       i = (i + 1) % 12;
     }
-    return `${SIGNS[i]} ${d}°${String(m).padStart(2, "0")}′`;
+    return `${SIGNS2[i]} ${d}°${String(m).padStart(2, "0")}′`;
   }
   var pct2 = (s) => `${Math.round(s * 100)}%`;
   function sripatiTable(chart, { teamA = "TeamA", teamB = "TeamB" } = {}) {
@@ -5725,12 +5867,13 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
 
   // src/pages/settings-view.js
   function settingsView({ version, rerender, applyOdds, applyXg = () => {
-  }, back, onImported }) {
+  }, applyNames, back, onImported }) {
     return el(
       "div",
       { class: "fd-settings" },
       oddsSection({ rerender, applyOdds }),
       xgSection({ applyXg }),
+      hiddenNamesSection({ apply: applyNames }),
       placesSection(rerender),
       backupSection({ version, onImported }),
       el("div", { class: "fd-row fd-apart" }, button("← Back to watchlist", back, { class: "fd-small-btn" }))
@@ -5868,7 +6011,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   function runDaily({ version }) {
     const pageDate = getPageDate();
     if (!pageDate) return;
-    addStyles("fd-daily-css", WATCHLIST_CSS + ODDS_CSS + XG_COLUMNS_CSS + MATCH_BROWSER_CSS);
+    addStyles("fd-daily-css", WATCHLIST_CSS + ODDS_CSS + XG_COLUMNS_CSS + HIDDEN_NAMES_CSS + MATCH_BROWSER_CSS);
     const stars = createStars({ pageDate, onToggle: toggle });
     const { infoOf } = stars;
     captureFormLinks({ idOf: (tr) => (infoOf(tr) || {}).id || null });
@@ -5876,9 +6019,11 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     const buying = createOddsBuying({ pageDate, onBusy: showBuying, onChange: applyOdds });
     const oddsColumns = createOddsColumns({ infoOf, onPick: (info, label) => pick(info.id, label) });
     const xgColumns = createXgColumns({ infoOf, pageDate });
+    const hiddenRows = createHiddenRows({ infoOf, onToggle: showNames });
     const panel = createWatchlistPanel({
       update: (fn) => save(fn(loadWatchlist())),
       onPick: pick,
+      onNames: showNames,
       matchBrowser: matchBrowser2,
       strip: () => oddsStrip({ pageDate, status: buying.status(), fetchMissing: buying.fetchMissing, refreshAll: buying.refreshAll }),
       settings: () => settingsView({
@@ -5886,6 +6031,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
         rerender: () => panel.render(),
         applyOdds,
         applyXg: () => xgColumns.apply(),
+        applyNames: showNames,
         back: () => panel.showList(),
         onImported: () => {
           applyOdds();
@@ -5901,6 +6047,11 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     function showColumns() {
       oddsColumns.render();
       xgColumns.render();
+      hiddenRows.render();
+    }
+    function showNames() {
+      showColumns();
+      panel.renderIfOpen();
     }
     function showHeadings() {
       renderHeadingRefresh({
@@ -5961,6 +6112,8 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       showColumns();
       panel.renderIfOpen();
     });
+    onChange("hiddenNames", (remote) => remote && showNames());
+    onChange("revealedNames", (remote) => remote && showNames());
     onChange("powerDates", () => updateSaved(stars.infos()));
   }
 
@@ -6488,7 +6641,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.5.8";
+  var VERSION = "3.6.0";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

@@ -106,6 +106,14 @@ export function readRow(row, about) {
     };
 }
 
+// The cells of a fixture row that tell who plays (or null), and the one with the ☆ and FBref's notes.
+export const nameCells = row => ({
+    home: row.querySelector('[data-stat="home_team"]'),
+    away: row.querySelector('[data-stat="away_team"]'),
+    venue: row.querySelector('[data-stat="venue"]'),
+    star: starCell(row),
+});
+
 // The game a head-to-head link on the page belongs to → { key, row, home, away (team links), utc, compId } or null.
 export function gameOfMatchupLink(link) {
     const row = link.closest('tr');

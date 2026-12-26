@@ -1,6 +1,7 @@
 // The 📋 button, its count badge and the watchlist panel (list view and ⚙️ settings view).
 import { el, todayISO, button } from '../../infrastructure/dom/index.js';
 import { loadWatchlist } from './watchlist-store.js';
+import { isHiding, toggleNames } from '../hidden-names/index.js';
 import { selectedOdds } from '../odds/index.js';
 import { isPastMatch, sortMatches, withoutPast } from './saved-matches.js';
 import { matchItem } from './item.js';
@@ -22,10 +23,11 @@ function redraw(panel, view, header, body) {
 // deps:
 //   update(fn)             change the saved list (fn gets and returns the list)
 //   onPick(id, label)      select/deselect an odd
+//   onNames()              team names of a match were shown or hidden
 //   matchBrowser           { isOn(), toggle() } or null
 //   strip()                odds strip element (or null)
 //   settings()             settings view element
-export function createWatchlistPanel({ update, onPick, matchBrowser, strip, settings }) {
+export function createWatchlistPanel({ update, onPick, onNames, matchBrowser, strip, settings }) {
     let view = 'list'; // or 'settings'
     const badge = el('span', { class: 'fd-badge', hidden: true });
     const panel = el('div', { id: 'fd-saved-list-panel' });
@@ -94,11 +96,17 @@ export function createWatchlistPanel({ update, onPick, matchBrowser, strip, sett
     function matches(list, today) {
         if (!list.length) return el('div', { class: 'fd-empty' }, 'No matches saved.', el('br'), 'Click the ☆ on any row to add one.');
         const picked = selectedOdds();
+        const hiding = isHiding();
         return sortMatches(list).map(m =>
             matchItem(m, {
                 today,
                 picked: picked[m.id],
+                hiding,
                 onPick: label => onPick(m.id, label),
+                onNames: () => {
+                    toggleNames(m.id);
+                    onNames();
+                },
                 onRemove: () => update(all => all.filter(x => x.id !== m.id)),
             }),
         );

@@ -11,6 +11,7 @@ holds no logic. Files inside a module import each other directly.
 | fetch odds without paying twice | `domain/odds/buy-odds.js`, `domain/odds/kept-odds.js` | `pages/daily-odds.js`, `domain/odds/odds-ui/columns.js` |
 | pick an odd | `domain/odds/selected-odds.js` | `domain/odds/odds-ui/columns.js`, `domain/xg/xg-ui/h2h-card.js` |
 | see a game's expected goals | `domain/xg/xg.js` | `domain/xg/xg-ui/columns.js`, `domain/xg/xg-ui/h2h-card.js` |
+| hide the team names | `domain/hidden-names/hidden-names.js` | `domain/hidden-names/rows.js`, `domain/watchlist/item.js` |
 | see both teams' recent form and Form score | `domain/form/form.js`, `domain/form/form-score.js` | `domain/form/form-ui/box.js` |
 | look at past meetings by day number, and find power dates | `domain/day-numbers/analysis.js` | `domain/day-numbers/panel.js` |
 | add older meetings from worldfootball | `domain/past-meetings/history-merge.js` | `pages/worldfootball.js`, `domain/past-meetings/worldfootball-ui/line.js` |
@@ -30,6 +31,7 @@ The script shows and compares; it does not predict results or work out value bet
 | `domain/odds` | fetching, keeping and showing odds; your picks | same |
 | `domain/xg` | expected goals from xGaura | same |
 | `domain/past-meetings` | **data**: past meetings of two teams, from FBref and worldfootball.net | infrastructure, shared, adapters |
+| `domain/hidden-names` | codes in place of team names | infrastructure, shared, adapters |
 | `domain/form` | recent form and the Form score | infrastructure, shared, adapters |
 | `domain/day-numbers` | past meetings by day of the month ("DD"): exact, family and power numbers | the same, and `domain/past-meetings` |
 | `domain/meetings-summary` | head-to-head average, figures beside the scorebox | the same, and `domain/past-meetings` |

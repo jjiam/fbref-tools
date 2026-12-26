@@ -9,6 +9,7 @@ export {
     gamesToPlay,
     getPageDate,
     headingOf,
+    nameCells,
     pageCompetitions,
     readRow,
     scheduleTables,
