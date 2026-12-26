@@ -2,7 +2,7 @@
 // When a list is read again is decided in xg.js.
 import { read, write } from '../../infrastructure/storage/index.js';
 
-export const xgSettings = () => read('xgSettings'); // { show: 'full' | 'basic' | 'off' }
+export const xgSettings = () => read('xgSettings'); // { show: 'full' | 'basic' | 'diff' | 'off' }
 export function saveXgSettings(patch) {
     write('xgSettings', { ...xgSettings(), ...patch });
 }

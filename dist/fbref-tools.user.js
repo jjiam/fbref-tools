@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + Day Numbers
 // @namespace    http://tampermonkey.net/
-// @version      3.8.0
+// @version      3.9.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: Day Numbers (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/matchday-tools
@@ -107,8 +107,8 @@
       // Women's competitions are fetched too, unless switched off.
       includeWomen: [true, flag]
     }),
-    // Which xG columns: 'full' = HxG, AxG, xGdiff; 'basic' = HxG, AxG; 'off' = none (and nothing is asked from xGaura)
-    xgSettings: settings({ show: ["full", oneOf("full", "basic", "off")] }),
+    // Which xG columns: 'full' = HxG, AxG, xGdiff; 'basic' = HxG, AxG; 'diff' = xGdiff; 'off' = none (and nothing is asked from xGaura)
+    xgSettings: settings({ show: ["full", oneOf("full", "basic", "diff", "off")] }),
     worldfootballSettings: settings({ include: [true, flag] }),
     placeSettings: settings({ osm: [true, flag] }),
     matchBrowser: settings({ on: [false, flag] }),
@@ -3542,7 +3542,7 @@ It does not look at how strong the opponents were.`;
     { label: "AxG", tip: "Away team’s expected goals (xGaura model)" },
     { label: "xGdiff", tip: "xGdiff = HxG − AxG: positive = home team better, negative = away team better" }
   ];
-  var shown2 = () => ({ full: ALL, basic: ALL.slice(0, 2), off: [] })[xgSettings().show];
+  var shown2 = () => ({ full: ALL, basic: ALL.slice(0, 2), diff: ALL.slice(2), off: [] })[xgSettings().show];
   var sourceOf = ({ game: g, swapped }) => `xGaura: ${g.h} v ${g.a} · xG ${g.xh.toFixed(2)}–${g.xa.toFixed(2)}${swapped ? " (listed the other way round)" : ""}`;
   var gameTitle = (x) => `${sourceOf(x)}
 ${XG_ORIGIN}${x.game.path}`;
@@ -3829,6 +3829,7 @@ ${sourceOf(x)}` };
   var CHOICES = [
     ["full", "HxG · AxG · xGdiff"],
     ["basic", "HxG · AxG"],
+    ["diff", "xGdiff"],
     ["off", "Off"]
   ];
   function xgSection({ applyXg }) {
@@ -6853,7 +6854,7 @@ ${worldfootballStyles(D, t, g)}
   }
 
   // src/main.js
-  var VERSION = "3.8.0";
+  var VERSION = "3.9.0";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

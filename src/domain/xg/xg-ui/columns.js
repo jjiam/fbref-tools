@@ -1,5 +1,5 @@
 // HxG · AxG · xGdiff columns (xGaura model) after the odds columns on the day's matches page.
-// ⚙️ xG decides which are shown: all three, HxG and AxG only, or none (then nothing is asked from xGaura).
+// ⚙️ xG decides which are shown: all three, HxG and AxG only, xGdiff only, or none (then nothing is asked from xGaura).
 // Values are drawn from data attributes, so FBref's cell text and CSV export stay unchanged.
 import { extraCells, scheduleTables } from '../../../adapters/fbref/index.js';
 import { isHidden } from '../../hidden-names/index.js';
@@ -12,7 +12,7 @@ const ALL = [
     { label: 'AxG', tip: 'Away team’s expected goals (xGaura model)' },
     { label: 'xGdiff', tip: 'xGdiff = HxG − AxG: positive = home team better, negative = away team better' },
 ];
-const shown = () => ({ full: ALL, basic: ALL.slice(0, 2), off: [] })[xgSettings().show];
+const shown = () => ({ full: ALL, basic: ALL.slice(0, 2), diff: ALL.slice(2), off: [] })[xgSettings().show];
 
 const sourceOf = ({ game: g, swapped }) =>
     `xGaura: ${g.h} v ${g.a} · xG ${g.xh.toFixed(2)}–${g.xa.toFixed(2)}${swapped ? ' (listed the other way round)' : ''}`;

@@ -1,10 +1,11 @@
-// ⚙️ settings — xG on the day's matches page: all three columns, HxG and AxG only, or off.
+// ⚙️ settings — xG on the day's matches page: all three columns, HxG and AxG only, xGdiff only, or off.
 import { el } from '../../../infrastructure/dom/index.js';
 import { xgSettings, saveXgSettings } from '../xg-store.js';
 
 const CHOICES = [
     ['full', 'HxG · AxG · xGdiff'],
     ['basic', 'HxG · AxG'],
+    ['diff', 'xGdiff'],
     ['off', 'Off'],
 ];
 

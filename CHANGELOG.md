@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.9.0 — 2026-12-26
+
+- ⚙️ xG → Columns has a fourth choice: **xGdiff** only. Hovering over a value still shows HxG and AxG.
+
 ## 3.8.0 — 2026-12-26
 
 - A ☆ beside the odds on head-to-head pages: saves the game in the watchlist, or takes it out, as on the day's matches.

@@ -171,7 +171,7 @@ test('real pages, 17 Dec: every game xGaura lists is paired, the odd names inclu
     await ctx.close();
 });
 
-test('⚙️ xG: all three columns, HxG · AxG only, or off (then nothing is asked from xGaura)', async () => {
+test('⚙️ xG: all three columns, HxG · AxG only, xGdiff only, or off (then nothing is asked from xGaura)', async () => {
     const ctx = await fbrefContext(browser, ROUTES, { now: '2026-12-20T09:00:00' });
     const mock = [
         ['xgaura\\.com/predictions/2026-12-16\\?all=1', DAY16],
@@ -193,6 +193,15 @@ test('⚙️ xG: all three columns, HxG · AxG only, or off (then nothing is ask
     await setShow(page, 'basic');
     assert.deepEqual(await heads(page), ['HxG', 'AxG']);
     assert.equal((await xgCells(page))['Crystal Palace v Sunderland'], '1.45/1.05');
+    await setShow(page, 'diff');
+    assert.deepEqual(await heads(page), ['xGdiff']);
+    const palace = page.locator('td.fd-xg-col[data-v="+0.40"]').first();
+    assert.equal(await palace.getAttribute('data-sign'), 'home');
+    assert.match(await palace.getAttribute('title'), /HxG − AxG = 1\.45 − 1\.05/);
+    const again = await open(ctx, 'https://fbref.com/en/matches/2026-12-16', { mock });
+    await settled(again.page);
+    assert.deepEqual(await heads(again.page), ['xGdiff'], 'remembered');
+    await again.page.close();
     await setShow(page, 'off');
     assert.equal(await page.locator('.fd-xg-col').count(), 0);
     assert.deepEqual(errors, []);

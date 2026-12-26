@@ -101,8 +101,8 @@ export const ITEMS = {
         // Women's competitions are fetched too, unless switched off.
         includeWomen: [true, flag],
     }),
-    // Which xG columns: 'full' = HxG, AxG, xGdiff; 'basic' = HxG, AxG; 'off' = none (and nothing is asked from xGaura)
-    xgSettings: settings({ show: ['full', oneOf('full', 'basic', 'off')] }),
+    // Which xG columns: 'full' = HxG, AxG, xGdiff; 'basic' = HxG, AxG; 'diff' = xGdiff; 'off' = none (and nothing is asked from xGaura)
+    xgSettings: settings({ show: ['full', oneOf('full', 'basic', 'diff', 'off')] }),
     worldfootballSettings: settings({ include: [true, flag] }),
     placeSettings: settings({ osm: [true, flag] }),
     matchBrowser: settings({ on: [false, flag] }),
