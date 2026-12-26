@@ -9,6 +9,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10 # usually 2; a download that hangs would go on for hours
     env:
       CI: "1"
     steps:
