@@ -46,6 +46,9 @@ export function powerText({ label, hits }, dd) {
     return `Power date ${label}:\n${games}\nSaved: matching watchlist entries get ⚡.`;
 }
 
-// Spatial Domination: the line about the rows picked in FBref's table.
-export const SPATIAL_HINT = 'Spatial Domination: who won the matches in the rows left by “Show Only Selected Rows”';
+// Spatial Domination.
+export const SPATIAL_HINT =
+    'Spatial Domination: who won these matches. Exact: the rows left by “Show Only Selected Rows”. Any: the last games on any ground.';
+export const WEIGHTED_HINT = 'Experimental: the same matches in percent, newer ones counting more (weights as in the Form score)';
 export const rowsText = count => `${count} selected ${count === 1 ? 'row' : 'rows'}`;
+export const lastText = count => (count === 1 ? 'last game' : `last ${count} games`);

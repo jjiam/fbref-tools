@@ -133,7 +133,7 @@ test('the date details mark the power dates, and only those, with an arrow: exac
     }
 });
 
-test('Spatial: FBref’s "Show Only Selected Rows" shows the count of the rows left, until all rows are shown again', async () => {
+test('Spatial: the last 5 games always, and the rows left by FBref’s "Show Only Selected Rows" until all are shown again', async () => {
     const { ctx, page, errors } = await analysed('13', 'exact');
     // What FBref's script does (sr_st_statline_rowHighlight, sr_st_statline_rowSelect).
     const pick = wanted =>
@@ -142,25 +142,29 @@ test('Spatial: FBref’s "Show Only Selected Rows" shows the count of the rows l
                 row.classList.toggle('rowSum', dates === 'all' || dates.some(d => row.textContent.includes(d)));
         }, wanted);
     const isolate = on => page.evaluate(v => document.querySelector('table.stats_table').classList.toggle('isolate', v), on);
-    const line = page.locator('#fd-spatial');
-    const words = async () => (await line.innerText()).replace(/\s+/g, ' ').trim();
+    const words = async () => (await page.locator('#fd-spatial').innerText()).replace(/\s+/g, ' ').trim();
+    const HEAD = 'COUNT 🧪 WEIGHTED Nottingham Sunderland Draw Nottingham Sunderland Draw';
+    // Newest first: draw, Nottingham, Sunderland, Nottingham, draw.
+    const ANY = 'Spatial any (last 5 games) 2 1 2 40% 20% 40%';
 
     await pick('all'); // the fixture still to be played as well
-    assert.equal(await line.isVisible(), false, 'picked only: not yet');
+    assert.equal(await words(), `${HEAD} ${ANY}`, 'picked only: not yet');
     await isolate(true);
-    assert.equal(await words(), 'Spatial (6 selected rows) Nottingham 2 · Sunderland 2 · Draw 2');
-    // It stays the last line of the results when another day is analysed, or something else is typed.
+    const all = await words();
+    assert.match(all, /Draw Spatial exact \(6 selected rows\) 2 2 2 \d+% \d+% \d+% Spatial any/);
+    assert.ok(all.startsWith(HEAD) && all.endsWith(ANY));
+    // They stay the last part of the results when another day is analysed, or something else is typed.
     for (const day of ['4', 'x']) {
         await page.fill('#fd-input', day);
         await page.click('#fd-analyze-btn');
         assert.equal(await page.locator('#fd-results-area > :last-child').getAttribute('id'), 'fd-spatial');
-        assert.equal(await line.isVisible(), true);
+        assert.equal(await words(), all);
     }
     await isolate(false);
-    assert.equal(await line.isVisible(), false);
+    assert.equal(await words(), `${HEAD} ${ANY}`);
     await pick(['1903-12-13']);
     await isolate(true);
-    assert.equal(await words(), 'Spatial (1 selected row) Nottingham 1 · Sunderland 0 · Draw 0');
+    assert.equal(await words(), `${HEAD} Spatial exact (1 selected row) 1 0 0 100% 0% 0% ${ANY}`);
     assert.deepEqual(errors, []);
     await ctx.close();
 });

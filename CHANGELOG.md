@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.11.1 — 2026-12-26
+
+- Spatial Domination is one table: the counts on the left, the weighted percentages on the right.
+
+## 3.11.0 — 2026-12-26
+
+- Spatial Domination has two lines: **Spatial exact** (the rows picked in FBref's table, as before) and **Spatial any** (the last 5
+  games on any ground, always there).
+- Experimental, beside both: the same games **weighted** in percent, newer ones counting more, with the weights of the Form score.
+- Tests: 354 → 356.
+
 ## 3.10.0 — 2026-12-26
 
 - **Spatial Domination:** pick rows in FBref's head-to-head table and click its **Show Only Selected Rows**: the Day Numbers panel

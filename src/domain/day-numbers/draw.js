@@ -1,7 +1,7 @@
 // The Day Numbers panel's markup, from an analysis to HTML text. Pure: what is shown depends on what comes in only.
 // Every name, date and score goes through esc().
 import { esc } from '../../infrastructure/dom/index.js';
-import { adviceText, errorText, historyText, recordsText, rowsText, sourceText, sumText } from './texts.js';
+import { adviceText, errorText, historyText, lastText, recordsText, rowsText, sourceText, sumText, WEIGHTED_HINT } from './texts.js';
 
 // The panel before anything is analysed. history: matchHistory().
 export function shellHTML(history) {
@@ -34,12 +34,29 @@ export function shellHTML(history) {
     `;
 }
 
-// The line about the rows picked in FBref's table. counts: spatial().
-export const spatialHTML = ({ count, wins, draws }, teams) => `
-            <strong>Spatial</strong> <span class="fd-muted">(${rowsText(count)})</span>&ensp;
-            <span class="fd-team-a">${esc(teams[0])} ${wins[0]}</span> ·
-            <span class="fd-team-b">${esc(teams[1])} ${wins[1]}</span> ·
-            <strong class="fd-drawn">Draw ${draws}</strong>`;
+// Spatial Domination as one table: the counts on the left, the weighted percentages on the right; a row for the rows picked in
+// FBref's table (left out when none are) and one for the last games. exact, any: spatial(), or null.
+export function spatialHTML({ exact, any }, teams) {
+    const classes = ['fd-team-a', 'fd-team-b', 'fd-drawn'];
+    // Three cells: first team, second team, draw. The first cell of the right half has the line between the halves.
+    const three = (texts, half = '') => texts.map((s, i) => `<strong class="${classes[i]} ${i ? '' : half}">${s}</strong>`).join('');
+    const names = [esc(teams[0]), esc(teams[1]), 'Draw'];
+    const row = (name, games, { wins, draws, weighted }) => `
+                <span class="fd-sp-row"><strong>${name}</strong> <span class="fd-muted">(${games})</span></span>
+                ${three([...wins, draws])}
+                ${three(
+                    [...weighted.wins, weighted.draws].map(n => `${n}%`),
+                    'fd-sp-right',
+                )}`;
+    return `
+            <div class="fd-sp">
+                <span></span><span class="fd-sp-head">Count</span>
+                <span class="fd-sp-head fd-sp-right" title="${WEIGHTED_HINT}">🧪 Weighted</span>
+                <span></span>${three(names)}${three(names, 'fd-sp-right')}
+                ${exact ? row('Spatial exact', rowsText(exact.count), exact) : ''}
+                ${any ? row('Spatial any', lastText(any.count), any) : ''}
+            </div>`;
+}
 
 export const errorHTML = error => `<span class="fd-error">${errorText(error)}</span>`;
 

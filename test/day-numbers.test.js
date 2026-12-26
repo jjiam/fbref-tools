@@ -13,8 +13,10 @@ import {
     teamRecord,
     verdict,
     analyze,
+    lastMeetings,
     spatial,
 } from '../src/domain/day-numbers/analysis.js';
+import { formScore } from '../src/domain/form/form-score.js';
 import { goalAverages } from '../src/domain/meetings-summary/average.js';
 
 const list = [
@@ -120,8 +122,26 @@ test('a meeting has goals only when the score is two numbers', async () => {
     assert.deepEqual(['', '2', '2–', '–1', 'Awarded', null].map(goals), [null, null, null, null, null, null]);
 });
 
-test('Spatial: the wins of each team and the draws in the meetings picked', () => {
-    assert.deepEqual(spatial(list, ['A', 'B']), { count: 5, wins: [2, 1], draws: 2 });
-    assert.deepEqual(spatial(list.slice(2, 3), ['A', 'B']), { count: 1, wins: [0, 1], draws: 0 });
-    assert.deepEqual(spatial([], ['A', 'B']), { count: 0, wins: [0, 0], draws: 0 });
+test('Spatial: the wins of each team and the draws, as counts and weighted, whatever the order they come in', () => {
+    // Newest first: 2022 draw, 2021 A, 2020 draw, 2019 A, 2018 B → 0.28, 0.24, 0.20, 0.16, 0.12.
+    const all = { count: 5, wins: [2, 1], draws: 2, weighted: { wins: [40, 12], draws: 48 } };
+    assert.deepEqual(spatial(list, ['A', 'B']), all);
+    assert.deepEqual(spatial([...list].reverse(), ['A', 'B']), all);
+    assert.deepEqual(spatial(list.slice(2, 3), ['A', 'B']), { count: 1, wins: [0, 1], draws: 0, weighted: { wins: [0, 100], draws: 0 } });
+    // Two: the newer counts 7, the older 3.
+    assert.deepEqual(spatial(list.slice(2, 4), ['A', 'B']).weighted, { wins: [70, 30], draws: 0 });
+    assert.deepEqual(spatial([], ['A', 'B']), { count: 0, wins: [0, 0], draws: 0, weighted: null });
+});
+
+test('Spatial: weighted for five as the Form score weights them', () => {
+    const results = { A: 'W', B: 'L', Draw: 'D' };
+    const oldestFirst = [...list].sort((a, b) => a.time - b.time);
+    const { wins, draws } = spatial(list, ['A', 'B']).weighted;
+    assert.equal(formScore(oldestFirst.map(m => results[m.winner])), (wins[0] + draws / 2) / 100);
+});
+
+test('Spatial any: the last 5 meetings, newest first; all of them when there are fewer', () => {
+    const more = [...list, meeting({ dateStr: '1999-01-01', home: 'A', away: 'B', score: '1–0' })];
+    assert.deepEqual(dates(lastMeetings(more)), ['2022-12-05', '2021-05-17', '2020-03-08', '2019-12-17', '2018-12-26']);
+    assert.equal(lastMeetings(list.slice(0, 2)).length, 2);
 });

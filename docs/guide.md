@@ -169,10 +169,17 @@ about 2 MB from jsDelivr, once per page) and calculates with them: these files a
 ephemeris. If they can't be loaded, the built-in Moshier ephemeris is used. The line under the board title says which one was used.
 Licence: `@swisseph/browser` is AGPL-3.0, and the Swiss Ephemeris is dual-licensed by Astrodienst (AGPL or commercial).
 
-**Spatial Domination.** Click rows in FBref's table, then FBref's own button **Show Only Selected Rows**. The last line of the Day
-Numbers panel counts the matches left: *Spatial (8 selected rows) Aston Villa 3 · Leeds United 2 · Draw 3*. Fixtures without a score
-don't count, and neither do worldfootball's meetings, which have no row there. **Show All Rows** takes the line away. It works on the
-*All Matches* tab; nothing is saved. (FBref marks picked rows with the class `rowSum` and the table with `isolate`.)
+**Spatial Domination.** The table at the end of the Day Numbers panel counts who won a few chosen meetings:
+
+- **Spatial exact:** click rows in FBref's table, then FBref's own button **Show Only Selected Rows**: the rows left are counted.
+  **Show All Rows** takes this row of the table away. It works on the *All Matches* tab. (FBref marks picked rows with the class `rowSum` and the
+  table with `isolate`.)
+- **Spatial any:** the last 5 games in FBref's table, on any ground; fewer when there aren't as many.
+- **🧪 weighted** (experimental): the same games in percent, newer ones counting more. The weights fall evenly from the newest game to
+  the oldest, which counts 3/7 as much; for 5 games they are the Form score's (0.28, 0.24, 0.20, 0.16, 0.12). By order, not by age.
+  Each percentage is rounded, so three of them can add up to 99 or 101.
+
+Fixtures without a score don't count, and neither do worldfootball's meetings. Nothing is saved.
 
 ## Older meetings from worldfootball.net
 
