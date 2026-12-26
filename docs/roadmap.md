@@ -48,6 +48,18 @@ The way by hand stays for all of these.
 
 The real browser check can only be tried by the owner, on `develop`.
 
+## R45 — Spatial Domination (picture shown, not approved yet)
+
+**What for:** on a head-to-head page the owner clicks rows of the history table and then FBref's **Show Only Selected Rows**. The
+Day Numbers panel then counts the rows left: wins of each team, and draws.
+
+**How FBref does it** (read in its script, 26 Dec 2026): a click gives the row the class `rowSum`; the button gives the table the
+class `isolate` and, after about a second, the other rows `hidden-iso`. **Show All Rows**, or closing the small window, takes
+`isolate` away. While a table is isolated, clicks on rows do nothing.
+
+**Plan:** watch the table's class. With `isolate`: count the played rows with `rowSum`; without it: take the line away. Nothing is
+saved. Rows without a score don't count.
+
 ## R43 — Letdown check (low priority)
 
 **What for:** a reality check on both teams before a bet, not a prediction. It shows how often a team recently got less than its
