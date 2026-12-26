@@ -13,6 +13,7 @@ import {
     teamRecord,
     verdict,
     analyze,
+    spatial,
 } from '../src/domain/day-numbers/analysis.js';
 import { goalAverages } from '../src/domain/meetings-summary/average.js';
 
@@ -117,4 +118,10 @@ test('a meeting has goals only when the score is two numbers', async () => {
     const goals = score => read({ dateStr: '2020-01-13', home: 'A', away: 'B', score }).goals;
     assert.deepEqual(['2–1', '0-0', '10—2'].map(goals), [[2, 1], [0, 0], [10, 2]]); // prettier-ignore
     assert.deepEqual(['', '2', '2–', '–1', 'Awarded', null].map(goals), [null, null, null, null, null, null]);
+});
+
+test('Spatial: the wins of each team and the draws in the meetings picked', () => {
+    assert.deepEqual(spatial(list, ['A', 'B']), { count: 5, wins: [2, 1], draws: 2 });
+    assert.deepEqual(spatial(list.slice(2, 3), ['A', 'B']), { count: 1, wins: [0, 1], draws: 0 });
+    assert.deepEqual(spatial([], ['A', 'B']), { count: 0, wins: [0, 0], draws: 0 });
 });

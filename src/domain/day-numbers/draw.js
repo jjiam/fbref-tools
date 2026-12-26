@@ -1,7 +1,7 @@
 // The Day Numbers panel's markup, from an analysis to HTML text. Pure: what is shown depends on what comes in only.
 // Every name, date and score goes through esc().
 import { esc } from '../../infrastructure/dom/index.js';
-import { adviceText, errorText, historyText, recordsText, sourceText, sumText } from './texts.js';
+import { adviceText, errorText, historyText, recordsText, rowsText, sourceText, sumText } from './texts.js';
 
 // The panel before anything is analysed. history: matchHistory().
 export function shellHTML(history) {
@@ -33,6 +33,13 @@ export function shellHTML(history) {
         </div>
     `;
 }
+
+// The line about the rows picked in FBref's table. counts: spatial().
+export const spatialHTML = ({ count, wins, draws }, teams) => `
+            <strong>Spatial</strong> <span class="fd-muted">(${rowsText(count)})</span>&ensp;
+            <span class="fd-team-a">${esc(teams[0])} ${wins[0]}</span> ·
+            <span class="fd-team-b">${esc(teams[1])} ${wins[1]}</span> ·
+            <strong class="fd-drawn">Draw ${draws}</strong>`;
 
 export const errorHTML = error => `<span class="fd-error">${errorText(error)}</span>`;
 

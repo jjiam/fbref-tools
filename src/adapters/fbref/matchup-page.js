@@ -83,22 +83,39 @@ const playedRows = table =>
         .filter(c => c.dateCell && c.scoreCell && c.homeCell && c.awayCell && /[–-]/.test(c.scoreCell.textContent));
 const dateText = cell => (cell.textContent.match(/\d{4}[-/]\d{1,2}[-/]\d{1,2}/) || [cell.textContent.trim()])[0];
 
+const matchOfRow = ({ row, dateCell, scoreCell, homeCell, awayCell }) => {
+    const venueCell = row.querySelector('[data-stat="venue"]');
+    return {
+        dateStr: dateText(dateCell),
+        score: scoreCell.textContent.trim(),
+        home: homeCell.textContent.trim(),
+        away: awayCell.textContent.trim(),
+        venue: venueCell ? venueCell.textContent.trim() : '',
+    };
+};
+
 // Played matches in the history table: { matches: [{ dateStr, score, home, away, venue }], teams }, as text.
 // teams: in the order they first appear.
 export function readHistory(table) {
-    const matches = playedRows(table).map(({ row, dateCell, scoreCell, homeCell, awayCell }) => {
-        const venueCell = row.querySelector('[data-stat="venue"]');
-        return {
-            dateStr: dateText(dateCell),
-            score: scoreCell.textContent.trim(),
-            home: homeCell.textContent.trim(),
-            away: awayCell.textContent.trim(),
-            venue: venueCell ? venueCell.textContent.trim() : '',
-        };
-    });
+    const matches = playedRows(table).map(matchOfRow);
     const teams = [...new Set(matches.flatMap(m => [m.home, m.away]))];
     const t = teams.length ? teams : namesWithoutMeetings(table);
     return { matches, teams: [t[0] || 'Home Team', t[1] || 'Away Team'] };
+}
+
+// FBref's "Show Only Selected Rows": a click on a row gives it the class rowSum, the button gives the table the class isolate
+// and hides the other rows; "Show All Rows", or closing the small window, takes isolate away.
+// → the played matches in the rows left, as in readHistory; null when all rows are shown.
+export const selectedMatches = table =>
+    table.classList.contains('isolate')
+        ? playedRows(table)
+              .filter(({ row }) => row.classList.contains('rowSum'))
+              .map(matchOfRow)
+        : null;
+
+// Calls onChange when that button is used.
+export function onSelection(table, onChange) {
+    new MutationObserver(onChange).observe(table, { attributes: true, attributeFilter: ['class'] });
 }
 
 // The date cells of those rows, for marks beside a date: [{ cell, dateStr }].

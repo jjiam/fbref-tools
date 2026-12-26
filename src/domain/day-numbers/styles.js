@@ -99,6 +99,7 @@ ${worldfootballStyles(D, t, g)}
         ${D} .fd-lost { color: ${t.muted}; }
 
         /* Advice line */
+        ${D} #fd-spatial { margin-top: 10px; }
         ${D} .fd-advice { background: ${t.bg}; padding: 10px; border: 1px solid ${t.border}; border-radius: 4px; font-size: 13px; }
 
         .fd-badge { display: inline-block; margin-left: 5px; padding: 0 4px; font-size: 10px; font-weight: bold;

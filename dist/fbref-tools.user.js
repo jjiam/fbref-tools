@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + Day Numbers
 // @namespace    http://tampermonkey.net/
-// @version      3.9.0
+// @version      3.10.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: Day Numbers (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/matchday-tools
@@ -1018,20 +1018,25 @@
   }
   var playedRows = (table2) => [...table2.querySelectorAll("tbody tr")].map((row3) => ({ row: row3, ...cells(row3) })).filter((c) => c.dateCell && c.scoreCell && c.homeCell && c.awayCell && /[–-]/.test(c.scoreCell.textContent));
   var dateText = (cell) => (cell.textContent.match(/\d{4}[-/]\d{1,2}[-/]\d{1,2}/) || [cell.textContent.trim()])[0];
+  var matchOfRow = ({ row: row3, dateCell, scoreCell: scoreCell2, homeCell, awayCell }) => {
+    const venueCell = row3.querySelector('[data-stat="venue"]');
+    return {
+      dateStr: dateText(dateCell),
+      score: scoreCell2.textContent.trim(),
+      home: homeCell.textContent.trim(),
+      away: awayCell.textContent.trim(),
+      venue: venueCell ? venueCell.textContent.trim() : ""
+    };
+  };
   function readHistory(table2) {
-    const matches = playedRows(table2).map(({ row: row3, dateCell, scoreCell: scoreCell2, homeCell, awayCell }) => {
-      const venueCell = row3.querySelector('[data-stat="venue"]');
-      return {
-        dateStr: dateText(dateCell),
-        score: scoreCell2.textContent.trim(),
-        home: homeCell.textContent.trim(),
-        away: awayCell.textContent.trim(),
-        venue: venueCell ? venueCell.textContent.trim() : ""
-      };
-    });
+    const matches = playedRows(table2).map(matchOfRow);
     const teams = [...new Set(matches.flatMap((m) => [m.home, m.away]))];
     const t = teams.length ? teams : namesWithoutMeetings(table2);
     return { matches, teams: [t[0] || "Home Team", t[1] || "Away Team"] };
+  }
+  var selectedMatches = (table2) => table2.classList.contains("isolate") ? playedRows(table2).filter(({ row: row3 }) => row3.classList.contains("rowSum")).map(matchOfRow) : null;
+  function onSelection(table2, onChange2) {
+    new MutationObserver(onChange2).observe(table2, { attributes: true, attributeFilter: ["class"] });
   }
   var historyDates = (table2) => playedRows(table2).map(({ dateCell }) => ({ cell: dateCell, dateStr: dateText(dateCell) }));
   function readUpcoming(table2) {
@@ -5743,6 +5748,10 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     const records = teams.map((t) => teamRecord(found, t));
     return { mode, day: dayNumber(dd), meetings: [...found].sort((a, b) => a.time - b.time), records, verdict: verdict(records[0]) };
   }
+  function spatial(meetings2, teams) {
+    const wonBy = (winner) => meetings2.filter((m) => m.winner === winner).length;
+    return { count: meetings2.length, wins: teams.map(wonBy), draws: wonBy("Draw") };
+  }
 
   // src/domain/day-numbers/texts.js
   var ERRORS = {
@@ -5778,6 +5787,8 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
 ${games}
 Saved: matching watchlist entries get ⚡.`;
   }
+  var SPATIAL_HINT = "Spatial Domination: who won the matches in the rows left by “Show Only Selected Rows”";
+  var rowsText = (count2) => `${count2} selected ${count2 === 1 ? "row" : "rows"}`;
 
   // src/domain/day-numbers/draw.js
   function shellHTML(history2) {
@@ -5809,6 +5820,11 @@ Saved: matching watchlist entries get ⚡.`;
         </div>
     `;
   }
+  var spatialHTML = ({ count: count2, wins, draws }, teams) => `
+            <strong>Spatial</strong> <span class="fd-muted">(${rowsText(count2)})</span>&ensp;
+            <span class="fd-team-a">${esc(teams[0])} ${wins[0]}</span> ·
+            <span class="fd-team-b">${esc(teams[1])} ${wins[1]}</span> ·
+            <strong class="fd-drawn">Draw ${draws}</strong>`;
   var errorHTML = (error) => `<span class="fd-error">${errorText(error)}</span>`;
   var powerHTML = ({ label, hits }) => `Power dates found <strong>${hits.length}</strong> <span class="fd-muted">(${label})</span>.`;
   function modeHTML({ mode, day: day2 }) {
@@ -6003,6 +6019,7 @@ ${worldfootballStyles(D, t, g)}
         ${D} .fd-lost { color: ${t.muted}; }
 
         /* Advice line */
+        ${D} #fd-spatial { margin-top: 10px; }
         ${D} .fd-advice { background: ${t.bg}; padding: 10px; border: 1px solid ${t.border}; border-radius: 4px; font-size: 13px; }
 
         .fd-badge { display: inline-block; margin-left: 5px; padding: 0 4px; font-size: 10px; font-weight: bold;
@@ -6057,6 +6074,16 @@ ${worldfootballStyles(D, t, g)}
     const dashboard = createDashboard(history2, table2);
     const part = (id) => dashboard.querySelector(id);
     const results = part("#fd-results-area");
+    const spatialLine = el("div", { id: "fd-spatial", class: "fd-advice", title: SPATIAL_HINT });
+    function showSpatial() {
+      const picked = selectedMatches(table2);
+      spatialLine.hidden = !picked;
+      if (picked) spatialLine.innerHTML = spatialHTML(spatial(picked.map(meeting).filter(Boolean), teams), teams);
+    }
+    const showResults = (html) => {
+      results.innerHTML = html;
+      results.append(spatialLine);
+    };
     let mode = null;
     let result = null;
     let openTeam = null;
@@ -6070,14 +6097,14 @@ ${worldfootballStyles(D, t, g)}
       const { dd, error } = readDay2(input);
       if (error) {
         results.classList.remove("fd-has-results");
-        results.innerHTML = errorHTML(error);
+        showResults(errorHTML(error));
         return;
       }
       findPower(dd);
       result = analyze(history2.meetings, teams, dd, mode);
       openTeam = null;
       results.classList.add("fd-has-results");
-      results.innerHTML = resultsHTML(result, { input, teams, colors: [theme.teamA, theme.teamB] });
+      showResults(resultsHTML(result, { input, teams, colors: [theme.teamA, theme.teamB] }));
     }
     function findPower(dd) {
       const power = powerDate(history2.meetings, dd, (/* @__PURE__ */ new Date()).getMonth());
@@ -6108,6 +6135,9 @@ ${worldfootballStyles(D, t, g)}
       part("#fd-wf").replaceChildren(...worldfootballLine(history2, { upcoming: readUpcoming(table2), onToggle: reload, onDecide }));
     }
     showWorldfootball();
+    results.append(spatialLine);
+    showSpatial();
+    onSelection(table2, showSpatial);
     results.addEventListener("click", (e) => {
       const card2 = e.target instanceof Element && e.target.closest(".fd-team-card");
       if (card2) toggleTeam(card2.getAttribute("data-teamkey"));
@@ -6854,7 +6884,7 @@ ${worldfootballStyles(D, t, g)}
   }
 
   // src/main.js
-  var VERSION = "3.9.0";
+  var VERSION = "3.10.0";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },
