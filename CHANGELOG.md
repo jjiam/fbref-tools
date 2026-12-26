@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.8.0 — 2026-12-26
+
+- A ☆ beside the odds on head-to-head pages: saves the game in the watchlist, or takes it out, as on the day's matches.
+- Day Numbers: a red ← marks the power dates in a team's date details.
+- Tests: 348 → 352.
+
 ## 3.7.0 — 2026-12-26
 
 - **Hide team names** covers head-to-head pages too: heading, browser tab, table, crests, grounds, form, xG, average, Day Numbers

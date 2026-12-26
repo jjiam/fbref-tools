@@ -1,7 +1,6 @@
 // The ☆ on every fixture row of the daily page, and what was read from each row.
-import { el } from '../infrastructure/dom/index.js';
 import { Odds } from '../domain/odds/index.js';
-import { matchOf } from '../domain/watchlist/index.js';
+import { fillStar, matchOf, starButton } from '../domain/watchlist/index.js';
 import { scheduleTables, compIdOf, compNameOf, readRow, starCell, isWomenTable, headingOf } from '../adapters/fbref/index.js';
 import { womenBadge } from '../shared/index.js';
 
@@ -20,17 +19,7 @@ export function createStars({ pageDate, onToggle }) {
     const infoOf = tr => infoOfStar.get(tr.querySelector('.fd-save-btn')) || null;
 
     function addStar(row, info) {
-        const star = el('button', {
-            type: 'button',
-            class: 'fd-save-btn',
-            on: {
-                click: e => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onToggle(info);
-                },
-            },
-        });
+        const star = starButton(() => onToggle(info));
         infoOfStar.set(star, info);
         starCell(row).appendChild(star);
     }
@@ -62,11 +51,7 @@ export function createStars({ pageDate, onToggle }) {
             const info = infoOfStar.get(star);
             if (!info) return;
             const saved = savedIds.has(info.id);
-            const label = saved ? 'Remove from watchlist' : 'Add to watchlist';
-            star.classList.toggle('saved', saved);
-            star.setAttribute('aria-pressed', String(saved));
-            star.setAttribute('aria-label', label);
-            star.title = label;
+            fillStar(star, saved);
             const row = star.closest('tr');
             if (row) row.classList.toggle('fd-saved-row', saved);
         });

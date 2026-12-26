@@ -1,7 +1,7 @@
 // Styles of the ☆ stars and the 📋 panel: the saved matches and, in its other view, the settings.
 import { COLOR, LAYER, buttonColours } from '../../infrastructure/dom/index.js';
 
-export const WATCHLIST_CSS = `
+export const STAR_CSS = `
     .fd-save-btn {
         cursor: pointer; background: transparent; border: none; font-size: 18px;
         color: ${COLOR.green}; margin-left: 8px; padding: 0 4px; line-height: 1;
@@ -12,6 +12,9 @@ export const WATCHLIST_CSS = `
     .fd-save-btn.saved::before { content: '★'; }
     .fd-save-btn:hover { transform: scale(1.3); color: ${COLOR.gold}; }
     .fd-save-btn.saved { color: ${COLOR.gold}; }
+`;
+
+export const WATCHLIST_CSS = `${STAR_CSS}
     .fd-saved-row td, .fd-saved-row th { background-color: #fff9c4 !important; }
 
     #fd-watchlist-trigger {

@@ -2,7 +2,9 @@
 
 Ideas that are agreed but not built. What is built is in `CHANGELOG.md`.
 
-## R44 — Older meetings with one click (planned for 26 Dec 2026)
+## R44 — Older meetings with one click (not approved yet)
+
+The owner has seen the plan and a picture of the alerts (26 Dec 2026) and has not approved it yet: ask before building.
 
 **What for:** today the older meetings need a detour by hand: FBref → worldfootball's day list → head-to-head page → back. With one
 click on the FBref page, a background tab does it and closes itself; the Day Numbers panel updates where you are.

@@ -103,6 +103,8 @@ between. It describes the results: it doesn't look at the opponents and doesn't 
 Its odds are clickable like those on the day's matches page and in the watchlist: one pick per game, shared by all three.
 **OTHER FIXTURES** (top right of the box) opens the day's matches page for the game's date; in the match browser's second tab it
 shows that day on the matches page side instead.
+The ☆ beside the odds saves the game in the 📋 watchlist, the same as the ☆ on the day's matches. It is there when the page was opened
+from the day's matches; otherwise the script can't tell under which name the watchlist would have the game.
 Beside it, **xG <home> vs <away>** shows xGaura's view of the game: xG, 1 · X · 2, over 2.5, both teams to score,
 the model pick with odds and EV, and xGdiff (from the same xGaura list as the xG columns; hidden when ⚙️ xG is Off).
 Its top right shows the game's odds (1 · X · 2 · 1X · 12 · X2) as already fetched for the day's matches page; under
@@ -219,6 +221,7 @@ src/
     daily-stars.js        the ☆ on every row, and what was read from it
     daily-odds.js         buying odds from the page; "Enable <league>?" after a star
     matchup.js            head-to-head pages: adds the Analyze and Astro tabs and the box above the table
+    matchup-star.js       the ☆ there; match-look.js: what the watchlist takes over about a match
     matchup-names.js      hidden team names there: which texts tell who plays, and the eye
     matchup-box.js        that box: its frame, which game the page is about; puts in form, xG and the average
     tabs.js               the tab row on head-to-head pages, and its replacement when FBref draws none
@@ -318,6 +321,7 @@ test/
   bookmakers.test.js    1xBet first, Marathonbet fallback, on both providers; old settings switch once
   oddspapi.test.js      OddsPapi: 5 leagues per request, bookmaker in tooltips, requests left, costs
   star-odds.test.js     ☆ buys a league's odds; "Enable <league>?" popup for exceptions
+  matchup-star.test.js  the ☆ on head-to-head pages: saves the same as the one on the day's matches
   matchup.test.js       Day Numbers panel, power dates, ⚡ round trip, page routing
   match-browser-session.test.js  its rules, without a browser
   match-browser.test.js ⇆ Match browser: second tab, split message, clicks, modified clicks, closed tab, off

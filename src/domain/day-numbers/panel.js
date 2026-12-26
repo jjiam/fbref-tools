@@ -66,6 +66,7 @@ export function openDayNumbers() {
     let mode = null; // of the last analysis run, so it can be redone when the history changes
     let result = null; // the analysis on screen
     let openTeam = null; // 'A' or 'B': whose dates are shown
+    let powerDates = []; // of the last analysis
 
     function run(nextMode) {
         mode = nextMode;
@@ -89,13 +90,14 @@ export function openDayNumbers() {
         part('#fd-power').innerHTML = powerHTML(power);
         part('#fd-power').title = powerText(power, dd);
         savePower(history.pairKey, power);
+        powerDates = power.hits.map(m => m.dateStr);
     }
 
     // A click on a team shows its dates; another click on it hides them.
     function toggleTeam(key) {
         openTeam = openTeam === key ? null : key;
         const n = key === 'A' ? 0 : 1;
-        part('#fd-team-details').innerHTML = openTeam ? detailsHTML(key, teams[n], result.records[n]) : '';
+        part('#fd-team-details').innerHTML = openTeam ? detailsHTML(key, teams[n], result.records[n], powerDates) : '';
         results.querySelectorAll('.fd-team-card').forEach(c => c.classList.toggle('fd-open', c.getAttribute('data-teamkey') === openTeam));
     }
 

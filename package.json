@@ -1,6 +1,6 @@
 {
   "name": "matchday-tools",
-  "version": "3.7.0",
+  "version": "3.8.0",
   "description": "Browser script that adds a watchlist, odds, expected goals, recent form and past meetings to football match pages.",
   "private": true,
   "type": "module",
