@@ -11,7 +11,7 @@ const SANDHI = 0.05; // under 5% strength a planet is at the junction and gives 
 const dist = (from, to) => norm360(to - from); // forward distance in degrees, 0–360
 
 // Bhava madhya (house midpoints) M[1..12] from the Ascendant and MC.
-export function madhyas(asc, mc) {
+function madhyas(asc, mc) {
     const M = [];
     M[10] = norm360(mc);
     M[1] = norm360(asc);
@@ -31,7 +31,7 @@ export function madhyas(asc, mc) {
 }
 
 // Bhava sandhi S[1..12]: S(n) is the junction between house n and house n+1.
-export function sandhis(M) {
+function sandhis(M) {
     const S = [];
     for (let n = 1; n <= 12; n++) S[n] = norm360(M[n] + dist(M[n], M[(n % 12) + 1]) / 2);
     return S;

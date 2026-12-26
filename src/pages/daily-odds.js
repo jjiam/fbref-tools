@@ -1,8 +1,10 @@
 // Buying odds from the daily page: the odds line, the buttons on competition headings, and stars in exception leagues.
 import { Odds, oddsTargets, isPastDate, ago, askEnableLeague, enableOffer, acceptOffer } from '../domain/odds/index.js';
 
-// state: { busy, lastErrors }, shown by the odds line; onBusy(): it changed; onChange(): odds or settings changed.
-export function createOddsBuying({ pageDate, state, onBusy, onChange }) {
+// onBusy(): what status() says changed; onChange(): odds or settings changed.
+export function createOddsBuying({ pageDate, onBusy, onChange }) {
+    let busy = ''; // what is being fetched, in words
+    let errors = []; // of the last time
     const past = () => isPastDate(pageDate); // asked each time: a page can stay open past midnight
 
     // The four ways to buy. Page: every enabled league with games; league: one competition heading.
@@ -13,25 +15,25 @@ export function createOddsBuying({ pageDate, state, onBusy, onChange }) {
     const refreshLeague = key => buy([key], { force: true });
 
     function showBusy(text) {
-        state.busy = text;
+        busy = text;
         onBusy();
     }
 
     // force: also leagues already held.
     async function buy(keys, { force = false } = {}) {
-        if (state.busy || past() || !keys.length) return;
-        state.lastErrors = [];
+        if (busy || past() || !keys.length) return;
+        errors = [];
         showBusy('Fetching odds…');
         try {
-            const { errors } = await Odds.fetchOdds(pageDate, keys, {
+            const bought = await Odds.fetchOdds(pageDate, keys, {
                 force,
                 onProgress: (i, n, name) => showBusy(`Fetching odds ${i}/${n}: ${name}…`),
             });
-            state.lastErrors = errors;
+            errors = bought.errors;
         } catch (err) {
-            state.lastErrors = [err.message];
+            errors = [err.message];
         }
-        state.busy = '';
+        busy = '';
         onChange();
     }
 
@@ -54,5 +56,5 @@ export function createOddsBuying({ pageDate, state, onBusy, onChange }) {
         else onChange();
     }
 
-    return { fetchMissing, refreshAll, buyLeague, refreshLeague, fetchOnOpen, offerToEnable };
+    return { status: () => ({ busy, errors }), fetchMissing, refreshAll, buyLeague, refreshLeague, fetchOnOpen, offerToEnable };
 }

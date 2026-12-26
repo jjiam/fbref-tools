@@ -1,5 +1,5 @@
 // Backup section of ⚙️ settings: download everything worth keeping as a JSON file, restore one, or purge everything.
-import { el, todayISO } from '../infrastructure/dom/index.js';
+import { button, el, todayISO } from '../infrastructure/dom/index.js';
 import { purge } from '../infrastructure/storage/index.js';
 import { exportData, importData, checkBackup } from './backup.js';
 
@@ -77,14 +77,10 @@ export function backupSection({ version, onImported }) {
         el(
             'div',
             { class: 'fd-row' },
-            el('button', { class: 'fd-small-btn', type: 'button', on: { click: () => download(true) } }, 'Export'),
-            el('button', { class: 'fd-small-btn', type: 'button', on: { click: () => download(false) } }, 'Export without keys'),
-            el('button', { class: 'fd-small-btn', type: 'button', on: { click: () => file.click() } }, 'Import'),
-            el(
-                'button',
-                { class: 'fd-small-btn', type: 'button', title: 'Delete everything saved except your API keys', on: { click: purgeAll } },
-                'Purge',
-            ),
+            button('Export', () => download(true), { class: 'fd-small-btn' }),
+            button('Export without keys', () => download(false), { class: 'fd-small-btn' }),
+            button('Import', () => file.click(), { class: 'fd-small-btn' }),
+            button('Purge', purgeAll, { class: 'fd-small-btn', title: 'Delete everything saved except your API keys' }),
             file,
         ),
         status,

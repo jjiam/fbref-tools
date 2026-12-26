@@ -1,5 +1,5 @@
 // A saved worldfootball list that fails the check is shown for you to accept (merge) or reject (discard).
-import { el } from '../../../infrastructure/dom/index.js';
+import { button, el } from '../../../infrastructure/dom/index.js';
 import {
     acceptHistory,
     discardHistory,
@@ -30,7 +30,6 @@ export function worldfootballReview({ pairKey, saved }, onDecide) {
         discardHistory(key);
         done();
     };
-    const button = (cls, label, title, click) => el('button', { type: 'button', class: `fd-btn ${cls}`, title, on: { click } }, label);
 
     // Which worldfootball team is which FBref team: a wrong pairing would turn wins into losses.
     const pairing = el('span', { class: 'fd-review-pairs' });
@@ -62,7 +61,7 @@ export function worldfootballReview({ pairKey, saved }, onDecide) {
             { class: 'fd-review-line' },
             el('span', {}, 'Teams (worldfootball = FBref): '),
             pairing,
-            el('button', { type: 'button', class: 'fd-link', title: 'Pair the teams the other way round', on: { click: swap } }, '⇄ swap'),
+            button('⇄ swap', swap, { class: 'fd-link', title: 'Pair the teams the other way round' }),
         ),
         el(
             'div',
@@ -79,13 +78,11 @@ export function worldfootballReview({ pairKey, saved }, onDecide) {
         el(
             'div',
             { class: 'fd-review-line' },
-            button(
-                'fd-primary',
-                `Accept ${n} meeting${n === 1 ? '' : 's'}`,
-                "Merge the list; meetings FBref also has stay as FBref's",
-                accept,
-            ),
-            button('fd-secondary', 'Reject', 'Discard the saved list', reject),
+            button(`Accept ${n} meeting${n === 1 ? '' : 's'}`, accept, {
+                class: 'fd-btn fd-primary',
+                title: "Merge the list; meetings FBref also has stay as FBref's",
+            }),
+            button('Reject', reject, { class: 'fd-btn fd-secondary', title: 'Discard the saved list' }),
         ),
     );
 }

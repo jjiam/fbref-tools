@@ -1,5 +1,5 @@
 // ⚙️ settings — Places for the Astro tab: OpenStreetMap on/off, your fixed venues.
-import { el } from '../../infrastructure/dom/index.js';
+import { button, el } from '../../infrastructure/dom/index.js';
 import { geoSettings, saveGeoSettings, manualPlaces, setManualPlace } from '../place-store.js';
 
 export function placesSection(rerender) {
@@ -32,22 +32,15 @@ export function placesSection(rerender) {
                 fixes.length ? `Your fixed venues: ${fixes.length}` : 'No fixed venues (enter coordinates in the Astro tab to fix one).',
             ),
             fixes.length
-                ? el(
-                      'button',
-                      {
-                          class: 'fd-small-btn',
-                          type: 'button',
-                          title: fixes.join('\n'),
-                          on: {
-                              click: () => {
-                                  if (confirm(`Remove your ${fixes.length} fixed venue(s)?`)) {
-                                      fixes.forEach(v => setManualPlace(v, null));
-                                      rerender();
-                                  }
-                              },
-                          },
-                      },
+                ? button(
                       'Clear',
+                      () => {
+                          if (confirm(`Remove your ${fixes.length} fixed venue(s)?`)) {
+                              fixes.forEach(v => setManualPlace(v, null));
+                              rerender();
+                          }
+                      },
+                      { class: 'fd-small-btn', title: fixes.join('\n') },
                   )
                 : null,
         ),

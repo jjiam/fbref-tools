@@ -1,5 +1,5 @@
 // worldfootball.net pages: save day lists and head-to-head lists for use on FBref.
-import { COLOR, LAYER, addStyles, buttonColours, el, addDays, dottedDate } from '../infrastructure/dom/index.js';
+import { button, COLOR, LAYER, addStyles, buttonColours, el, addDays, dottedDate, localClock } from '../infrastructure/dom/index.js';
 import {
     WORLDFOOTBALL_DAY_PAGES,
     WORLDFOOTBALL_H2H_PAGES,
@@ -46,7 +46,7 @@ function bar(...children) {
     const b = el(
         'div',
         { id: 'fd-wf-bar', role: 'status' },
-        el('button', { class: 'fd-wf-x', type: 'button', title: 'Close', on: { click: () => b.remove() } }, '×'),
+        button('×', () => b.remove(), { class: 'fd-wf-x', title: 'Close' }),
         ...children,
     );
     document.body.append(b);
@@ -115,9 +115,9 @@ function askWhichGame(date, games, detour) {
 }
 
 function pickList(picks, detour) {
-    const time = detour.utc && new Date(detour.utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const time = detour.utc && localClock(detour.utc);
     const kickOff = time ? ` (kick-off ${time})` : '';
-    const button = game =>
+    const pick = game =>
         el(
             'button',
             { class: 'fd-wf-pick', type: 'button', on: { click: () => choose(game, detour) } },
@@ -128,19 +128,14 @@ function pickList(picks, detour) {
         'div',
         {},
         el('div', {}, `Is it one of these${kickOff}? Your pick is remembered.`),
-        el('div', { class: 'fd-wf-picks' }, picks.map(button)),
+        el('div', { class: 'fd-wf-picks' }, picks.map(pick)),
     );
 }
 
 // A pick teaches the script the worldfootball names, so the game is found by itself next time.
 function choose(game, detour) {
-    const listed = [
-        [game.h, game.hs],
-        [game.a, game.as],
-    ];
-    const [home, away] = game.swapped ? listed.reverse() : listed;
-    learnAlias(detour.teams[0], home);
-    learnAlias(detour.teams[1], away);
+    learnAlias(detour.teams[0], game.names.home);
+    learnAlias(detour.teams[1], game.names.away);
     saveWorldfootballDetour({ ...detour, wfMatchId: game.id });
     location.href = h2hPageOf(game);
 }
@@ -189,10 +184,7 @@ function wayBack(p, sameGame, h) {
     };
     const [home, away] = p.teams;
     const question = home ? `Is this ${home} v ${away}, the game you came from?` : 'Are these the two teams you came from?';
-    return [
-        el('div', {}, question),
-        row(el('button', { class: 'fd-wf-btn', type: 'button', on: { click: use } }, 'Yes, use them there'), backLink(p)),
-    ];
+    return [el('div', {}, question), row(button('Yes, use them there', use, { class: 'fd-wf-btn' }), backLink(p))];
 }
 
 export function runWorldfootball() {

@@ -30,6 +30,7 @@ async function readCard(page) {
             head: t('#fd-xg .fd-xg-h')[0],
             league: t('#fd-xg .fd-xg-lg')[0],
             teams: t('#fd-xg .fd-xg-teams > span'),
+            listed: [...document.querySelectorAll('#fd-xg .fd-xg-n')].map(x => x.getAttribute('title')),
             p: t('#fd-xg .fd-xg-1x2 b'),
             top: t('#fd-xg .fd-xg-1x2 .fd-top small'),
             goals: t('#fd-xg .fd-xg-goals b'),
@@ -249,6 +250,20 @@ const cardWith = async seed => {
 };
 const KO = Date.parse('2026-12-17T20:00:00Z');
 const quarter = 15 * 60e3;
+
+test('a game xGaura lists the other way round is shown in FBref’s order, and says so', async () => {
+    const link = (id, name, path) => ({ id, name, path: `/en/squads/${id}/${path}-Stats` });
+    // FBref has Egnatia at home, xGaura has Braga at home.
+    const turned = { home: link('3ae11b52', 'FK Egnatia', 'FK-Egnatia'), away: link('69d84c29', 'Braga', 'Braga'), utc: KO };
+    const card = await cardWith(p => linksTo(p, turned));
+    assert.equal(card.head, 'xG FK Egnatia vs Braga');
+    assert.deepEqual(card.teams, ['FK Egnatia', '0.67', 'Braga', '1.75']);
+    assert.deepEqual(card.p, ['10', '22', '68']);
+    assert.deepEqual(card.top, ['2']);
+    assert.deepEqual(card.listed, ['xGaura: Egnatia Rrogozhinë', 'xGaura: SC Braga']);
+    assert.equal(card.diff, 'xGdiff −1.08 · advantage Braga');
+    assert.match(card.league, /listed the other way round on xGaura$/);
+});
 
 test('the card’s kick-off: the odds site’s first; others beside it only when they differ', async () => {
     assert.doesNotMatch((await cardWith(p => linksTo(p, { utc: KO }))).league, /\(/);

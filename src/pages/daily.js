@@ -52,17 +52,15 @@ export function runDaily({ version }) {
     // (not in the match browser's own second tab: it only answers the matches page)
     const matchBrowser = isViewer() ? null : createMatchBrowser();
 
-    const state = { view: 'list', busy: '', lastErrors: [] };
-    const buying = createOddsBuying({ pageDate, state, onBusy: showBuying, onChange: applyOdds });
+    const buying = createOddsBuying({ pageDate, onBusy: showBuying, onChange: applyOdds });
     const oddsColumns = createOddsColumns({ infoOf, onPick: (info, label) => pick(info.id, label) });
     // HxG · AxG · xGdiff from xGaura (⚙️ xG), always after the odds columns.
     const xgColumns = createXgColumns({ infoOf, pageDate });
     const panel = createWatchlistPanel({
-        state,
         update: fn => save(fn(loadWatchlist())),
         onPick: pick,
         matchBrowser,
-        strip: () => oddsStrip({ pageDate, state, fetchMissing: buying.fetchMissing, refreshAll: buying.refreshAll }),
+        strip: () => oddsStrip({ pageDate, status: buying.status(), fetchMissing: buying.fetchMissing, refreshAll: buying.refreshAll }),
         settings: () =>
             settingsView({
                 version,
@@ -91,7 +89,7 @@ export function runDaily({ version }) {
     function showHeadings() {
         renderHeadingRefresh({
             pageDate,
-            busy: state.busy,
+            busy: buying.status().busy,
             past: isPastDate(pageDate),
             refresh: buying.refreshLeague,
             buy: buying.buyLeague,

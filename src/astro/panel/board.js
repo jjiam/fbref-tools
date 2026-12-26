@@ -1,7 +1,7 @@
 // The Astro boards for T (kick-off) and T60 (kick-off + 60 minutes):
 //   page 2: whole-sign Tables of Significators + Significator Aspects, positions folded below;
 //   page 3: Sripati Tables of Significators + Significator Aspects, positions (house frames) folded below.
-import { el, utcClock, utcStamp } from '../../infrastructure/dom/index.js';
+import { el, utcClock, utcStamp, button } from '../../infrastructure/dom/index.js';
 import { signOf, houseFromCusps } from '../zodiac.js';
 import { wholeSignChart, SWE_VERSION } from '../ephemeris.js';
 import { significatorTable, mergeAspects, MAX_ORB } from '../significators.js';
@@ -53,6 +53,13 @@ const rulerCell = r => ({
 });
 const n = text => ({ text, cls: 'fa-num' });
 
+// A Table of Significators; planets: a row's planets as text.
+const significators = (rows, planets) =>
+    table(
+        ['House', 'Designate', 'Planets', 'Ruler'],
+        rows.map(r => [n(String(r.house)), r.designate, planets(r).join('; ') || '—', rulerCell(r)]),
+    );
+
 function aspectsBox(merged) {
     const content = merged.rows.length
         ? table(
@@ -69,7 +76,7 @@ function aspectsBox(merged) {
 }
 
 const actions = (...buttons) => el('div', { class: 'fa-actions' }, ...buttons);
-const button = (label, onClick, cls = 'fa-btn') => el('button', { class: cls, type: 'button', on: { click: onClick } }, label);
+const backButton = back => button('← Back', back, { class: 'fa-btn' });
 
 // ── Page 2: whole signs ──
 
@@ -130,7 +137,7 @@ export function showWholeSignBoard(page, { game, utc, according, lat, lon, back,
             el('span', { class: 'fa-eph' }),
         ),
         el('div', { class: 'fa-status' }, 'Loading the Swiss Ephemeris…'),
-        actions(button('← Back', back)),
+        actions(backButton(back)),
     );
     const status = page.querySelector('.fa-status');
     const times = [
@@ -154,15 +161,7 @@ export function showWholeSignBoard(page, { game, utc, according, lat, lon, back,
                     ...charts.map(c =>
                         box(
                             `Table of Significators — ${c.label} (${c.desc})`,
-                            table(
-                                ['House', 'Designate', 'Planets', 'Ruler'],
-                                c.rows.map(r => [
-                                    n(String(r.house)),
-                                    r.designate,
-                                    r.planets.length ? r.planets.join('; ') : '—',
-                                    rulerCell(r),
-                                ]),
-                            ),
+                            significators(c.rows, r => r.planets),
                             `${utcClock(c.utc)} · Ascendant ${signOf(c.chart.asc).glyph} ${signOf(c.chart.asc).text}`,
                         ),
                     ),
@@ -172,8 +171,8 @@ export function showWholeSignBoard(page, { game, utc, according, lat, lon, back,
             );
             page.querySelector('.fa-actions').replaceWith(
                 actions(
-                    button('← Back', back),
-                    button('Sripati →', () => sripati(charts), 'fa-btn fa-solid fa-next'),
+                    backButton(back),
+                    button('Sripati →', () => sripati(charts), { class: 'fa-btn fa-solid fa-next' }),
                 ),
             );
             page.append(page.querySelector('.fa-actions'));
@@ -207,15 +206,7 @@ export function showSripatiBoard(page, { game, charts, according, back }) {
             ...sr.map(c =>
                 box(
                     `Sripati Table of Significators — ${c.label} (${c.desc})`,
-                    table(
-                        ['House', 'Designate', 'Planets', 'Ruler'],
-                        c.rows.map(r => [
-                            n(String(r.house)),
-                            r.designate,
-                            r.planets.length ? r.planets.map(p => p.text).join('; ') : '—',
-                            rulerCell(r),
-                        ]),
-                    ),
+                    significators(c.rows, r => r.planets.map(p => p.text)),
                     `${utcClock(c.utc)} · Ascendant ${signDegree(c.chart.asc)} · MC ${signDegree(c.chart.mc)}`,
                 ),
             ),
@@ -237,6 +228,6 @@ export function showSripatiBoard(page, { game, charts, according, back }) {
                 ),
             ),
         ),
-        actions(button('← Back', back)),
+        actions(backButton(back)),
     );
 }

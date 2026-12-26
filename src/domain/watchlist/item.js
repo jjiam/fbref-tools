@@ -1,5 +1,5 @@
 // One saved match in the watchlist.
-import { el } from '../../infrastructure/dom/index.js';
+import { button, el } from '../../infrastructure/dom/index.js';
 import { dayPath } from '../../adapters/fbref/index.js';
 import { womenLabel } from '../../shared/index.js';
 import { oddsBoxes } from '../odds/index.js';
@@ -37,6 +37,6 @@ export function matchItem(m, { today, picked, onPick, onRemove }) {
             result ? el('div', { class: 'fd-match-meta' }, result) : null,
             m.odds ? oddsBoxes(m.odds, picked, onPick) : null,
         ),
-        el('button', { type: 'button', class: 'fd-remove-btn', title: 'Remove', on: { click: onRemove } }, '✕'),
+        button('✕', onRemove, { class: 'fd-remove-btn', title: 'Remove' }),
     );
 }

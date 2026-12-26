@@ -6,14 +6,12 @@
 //   3. worldfootball head-to-head page: the script saves every meeting and offers "← Back to FBref".
 //   4. Back here: the meetings FBref doesn't have join the match history.
 // The line is drawn inside the Day Numbers panel.
-import { el, todayISO, addDays, dottedDate } from '../../../infrastructure/dom/index.js';
+import { button, el, todayISO, addDays, dottedDate, localDay } from '../../../infrastructure/dom/index.js';
 import { findGame, saveWorldfootballDetour, saveWorldfootballSettings, acceptHistory } from '../worldfootball-store.js';
 import { WORLDFOOTBALL } from '../worldfootball.js';
 import { worldfootballReview } from './review.js';
 
 export const RETURN_HASH = '#fbref-tools-dd';
-
-const shortDate = ms => new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short' });
 
 // Link that remembers where to come back to before leaving for worldfootball.
 function detourLink(label, href, detour, title) {
@@ -63,7 +61,7 @@ function acceptedByYou({ pairKey, saved }, title, onDecide) {
         acceptHistory(saved.key, pairKey, null);
         onDecide();
     };
-    const undo = el('button', { type: 'button', class: 'fd-link', title: 'Review this list again', on: { click } }, 'undo');
+    const undo = button('undo', click, { class: 'fd-link', title: 'Review this list again' });
     return el('span', { title }, 'accepted by you · ', undo);
 }
 
@@ -79,7 +77,7 @@ function savedParts(history, detour, { onToggle, onDecide }) {
     );
     return [
         includeBox(history, tip, onToggle),
-        el('span', {}, `saved ${shortDate(list.at)} · `, refresh),
+        el('span', {}, `saved ${localDay(list.at)} · `, refresh),
         merge.byHand ? acceptedByYou(history, tip, onDecide) : null,
     ].filter(Boolean);
 }

@@ -1,7 +1,6 @@
 // The box in the corner of the day's matches page: the steps to open Split View, or one line about the second tab.
-import { el } from '../../infrastructure/dom/index.js';
+import { el, button } from '../../infrastructure/dom/index.js';
 
-const button = (label, click, more = {}) => el('button', { type: 'button', ...more, on: { click } }, label);
 const OFF = { title: 'Turn the match browser off' };
 
 // on: { openTab, dismiss, steps, off }: the box's buttons.
