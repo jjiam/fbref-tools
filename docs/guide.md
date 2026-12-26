@@ -353,19 +353,19 @@ Locally, `CHROME_PATH` can point at an installed Chrome; otherwise Playwright's 
 
 ### Making a change
 
-Two branches stay: **`main`** is the stable version in use, because Violentmonkey installs and updates from it. **`develop`** is
-where fixes and features come together and are tried. Nothing goes to `main` directly, urgent repairs included.
+There are two branches. **`main`** is production: Violentmonkey installs and updates from it, and it only changes by a release.
+**`develop`** is where fixes and features are made and tried. It may fail; then the change is reverted (`git revert`) or repaired.
 
-1. Start a branch from `develop`; run `npm run check` before pushing. A change to `src/` also needs a new version
+1. On `develop`: make the change and run `npm run check`. A change to `src/` also needs a new version
    (`npm version X.Y.Z --no-git-tag-version`), `npm run build` and a line in `CHANGELOG.md`.
    A change of how something looks: `npm run compare` before the commit lists every element that moved, changed size or looks
    different, on nine pages in a few seconds. Only what was asked for should be in it. `-- --shots` also saves pictures.
-2. Open a pull request to `develop`. Two checks run on it: **test** (lint, types, format, all tests, `dist/` up to date) and
-   **SonarCloud Code Analysis** (new bugs, vulnerabilities, maintainability issues, duplication). What Sonar looks at, and which
-   of its suggestions not to follow: `docs/code-quality.md`.
-3. Merge when both are green, and try it on the real pages (below).
-4. Accepted as stable: a pull request from `develop` to `main`, merged with a merge commit (no squash), so that the branches
-   keep the same history. Then bring `main` back into `develop`.
+2. Push to `develop`. **test** runs once (lint, types, format, all tests, `dist/` up to date). When it is green, the change can be
+   tried on the real pages (below).
+3. Accepted as stable: a pull request from `develop` to `main`. It needs **test**, which it has from the push, and **SonarCloud Code
+   Analysis** (new bugs, vulnerabilities, maintainability issues, duplication). What Sonar looks at, and which of its
+   suggestions not to follow: `docs/code-quality.md`.
+4. Merge with a merge commit (no squash), so that the branches keep the same history, and bring `main` back into `develop`.
 
 ### Trying the develop version
 
