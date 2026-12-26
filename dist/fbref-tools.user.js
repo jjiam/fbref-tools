@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + Day Numbers
 // @namespace    http://tampermonkey.net/
-// @version      3.5.4
+// @version      3.7.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: Day Numbers (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/matchday-tools
@@ -112,6 +112,10 @@
     worldfootballSettings: settings({ include: [true, flag] }),
     placeSettings: settings({ osm: [true, flag] }),
     matchBrowser: settings({ on: [false, flag] }),
+    // Team names hidden; the secret makes this browser's codes its own
+    hiddenNames: settings({ on: [false, flag], secret: ["", text] }),
+    // "<match id>": when you chose to see its names (until 5 days after the match)
+    revealedNames: forDays(entries(number), (_, id) => endOfDay(id)),
     // "<FBref name, lower case>": the names you taught the script for it
     teamNames: entries(listOf(text)),
     // "<venue, lower case>": your own coordinates for it
@@ -462,6 +466,11 @@
     const d = /* @__PURE__ */ new Date(iso + "T12:00:00Z");
     return `${DAY_ABBR[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH_ABBR[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
   }
+  function localDate(iso) {
+    const d = /* @__PURE__ */ new Date(iso + "T12:00:00Z");
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString(void 0, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  }
   var dottedDate = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 
   // src/infrastructure/dom/dom.js
@@ -478,6 +487,7 @@
     }
     return node;
   }
+  var button = (label, click, props = {}) => el("button", { type: "button", ...props, on: { click } }, label);
   var esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var clean = (s) => (s || "").replace(/\s+/g, " ").trim();
   var cellText = (cell) => cell ? clean(cell.textContent) : "";
@@ -721,6 +731,9 @@
     const a = Math.abs(min);
     return `UTC${min > 0 ? "+" : "−"}${Math.floor(a / 60)}${a % 60 ? ":" + String(a % 60).padStart(2, "0") : ""}`;
   }
+  var localClock = (ms) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  var localDay = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
+  var localStamp = (ms) => new Date(ms).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
   var utcClock = (ms) => new Date(ms).toISOString().slice(11, 16) + " UTC";
   var utcStamp = (ms) => `${new Date(ms).toISOString().slice(0, 10)} ${utcClock(ms)}`;
 
@@ -857,7 +870,7 @@
   var nameIn = (table2) => cellText(table2.querySelector("caption a") || table2.querySelector("caption")).replace(/ ?Table$/i, "");
   var compNameOf = (table2) => nameIn(table2) || "Unknown Competition";
   var gamesToPlay = (table2) => [...table2.querySelectorAll("tbody tr")].filter(
-    (row2) => row2.querySelector('[data-stat="home_team"]') && !cellText(row2.querySelector('[data-stat="score"]')) && !UNPLAYABLE.test(cellText(row2.querySelector('[data-stat="notes"]')))
+    (row3) => row3.querySelector('[data-stat="home_team"]') && !cellText(row3.querySelector('[data-stat="score"]')) && !UNPLAYABLE.test(cellText(row3.querySelector('[data-stat="notes"]')))
   ).length;
   function pageCompetitions() {
     const out = [];
@@ -869,16 +882,16 @@
     return out;
   }
   var teamName = (cell) => cellText(cell.querySelector("a") || cell);
-  function readRow(row2, about) {
-    const homeCell = row2.querySelector('[data-stat="home_team"]');
-    const awayCell = row2.querySelector('[data-stat="away_team"]');
+  function readRow(row3, about) {
+    const homeCell = row3.querySelector('[data-stat="home_team"]');
+    const awayCell = row3.querySelector('[data-stat="away_team"]');
     if (!homeCell || !awayCell) return null;
     const home = teamName(homeCell);
     const away = teamName(awayCell);
     if (!home || !away) return null;
-    const timeCell = row2.querySelector('[data-stat="start_time"]');
-    const reportLink = row2.querySelector('[data-stat="match_report"] a[href]');
-    const h2hLink = matchupLinks(row2)[0];
+    const timeCell = row3.querySelector('[data-stat="start_time"]');
+    const reportLink = row3.querySelector('[data-stat="match_report"] a[href]');
+    const h2hLink = matchupLinks(row3)[0];
     return {
       ...about,
       home,
@@ -887,33 +900,63 @@
       awayNames: [away, fullNameOf(awayCell)],
       utc: kickOffOf(timeCell),
       time: timeCell ? cellText(timeCell.querySelector(".venuetime") || timeCell) : "",
-      score: cellText(row2.querySelector('[data-stat="score"]')),
-      notes: cellText(row2.querySelector('[data-stat="notes"]')),
+      score: cellText(row3.querySelector('[data-stat="score"]')),
+      notes: cellText(row3.querySelector('[data-stat="notes"]')),
       url: reportLink ? reportLink.href : "",
       // Its head-to-head link, else its two team IDs.
       h2hKey: h2hLink && keyFromHref(h2hLink.getAttribute("href")) || pairKey(squadIdOf(homeCell), squadIdOf(awayCell))
     };
   }
+  var nameCells = (row3) => ({
+    home: row3.querySelector('[data-stat="home_team"]'),
+    away: row3.querySelector('[data-stat="away_team"]'),
+    venue: row3.querySelector('[data-stat="venue"]'),
+    star: starCell(row3)
+  });
   function gameOfMatchupLink(link) {
-    const row2 = link.closest("tr");
-    if (!row2) return null;
-    const home = teamOf(row2.querySelector('[data-stat="home_team"]'));
-    const away = teamOf(row2.querySelector('[data-stat="away_team"]'));
+    const row3 = link.closest("tr");
+    if (!row3) return null;
+    const home = teamOf(row3.querySelector('[data-stat="home_team"]'));
+    const away = teamOf(row3.querySelector('[data-stat="away_team"]'));
     const key = keyFromHref(link.getAttribute("href"));
     if (!home || !away || !key) return null;
-    const table2 = row2.closest("table");
-    return { key, row: row2, home, away, utc: kickOffOf(row2), compId: table2 ? compIdOf(table2) : null };
+    const table2 = row3.closest("table");
+    return { key, row: row3, home, away, utc: kickOffOf(row3), compId: table2 ? compIdOf(table2) : null };
   }
   function headingOf(table2) {
     const wrap = document.getElementById(`all_${table2.id}`) || table2.closest(".table_wrapper");
     return wrap && wrap.querySelector(".section_heading h2");
   }
   var isHeaderRow = (tr) => tr.classList.contains("thead");
+  function extraCells(row3, { cls, columns, heading: heading2, onNew }) {
+    const old = [...row3.querySelectorAll(`:scope > .${cls}`)];
+    if (old.length === columns.length) return old;
+    old.forEach((cell) => cell.remove());
+    return columns.map((column2) => {
+      const cell = document.createElement(heading2 || isHeaderRow(row3) ? "th" : "td");
+      cell.className = cls;
+      if (heading2) asHeading(cell, column2);
+      onNew(cell, column2);
+      row3.append(cell);
+      return cell;
+    });
+  }
+  function asHeading(cell, { label, tip }) {
+    cell.setAttribute("scope", "col");
+    cell.setAttribute("data-label", label);
+    cell.title = tip;
+    const keepFromSorting = (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    cell.addEventListener("click", keepFromSorting, true);
+  }
   var SPARE_COLUMNS = ["score", "attendance", "referee", "gameweek", "round"].map((name) => `[data-stat="${name}"]`);
-  var starCell = (row2) => row2.querySelector('[data-stat="notes"]') || row2.querySelector('[data-stat="match_report"]') || row2.lastElementChild;
+  var starCell = (row3) => row3.querySelector('[data-stat="notes"]') || row3.querySelector('[data-stat="match_report"]') || row3.lastElementChild;
 
   // src/adapters/fbref/scorebox.js
   var KINDS = { win: "w", draw: "d", loss: "l", goal: "goals" };
+  var TEAM_PICTURES = "img.teamlogo";
   var scoreboxTeamNames = () => [...document.querySelectorAll("#sb_h2h .scorebox_team strong a")].map((a) => a.textContent);
   function readScorebox() {
     const boxes = [...document.querySelectorAll("#sb_h2h .scorebox_team")].flatMap((box2) => {
@@ -949,11 +992,11 @@
     const before = document.getElementById("switcher_games_history") || document.getElementById("div_games_history_all") || table2 && table2.closest(".table_container");
     return before && before.parentElement ? { parent: before.parentElement, before } : null;
   }
-  var cells = (row2) => ({
-    dateCell: row2.querySelector('td[data-stat="date"]') || row2.querySelector('th[data-stat="date"]') || row2.querySelector("td"),
-    scoreCell: row2.querySelector('td[data-stat="score"]'),
-    homeCell: row2.querySelector('td[data-stat="home_team"]') || row2.querySelector('td[data-stat="home"]'),
-    awayCell: row2.querySelector('td[data-stat="away_team"]') || row2.querySelector('td[data-stat="away"]')
+  var cells = (row3) => ({
+    dateCell: row3.querySelector('td[data-stat="date"]') || row3.querySelector('th[data-stat="date"]') || row3.querySelector("td"),
+    scoreCell: row3.querySelector('td[data-stat="score"]'),
+    homeCell: row3.querySelector('td[data-stat="home_team"]') || row3.querySelector('td[data-stat="home"]'),
+    awayCell: row3.querySelector('td[data-stat="away_team"]') || row3.querySelector('td[data-stat="away"]')
   });
   function namesWithoutMeetings(table2) {
     const two = (list2) => {
@@ -964,11 +1007,20 @@
     const [teams, rest] = cellText(document.querySelector("h1")).split(/ (?:Historical|Head-to-Head)/i);
     return two(fixtures.flatMap((c) => [c.homeCell.textContent, c.awayCell.textContent])) || two(scoreboxTeamNames()) || two(rest === void 0 ? [] : teams.split(/ vs\.? /i)) || [];
   }
-  var playedRows = (table2) => [...table2.querySelectorAll("tbody tr")].map((row2) => ({ row: row2, ...cells(row2) })).filter((c) => c.dateCell && c.scoreCell && c.homeCell && c.awayCell && /[–-]/.test(c.scoreCell.textContent));
+  function tellingTexts(table2) {
+    const rows = [...table2.querySelectorAll("tbody tr")].map((row3) => ({ venue: row3.querySelector('[data-stat="venue"]'), ...cells(row3) }));
+    const teamCells = rows.flatMap(({ homeCell, awayCell }) => [homeCell, awayCell]).filter(Boolean);
+    const [teams, rest] = cellText(document.querySelector("h1")).split(/ (?:Historical|Head-to-Head)/i);
+    const inHeading = rest === void 0 ? [] : teams.split(/ vs\.? /i);
+    const names = [...teamCells.flatMap((cell) => [cellText(cell), fullNameOf(cell)]), ...scoreboxTeamNames(), ...inHeading];
+    const tidy = (texts) => [...new Set(texts.map((text3) => text3.trim()).filter(Boolean))];
+    return { names: tidy(names), venues: tidy(rows.map(({ venue }) => cellText(venue))) };
+  }
+  var playedRows = (table2) => [...table2.querySelectorAll("tbody tr")].map((row3) => ({ row: row3, ...cells(row3) })).filter((c) => c.dateCell && c.scoreCell && c.homeCell && c.awayCell && /[–-]/.test(c.scoreCell.textContent));
   var dateText = (cell) => (cell.textContent.match(/\d{4}[-/]\d{1,2}[-/]\d{1,2}/) || [cell.textContent.trim()])[0];
   function readHistory(table2) {
-    const matches = playedRows(table2).map(({ row: row2, dateCell, scoreCell: scoreCell2, homeCell, awayCell }) => {
-      const venueCell = row2.querySelector('[data-stat="venue"]');
+    const matches = playedRows(table2).map(({ row: row3, dateCell, scoreCell: scoreCell2, homeCell, awayCell }) => {
+      const venueCell = row3.querySelector('[data-stat="venue"]');
       return {
         dateStr: dateText(dateCell),
         score: scoreCell2.textContent.trim(),
@@ -985,20 +1037,20 @@
   function readUpcoming(table2) {
     const out = [];
     const women = isWomenMatchup(table2);
-    const txt = (row2, stat) => {
-      const c = row2.querySelector(`[data-stat="${stat}"]`);
+    const txt = (row3, stat) => {
+      const c = row3.querySelector(`[data-stat="${stat}"]`);
       return c ? c.textContent.trim() : "";
     };
-    table2.querySelectorAll("tbody tr").forEach((row2) => {
-      const { dateCell, scoreCell: scoreCell2, homeCell, awayCell } = cells(row2);
+    table2.querySelectorAll("tbody tr").forEach((row3) => {
+      const { dateCell, scoreCell: scoreCell2, homeCell, awayCell } = cells(row3);
       if (!dateCell || !homeCell || !awayCell) return;
       const date = (dateCell.textContent.match(/\d{4}-\d{2}-\d{2}/) || [])[0];
       const home = homeCell.textContent.trim(), away = awayCell.textContent.trim();
       if (!date || !home || !away || scoreCell2 && /\d/.test(scoreCell2.textContent)) return;
-      const vt = row2.querySelector(".venuetime[data-venue-epoch]");
+      const vt = row3.querySelector(".venuetime[data-venue-epoch]");
       out.push({
         date,
-        utc: kickOffOf(row2),
+        utc: kickOffOf(row3),
         localTime: vt ? vt.getAttribute("data-venue-time") || "" : "",
         home,
         away,
@@ -1006,11 +1058,11 @@
         awayNames: [away, fullNameOf(awayCell)].filter(Boolean),
         homeSquad: squadIdOf(homeCell),
         awaySquad: squadIdOf(awayCell),
-        comp: txt(row2, "comp"),
-        compId: compIdOfHref(row2.querySelector(`[data-stat="comp"] ${COMP_LINK}`)?.getAttribute("href")),
-        round: txt(row2, "round"),
-        day: txt(row2, "dayofweek"),
-        venue: txt(row2, "venue"),
+        comp: txt(row3, "comp"),
+        compId: compIdOfHref(row3.querySelector(`[data-stat="comp"] ${COMP_LINK}`)?.getAttribute("href")),
+        round: txt(row3, "round"),
+        day: txt(row3, "dayofweek"),
+        venue: txt(row3, "venue"),
         women
       });
     });
@@ -1028,17 +1080,17 @@
     if (!table2) return null;
     const games = [];
     let next = null;
-    table2.querySelectorAll("tbody tr").forEach((row2) => {
-      const txt = (stat) => cellText(row2.querySelector(`[data-stat="${stat}"]`));
+    table2.querySelectorAll("tbody tr").forEach((row3) => {
+      const txt = (stat) => cellText(row3.querySelector(`[data-stat="${stat}"]`));
       const date = (txt("date").match(/\d{4}-\d{2}-\d{2}/) || [])[0];
       if (!date) return;
-      const utc = kickOffOf(row2);
+      const utc = kickOffOf(row3);
       const result = txt("result").charAt(0);
       if (!result || !"WDL".includes(result)) {
         if (next === null) next = utc || Date.parse(date + "T12:00:00Z");
         return;
       }
-      const oppCell = row2.querySelector('[data-stat="opponent"]');
+      const oppCell = row3.querySelector('[data-stat="opponent"]');
       const oppLink = oppCell && oppCell.querySelector("a");
       games.push({
         date,
@@ -1133,7 +1185,6 @@
   }
 
   // src/match-browser/ui/status-box.js
-  var button = (label, click, more = {}) => el("button", { type: "button", ...more, on: { click } }, label);
   var OFF = { title: "Turn the match browser off" };
   var steps = ({ text: text3, canOpen }, on) => [
     el("div", { class: "fd-mb-h" }, "⇆ Match browser: open Split View"),
@@ -1161,11 +1212,11 @@
   function createStatusBox(on) {
     let box2 = null;
     let drawn = "";
-    return function show(view2) {
-      const next = view2 ? JSON.stringify(view2) : "";
+    return function show(view) {
+      const next = view ? JSON.stringify(view) : "";
       if (next === drawn) return;
       drawn = next;
-      if (!view2) {
+      if (!view) {
         box2.hidden = true;
         return;
       }
@@ -1174,8 +1225,8 @@
         document.body.appendChild(box2);
       }
       box2.hidden = false;
-      box2.dataset.mode = view2.mode;
-      box2.replaceChildren(...(view2.mode === "prompt" ? steps(view2, on) : line(view2, on)).filter(Boolean));
+      box2.dataset.mode = view.mode;
+      box2.replaceChildren(...(view.mode === "prompt" ? steps(view, on) : line(view, on)).filter(Boolean));
     };
   }
 
@@ -1525,13 +1576,17 @@
     const hit = findSameMatch(fixtureOf(fx), list2.map(candidateOf));
     return hit ? hit.candidate.game : null;
   }
+  function namesInFBrefOrder(g, swapped) {
+    const { home, away } = candidateOf(g);
+    return swapped ? { home: away, away: home } : { home, away };
+  }
   function candidateGames(fx, games) {
     const fixture = fixtureOf(fx);
     const scored = games.map((g) => ({ g, sc: pairTeams(fixture, candidateOf(g)) }));
     let pick;
     if (fx.utc) pick = scored.filter((x) => x.g.t && Math.abs(x.g.t - fx.utc) <= 15 * MINUTE);
     if (!pick || !pick.length) pick = scored.filter((x) => x.sc.hi >= 0.5);
-    return pick.sort((a, b) => b.sc.hi + b.sc.lo - a.sc.hi - a.sc.lo).slice(0, 8).map((x) => ({ ...x.g, swapped: x.sc.swapped }));
+    return pick.sort((a, b) => b.sc.hi + b.sc.lo - a.sc.hi - a.sc.lo).slice(0, 8).map(({ g, sc }) => ({ ...g, names: namesInFBrefOrder(g, sc.swapped) }));
   }
   function saveWorldfootballDetour(p) {
     write("worldfootballDetour", { ...p, at: Date.now() });
@@ -1793,7 +1848,6 @@
       discardHistory(key);
       done();
     };
-    const button4 = (cls, label, title, click) => el("button", { type: "button", class: `fd-btn ${cls}`, title, on: { click } }, label);
     const pairing = el("span", { class: "fd-review-pairs" });
     const drawPairing = () => {
       pairing.textContent = `${x.name} = ${names[x.id]} · ${y.name} = ${names[y.id]}`;
@@ -1819,7 +1873,7 @@
         { class: "fd-review-line" },
         el("span", {}, "Teams (worldfootball = FBref): "),
         pairing,
-        el("button", { type: "button", class: "fd-link", title: "Pair the teams the other way round", on: { click: swap } }, "⇄ swap")
+        button("⇄ swap", swap, { class: "fd-link", title: "Pair the teams the other way round" })
       ),
       el(
         "div",
@@ -1836,20 +1890,17 @@
       el(
         "div",
         { class: "fd-review-line" },
-        button4(
-          "fd-primary",
-          `Accept ${n2} meeting${n2 === 1 ? "" : "s"}`,
-          "Merge the list; meetings FBref also has stay as FBref's",
-          accept
-        ),
-        button4("fd-secondary", "Reject", "Discard the saved list", reject)
+        button(`Accept ${n2} meeting${n2 === 1 ? "" : "s"}`, accept, {
+          class: "fd-btn fd-primary",
+          title: "Merge the list; meetings FBref also has stay as FBref's"
+        }),
+        button("Reject", reject, { class: "fd-btn fd-secondary", title: "Discard the saved list" })
       )
     );
   }
 
   // src/domain/past-meetings/worldfootball-ui/line.js
   var RETURN_HASH = "#fbref-tools-dd";
-  var shortDate = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
   function detourLink(label, href, detour, title) {
     return el(
       "a",
@@ -1891,7 +1942,7 @@
       acceptHistory(saved.key, pairKey2, null);
       onDecide();
     };
-    const undo = el("button", { type: "button", class: "fd-link", title: "Review this list again", on: { click } }, "undo");
+    const undo = button("undo", click, { class: "fd-link", title: "Review this list again" });
     return el("span", { title }, "accepted by you · ", undo);
   }
   function savedParts(history2, detour, { onToggle, onDecide }) {
@@ -1905,7 +1956,7 @@
     );
     return [
       includeBox(history2, tip, onToggle),
-      el("span", {}, `saved ${shortDate(list2.at)} · `, refresh),
+      el("span", {}, `saved ${localDay(list2.at)} · `, refresh),
       merge.byHand ? acceptedByYou(history2, tip, onDecide) : null
     ].filter(Boolean);
   }
@@ -2195,7 +2246,7 @@ Saved: matching watchlist entries get ⚡.`;
   function injectStyles(t) {
     const D = "#fd-dashboard";
     const g = panelGreens(t.dark);
-    const button4 = buttonColours(g);
+    const button2 = buttonColours(g);
     addStyles(
       "fd-style",
       `${paperPanel(D, t)}
@@ -2223,9 +2274,9 @@ ${worldfootballStyles(D, t, g)}
         ${D} .fd-btn { font: inherit; font-size: 14px; font-weight: bold; padding: 10px 18px; border-radius: 4px;
                        cursor: pointer; border: 1px solid ${g.line}; white-space: nowrap; }
         ${D} .fd-btn:focus-visible { outline-color: ${g.fill}; }
-        ${D} .fd-primary { ${button4.solid} }
+        ${D} .fd-primary { ${button2.solid} }
         ${D} .fd-primary:hover { background: ${g.fillHover}; border-color: ${g.fillHover}; }
-        ${D} .fd-secondary { ${button4.soft} }
+        ${D} .fd-secondary { ${button2.soft} }
         ${D} .fd-secondary:hover { background: ${g.softHover}; }
 
         /* Results box */
@@ -2405,6 +2456,212 @@ ${worldfootballStyles(D, t, g)}
   }
   function saveWatchlist(list2) {
     write("watchlist", list2);
+  }
+
+  // src/domain/hidden-names/styles.js
+  var CODE = "font: 600 13px ui-monospace, Consolas, monospace; letter-spacing: .06em;";
+  var HIDDEN_NAMES_CSS = `
+    [data-fd-code] { font-size: 0 !important; }
+    [data-fd-code] > * { display: none !important; }
+    [data-fd-code]::before { content: attr(data-fd-code); ${CODE} color: ${COLOR.text}; }
+    .fd-cover { font-size: 0 !important; }
+    .fd-cover::before { content: attr(data-fd-shown); font-size: var(--fd-size); line-height: var(--fd-line); }
+    .fd-hidden-note { font-size: 0 !important; }
+    .fd-match-title.fd-code { ${CODE} }
+    .fd-eye { cursor: pointer; background: transparent; border: none; margin: 0 0 0 4px; padding: 0 4px; font-size: 15px; line-height: 1;
+        vertical-align: middle; opacity: .45; }
+    .fd-eye::before { content: '👁'; }
+    .fd-eye:hover, .fd-eye.fd-eye-open { opacity: 1; }
+`;
+
+  // src/domain/hidden-names/cover.js
+  var SHOWN = "data-fd-shown";
+  var COVER = "fd-cover";
+  var LEAVE = "script, style, noscript, textarea, select";
+  var HINTS = ["title", "aria-label"];
+  function createCover({ swap, silent, mute, muted }) {
+    const hints = /* @__PURE__ */ new Map();
+    let observer = null;
+    function texts() {
+      const walker = document.createTreeWalker(document.body, window.NodeFilter.SHOW_TEXT);
+      const found = [];
+      while (walker.nextNode()) {
+        const node = (
+          /** @type {Text} */
+          walker.currentNode
+        );
+        if (node.data.trim() && !node.parentElement.closest(LEAVE)) found.push(node);
+      }
+      return found;
+    }
+    function coverText(node) {
+      const around = node.parentElement;
+      const shown3 = around.closest(mute) ? muted : swap(node.data);
+      const covered = around.classList.contains(COVER);
+      if (shown3 === node.data) {
+        if (covered) uncover(around);
+        return;
+      }
+      if (covered) {
+        around.setAttribute(SHOWN, shown3);
+        return;
+      }
+      const { fontSize, lineHeight } = getComputedStyle(around);
+      const cover = document.createElement("span");
+      cover.className = COVER;
+      cover.setAttribute(SHOWN, shown3);
+      cover.style.setProperty("--fd-size", fontSize);
+      cover.style.setProperty("--fd-line", lineHeight);
+      node.replaceWith(cover);
+      cover.append(node);
+    }
+    const uncover = (cover) => cover.replaceWith(...cover.childNodes);
+    function coverHints() {
+      for (const e of document.body.querySelectorAll("[title], [aria-label]"))
+        for (const name of HINTS) {
+          const text3 = e.getAttribute(name);
+          const shown3 = e.matches(silent) ? "" : swap(text3 || "");
+          if (!text3 || shown3 === text3) continue;
+          hints.set(e, { ...hints.get(e), [name]: { was: text3, shown: shown3 } });
+          e.setAttribute(name, shown3);
+        }
+    }
+    function coverAll() {
+      texts().forEach(coverText);
+      coverHints();
+      observer.takeRecords();
+    }
+    function start() {
+      if (observer) return;
+      observer = new MutationObserver(coverAll);
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: HINTS });
+      coverAll();
+    }
+    function stop() {
+      if (!observer) return;
+      observer.disconnect();
+      observer = null;
+      document.querySelectorAll(`.${COVER}`).forEach(uncover);
+      for (const [e, all] of hints)
+        for (const [name, { was, shown: shown3 }] of Object.entries(all)) if (e.getAttribute(name) === shown3) e.setAttribute(name, was);
+      hints.clear();
+    }
+    return { start, stop };
+  }
+
+  // src/domain/hidden-names/eye.js
+  function eyeButton(hidden, onToggle) {
+    const title = hidden ? "Show the team names of this match" : "Hide the team names of this match";
+    const click = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      onToggle();
+    };
+    return button("", click, { class: `fd-eye${hidden ? "" : " fd-eye-open"}`, title, "aria-label": title });
+  }
+
+  // src/domain/hidden-names/code.js
+  var SIGNS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  var LENGTH = 4;
+  function numberOf(text3) {
+    let n2 = 2166136261;
+    for (const sign of text3) n2 = Math.imul(n2 ^ sign.codePointAt(0), 16777619);
+    n2 = Math.imul(n2 ^ n2 >>> 15, 739982445);
+    n2 = Math.imul(n2 ^ n2 >>> 12, 695872825);
+    return (n2 ^ n2 >>> 15) >>> 0;
+  }
+  function codeOf(name, date, secret) {
+    const n2 = numberOf(`${secret}|${date}|${name}`);
+    return Array.from({ length: LENGTH }, (_, i) => SIGNS[(n2 >>> 5 * i) % SIGNS.length]).join("");
+  }
+
+  // src/domain/hidden-names/hidden-names-store.js
+  var hidingSettings = () => read("hiddenNames");
+  var saveHidingSettings = (settings3) => write("hiddenNames", { ...hidingSettings(), ...settings3 });
+  var isRevealed = (id) => id in read("revealedNames");
+  function saveRevealed(id, revealed) {
+    const all = { ...read("revealedNames") };
+    if (revealed) all[id] = Date.now();
+    else delete all[id];
+    write("revealedNames", all);
+  }
+
+  // src/domain/hidden-names/hidden-names.js
+  var isHiding = () => hidingSettings().on;
+  var isHidden = (id) => isHiding() && !isRevealed(id);
+  var toggleNames = (id) => saveRevealed(id, isHidden(id));
+  function switchHiding(on) {
+    const secret = hidingSettings().secret || crypto.randomUUID();
+    saveHidingSettings({ on, secret });
+  }
+  function shownNames({ id, date, home, away, notes = "" }) {
+    if (!isHidden(id)) return { hidden: false, home, away, notes };
+    const { secret } = hidingSettings();
+    const [homeCode, awayCode] = [home, away].map((name) => codeOf(name, date, secret));
+    return { hidden: true, home: homeCode, away: awayCode, notes: notes.replaceAll(home, homeCode).replaceAll(away, awayCode) };
+  }
+
+  // src/domain/hidden-names/rows.js
+  var MARK = "data-fd-code";
+  function createHiddenRows({ infoOf, onToggle }) {
+    function mark(row3, info) {
+      const { hidden, home, away, notes } = shownNames({ id: info.id, ...info.record });
+      const cells3 = nameCells(row3);
+      const codes = [
+        [cells3.home, home],
+        [cells3.away, away],
+        [cells3.venue, "–"]
+      ];
+      for (const [cell, code] of codes) {
+        if (!cell) continue;
+        if (hidden) cell.setAttribute(MARK, code);
+        else cell.removeAttribute(MARK);
+      }
+      cells3.star.classList.toggle("fd-hidden-note", hidden && notes !== info.record.notes);
+      const eye = row3.querySelector(".fd-eye");
+      if (eye) eye.remove();
+      if (!isHiding()) return;
+      const toggle = () => {
+        toggleNames(info.id);
+        onToggle();
+      };
+      cells3.star.append(eyeButton(hidden, toggle));
+    }
+    function render() {
+      for (const table2 of scheduleTables())
+        for (const row3 of table2.querySelectorAll("tbody tr")) {
+          const info = infoOf(row3);
+          if (info) mark(row3, info);
+        }
+    }
+    return { render };
+  }
+
+  // src/domain/hidden-names/settings-section.js
+  function hiddenNamesSection({ apply }) {
+    const change = (e) => {
+      switchHiding(e.target.checked);
+      apply();
+    };
+    return [
+      el("h4", {}, "Team names"),
+      el("label", {}, el("input", { type: "checkbox", class: "fd-hide-names", checked: isHiding(), on: { change } }), "Hide team names"),
+      el(
+        "p",
+        { class: "fd-hint" },
+        "Codes in place of the names, new ones every day, so you judge a match before you know who plays. The eye beside a match shows its names."
+      )
+    ];
+  }
+
+  // src/domain/hidden-names/swap.js
+  var escaped = (text3) => text3.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  function swapper(pairs) {
+    const known2 = new Map(pairs.filter(([text3]) => text3 && text3.length > 1));
+    if (!known2.size) return (text3) => text3;
+    const any = [...known2.keys()].sort((a, b) => b.length - a.length).map(escaped).join("|");
+    const words2 = new RegExp(`(?<![\\p{L}\\p{N}])(?:${any})(?![\\p{L}\\p{N}])`, "gu");
+    return (text3) => text3.replace(words2, (found) => known2.get(found));
   }
 
   // src/domain/odds/odds-leagues.js
@@ -3060,7 +3317,7 @@ ${worldfootballStyles(D, t, g)}
   function oddsTitle(o) {
     const lines = [`${o.source} · ${o.league}`];
     if (o.dc) lines.push("Double chance = splitting a stake across both results at these 1X2 prices");
-    if (o.at) lines.push("Fetched " + new Date(o.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" }));
+    if (o.at) lines.push("Fetched " + localStamp(o.at));
     return lines.join("\n");
   }
   function oddsBoxes(o, picked, onPick) {
@@ -3115,37 +3372,17 @@ ${worldfootballStyles(D, t, g)}
   }
 
   // src/domain/odds/odds-ui/columns.js
+  var COLUMNS = OUTCOMES.map(({ label, tip }, i) => ({ label, tip: tip + (i >= 3 ? " — calculated from the 1X2 prices" : "") }));
   function createOddsColumns({ infoOf, onPick }) {
-    function ensureCells(tr, header) {
-      const cells3 = tr.querySelectorAll(":scope > .fd-odds-col");
-      if (cells3.length === OUTCOMES.length) return cells3;
-      cells3.forEach((c) => c.remove());
-      const tag = header || isHeaderRow(tr) ? "th" : "td";
-      OUTCOMES.forEach(({ label, tip }, i) => {
-        const c = document.createElement(tag);
-        c.className = "fd-odds-col";
-        if (!header && tag === "td") {
-          c.addEventListener("click", () => {
-            const info = infoOf(tr);
-            if (info && c.getAttribute("data-v")) onPick(info, label);
-          });
-        }
-        if (header) {
-          c.setAttribute("scope", "col");
-          c.setAttribute("data-label", label);
-          c.title = tip + (i >= 3 ? " — calculated from the 1X2 prices" : "");
-          c.addEventListener(
-            "click",
-            (e) => {
-              e.stopPropagation();
-              e.preventDefault();
-            },
-            true
-          );
-        }
-        tr.appendChild(c);
-      });
-      return tr.querySelectorAll(":scope > .fd-odds-col");
+    function place(row3, heading2) {
+      const onNew = (cell, { label }) => {
+        if (cell.tagName !== "TD") return;
+        cell.addEventListener("click", () => {
+          const info = infoOf(row3);
+          if (info && cell.getAttribute("data-v")) onPick(info, label);
+        });
+      };
+      return extraCells(row3, { cls: "fd-odds-col", columns: COLUMNS, heading: heading2, onNew });
     }
     function render() {
       const on = Odds.settings().enabled;
@@ -3157,9 +3394,9 @@ ${worldfootballStyles(D, t, g)}
           t.querySelectorAll(".fd-odds-col").forEach((c) => c.remove());
           return;
         }
-        t.querySelectorAll("thead tr").forEach((tr) => ensureCells(tr, true));
+        t.querySelectorAll("thead tr").forEach((tr) => place(tr, true));
         t.querySelectorAll("tbody tr").forEach((tr) => {
-          const cells3 = ensureCells(tr, false);
+          const cells3 = place(tr, false);
           const info = infoOf(tr);
           const odds = info ? oddsForInfo(info) : null;
           cells3.forEach((c, i) => {
@@ -3191,15 +3428,7 @@ ${worldfootballStyles(D, t, g)}
         }
       };
       const what = keptAgo ? `Its odds are already kept (fetched ${keptAgo} ago) and will fill the table. No credits.` : canFetch ? cost === "1 req" ? "Its odds will be fetched: 1 OddsPapi request." : `Its odds will be fetched: ${cost === "1 cr" ? "1 credit" : cost} (free if it has no games).` : "No odds are kept for it yet. Add its provider key in ⚙️ to fetch them.";
-      const yes = el(
-        "button",
-        {
-          type: "button",
-          class: "fd-enable-yes",
-          on: { click: () => done(true) }
-        },
-        "Enable"
-      );
+      const yes = button("Enable", () => done(true), { class: "fd-enable-yes" });
       const box2 = el(
         "div",
         {
@@ -3215,15 +3444,7 @@ ${worldfootballStyles(D, t, g)}
         el(
           "div",
           { class: "fd-enable-buttons" },
-          el(
-            "button",
-            {
-              type: "button",
-              class: "fd-enable-no",
-              on: { click: () => done(false) }
-            },
-            "Not now"
-          ),
+          button("Not now", () => done(false), { class: "fd-enable-no" }),
           yes
         )
       );
@@ -3268,41 +3489,33 @@ ${worldfootballStyles(D, t, g)}
     });
   }
   function buyButton(league2, { cost, busy, buy: buy2 }) {
-    return el(
-      "button",
+    return button(
+      `Odds · ${cost}`,
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        buy2(league2.key);
+      },
       {
-        type: "button",
         class: "fd-league-buy",
         disabled: !!busy,
-        title: `Fetch ${league2.name} odds: all its upcoming games, kept until played (${cost}${league2.provider === "oddspapi" ? ", OddsPapi" : "; free if it has no games"}).`,
-        on: {
-          click: (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            buy2(league2.key);
-          }
-        }
-      },
-      `Odds · ${cost}`
+        title: `Fetch ${league2.name} odds: all its upcoming games, kept until played (${cost}${league2.provider === "oddspapi" ? ", OddsPapi" : "; free if it has no games"}).`
+      }
     );
   }
   function refreshButton(league2, { kept, cost, busy, refresh }) {
-    return el(
-      "button",
+    return button(
+      "↻",
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        refresh(league2.key);
+      },
       {
-        type: "button",
         class: "fd-league-refresh",
         disabled: !!busy,
-        title: `${league2.name}: odds fetched ${ago(kept.at)} ago. ↻ buys them again (${cost === "1 cr" ? "1 credit" : cost === "1 req" ? "1 OddsPapi request" : cost}).`,
-        on: {
-          click: (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            refresh(league2.key);
-          }
-        }
-      },
-      "↻"
+        title: `${league2.name}: odds fetched ${ago(kept.at)} ago. ↻ buys them again (${cost === "1 cr" ? "1 credit" : cost === "1 req" ? "1 OddsPapi request" : cost}).`
+      }
     );
   }
 
@@ -3310,8 +3523,8 @@ ${worldfootballStyles(D, t, g)}
   var heading = (text3) => el("h4", {}, text3);
   var hint = (text3) => el("p", { class: "fd-hint fd-intro" }, text3);
   var row = (...content) => el("div", { class: "fd-row" }, ...content);
-  var button2 = (label, click, solid = "") => el("button", { class: `fd-small-btn${solid}`, type: "button", on: { click } }, label);
-  var saveButton = (click) => button2("Save", click, " fd-solid");
+  var smallButton = (label, click) => button(label, click, { class: "fd-small-btn" });
+  var saveButton = (click) => button("Save", click, { class: "fd-small-btn fd-solid" });
   var checkbox = (checked, onChange2, more = {}) => el("input", { type: "checkbox", checked, ...more, on: { change: (e) => onChange2(e.target.checked) } });
   var keyInput = (value, placeholder) => el("input", {
     type: "password",
@@ -3322,7 +3535,7 @@ ${worldfootballStyles(D, t, g)}
   });
   function creditsText(who, credits2, none) {
     if (!credits2) return `${who} · ${none}`;
-    const at = new Date(credits2.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+    const at = localStamp(credits2.at);
     return `${who} · Credits left: ${credits2.remaining} (used ${credits2.used}) · ${at}`;
   }
   function provider({ name, setting, credits: credits2, check }, s, save) {
@@ -3403,8 +3616,8 @@ ${worldfootballStyles(D, t, g)}
       el(
         "div",
         { class: "fd-row fd-above" },
-        button2("Clear exceptions", then(Odds.clearExceptions)),
-        button2("Make all exceptions", then(Odds.exceptAll))
+        smallButton("Clear exceptions", then(Odds.clearExceptions)),
+        smallButton("Make all exceptions", then(Odds.exceptAll))
       ),
       el(
         "label",
@@ -3505,7 +3718,7 @@ ${worldfootballStyles(D, t, g)}
 `;
 
   // src/domain/odds/odds-ui/strip.js
-  function oddsStrip({ pageDate, state, fetchMissing, refreshAll }) {
+  function oddsStrip({ pageDate, status, fetchMissing, refreshAll }) {
     const s = Odds.settings();
     if (!s.enabled) return null;
     if (!s.apiKey && !s.oddspapiKey) {
@@ -3515,7 +3728,7 @@ ${worldfootballStyles(D, t, g)}
         el("span", { class: "fd-strip-text" }, "⚽ Odds: add your The Odds API key (and/or OddsPapi key) in ⚙️ settings.")
       );
     }
-    const busy = state.busy;
+    const busy = status.busy;
     const all = pageLeagues();
     const covered = all.filter((p) => p.league && p.games);
     const targets = oddsTargets(pageDate);
@@ -3537,40 +3750,24 @@ ${worldfootballStyles(D, t, g)}
       "div",
       { class: "fd-odds-strip" },
       el("span", { class: "fd-strip-text", title: tip }, text3),
-      el(
-        "button",
-        {
-          class: "fd-small-btn fd-solid",
-          type: "button",
-          disabled: !!busy || past || !missing.length,
-          title: `The Odds API: one request per league not held yet, 1 credit each, free when a league has no games. OddsPapi: one request per 5 leagues ("req"), counted even when empty. Odds are kept until the games are played, so other days reuse them.`,
-          on: { click: fetchMissing }
+      button(`Fetch odds (${cost})`, fetchMissing, {
+        class: "fd-small-btn fd-solid",
+        disabled: !!busy || past || !missing.length,
+        title: `The Odds API: one request per league not held yet, 1 credit each, free when a league has no games. OddsPapi: one request per 5 leagues ("req"), counted even when empty. Odds are kept until the games are played, so other days reuse them.`
+      }),
+      button(
+        "Refresh all",
+        () => {
+          if (confirm(`Refresh odds for ${targets.length} league(s)? Uses ${Odds.costText(Odds.costOf(targets.map((t) => t.key)))}.`))
+            refreshAll();
         },
-        `Fetch odds (${cost})`
-      ),
-      el(
-        "button",
         {
           class: "fd-small-btn",
-          type: "button",
           disabled: !!busy || past || !targets.length,
-          title: `Fetch again for all ${targets.length} enabled leagues`,
-          on: {
-            click: () => {
-              if (confirm(
-                `Refresh odds for ${targets.length} league(s)? Uses ${Odds.costText(Odds.costOf(targets.map((t) => t.key)))}.`
-              ))
-                refreshAll();
-            }
-          }
-        },
-        "Refresh all"
+          title: `Fetch again for all ${targets.length} enabled leagues`
+        }
       ),
-      state.lastErrors.length ? el(
-        "div",
-        { class: "fd-err", title: state.lastErrors.join("\n") },
-        `⚠️ ${state.lastErrors.length} error(s) — hover for details`
-      ) : null
+      status.errors.length ? el("div", { class: "fd-err", title: status.errors.join("\n") }, `⚠️ ${status.errors.length} error(s) — hover for details`) : null
     );
   }
 
@@ -3596,17 +3793,17 @@ ${worldfootballStyles(D, t, g)}
   }
 
   // src/domain/watchlist/saved-matches.js
-  function matchOf(row2) {
-    const { pageDate, comp, home, away, time, score, notes, url } = row2;
+  function matchOf(row3) {
+    const { pageDate, comp, home, away, time, score, notes, url } = row3;
     return {
       id: `${pageDate}|${comp}|${home}|${away}`,
       // women: shown as "(Women)" + W; not part of the id, so saved entries keep matching.
-      record: { date: pageDate, comp, home, away, time, score, notes, url, ...row2.women ? { women: true } : {} },
-      h2hKey: row2.h2hKey,
-      compId: row2.compId,
-      utc: row2.utc,
-      homeNames: row2.homeNames,
-      awayNames: row2.awayNames
+      record: { date: pageDate, comp, home, away, time, score, notes, url, ...row3.women ? { women: true } : {} },
+      h2hKey: row3.h2hKey,
+      compId: row3.compId,
+      utc: row3.utc,
+      homeNames: row3.homeNames,
+      awayNames: row3.awayNames
     };
   }
   function toggleMatch(list2, info, look2, now = Date.now()) {
@@ -3655,41 +3852,44 @@ ${worldfootballStyles(D, t, g)}
     const title = `Power date ${date}: ${count2} match${count2 === 1 ? "" : "es"} on that day in the head-to-head`;
     return el("span", { class: "fd-power", title }, "⚡");
   }
-  function matchItem(m, { today, picked, onPick, onRemove }) {
-    const title = `${m.home || "?"} vs ${m.away || "?"}`;
+  function matchItem(m, { today, picked, hiding, onPick, onRemove, onNames }) {
+    const { hidden, home, away, notes } = shownNames(m);
+    const title = `${home || "?"} vs ${away || "?"}`;
+    const titleClass = `fd-match-title${hidden ? " fd-code" : ""}`;
     const day2 = m.date ? el("a", { href: dayPath(m.date) }, m.date) : null;
     const comp = m.women ? el("span", {}, ...womenLabel(m.comp)) : m.comp;
-    const result = resultText(m, today);
+    const result = resultText({ ...m, notes }, today);
     return el(
       "div",
       { class: "fd-watch-item" },
       el(
         "div",
         { class: "fd-match-info" },
-        m.url ? el("a", { class: "fd-match-title", href: m.url }, title) : el("span", { class: "fd-match-title" }, title),
+        m.url ? el("a", { class: titleClass, href: m.url }, title) : el("span", { class: titleClass }, title),
+        hiding ? eyeButton(hidden, onNames) : null,
         m.power ? powerMark(m.power) : null,
         el("div", { class: "fd-match-meta" }, joinWithDots([day2, m.time, comp])),
         result ? el("div", { class: "fd-match-meta" }, result) : null,
         m.odds ? oddsBoxes(m.odds, picked, onPick) : null
       ),
-      el("button", { type: "button", class: "fd-remove-btn", title: "Remove", on: { click: onRemove } }, "✕")
+      button("✕", onRemove, { class: "fd-remove-btn", title: "Remove" })
     );
   }
 
   // src/domain/watchlist/panel.js
-  var headerButton = (label, title, click, more = {}) => el("button", { type: "button", title, on: { click }, ...more }, label);
-  function redraw(panel, view2, header, body) {
-    const same = panel.dataset.view === view2;
+  function redraw(panel, view, header, body) {
+    const same = panel.dataset.view === view;
     const topOf = (selector) => same && panel.querySelector(selector)?.scrollTop || 0;
     const top2 = topOf(".fd-panel-body");
     const listTop = topOf(".fd-league-list");
     panel.replaceChildren(header, body);
-    panel.dataset.view = view2;
+    panel.dataset.view = view;
     if (top2) body.scrollTop = top2;
     const leagues3 = body.querySelector(".fd-league-list");
     if (listTop && leagues3) leagues3.scrollTop = listTop;
   }
-  function createWatchlistPanel({ state, update, onPick, matchBrowser: matchBrowser2, strip, settings: settings3 }) {
+  function createWatchlistPanel({ update, onPick, onNames, matchBrowser: matchBrowser2, strip, settings: settings3 }) {
+    let view = "list";
     const badge = el("span", { class: "fd-badge", hidden: true });
     const panel = el("div", { id: "fd-saved-list-panel" });
     const isOpen = () => panel.classList.contains("open");
@@ -3709,8 +3909,8 @@ ${worldfootballStyles(D, t, g)}
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") close();
     });
-    function show(view2) {
-      state.view = view2;
+    function show(next) {
+      view = next;
       render();
     }
     function removePast() {
@@ -3726,10 +3926,10 @@ ${worldfootballStyles(D, t, g)}
         matchBrowser2.toggle();
         render();
       };
-      return el("button", { type: "button", class: on ? "fd-mb-on" : "", title, on: { click } }, "⇆");
+      return button("⇆", click, { class: on ? "fd-mb-on" : "", title });
     }
     function header(list2, today) {
-      const inSettings = state.view === "settings";
+      const inSettings = view === "settings";
       const hasPast = list2.some((m) => isPastMatch(m, today));
       return el(
         "div",
@@ -3738,30 +3938,36 @@ ${worldfootballStyles(D, t, g)}
         el(
           "div",
           {},
-          inSettings ? headerButton("📋", "Back to watchlist", () => show("list")) : headerButton("⚙️", "Settings (odds, leagues, backup)", () => show("settings")),
+          inSettings ? button("📋", () => show("list"), { title: "Back to watchlist" }) : button("⚙️", () => show("settings"), { title: "Settings (odds, leagues, backup)" }),
           matchBrowser2 ? matchBrowserButton() : null,
-          headerButton("🧹", "Remove matches from before today", removePast, { disabled: !hasPast }),
-          headerButton("🗑️", "Clear all", removeAll, { disabled: list2.length === 0 }),
-          headerButton("✕", "Close", close)
+          button("🧹", removePast, { title: "Remove matches from before today", disabled: !hasPast }),
+          button("🗑️", removeAll, { title: "Clear all", disabled: list2.length === 0 }),
+          button("✕", close, { title: "Close" })
         )
       );
     }
     function matches(list2, today) {
       if (!list2.length) return el("div", { class: "fd-empty" }, "No matches saved.", el("br"), "Click the ☆ on any row to add one.");
       const picked = selectedOdds();
+      const hiding = isHiding();
       return sortMatches(list2).map(
         (m) => matchItem(m, {
           today,
           picked: picked[m.id],
+          hiding,
           onPick: (label) => onPick(m.id, label),
+          onNames: () => {
+            toggleNames(m.id);
+            onNames();
+          },
           onRemove: () => update((all) => all.filter((x) => x.id !== m.id))
         })
       );
     }
     function render(list2 = loadWatchlist()) {
       const today = todayISO();
-      const content = state.view === "settings" ? [settings3()] : [strip(), matches(list2, today)].flat();
-      redraw(panel, state.view, header(list2, today), el("div", { class: "fd-panel-body" }, content));
+      const content = view === "settings" ? [settings3()] : [strip(), matches(list2, today)].flat();
+      redraw(panel, view, header(list2, today), el("div", { class: "fd-panel-body" }, content));
     }
     return {
       render,
@@ -3975,7 +4181,7 @@ ${worldfootballStyles(D, t, g)}
       throw err;
     }
   }
-  var pairKeyOfPage = () => keyFromHref(location.pathname);
+  var linksOfPage = () => linksFor(keyFromHref(location.pathname));
 
   // src/domain/form/form-score.js
   var VALUE = { W: 1, D: 0.5, L: 0 };
@@ -3991,6 +4197,110 @@ ${worldfootballStyles(D, t, g)}
   function scoreLevel(score) {
     if (score >= GOOD) return "good";
     return score < POOR ? "poor" : "average";
+  }
+
+  // src/domain/form/form-ui/box.js
+  var FORM_CSS = `
+#fd-form{flex:1 1 380px;min-width:300px}
+#fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
+#fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${COLOR.quiet};text-decoration:none}
+#fd-form .fd-form-h a.fd-form-fixtures:hover{color:${COLOR.green};text-decoration:underline}
+#fd-form .fd-form-h .fd-eye{margin:-3px 0 0 auto}
+#fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid ${COLOR.rowLine}}
+#fd-form .fd-form-team{min-width:190px;max-width:260px}
+#fd-form .fd-form-team a{font-weight:bold;text-decoration:none}
+#fd-form .fd-form-side{color:${COLOR.quiet};font-size:11px;margin-left:4px}
+#fd-form .fd-form-chips{display:flex;gap:4px}
+#fd-form .fd-form-g{display:flex;flex-direction:column;align-items:center;gap:1px}
+#fd-form .fd-fm{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:4px;color:#fff;font-weight:bold;cursor:default}
+#fd-form .fd-fm-w{background:${COLOR.win}}#fd-form .fd-fm-d{background:#8a8f98}#fd-form .fd-fm-l{background:${COLOR.red}}
+#fd-form .fd-form-v{font-size:10px;color:${COLOR.quiet};line-height:1}
+#fd-form .fd-form-sum{color:${COLOR.quiet};font-size:12px}
+#fd-form .fd-form-score{font-size:16px;font-weight:bold;color:${COLOR.quiet};cursor:default}
+#fd-form .fd-form-score.fd-good{color:${COLOR.win}}#fd-form .fd-form-score.fd-poor{color:${COLOR.red}}
+#fd-form .fd-form-note{color:${COLOR.quiet};font-size:12px;margin:2px 0}
+#fd-form .fd-form-err{color:${COLOR.red};font-size:12px}
+`;
+  var VENUE = { H: "Home", A: "Away", N: "Neutral" };
+  function chip(g) {
+    const where = VENUE[g.venue] ? `${VENUE[g.venue]} v ` : "v ";
+    const title = `${localDate(g.date)} · ${g.comp}
+${where}${g.opp} · ${g.gf}–${g.ga}`;
+    return el(
+      "span",
+      { class: "fd-form-g" },
+      el("span", { class: `fd-fm fd-fm-${g.result.toLowerCase()}`, title }, g.result),
+      el("span", { class: "fd-form-v" }, g.venue || "·")
+    );
+  }
+  function teamCell(team, side) {
+    return el(
+      "span",
+      { class: "fd-form-team" },
+      el("a", { href: team.path, title: "FBref team page" }, team.name),
+      el("span", { class: "fd-form-side" }, side)
+    );
+  }
+  function scoreCell(games) {
+    const score = formScore(games.map((g) => g.result));
+    if (score === null) return "";
+    const level = scoreLevel(score);
+    const title = `Form score: ${level}
+Last ${FORM_GAMES} results as one number, newer ones count more: 0 = all lost, 0.50 = average, 1 = all won.
+It does not look at how strong the opponents were.`;
+    return el("span", { class: `fd-form-score fd-${level}`, title }, score.toFixed(2));
+  }
+  function fill(row3, team, side, result) {
+    const games = result.rec.games.slice(-FORM_GAMES);
+    row3.replaceChildren(
+      teamCell(team, side),
+      games.length ? el("span", { class: "fd-form-chips" }, games.map(chip)) : el("span", { class: "fd-form-note" }, "No results this season yet."),
+      scoreCell(games),
+      result.stale ? el("span", { class: "fd-form-err", title: result.stale.message }, "(older copy)") : ""
+    );
+  }
+  function failed(row3, team, side, err) {
+    const msg = err instanceof FormError ? err.message : "Could not read the team page.";
+    row3.replaceChildren(teamCell(team, side), el("span", { class: "fd-form-err" }, msg));
+  }
+  function formPart(links, more) {
+    const part = el("div", { id: "fd-form" }, el("div", { class: "fd-form-h" }, "Recent form", more));
+    if (!links) {
+      const how = "Open this page from the day’s matches (its Head-to-Head link) to see each team’s recent form.";
+      part.append(el("p", { class: "fd-form-note" }, how));
+      return part;
+    }
+    const sides = [
+      [links.home, "home"],
+      [links.away, "away"]
+    ];
+    for (const [team, side] of sides) {
+      const row3 = el("div", { class: "fd-form-row" }, teamCell(team, side), el("span", { class: "fd-form-note" }, "Loading…"));
+      part.append(row3);
+      formOf(team).then(
+        (result) => fill(row3, team, side, result),
+        (err) => failed(row3, team, side, err)
+      );
+    }
+    return part;
+  }
+
+  // src/domain/form/form-ui/capture.js
+  function saveGame(e, idOf) {
+    const link = matchupLinkAt(e.target);
+    const game = link && gameOfMatchupLink(link);
+    if (!game) return;
+    const { key, row: row3, home, away, utc, compId } = game;
+    try {
+      saveLinks(key, { home, away, utc, compId, date: getPageDate(), matchId: idOf(row3) });
+    } catch (err) {
+      console.warn("[FBref Tools] Could not save team links:", err);
+    }
+  }
+  function captureFormLinks({ idOf }) {
+    const onActivate = (e) => saveGame(e, idOf);
+    document.addEventListener("mousedown", onActivate, true);
+    document.addEventListener("click", onActivate, true);
   }
 
   // src/domain/xg/xgaura.js
@@ -4140,14 +4450,25 @@ ${worldfootballStyles(D, t, g)}
     }
     return { games, short, errors };
   }
+  function inFBrefOrder(game, swapped) {
+    const turned = (list2) => swapped ? [...list2].reverse() : list2;
+    const [home, away] = turned([game.xh, game.xa]);
+    const [homeName, awayName] = turned([game.h, game.a]);
+    return {
+      home,
+      away,
+      names: { home: homeName, away: awayName },
+      p: turned(game.p || []),
+      score: game.score && turned(game.score),
+      game,
+      swapped
+    };
+  }
   function xgFor(info, pageDate, games) {
     const fixture = { utc: info.utc, date: pageDate, home: withAliases(info.homeNames), away: withAliases(info.awayNames) };
     const candidates = games.map((g) => ({ utc: g.t, near: g.t || Date.parse(g.day + "T12:00:00Z"), home: [g.h], away: [g.a], game: g }));
     const hit = findSameMatch(fixture, candidates, { oneTeam: true });
-    if (!hit) return null;
-    const { swapped } = hit;
-    const { game } = hit.candidate;
-    return swapped ? { home: game.xa, away: game.xh, game, swapped } : { home: game.xh, away: game.xa, game, swapped };
+    return hit ? inFBrefOrder(hit.candidate.game, hit.swapped) : null;
   }
   function keptXgKickOff(info) {
     const date = info.utc ? xgDateOf(info.utc) : info.date;
@@ -4187,33 +4508,10 @@ ${sourceOf(x)}` };
     let loading2 = null;
     let infosAtLoad = [];
     const paired = /* @__PURE__ */ new Map();
-    function place(tr, header, cols) {
-      let cells3 = [...tr.querySelectorAll(":scope > .fd-xg-col")];
-      const want = cols.map((c) => c.label).join("|");
-      if (cells3.map((c) => c.getAttribute("data-col")).join("|") !== want) {
-        cells3.forEach((c) => c.remove());
-        const tag = header || isHeaderRow(tr) ? "th" : "td";
-        cells3 = cols.map(({ label, tip }) => {
-          const c = document.createElement(tag);
-          c.className = "fd-xg-col";
-          c.setAttribute("data-col", label);
-          if (header) {
-            c.setAttribute("scope", "col");
-            c.setAttribute("data-label", label);
-            c.title = tip;
-            c.addEventListener(
-              "click",
-              (e) => {
-                e.stopPropagation();
-                e.preventDefault();
-              },
-              true
-            );
-          }
-          return c;
-        });
-      }
-      cells3.forEach((c) => tr.appendChild(c));
+    function place(row3, heading2, columns) {
+      const onNew = (cell, { label }) => cell.setAttribute("data-col", label);
+      const cells3 = extraCells(row3, { cls: "fd-xg-col", columns, heading: heading2, onNew });
+      row3.append(...cells3);
       return cells3;
     }
     function pairing(info) {
@@ -4222,6 +4520,10 @@ ${sourceOf(x)}` };
     }
     function content(label, x, info) {
       if (!info) return { v: "", title: "" };
+      const shows = valueOf(label, x, info);
+      return x && isHidden(info.id) ? { ...shows, title: "The team names are hidden (👁 shows them)" } : shows;
+    }
+    function valueOf(label, x, info) {
       if (!x) {
         const partly = "Not found: part of xGaura’s list could not be read. Reload the page to try again.";
         return { v: "", title: short ? partly : "Not on xGaura’s list" };
@@ -4306,7 +4608,6 @@ ${sourceOf(x)}` };
 #fd-xg .fd-xg-note{color:${COLOR.quiet};font-size:12px}
 `;
   var pct = (n2) => n2 === null || n2 === void 0 ? "–" : `${n2}`;
-  var kickoff = (utc) => utc ? new Date(utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
   function kickOffPart(match, xgaura) {
     const odds = keptKickOff(match);
     const [first, ...rest] = kickOffTimes([
@@ -4315,12 +4616,12 @@ ${sourceOf(x)}` };
       { source: "xGaura", utc: xgaura }
     ]);
     if (!first) return "";
-    const others = rest.map((t) => `${t.sources.join(", ")}: ${kickoff(t.utc)}`).join(", ");
+    const others = rest.map((t) => `${t.sources.join(", ")}: ${localClock(t.utc)}`).join(", ");
     const age = first.sources.includes("odds site") ? `, fetched ${ago(odds.at)} ago (↻ on the day’s matches page gets the latest)` : "";
     return el(
       "span",
       { title: `Kick-off according to ${first.sources.join(", ")}${age}` },
-      kickoff(first.utc) + (others ? ` (${others})` : "")
+      localClock(first.utc) + (others ? ` (${others})` : "")
     );
   }
   function cells2(labels, values, cls, top2 = -1) {
@@ -4331,12 +4632,6 @@ ${sourceOf(x)}` };
         (l, i) => el("span", { class: `fd-xg-c${i === top2 ? " fd-top" : ""}` }, el("small", {}, l), el("b", {}, pct(values[i])))
       )
     );
-  }
-  function view(x) {
-    const g = x.game;
-    const flip = (arr) => x.swapped && arr && arr.length === 3 ? [arr[2], arr[1], arr[0]] : arr || [];
-    const score = g.score ? x.swapped ? [g.score[1], g.score[0]] : g.score : null;
-    return { g, p: flip(g.p), score };
   }
   function oddsRow(match) {
     if (!Odds.settings().enabled) return "";
@@ -4353,7 +4648,7 @@ ${sourceOf(x)}` };
     });
     const matchId = match.matchId || null;
     const picked = matchId ? selectedOdds()[matchId] : null;
-    const at = o.at ? ` · fetched ${new Date(o.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : "";
+    const at = o.at ? ` · fetched ${localStamp(o.at)}` : "";
     return el(
       "span",
       { class: "fd-xg-odds", title: `${o.source} · ${o.league}${at}` },
@@ -4389,14 +4684,12 @@ ${sourceOf(x)}` };
     if (old && match) old.replaceWith(oddsRow(match) || "");
   }
   var top = (title, match) => el("div", { class: "fd-xg-top" }, el("div", { class: "fd-xg-h" }, title), match ? oddsRow(match) : "");
-  function teamsPart(match, x, score) {
-    const { game: g, swapped } = x;
-    const [home, away] = swapped ? [g.a, g.h] : [g.h, g.a];
+  function teamsPart(match, { home, away, names, score }) {
     const line2 = (name, listed, xg, i) => [
       el("span", { class: "fd-xg-n", title: `xGaura: ${listed}` }, name),
       el("span", { class: "fd-xg-v" }, xg.toFixed(2), score ? el("span", { class: "fd-xg-sc" }, `  ${score[i]}`) : "")
     ];
-    return el("span", { class: "fd-xg-teams" }, line2(match.home, home, x.home, 0), line2(match.away, away, x.away, 1));
+    return el("span", { class: "fd-xg-teams" }, line2(match.home, names.home, home, 0), line2(match.away, names.away, away, 1));
   }
   function pickPart(pk) {
     if (!pk || !pk.label) return "";
@@ -4413,7 +4706,7 @@ ${sourceOf(x)}` };
     );
   }
   function card(box2, match, x) {
-    const { g, p, score } = view(x);
+    const { game: g, p } = x;
     const d = xgDiff(x);
     const fav = p.length === 3 ? p.indexOf(Math.max(...p)) : -1;
     const when = g.status || kickOffPart(match, g.t);
@@ -4429,7 +4722,7 @@ ${sourceOf(x)}` };
       el(
         "div",
         { class: "fd-xg-grid" },
-        teamsPart(match, x, score),
+        teamsPart(match, x),
         cells2(["1", "X", "2"], p, "fd-xg-1x2", fav),
         cells2(["O2.5", "BTTS"], [g.o25, g.btts], "fd-xg-goals"),
         pickPart(g.pick)
@@ -4520,196 +4813,11 @@ ${sourceOf(x)}` };
     td.fd-xg-col[data-sign="away"] { color: ${COLOR.awayBetter}; font-weight: 600; }
 `;
 
-  // src/domain/form/form-ui/box.js
-  var CSS = `
-#fd-h2h-boxes{position:relative;left:var(--fd-shift,0);display:flex;flex-wrap:wrap;gap:12px;border:1px solid ${COLOR.line};border-top:3px solid var(--fd-accent);border-radius:6px;${LIGHT_PAPER}color:${COLOR.text};padding:6px 12px 8px;margin:10px 0;font-size:13px;max-width:1180px}
-#fd-form{flex:1 1 380px;min-width:300px}
-#fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
-#fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${COLOR.quiet};text-decoration:none}
-#fd-form .fd-form-h a.fd-form-fixtures:hover{color:${COLOR.green};text-decoration:underline}
-#fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid ${COLOR.rowLine}}
-#fd-form .fd-form-team{min-width:190px;max-width:260px}
-#fd-form .fd-form-team a{font-weight:bold;text-decoration:none}
-#fd-form .fd-form-side{color:${COLOR.quiet};font-size:11px;margin-left:4px}
-#fd-form .fd-form-chips{display:flex;gap:4px}
-#fd-form .fd-form-g{display:flex;flex-direction:column;align-items:center;gap:1px}
-#fd-form .fd-fm{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:4px;color:#fff;font-weight:bold;cursor:default}
-#fd-form .fd-fm-w{background:${COLOR.win}}#fd-form .fd-fm-d{background:#8a8f98}#fd-form .fd-fm-l{background:${COLOR.red}}
-#fd-form .fd-form-v{font-size:10px;color:${COLOR.quiet};line-height:1}
-#fd-form .fd-form-sum{color:${COLOR.quiet};font-size:12px}
-#fd-form .fd-form-score{font-size:16px;font-weight:bold;color:${COLOR.quiet};cursor:default}
-#fd-form .fd-form-score.fd-good{color:${COLOR.win}}#fd-form .fd-form-score.fd-poor{color:${COLOR.red}}
-#fd-form .fd-form-note{color:${COLOR.quiet};font-size:12px;margin:2px 0}
-#fd-form .fd-form-err{color:${COLOR.red};font-size:12px}
-`;
-  var VENUE = { H: "Home", A: "Away", N: "Neutral" };
-  function gameOfPage(links, table2) {
-    const women = isWomenMatchup(table2);
-    if (links && (links.utc || links.date)) {
-      const side = (t) => [t.name, fullNameOfPath(t.path)].filter(Boolean);
-      return {
-        utc: links.utc,
-        home: links.home.name,
-        away: links.away.name,
-        homeNames: side(links.home),
-        awayNames: side(links.away),
-        compId: links.compId || null,
-        date: links.date || null,
-        matchId: links.matchId || null,
-        women
-      };
-    }
-    const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-    const up = nextGame(readUpcoming(table2), today);
-    return up ? {
-      utc: up.utc,
-      home: up.home,
-      away: up.away,
-      homeNames: up.homeNames,
-      awayNames: up.awayNames,
-      compId: up.compId,
-      date: up.date,
-      women
-    } : null;
-  }
-  var fmtDate = (d) => {
-    const t = /* @__PURE__ */ new Date(d + "T12:00:00Z");
-    return Number.isNaN(t.getTime()) ? d : t.toLocaleDateString(void 0, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-  };
-  function chip(g) {
-    const where = VENUE[g.venue] ? `${VENUE[g.venue]} v ` : "v ";
-    const title = `${fmtDate(g.date)} · ${g.comp}
-${where}${g.opp} · ${g.gf}–${g.ga}`;
-    return el(
-      "span",
-      { class: "fd-form-g" },
-      el("span", { class: `fd-fm fd-fm-${g.result.toLowerCase()}`, title }, g.result),
-      el("span", { class: "fd-form-v" }, g.venue || "·")
-    );
-  }
-  function teamCell(team, side) {
-    return el(
-      "span",
-      { class: "fd-form-team" },
-      el("a", { href: team.path, title: "FBref team page" }, team.name),
-      el("span", { class: "fd-form-side" }, side)
-    );
-  }
-  function scoreCell(games) {
-    const score = formScore(games.map((g) => g.result));
-    if (score === null) return "";
-    const level = scoreLevel(score);
-    const title = `Form score: ${level}
-Last ${FORM_GAMES} results as one number, newer ones count more: 0 = all lost, 0.50 = average, 1 = all won.
-It does not look at how strong the opponents were.`;
-    return el("span", { class: `fd-form-score fd-${level}`, title }, score.toFixed(2));
-  }
-  function fill(row2, team, side, result) {
-    const games = result.rec.games.slice(-FORM_GAMES);
-    row2.replaceChildren(
-      teamCell(team, side),
-      games.length ? el("span", { class: "fd-form-chips" }, games.map(chip)) : el("span", { class: "fd-form-note" }, "No results this season yet."),
-      scoreCell(games),
-      result.stale ? el("span", { class: "fd-form-err", title: result.stale.message }, "(older copy)") : ""
-    );
-  }
-  function failed(row2, team, side, err) {
-    const msg = err instanceof FormError ? err.message : "Could not read the team page.";
-    row2.replaceChildren(teamCell(team, side), el("span", { class: "fd-form-err" }, msg));
-  }
-  function fixturesLink(game) {
-    const date = game && game.date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-    const href = FBREF + dayPath(date);
-    return el(
-      "a",
-      {
-        class: "fd-form-fixtures",
-        href,
-        title: `All matches on ${fmtDate(date)} · last ${FORM_GAMES} results, newest on the right, all competitions`,
-        on: {
-          click: (e) => {
-            if (!isViewer() || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-            e.preventDefault();
-            const to = (
-              /** @type {HTMLAnchorElement} */
-              e.currentTarget.href
-            );
-            const goHere = () => location.assign(to);
-            askMatchesPageToShow(to).then((shown3) => shown3 || goHere(), goHere);
-          }
-        }
-      },
-      "Other fixtures"
-    );
-  }
-  function alignLeft(box2, area) {
-    const to = area.getBoundingClientRect();
-    if (to.width) box2.style.setProperty("--fd-shift", `${to.left - box2.getBoundingClientRect().left}px`);
-  }
-  function showForm() {
-    if (document.getElementById("fd-form")) return null;
-    const table2 = historyTable();
-    if (!table2) return null;
-    const anchor = blockOf(table2);
-    addStyles("fd-form-css", CSS + XG_CARD_CSS);
-    const box2 = el("div", { id: "fd-form" }, el("div", { class: "fd-form-h" }, "Recent form"));
-    const wrap = el("div", { id: "fd-h2h-boxes" }, box2);
-    anchor.parentNode.insertBefore(wrap, anchor);
-    alignLeft(wrap, table2.parentElement);
-    wrap.style.setProperty("--fd-accent", readTheme(table2).accent);
-    const links = linksFor(pairKeyOfPage());
-    const game = gameOfPage(links, table2);
-    box2.firstChild.append(fixturesLink(game));
-    const shown3 = { box: box2, table: table2, game };
-    showXgCard(wrap, game).catch((err) => console.warn("[FBref Tools] xGaura card:", err));
-    if (!links) {
-      box2.append(
-        el(
-          "p",
-          { class: "fd-form-note" },
-          "Open this page from the day’s matches (its Head-to-Head link) to see each team’s recent form."
-        )
-      );
-      return shown3;
-    }
-    const sides = [
-      [links.home, "home"],
-      [links.away, "away"]
-    ];
-    for (const [team, side] of sides) {
-      const row2 = el("div", { class: "fd-form-row" }, teamCell(team, side), el("span", { class: "fd-form-note" }, "Loading…"));
-      box2.append(row2);
-      formOf(team).then(
-        (result) => fill(row2, team, side, result),
-        (err) => failed(row2, team, side, err)
-      );
-    }
-    return shown3;
-  }
-
-  // src/domain/form/form-ui/capture.js
-  function saveGame(e, idOf) {
-    const link = matchupLinkAt(e.target);
-    const game = link && gameOfMatchupLink(link);
-    if (!game) return;
-    const { key, row: row2, home, away, utc, compId } = game;
-    try {
-      saveLinks(key, { home, away, utc, compId, date: getPageDate(), matchId: idOf(row2) });
-    } catch (err) {
-      console.warn("[FBref Tools] Could not save team links:", err);
-    }
-  }
-  function captureFormLinks({ idOf }) {
-    const onActivate = (e) => saveGame(e, idOf);
-    document.addEventListener("mousedown", onActivate, true);
-    document.addEventListener("click", onActivate, true);
-  }
-
   // src/astro/panel/styles.js
   function injectAstroStyles(t) {
     const A = "#fd-astro";
     const g = panelGreens(t.dark);
-    const button4 = buttonColours(g);
+    const button2 = buttonColours(g);
     addStyles(
       "fa-style",
       `${paperPanel(A, t)}
@@ -4735,8 +4843,8 @@ It does not look at how strong the opponents were.`;
         ${A} .fa-fix-row input { width: 140px; padding: 6px 8px; font: inherit; font-size: 13px; color: ${t.text}; background: ${t.bg};
                border: 1px solid ${t.border}; border-radius: 4px; }
         ${A} .fa-btn { padding: 6px 12px; font: inherit; font-size: 12px; font-weight: bold; border-radius: 4px; cursor: pointer;
-               border: 1px solid ${g.fill}; ${button4.soft} }
-        ${A} .fa-btn.fa-solid { ${button4.solid} }
+               border: 1px solid ${g.fill}; ${button2.soft} }
+        ${A} .fa-btn.fa-solid { ${button2.solid} }
         ${A} .fa-btn.fa-solid:hover { background: ${g.fillHover}; }
         ${A} .fa-msg { display: block; margin-top: 6px; font-size: 12px; min-height: 1em; }
         ${A} .fa-next { margin-left: auto; padding: 8px 22px; font-size: 13px; }
@@ -4763,7 +4871,7 @@ It does not look at how strong the opponents were.`;
   }
 
   // src/astro/zodiac.js
-  var SIGNS = [
+  var SIGNS2 = [
     "Aries",
     "Taurus",
     "Gemini",
@@ -4795,11 +4903,11 @@ It does not look at how strong the opponents were.`;
     }
     return {
       index,
-      name: SIGNS[index],
+      name: SIGNS2[index],
       glyph: SIGN_GLYPHS[index],
       deg,
       min,
-      text: `${deg}°${String(min).padStart(2, "0")}′ ${SIGNS[index]}`
+      text: `${deg}°${String(min).padStart(2, "0")}′ ${SIGNS2[index]}`
     };
   }
   function houseFromCusps(lon, cusps) {
@@ -4947,12 +5055,12 @@ It does not look at how strong the opponents were.`;
     const table2 = [];
     for (const { label, chart, rows } of charts) {
       for (const x of significatorAspects(chart, rows)) {
-        let row2 = table2.find((r) => r.key === x.key);
-        if (!row2) {
-          row2 = { key: x.key, sig: x.sig, text: x.text, orbs: {} };
-          table2.push(row2);
+        let row3 = table2.find((r) => r.key === x.key);
+        if (!row3) {
+          row3 = { key: x.key, sig: x.sig, text: x.text, orbs: {} };
+          table2.push(row3);
         }
-        row2.orbs[label] = formatOrb(x.orb);
+        row3.orbs[label] = formatOrb(x.orb);
       }
     }
     table2.sort((p, q) => SIG_SORT.indexOf(p.sig) - SIG_SORT.indexOf(q.sig) || ascending(p.text, q.text));
@@ -5014,7 +5122,7 @@ It does not look at how strong the opponents were.`;
       d = 0;
       i = (i + 1) % 12;
     }
-    return `${SIGNS[i]} ${d}°${String(m).padStart(2, "0")}′`;
+    return `${SIGNS2[i]} ${d}°${String(m).padStart(2, "0")}′`;
   }
   var pct2 = (s) => `${Math.round(s * 100)}%`;
   function sripatiTable(chart, { teamA = "TeamA", teamB = "TeamB" } = {}) {
@@ -5087,6 +5195,10 @@ It does not look at how strong the opponents were.`;
     title: r.ruler.retro ? "ᴿ retrograde" : r.ruler.station ? "ˢ stationary" : ""
   });
   var n = (text3) => ({ text: text3, cls: "fa-num" });
+  var significators = (rows, planets) => table(
+    ["House", "Designate", "Planets", "Ruler"],
+    rows.map((r) => [n(String(r.house)), r.designate, planets(r).join("; ") || "—", rulerCell(r)])
+  );
   function aspectsBox(merged) {
     const content = merged.rows.length ? table(
       ["Significator", "Aspect", ...merged.labels.map((l) => `Orb ${l}`)],
@@ -5100,7 +5212,7 @@ It does not look at how strong the opponents were.`;
     );
   }
   var actions = (...buttons) => el("div", { class: "fa-actions" }, ...buttons);
-  var button3 = (label, onClick, cls = "fa-btn") => el("button", { class: cls, type: "button", on: { click: onClick } }, label);
+  var backButton = (back) => button("← Back", back, { class: "fa-btn" });
   function positionsBox(charts) {
     const angle = (name, lon, chart) => [
       name,
@@ -5152,7 +5264,7 @@ It does not look at how strong the opponents were.`;
         el("span", { class: "fa-eph" })
       ),
       el("div", { class: "fa-status" }, "Loading the Swiss Ephemeris…"),
-      actions(button3("← Back", back))
+      actions(backButton(back))
     );
     const status = page.querySelector(".fa-status");
     const times = [
@@ -5176,15 +5288,7 @@ It does not look at how strong the opponents were.`;
             ...charts.map(
               (c) => box(
                 `Table of Significators — ${c.label} (${c.desc})`,
-                table(
-                  ["House", "Designate", "Planets", "Ruler"],
-                  c.rows.map((r) => [
-                    n(String(r.house)),
-                    r.designate,
-                    r.planets.length ? r.planets.join("; ") : "—",
-                    rulerCell(r)
-                  ])
-                ),
+                significators(c.rows, (r) => r.planets),
                 `${utcClock(c.utc)} · Ascendant ${signOf(c.chart.asc).glyph} ${signOf(c.chart.asc).text}`
               )
             ),
@@ -5194,8 +5298,8 @@ It does not look at how strong the opponents were.`;
         );
         page.querySelector(".fa-actions").replaceWith(
           actions(
-            button3("← Back", back),
-            button3("Sripati →", () => sripati(charts), "fa-btn fa-solid fa-next")
+            backButton(back),
+            button("Sripati →", () => sripati(charts), { class: "fa-btn fa-solid fa-next" })
           )
         );
         page.append(page.querySelector(".fa-actions"));
@@ -5222,15 +5326,7 @@ It does not look at how strong the opponents were.`;
         ...sr.map(
           (c) => box(
             `Sripati Table of Significators — ${c.label} (${c.desc})`,
-            table(
-              ["House", "Designate", "Planets", "Ruler"],
-              c.rows.map((r) => [
-                n(String(r.house)),
-                r.designate,
-                r.planets.length ? r.planets.map((p) => p.text).join("; ") : "—",
-                rulerCell(r)
-              ])
-            ),
+            significators(c.rows, (r) => r.planets.map((p) => p.text)),
             `${utcClock(c.utc)} · Ascendant ${signDegree(c.chart.asc)} · MC ${signDegree(c.chart.mc)}`
           )
         ),
@@ -5252,7 +5348,7 @@ It does not look at how strong the opponents were.`;
           )
         )
       ),
-      actions(button3("← Back", back))
+      actions(backButton(back))
     );
   }
 
@@ -5446,19 +5542,19 @@ It does not look at how strong the opponents were.`;
     };
   }
   var cachedTeam = (squadId) => (keptTeam2(squadId) || { team: null }).team;
-  async function resolvePlace(row2) {
-    const k = placeKey(row2.venue, row2.homeSquad);
-    const fix = fixFor(row2.venue);
-    if (fix) return { level: "high", lat: fix.lat, lon: fix.lon, label: fix.label || row2.venue, source: "manual", note: "Your fix" };
-    if (!row2.venue) return { level: "none", note: "FBref gives no venue for this match." };
-    const forDate = (base) => base.source === "ground" ? groundAnswer(cachedTeam(row2.homeSquad), row2.venue, row2.date) || { level: "none", note: "Home ground not known." } : base;
+  async function resolvePlace(row3) {
+    const k = placeKey(row3.venue, row3.homeSquad);
+    const fix = fixFor(row3.venue);
+    if (fix) return { level: "high", lat: fix.lat, lon: fix.lon, label: fix.label || row3.venue, source: "manual", note: "Your fix" };
+    if (!row3.venue) return { level: "none", note: "FBref gives no venue for this match." };
+    const forDate = (base) => base.source === "ground" ? groundAnswer(cachedTeam(row3.homeSquad), row3.venue, row3.date) || { level: "none", note: "Home ground not known." } : base;
     const hit = keptPlace(k);
-    const fresh2 = hit && (hit.level !== "none" || Date.now() - hit.at < MISS_TTL) && (hit.source !== "ground" || cachedTeam(row2.homeSquad));
+    const fresh2 = hit && (hit.level !== "none" || Date.now() - hit.at < MISS_TTL) && (hit.source !== "ground" || cachedTeam(row3.homeSquad));
     if (fresh2) return forDate(hit);
     if (!rowPromises.has(k)) {
       rowPromises.set(
         k,
-        lookUp(row2).then((res) => {
+        lookUp(row3).then((res) => {
           if (!res.failed) keepPlace(k, res.source === "ground" ? { source: "ground", level: "medium" } : res);
           return res;
         }).finally(() => rowPromises.delete(k))
@@ -5573,7 +5669,6 @@ It does not look at how strong the opponents were.`;
       say("Your fix removed.");
       lookUp2();
     }
-    const button4 = (label, cls, title, click) => el("button", { class: `fa-btn${cls}`, type: "button", ...title ? { title } : {}, on: { click } }, label);
     const fields = el(
       "div",
       { class: "fa-fix" },
@@ -5583,9 +5678,12 @@ It does not look at how strong the opponents were.`;
         { class: "fa-fix-row" },
         el("label", {}, "Latitude", lat),
         el("label", {}, "Longitude", lon),
-        button4("Save", " fa-solid", "", save),
-        button4("Use looked-up", "", "Forget your fix and look the venue up again", reset),
-        button4("Continue →", " fa-solid fa-next", "Calculate the positions for this kick-off and place", onContinue)
+        button("Save", save, { class: "fa-btn fa-solid" }),
+        button("Use looked-up", reset, { class: "fa-btn", title: "Forget your fix and look the venue up again" }),
+        button("Continue →", onContinue, {
+          class: "fa-btn fa-solid fa-next",
+          title: "Calculate the positions for this kick-off and place"
+        })
       ),
       message
     );
@@ -5612,12 +5710,11 @@ It does not look at how strong the opponents were.`;
     ["Your time", game.utc ? yourTime(game.utc) : "—"]
   ];
   function kickOffWarning(times, fromFbref, onChoose) {
-    const clock = (utc) => new Date(utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const option = (time, n2) => el(
       "label",
       { title: `${yourTime(time.utc)} · ${utcStamp(time.utc)}` },
       el("input", { type: "radio", name: "fa-kick-off", checked: n2 === 0, on: { change: () => onChoose(time) } }),
-      strong(clock(time.utc)),
+      strong(localClock(time.utc)),
       ` ${time.sources.join(", ")}`
     );
     const why = fromFbref ? "⚠️ Kick-off differs (your time)." : "⚠️ FBref has no kick-off time yet (your time).";
@@ -5677,7 +5774,7 @@ It does not look at how strong the opponents were.`;
     }
     injectAstroStyles(readTheme(table2));
     const panel = el("div", { id: "fd-astro" });
-    const close = el("button", { class: "fa-close", type: "button", title: "Close", on: { click: () => panel.remove() } }, "✕");
+    const close = button("✕", () => panel.remove(), { class: "fa-close", title: "Close" });
     const anchor = document.getElementById("fd-dashboard") || table2;
     anchor.parentNode.insertBefore(panel, anchor);
     const game = nextGame(readUpcoming(table2), todayISO());
@@ -5724,22 +5821,15 @@ It does not look at how strong the opponents were.`;
           { class: "fd-hint" },
           fixes.length ? `Your fixed venues: ${fixes.length}` : "No fixed venues (enter coordinates in the Astro tab to fix one)."
         ),
-        fixes.length ? el(
-          "button",
-          {
-            class: "fd-small-btn",
-            type: "button",
-            title: fixes.join("\n"),
-            on: {
-              click: () => {
-                if (confirm(`Remove your ${fixes.length} fixed venue(s)?`)) {
-                  fixes.forEach((v) => setManualPlace(v, null));
-                  rerender();
-                }
-              }
+        fixes.length ? button(
+          "Clear",
+          () => {
+            if (confirm(`Remove your ${fixes.length} fixed venue(s)?`)) {
+              fixes.forEach((v) => setManualPlace(v, null));
+              rerender();
             }
           },
-          "Clear"
+          { class: "fd-small-btn", title: fixes.join("\n") }
         ) : null
       )
     ];
@@ -5863,14 +5953,10 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       el(
         "div",
         { class: "fd-row" },
-        el("button", { class: "fd-small-btn", type: "button", on: { click: () => download(true) } }, "Export"),
-        el("button", { class: "fd-small-btn", type: "button", on: { click: () => download(false) } }, "Export without keys"),
-        el("button", { class: "fd-small-btn", type: "button", on: { click: () => file.click() } }, "Import"),
-        el(
-          "button",
-          { class: "fd-small-btn", type: "button", title: "Delete everything saved except your API keys", on: { click: purgeAll } },
-          "Purge"
-        ),
+        button("Export", () => download(true), { class: "fd-small-btn" }),
+        button("Export without keys", () => download(false), { class: "fd-small-btn" }),
+        button("Import", () => file.click(), { class: "fd-small-btn" }),
+        button("Purge", purgeAll, { class: "fd-small-btn", title: "Delete everything saved except your API keys" }),
         file
       ),
       status
@@ -5879,19 +5965,16 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
 
   // src/pages/settings-view.js
   function settingsView({ version, rerender, applyOdds, applyXg = () => {
-  }, back, onImported }) {
+  }, applyNames, back, onImported }) {
     return el(
       "div",
       { class: "fd-settings" },
       oddsSection({ rerender, applyOdds }),
       xgSection({ applyXg }),
+      hiddenNamesSection({ apply: applyNames }),
       placesSection(rerender),
       backupSection({ version, onImported }),
-      el(
-        "div",
-        { class: "fd-row fd-apart" },
-        el("button", { class: "fd-small-btn", type: "button", on: { click: back } }, "← Back to watchlist")
-      )
+      el("div", { class: "fd-row fd-apart" }, button("← Back to watchlist", back, { class: "fd-small-btn" }))
     );
   }
 
@@ -5907,7 +5990,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       [...document.querySelectorAll(".fd-save-btn")]
     );
     const infoOf = (tr) => infoOfStar.get(tr.querySelector(".fd-save-btn")) || null;
-    function addStar(row2, info) {
+    function addStar(row3, info) {
       const star = el("button", {
         type: "button",
         class: "fd-save-btn",
@@ -5920,7 +6003,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
         }
       });
       infoOfStar.set(star, info);
-      starCell(row2).appendChild(star);
+      starCell(row3).appendChild(star);
     }
     function addMissing() {
       const fresh2 = [];
@@ -5929,12 +6012,12 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
         const league2 = Odds.leagueForComp(compId);
         const women = isWomenTable(table2, compId);
         if (women) markWomen(headingOf(table2));
-        table2.querySelectorAll("tbody tr").forEach((row2) => {
-          if (row2.querySelector(".fd-save-btn")) return;
-          const read2 = readRow(row2, { pageDate, comp: compNameOf(table2), compId, women });
+        table2.querySelectorAll("tbody tr").forEach((row3) => {
+          if (row3.querySelector(".fd-save-btn")) return;
+          const read2 = readRow(row3, { pageDate, comp: compNameOf(table2), compId, women });
           if (!read2) return;
           const info = { ...matchOf(read2), leagueKey: league2 ? league2.key : null };
-          addStar(row2, info);
+          addStar(row3, info);
           fresh2.push(info);
         });
       });
@@ -5950,8 +6033,8 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
         star.setAttribute("aria-pressed", String(saved));
         star.setAttribute("aria-label", label);
         star.title = label;
-        const row2 = star.closest("tr");
-        if (row2) row2.classList.toggle("fd-saved-row", saved);
+        const row3 = star.closest("tr");
+        if (row3) row3.classList.toggle("fd-saved-row", saved);
       });
     }
     const infos = () => stars().map((star) => infoOfStar.get(star)).filter(Boolean);
@@ -5971,7 +6054,9 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/pages/daily-odds.js
-  function createOddsBuying({ pageDate, state, onBusy, onChange: onChange2 }) {
+  function createOddsBuying({ pageDate, onBusy, onChange: onChange2 }) {
+    let busy = "";
+    let errors = [];
     const past = () => isPastDate(pageDate);
     const pageKeys = () => oddsTargets(pageDate).map((t) => t.key);
     const fetchMissing = () => buy2(pageKeys());
@@ -5979,23 +6064,23 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     const buyLeague = (key) => buy2([key]);
     const refreshLeague = (key) => buy2([key], { force: true });
     function showBusy(text3) {
-      state.busy = text3;
+      busy = text3;
       onBusy();
     }
     async function buy2(keys, { force = false } = {}) {
-      if (state.busy || past() || !keys.length) return;
-      state.lastErrors = [];
+      if (busy || past() || !keys.length) return;
+      errors = [];
       showBusy("Fetching odds…");
       try {
-        const { errors } = await Odds.fetchOdds(pageDate, keys, {
+        const bought = await Odds.fetchOdds(pageDate, keys, {
           force,
           onProgress: (i, n2, name) => showBusy(`Fetching odds ${i}/${n2}: ${name}…`)
         });
-        state.lastErrors = errors;
+        errors = bought.errors;
       } catch (err) {
-        state.lastErrors = [err.message];
+        errors = [err.message];
       }
-      state.busy = "";
+      busy = "";
       onChange2();
     }
     function fetchOnOpen() {
@@ -6012,7 +6097,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       if (offer.mustBuy) await buyLeague(leagueKey);
       else onChange2();
     }
-    return { fetchMissing, refreshAll, buyLeague, refreshLeague, fetchOnOpen, offerToEnable };
+    return { status: () => ({ busy, errors }), fetchMissing, refreshAll, buyLeague, refreshLeague, fetchOnOpen, offerToEnable };
   }
 
   // src/pages/daily.js
@@ -6024,26 +6109,27 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   function runDaily({ version }) {
     const pageDate = getPageDate();
     if (!pageDate) return;
-    addStyles("fd-daily-css", WATCHLIST_CSS + ODDS_CSS + XG_COLUMNS_CSS + MATCH_BROWSER_CSS);
+    addStyles("fd-daily-css", WATCHLIST_CSS + ODDS_CSS + XG_COLUMNS_CSS + HIDDEN_NAMES_CSS + MATCH_BROWSER_CSS);
     const stars = createStars({ pageDate, onToggle: toggle });
     const { infoOf } = stars;
     captureFormLinks({ idOf: (tr) => (infoOf(tr) || {}).id || null });
     const matchBrowser2 = isViewer() ? null : createMatchBrowser();
-    const state = { view: "list", busy: "", lastErrors: [] };
-    const buying = createOddsBuying({ pageDate, state, onBusy: showBuying, onChange: applyOdds });
+    const buying = createOddsBuying({ pageDate, onBusy: showBuying, onChange: applyOdds });
     const oddsColumns = createOddsColumns({ infoOf, onPick: (info, label) => pick(info.id, label) });
     const xgColumns = createXgColumns({ infoOf, pageDate });
+    const hiddenRows = createHiddenRows({ infoOf, onToggle: showNames });
     const panel = createWatchlistPanel({
-      state,
       update: (fn) => save(fn(loadWatchlist())),
       onPick: pick,
+      onNames: showNames,
       matchBrowser: matchBrowser2,
-      strip: () => oddsStrip({ pageDate, state, fetchMissing: buying.fetchMissing, refreshAll: buying.refreshAll }),
+      strip: () => oddsStrip({ pageDate, status: buying.status(), fetchMissing: buying.fetchMissing, refreshAll: buying.refreshAll }),
       settings: () => settingsView({
         version,
         rerender: () => panel.render(),
         applyOdds,
         applyXg: () => xgColumns.apply(),
+        applyNames: showNames,
         back: () => panel.showList(),
         onImported: () => {
           applyOdds();
@@ -6059,11 +6145,16 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     function showColumns() {
       oddsColumns.render();
       xgColumns.render();
+      hiddenRows.render();
+    }
+    function showNames() {
+      showColumns();
+      panel.renderIfOpen();
     }
     function showHeadings() {
       renderHeadingRefresh({
         pageDate,
-        busy: state.busy,
+        busy: buying.status().busy,
         past: isPastDate(pageDate),
         refresh: buying.refreshLeague,
         buy: buying.buyLeague
@@ -6119,6 +6210,8 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       showColumns();
       panel.renderIfOpen();
     });
+    onChange("hiddenNames", (remote) => remote && showNames());
+    onChange("revealedNames", (remote) => remote && showNames());
     onChange("powerDates", () => updateSaved(stars.infos()));
   }
 
@@ -6200,6 +6293,17 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     });
   }
 
+  // src/pages/kick-offs.js
+  function kickOffsOf(game) {
+    const odds = keptKickOff(game);
+    return kickOffTimes([
+      // Its age is told: a match moved since then still has the old time.
+      { source: odds ? `odds site (fetched ${ago(odds.at)} ago)` : "", utc: odds && odds.utc },
+      { source: "FBref", utc: game.utc },
+      { source: "xGaura", utc: keptXgKickOff({ ...game, utc: game.utc || odds && odds.utc }) }
+    ]);
+  }
+
   // src/domain/meetings-summary/average.js
   var AVERAGE_CSS = `
 #fd-form .fd-h2h-avg{margin-top:10px}
@@ -6278,7 +6382,6 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
 .fd-sb-new{position:absolute;left:50%;margin-left:64px;white-space:nowrap;text-align:left;font-weight:bold;color:${COLOR.green};border-left:3px solid ${COLOR.green};padding-left:8px}
 .fd-sb-note{font-size:12px;color:${COLOR.green};margin-top:4px}
 `;
-  var shortDate2 = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
   function sideOf(name, teams) {
     const i = teams.indexOf(name);
     if (i >= 0) return i;
@@ -6317,7 +6420,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
         el(
           "div",
           { class: "fd-sb-note" },
-          own ? `Green-bar figures: ${meetings(totals.added)} from worldfootball, FBref has none (saved ${shortDate2(totals.savedAt)}).` : `Green-bar figures: FBref's totals plus ${totals.added} older meeting${totals.added === 1 ? "" : "s"} from worldfootball (saved ${shortDate2(totals.savedAt)}).`
+          own ? `Green-bar figures: ${meetings(totals.added)} from worldfootball, FBref has none (saved ${localDay(totals.savedAt)}).` : `Green-bar figures: FBref's totals plus ${totals.added} older meeting${totals.added === 1 ? "" : "s"} from worldfootball (saved ${localDay(totals.savedAt)}).`
         )
       );
   }
@@ -6374,15 +6477,148 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     onHistoryChange(draw);
   }
 
-  // src/pages/kick-offs.js
-  function kickOffsOf(game) {
-    const odds = keptKickOff(game);
-    return kickOffTimes([
-      // Its age is told: a match moved since then still has the old time.
-      { source: odds ? `odds site (fetched ${ago(odds.at)} ago)` : "", utc: odds && odds.utc },
-      { source: "FBref", utc: game.utc },
-      { source: "xGaura", utc: keptXgKickOff({ ...game, utc: game.utc || odds && odds.utc }) }
-    ]);
+  // src/pages/matchup-names.js
+  var HIDDEN = "fd-names-hidden";
+  var SILENT = ".fd-fm, .fd-xg-n";
+  var MUTE = ".fa-place .fa-note";
+  function matchOf2(game, table2) {
+    if (game) return { id: game.matchId || `${game.date}|${keyFromHref(location.pathname)}`, ...game };
+    const [home, away] = matchHistory(table2).teams;
+    const date = todayISO();
+    return { id: `${date}|${keyFromHref(location.pathname)}`, date, home, away };
+  }
+  function swapsFor(match, shown3, table2) {
+    const own = [
+      [match.home, ...match.homeNames || []],
+      [match.away, ...match.awayNames || []]
+    ].map(withAliases);
+    const { names, venues } = tellingTexts(table2);
+    const { saved } = matchHistory(table2);
+    const others = [...names, ...saved ? saved.list.teams.map((t) => t.name) : []];
+    const codeFor = (name) => bestSimilarity(own[0], name) >= bestSimilarity(own[1], name) ? shown3.home : shown3.away;
+    return [
+      ...venues.map((venue) => [venue, "–"]),
+      ...others.map((name) => [name, codeFor(name)]),
+      ...own[0].map((name) => [name, shown3.home]),
+      ...own[1].map((name) => [name, shown3.away])
+    ];
+  }
+  function hideMatchupNames({ game, table: table2, eyeBefore }) {
+    const match = matchOf2(game, table2);
+    const title = document.title;
+    let cover = null;
+    let eye = null;
+    function hide() {
+      const swap = swapper(swapsFor(match, shownNames(match), table2));
+      cover = createCover({ swap, silent: SILENT, mute: MUTE, muted: "The place found is hidden with the names." });
+      cover.start();
+      document.title = swap(title);
+    }
+    function show() {
+      if (cover) cover.stop();
+      cover = null;
+      document.title = title;
+    }
+    function update() {
+      addStyles("fd-hidden-names-css", `${HIDDEN_NAMES_CSS} .${HIDDEN} ${TEAM_PICTURES} { visibility: hidden !important; }`);
+      const hidden = isHidden(match.id);
+      document.documentElement.classList.toggle(HIDDEN, hidden);
+      show();
+      if (hidden) hide();
+      if (eye) eye.remove();
+      eye = isHiding() ? eyeButton(hidden, toggle) : null;
+      if (eye) eyeBefore.before(eye);
+    }
+    function toggle() {
+      toggleNames(match.id);
+      update();
+    }
+    if (isHiding()) update();
+    onChange("hiddenNames", (remote) => remote && update());
+    onChange("revealedNames", (remote) => remote && isHiding() && update());
+  }
+
+  // src/pages/matchup-box.js
+  var FRAME_CSS = `
+#fd-h2h-boxes{position:relative;left:var(--fd-shift,0);display:flex;flex-wrap:wrap;gap:12px;border:1px solid ${COLOR.line};border-top:3px solid var(--fd-accent);border-radius:6px;${LIGHT_PAPER}color:${COLOR.text};padding:6px 12px 8px;margin:10px 0;font-size:13px;max-width:1180px}
+`;
+  function gameOfPage(links, table2) {
+    const women = isWomenMatchup(table2);
+    if (links && (links.utc || links.date)) {
+      const side = (t) => [t.name, fullNameOfPath(t.path)].filter(Boolean);
+      return {
+        utc: links.utc,
+        home: links.home.name,
+        away: links.away.name,
+        homeNames: side(links.home),
+        awayNames: side(links.away),
+        compId: links.compId || null,
+        date: links.date || null,
+        matchId: links.matchId || null,
+        women
+      };
+    }
+    const up = nextGame(readUpcoming(table2), todayISO());
+    return up ? {
+      utc: up.utc,
+      home: up.home,
+      away: up.away,
+      homeNames: up.homeNames,
+      awayNames: up.awayNames,
+      compId: up.compId,
+      date: up.date,
+      women
+    } : null;
+  }
+  function fixturesLink(game) {
+    const date = game && game.date || todayISO();
+    const href = FBREF + dayPath(date);
+    return el(
+      "a",
+      {
+        class: "fd-form-fixtures",
+        href,
+        title: `All matches on ${localDate(date)} · last ${FORM_GAMES} results, newest on the right, all competitions`,
+        on: {
+          click: (e) => {
+            if (!isViewer() || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            const to = (
+              /** @type {HTMLAnchorElement} */
+              e.currentTarget.href
+            );
+            const goHere = () => location.assign(to);
+            askMatchesPageToShow(to).then((shown3) => shown3 || goHere(), goHere);
+          }
+        }
+      },
+      "Other fixtures"
+    );
+  }
+  function alignLeft(box2, area) {
+    const to = area.getBoundingClientRect();
+    if (to.width) box2.style.setProperty("--fd-shift", `${to.left - box2.getBoundingClientRect().left}px`);
+  }
+  function showMatchupBox() {
+    if (document.getElementById("fd-h2h-boxes")) return;
+    const table2 = historyTable();
+    if (!table2) return;
+    const links = linksOfPage();
+    const game = gameOfPage(links, table2);
+    addStyles("fd-form-css", FRAME_CSS + FORM_CSS + XG_CARD_CSS);
+    const fixtures = fixturesLink(game);
+    const form = formPart(links, fixtures);
+    const box2 = el("div", { id: "fd-h2h-boxes" }, form);
+    blockOf(table2).before(box2);
+    alignLeft(box2, table2.parentElement);
+    box2.style.setProperty("--fd-accent", readTheme(table2).accent);
+    try {
+      hideMatchupNames({ game, table: table2, eyeBefore: fixtures });
+    } catch (err) {
+      console.error("[FBref Tools] Hiding the team names failed:", err);
+    }
+    showXgCard(box2, game).catch((err) => console.warn("[FBref Tools] xGaura card:", err));
+    showSummary({ box: form, table: table2, game });
   }
 
   // src/pages/matchup.js
@@ -6409,8 +6645,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       registerTabs();
       mountTabs();
       try {
-        const form = showForm();
-        if (form) showSummary(form);
+        showMatchupBox();
       } catch (err) {
         console.error("[FBref Tools] Recent form failed:", err);
       }
@@ -6426,7 +6661,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   // src/pages/worldfootball.js
   var LOG3 = "[FBref Tools · worldfootball]";
   var BUTTON = buttonColours();
-  var CSS2 = `
+  var CSS = `
     #fd-wf-bar { position: fixed; left: 16px; bottom: 16px; z-index: ${LAYER.overPage}; max-width: min(560px, calc(100vw - 32px));
         background: #fff; color: ${COLOR.text}; border: 1px solid ${COLOR.greenLine}; border-left: 4px solid ${COLOR.panelGreen}; border-radius: 6px;
         box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: 10px 34px 10px 12px; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -6446,13 +6681,13 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     .fd-wf-target { outline: 3px solid ${COLOR.panelGreen} !important; outline-offset: 2px; border-radius: 3px; }
 `;
   function bar(...children) {
-    addStyles("fd-wf-style", CSS2);
+    addStyles("fd-wf-style", CSS);
     const old = document.getElementById("fd-wf-bar");
     if (old) old.remove();
     const b = el(
       "div",
       { id: "fd-wf-bar", role: "status" },
-      el("button", { class: "fd-wf-x", type: "button", title: "Close", on: { click: () => b.remove() } }, "×"),
+      button("×", () => b.remove(), { class: "fd-wf-x", title: "Close" }),
       ...children
     );
     document.body.append(b);
@@ -6461,8 +6696,10 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   var backLink = (p) => el(
     "a",
     { class: "fd-wf-btn fd-wf-soft", href: "https://fbref.com" + p.fbrefUrl },
-    `← Back to FBref${p.teams && p.teams.length ? ` (${p.teams.join(" v ")})` : ""}`
+    `← Back to FBref${p.teams.length ? ` (${p.teams.join(" v ")})` : ""}`
   );
+  var row2 = (...content) => el("div", { class: "fd-wf-row" }, ...content);
+  var h2hPageOf = (game) => `${game.u}head-to-head/`;
   function runDay() {
     const { date, games } = readDayPage();
     if (!date || !games.length) {
@@ -6471,88 +6708,60 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     }
     const total = saveDay(date, games);
     console.info(`${LOG3} Saved ${games.length} games for ${date} (${total} that day).`);
-    const p = currentWorldfootballDetour();
-    const lookingFor = p && p.teams && p.teams.length === 2 && p.date;
-    if (!lookingFor) {
-      bar(
-        el(
-          "span",
-          {},
-          el("b", {}, "FBref Tools: "),
-          `saved ${games.length} games for ${dottedDate(date)}. FBref head-to-head pages can now link to them.`
-        ),
-        p ? el("div", { class: "fd-wf-row" }, backLink(p)) : null
-      );
-      return;
-    }
-    const fx = {
-      date: p.date,
-      utc: p.utc,
-      women: p.women,
-      homeNames: p.homeNames && p.homeNames.length ? p.homeNames : [p.teams[0]],
-      awayNames: p.awayNames && p.awayNames.length ? p.awayNames : [p.teams[1]]
-    };
-    const g = findGame(fx, games);
-    if (g) {
-      saveWorldfootballDetour({ ...p, wfMatchId: g.id });
-      const row2 = document.querySelector(`div.match[data-match_id="${g.id}"]`);
-      if (row2) {
-        row2.classList.add("fd-wf-target");
-        row2.scrollIntoView({ block: "center" });
-      }
-      bar(
-        el("div", {}, el("b", {}, "FBref Tools: "), `found ${g.h} – ${g.a}.`),
-        el(
-          "div",
-          { class: "fd-wf-row" },
-          el("a", { class: "fd-wf-btn", href: g.u + "head-to-head/" }, "Open head-to-head →"),
-          backLink(p)
-        )
-      );
-      return;
-    }
-    const picks = candidateGames(fx, games);
-    const choose = (c) => {
-      const [h, a] = c.swapped ? [
-        [c.a, c.as],
-        [c.h, c.hs]
-      ] : [
-        [c.h, c.hs],
-        [c.a, c.as]
-      ];
-      learnAlias(p.teams[0], h);
-      learnAlias(p.teams[1], a);
-      saveWorldfootballDetour({ ...p, wfMatchId: c.id });
-      location.href = c.u + "head-to-head/";
-    };
-    const kickoff2 = p.utc ? new Date(p.utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
-    const near2 = [addDays(p.date, -1), addDays(p.date, 1)].filter((d) => d !== date);
+    const detour = currentWorldfootballDetour();
+    const lookingFor = detour && detour.teams.length === 2 && detour.date;
+    if (!lookingFor) return showSaved(date, games, detour);
+    const game = findGame(detour, games);
+    if (game) showFound(game, detour);
+    else askWhichGame(date, games, detour);
+  }
+  function showSaved(date, games, detour) {
+    const saved = `saved ${games.length} games for ${dottedDate(date)}. FBref head-to-head pages can now link to them.`;
+    bar(el("span", {}, el("b", {}, "FBref Tools: "), saved), detour ? row2(backLink(detour)) : null);
+  }
+  function showFound(game, detour) {
+    saveWorldfootballDetour({ ...detour, wfMatchId: game.id });
+    const onPage = document.querySelector(`div.match[data-match_id="${game.id}"]`);
+    onPage?.classList.add("fd-wf-target");
+    onPage?.scrollIntoView({ block: "center" });
     bar(
-      el("div", { class: "fd-wf-warn" }, `Couldn't recognise ${p.teams.join(" v ")} in the ${dottedDate(date)} list.`),
-      picks.length ? el(
-        "div",
-        {},
-        el("div", {}, `Is it one of these${kickoff2 ? ` (kick-off ${kickoff2})` : ""}? Your pick is remembered.`),
-        el(
-          "div",
-          { class: "fd-wf-picks" },
-          picks.map(
-            (c) => el(
-              "button",
-              { class: "fd-wf-pick", type: "button", on: { click: () => choose(c) } },
-              `${c.h} – ${c.a} `,
-              el("small", {}, c.c)
-            )
-          )
-        )
-      ) : null,
-      el(
-        "div",
-        { class: "fd-wf-row" },
-        ...near2.map((d) => el("a", { class: "fd-wf-btn fd-wf-soft", href: `/matches-today/dn${d}/` }, `Try ${dottedDate(d)}`)),
-        backLink(p)
+      el("div", {}, el("b", {}, "FBref Tools: "), `found ${game.h} – ${game.a}.`),
+      row2(el("a", { class: "fd-wf-btn", href: h2hPageOf(game) }, "Open head-to-head →"), backLink(detour))
+    );
+  }
+  function askWhichGame(date, games, detour) {
+    const picks = candidateGames(detour, games);
+    const near2 = [addDays(detour.date, -1), addDays(detour.date, 1)].filter((d) => d !== date);
+    bar(
+      el("div", { class: "fd-wf-warn" }, `Couldn't recognise ${detour.teams.join(" v ")} in the ${dottedDate(date)} list.`),
+      picks.length ? pickList(picks, detour) : null,
+      row2(
+        near2.map((d) => el("a", { class: "fd-wf-btn fd-wf-soft", href: `/matches-today/dn${d}/` }, `Try ${dottedDate(d)}`)),
+        backLink(detour)
       )
     );
+  }
+  function pickList(picks, detour) {
+    const time = detour.utc && localClock(detour.utc);
+    const kickOff = time ? ` (kick-off ${time})` : "";
+    const pick = (game) => el(
+      "button",
+      { class: "fd-wf-pick", type: "button", on: { click: () => choose(game, detour) } },
+      `${game.h} – ${game.a} `,
+      el("small", {}, game.c)
+    );
+    return el(
+      "div",
+      {},
+      el("div", {}, `Is it one of these${kickOff}? Your pick is remembered.`),
+      el("div", { class: "fd-wf-picks" }, picks.map(pick))
+    );
+  }
+  function choose(game, detour) {
+    learnAlias(detour.teams[0], game.names.home);
+    learnAlias(detour.teams[1], game.names.away);
+    saveWorldfootballDetour({ ...detour, wfMatchId: game.id });
+    location.href = h2hPageOf(game);
   }
   function sameTeams([a, b], teams) {
     const [x, y] = teams;
@@ -6566,7 +6775,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
       return;
     }
     const p = currentWorldfootballDetour();
-    const sameGame = p && (p.wfMatchId && p.wfMatchId === h.matchId || p.teams && p.teams.length === 2 && sameTeams(p.teams, h.teams));
+    const sameGame = p && (p.wfMatchId && p.wfMatchId === h.matchId || p.teams.length === 2 && sameTeams(p.teams, h.teams));
     saveHistory(h, sameGame ? p.pairKey : null);
     const span = `${h.matches[h.matches.length - 1].date.slice(0, 4)}–${h.matches[0].date.slice(0, 4)}`;
     console.info(`${LOG3} Saved ${h.matches.length} meetings (${span}).`);
@@ -6582,22 +6791,14 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
   function wayBack(p, sameGame, h) {
     if (!p) return [el("div", {}, "They'll be used on the FBref head-to-head page for these teams.")];
-    if (sameGame) return [el("div", { class: "fd-wf-row" }, Object.assign(backLink(p), { className: "fd-wf-btn" }))];
+    if (sameGame) return [row2(Object.assign(backLink(p), { className: "fd-wf-btn" }))];
     const use = () => {
       saveHistory(h, p.pairKey);
       location.href = backLink(p).href;
     };
-    const [home, away] = p.teams || [];
+    const [home, away] = p.teams;
     const question = home ? `Is this ${home} v ${away}, the game you came from?` : "Are these the two teams you came from?";
-    return [
-      el("div", {}, question),
-      el(
-        "div",
-        { class: "fd-wf-row" },
-        el("button", { class: "fd-wf-btn", type: "button", on: { click: use } }, "Yes, use them there"),
-        backLink(p)
-      )
-    ];
+    return [el("div", {}, question), row2(button("Yes, use them there", use, { class: "fd-wf-btn" }), backLink(p))];
   }
   function runWorldfootball() {
     if (WORLDFOOTBALL_H2H_PAGES.test(location.pathname)) runH2H();
@@ -6605,7 +6806,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.5.4";
+  var VERSION = "3.7.0";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

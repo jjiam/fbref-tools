@@ -12,7 +12,12 @@ import { BACKED_UP, checkBackup, exportData, importData } from '../src/pages/bac
 const NOW = Date.parse('2026-12-20T09:00:00Z');
 const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
 const { worldfootballTrip, ...SAME } = fixture('storage-3.0.0.json');
-const SAVED = { ...SAME, worldfootballDetour: worldfootballTrip }; // renamed in 3.3.0
+const SAVED = {
+    ...SAME,
+    worldfootballDetour: worldfootballTrip, // renamed in 3.3.0
+    hiddenNames: { on: true, secret: 'secret' }, // new in 3.6.0
+    revealedNames: { '2026-12-26|Premier League|Crystal Palace|Manchester Utd': 1 },
+};
 const BACKUP = fixture('backup-3.0.0.json');
 const GUIDE = readFileSync(new URL('../docs/guide.md', import.meta.url), 'utf8');
 const names = /** @type {any[]} */ (Object.keys(ITEMS));

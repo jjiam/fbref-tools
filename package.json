@@ -1,6 +1,6 @@
 {
   "name": "matchday-tools",
-  "version": "3.5.4",
+  "version": "3.7.0",
   "description": "Browser script that adds a watchlist, odds, expected goals, recent form and past meetings to football match pages.",
   "private": true,
   "type": "module",
@@ -11,6 +11,7 @@
     "test:unit": "node tools/run-tests.mjs unit",
     "test:browser": "node build/build.mjs && node tools/run-tests.mjs browser",
     "coverage": "node tools/coverage.mjs",
+    "compare": "node build/build.mjs && node tools/compare.mjs",
     "metrics": "node tools/metrics.mjs",
     "mutate": "node tools/mutate.mjs",
     "mdg": "node tools/mdg.js",

@@ -106,6 +106,10 @@ export const ITEMS = {
     worldfootballSettings: settings({ include: [true, flag] }),
     placeSettings: settings({ osm: [true, flag] }),
     matchBrowser: settings({ on: [false, flag] }),
+    // Team names hidden; the secret makes this browser's codes its own
+    hiddenNames: settings({ on: [false, flag], secret: ['', text] }),
+    // "<match id>": when you chose to see its names (until 5 days after the match)
+    revealedNames: forDays(entries(number), (_, id) => endOfDay(id)),
     // "<FBref name, lower case>": the names you taught the script for it
     teamNames: entries(listOf(text)),
     // "<venue, lower case>": your own coordinates for it

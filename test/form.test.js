@@ -280,3 +280,32 @@ test('the box starts at the left edge of the Day Numbers panel, at its own size'
     assert.deepEqual(await place('#fd-h2h-boxes'), [20, width], 'moved, not resized');
     await ctx.close();
 });
+
+// Just after midnight in a time zone ahead of UTC, and in the evening in one behind it, UTC has another date.
+for (const [where, tz, now] of [
+    ['after midnight in Lagos', 'Africa/Lagos', '2026-12-17T23:30:00Z'],
+    ['in the evening in New York', 'America/New_York', '2026-12-19T01:00:00Z'],
+])
+    test(`today is the visitor's own date: ${where}`, async () => {
+        const ctx = await fbrefContext(browser, ROUTES, { now, tz });
+        // Leaves these unplayed games on the page, and no others.
+        const unplayed = dates => {
+            const row = [...document.querySelectorAll('tbody tr')].find(r => !r.querySelector('[data-stat="score"]').textContent.trim());
+            for (const date of dates) {
+                const copy = /** @type {Element} */ (row.cloneNode(true));
+                copy.querySelector('[data-stat="date"]').textContent = date;
+                row.before(copy);
+            }
+            row.remove();
+        };
+        const fixtures = async dates => {
+            const { page, errors } = await open(ctx, 'https://fbref.com' + MATCHUP, { before: p => p.evaluate(unplayed, dates) });
+            const href = await page.locator('#fd-form .fd-form-fixtures').getAttribute('href');
+            assert.deepEqual(errors, []);
+            await page.close();
+            return href.split('/').pop();
+        };
+        assert.equal(await fixtures([]), '2026-12-18', 'no next game: the matches of today');
+        const games = ['2026-12-17', '2026-12-18', '2027-04-10']; // yesterday's has no score yet
+        assert.equal(await fixtures(games), '2026-12-18', 'the next game is the one of today');
+    });

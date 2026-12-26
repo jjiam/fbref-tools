@@ -77,6 +77,22 @@ Open in Split View). A userscript can't create a split or read Firefox's split-v
 second tab whether it is on screen (both sides of a split are) and removes its message when it is; **Continue without
 split** works too. Ctrl/Shift/Alt/middle clicks and Match Report links behave as usual; while ⇆ is on the tables hide Score, Attendance, Referee, Wk and Round to give the games more room; turning ⇆ off brings them back and asks the second tab to close.
 
+## Hidden team names
+
+⚙️ → **Hide team names** (off at first) shows a code of four signs in place of each team name, so you can judge a match before you
+know who plays. The venue and the country are hidden too, and so are names in FBref's notes and in the hover texts of the xG
+columns. The eye (👁) beside a match shows its names, there and in the watchlist; another click hides them again.
+
+A team has the same code all day and another one the next day, and every browser has its own codes, so they can't be learned.
+Only what is shown changes: FBref's cells keep their text, so odds, xG, saved matches and FBref's CSV export work as before.
+
+On head-to-head pages everything that tells who plays is hidden: the heading, the browser's tab, FBref's table, tabs and
+crests, the grounds, form (also the opponents of the last results), xG, the average, Day Numbers and Astro. The eye is in the box,
+beside OTHER FIXTURES. A match shown there is shown on the day's matches too, and the other way round.
+
+Still to be seen: the names in an address (of the page, and at the bottom of the browser when you point at a link), for a moment
+while the page loads, and on worldfootball and xGaura, which are other sites.
+
 ## Recent form (head-to-head pages)
 
 A **Recent form** box above the head-to-head table shows each team's last 5 results in all competitions, newest
@@ -202,7 +218,9 @@ src/
     daily.js              daily pages: puts the parts together, says what is redrawn when
     daily-stars.js        the ☆ on every row, and what was read from it
     daily-odds.js         buying odds from the page; "Enable <league>?" after a star
-    matchup.js            adds the Analyze and Astro tabs and the Recent form + xGaura box on head-to-head pages
+    matchup.js            head-to-head pages: adds the Analyze and Astro tabs and the box above the table
+    matchup-names.js      hidden team names there: which texts tell who plays, and the eye
+    matchup-box.js        that box: its frame, which game the page is about; puts in form, xG and the average
     tabs.js               the tab row on head-to-head pages, and its replacement when FBref draws none
     worldfootball.js      saves lists on worldfootball.net and shows the small bar there
     settings-view.js      ⚙️ settings: puts together the Odds, xG, Places and Backup sections
@@ -233,6 +251,12 @@ src/
       xg-store.js           saved lists, which columns to show
       xgaura.js             reads xGaura day lists: each game's model xG; xGaura's day of a kick-off; list addresses
       xg-ui/                HxG · AxG · xGdiff columns and the ⚙️ xG section (daily pages); the card (head-to-head)
+    hidden-names/         codes in place of team names
+      code.js               the code of a team for a day
+      hidden-names.js       which matches are hidden, and what to show of them
+      hidden-names-store.js the switch, the secret number, the matches you chose to see
+      rows.js, eye.js       the marks in the tables of the day's matches; the eye
+      cover.js, swap.js     any page: shows other words than are in it; which text becomes which
     form/                 recent form
       form.js               team pages: when to read them, request spacing
       form-score.js         the last 5 results as one number
@@ -302,6 +326,8 @@ test/
   xg.test.js            HxG · AxG: xGaura days, pairing, today/tomorrow pages, a list for another date; the real
                         17 Dec FBref and xGaura pages (every listed game paired)
   xg-requests.test.js   how often xGaura is asked: limits, pauses, when a list is read again
+  layout-diff.test.js   what npm run compare says about two measurements
+  hidden-names.test.js  hidden team names: codes, no name left to read, the eye, the switch
   form-score.test.js    the Form score: weights, limits, fewer than 5 results
   form.test.js          recent form: links saved from the day's matches, team pages read once and kept, refusals;
                         head-to-head average
@@ -327,6 +353,8 @@ tools/
   mdg.js                module dependency graph: cycles, boundaries, shared fd- names (npm run mdg)
   run-tests.mjs         runs the unit or the browser tests only
   coverage.mjs          how much of the code the tests run (npm run coverage; `-- unit` for the fast tests)
+  compare.mjs           what a change does to the pages: moved, resized, restyled elements (npm run compare)
+  layout-diff.mjs       the difference between two measurements of a page, in words
   metrics.mjs           code quality as SonarQube Cloud measured it, over time (npm run metrics)
   mutate.mjs            do the fast tests notice faults in a file? (npm run mutate -- src/<file>.js)
 ```
@@ -349,11 +377,29 @@ Locally, `CHROME_PATH` can point at an installed Chrome; otherwise Playwright's 
 
 ### Making a change
 
-Changes reach `main` through a pull request, because Violentmonkey installs and updates from `main`.
+There are two branches. **`main`** is production: Violentmonkey installs and updates from it, and it only changes by a release.
+**`develop`** is where fixes and features are made and tried. It may fail; then the change is reverted (`git revert`) or repaired.
 
-1. Work on a branch; run `npm run check` before pushing. A change to `src/` also needs a new version (`npm version X.Y.Z --no-git-tag-version`), `npm run build` and a line in `CHANGELOG.md`.
-2. Open a pull request. Two checks run on it: **test** (lint, types, format, all tests, `dist/` up to date) and **SonarCloud Code Analysis** (new bugs, vulnerabilities, maintainability issues, duplication).
-3. Merge when both are green. What Sonar looks at, and which of its suggestions not to follow: `docs/code-quality.md`.
+1. On `develop`: make the change and run `npm run check`. A change to `src/` also needs a new version
+   (`npm version X.Y.Z --no-git-tag-version`), `npm run build` and a line in `CHANGELOG.md`.
+   A change of how something looks: `npm run compare` before the commit lists every element that moved, changed size or looks
+   different, on nine pages in a few seconds. Only what was asked for should be in it. `-- --shots` also saves pictures.
+2. Push to `develop`. **test** runs once (lint, types, format, all tests, `dist/` up to date). When it is green, the change can be
+   tried on the real pages (below).
+3. Accepted as stable: a pull request from `develop` to `main`. It needs **test**, which it has from the push, and **SonarCloud Code
+   Analysis** (new bugs, vulnerabilities, maintainability issues, duplication). What Sonar looks at, and which of its
+   suggestions not to follow: `docs/code-quality.md`.
+4. Merge with a merge commit (no squash), so that the branches keep the same history, and bring `main` back into `develop`.
+
+### Trying the develop version
+
+Use a **separate browser profile** with its own Violentmonkey, and install
+[the develop version](https://raw.githubusercontent.com/jjiam/matchday-tools/develop/dist/fbref-tools.user.js) there. A private window or
+a container is not enough: it uses the same Violentmonkey, so the develop version would replace the stable one. To begin with your
+own data, export it in the stable profile and import it in the other.
+
+The script looks for updates on `main`, so open the develop link again after each change (GitHub can take a few minutes to serve
+the new file).
 
 ## Storage keys
 
@@ -375,6 +421,8 @@ Changes reach `main` through a pull request, because Violentmonkey installs and 
 | `fbt_teamNames` | team names learned from your picks ("Braga" = "S.C. Braga") | always | yes | `shared/team-names.js` |
 | `fbt_oddsSettings` | odds options, API keys, exceptions | always | yes | `domain/odds/odds-settings.js` |
 | `fbt_xgSettings` | which xG columns are shown (all three, HxG · AxG, or off) | always | yes | `domain/xg/xg-store.js` |
+| `fbt_hiddenNames` | team names hidden or not, and the secret number behind the codes | always | no | `domain/hidden-names/hidden-names-store.js` |
+| `fbt_revealedNames` | matches whose names you chose to see | 5 days after the match | no | `domain/hidden-names/hidden-names-store.js` |
 | `fbt_worldfootballSettings` | include worldfootball meetings or not | always | yes | `domain/past-meetings/worldfootball-store.js` |
 | `fbt_placeSettings` | OpenStreetMap on/off | always | yes | `astro/place-store.js` |
 | `fbt_matchBrowser` | match browser on/off | always | no | `match-browser/match-browser.js` |

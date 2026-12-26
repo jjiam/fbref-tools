@@ -1,5 +1,5 @@
 // Where the next game is played: the venue looked up (your fix → Wikidata → OpenStreetMap), with fields to correct it.
-import { el } from '../../infrastructure/dom/index.js';
+import { el, button } from '../../infrastructure/dom/index.js';
 import { resolvePlace, parseCoordinates, readCoordinates } from '../geo.js';
 import { setManualPlace } from '../place-store.js';
 
@@ -68,8 +68,6 @@ export function createPlaceForm(game, onContinue) {
         lookUp();
     }
 
-    const button = (label, cls, title, click) =>
-        el('button', { class: `fa-btn${cls}`, type: 'button', ...(title ? { title } : {}), on: { click } }, label);
     const fields = el(
         'div',
         { class: 'fa-fix' },
@@ -79,9 +77,12 @@ export function createPlaceForm(game, onContinue) {
             { class: 'fa-fix-row' },
             el('label', {}, 'Latitude', lat),
             el('label', {}, 'Longitude', lon),
-            button('Save', ' fa-solid', '', save),
-            button('Use looked-up', '', 'Forget your fix and look the venue up again', reset),
-            button('Continue →', ' fa-solid fa-next', 'Calculate the positions for this kick-off and place', onContinue),
+            button('Save', save, { class: 'fa-btn fa-solid' }),
+            button('Use looked-up', reset, { class: 'fa-btn', title: 'Forget your fix and look the venue up again' }),
+            button('Continue →', onContinue, {
+                class: 'fa-btn fa-solid fa-next',
+                title: 'Calculate the positions for this kick-off and place',
+            }),
         ),
         message,
     );

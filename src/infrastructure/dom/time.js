@@ -20,6 +20,11 @@ export function formatOffset(min) {
     return `UTC${min > 0 ? '+' : '−'}${Math.floor(a / 60)}${a % 60 ? ':' + String(a % 60).padStart(2, '0') : ''}`;
 }
 
+// In the visitor's own time and way of writing: "20:00", "25 Dec" and "12/25/26, 8:00 PM"
+export const localClock = ms => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+export const localDay = ms => new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short' });
+export const localStamp = ms => new Date(ms).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+
 // "19:00 UTC"
 export const utcClock = ms => new Date(ms).toISOString().slice(11, 16) + ' UTC';
 

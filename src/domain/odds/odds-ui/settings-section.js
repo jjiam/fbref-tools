@@ -1,6 +1,6 @@
 // ⚙️ settings — Odds: show/auto-fetch; The Odds API key + credits; OddsPapi key + credits; one bookmaker for both
 // (1xBet or Marathonbet, the other as fallback); "All leagues on the page" and exceptions.
-import { el } from '../../../infrastructure/dom/index.js';
+import { el, button, localStamp } from '../../../infrastructure/dom/index.js';
 import { Odds } from '../odds.js';
 import { pageLeagues } from './targets.js';
 import { womenBadge } from '../../../shared/index.js';
@@ -9,8 +9,8 @@ import { womenBadge } from '../../../shared/index.js';
 const heading = text => el('h4', {}, text);
 const hint = text => el('p', { class: 'fd-hint fd-intro' }, text);
 const row = (...content) => el('div', { class: 'fd-row' }, ...content);
-const button = (label, click, solid = '') => el('button', { class: `fd-small-btn${solid}`, type: 'button', on: { click } }, label);
-const saveButton = click => button('Save', click, ' fd-solid');
+const smallButton = (label, click) => button(label, click, { class: 'fd-small-btn' });
+const saveButton = click => button('Save', click, { class: 'fd-small-btn fd-solid' });
 
 // onChange(checked)
 const checkbox = (checked, onChange, more = {}) =>
@@ -28,7 +28,7 @@ const keyInput = (value, placeholder) =>
 // "The Odds API · Credits left: 408 (used 92) · 16/12/2026, 00:15"
 export function creditsText(who, credits, none) {
     if (!credits) return `${who} · ${none}`;
-    const at = new Date(credits.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+    const at = localStamp(credits.at);
     return `${who} · Credits left: ${credits.remaining} (used ${credits.used}) · ${at}`;
 }
 
@@ -126,8 +126,8 @@ function leagues(s, save, changed) {
         el(
             'div',
             { class: 'fd-row fd-above' },
-            button('Clear exceptions', then(Odds.clearExceptions)),
-            button('Make all exceptions', then(Odds.exceptAll)),
+            smallButton('Clear exceptions', then(Odds.clearExceptions)),
+            smallButton('Make all exceptions', then(Odds.exceptAll)),
         ),
         el(
             'label',

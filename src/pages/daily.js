@@ -21,6 +21,7 @@ import {
     toggleSelectedOdd,
 } from '../domain/odds/index.js';
 import { getPageDate, DAILY_PAGES } from '../adapters/fbref/index.js';
+import { HIDDEN_NAMES_CSS, createHiddenRows } from '../domain/hidden-names/index.js';
 import { captureFormLinks } from '../domain/form/index.js';
 import { XG_COLUMNS_CSS, createXgColumns } from '../domain/xg/index.js';
 import { isViewer, createMatchBrowser, MATCH_BROWSER_CSS } from '../match-browser/index.js';
@@ -41,7 +42,7 @@ function look(info) {
 export function runDaily({ version }) {
     const pageDate = getPageDate();
     if (!pageDate) return;
-    addStyles('fd-daily-css', WATCHLIST_CSS + ODDS_CSS + XG_COLUMNS_CSS + MATCH_BROWSER_CSS);
+    addStyles('fd-daily-css', WATCHLIST_CSS + ODDS_CSS + XG_COLUMNS_CSS + HIDDEN_NAMES_CSS + MATCH_BROWSER_CSS);
 
     // ── The parts ──
     const stars = createStars({ pageDate, onToggle: toggle });
@@ -52,23 +53,25 @@ export function runDaily({ version }) {
     // (not in the match browser's own second tab: it only answers the matches page)
     const matchBrowser = isViewer() ? null : createMatchBrowser();
 
-    const state = { view: 'list', busy: '', lastErrors: [] };
-    const buying = createOddsBuying({ pageDate, state, onBusy: showBuying, onChange: applyOdds });
+    const buying = createOddsBuying({ pageDate, onBusy: showBuying, onChange: applyOdds });
     const oddsColumns = createOddsColumns({ infoOf, onPick: (info, label) => pick(info.id, label) });
     // HxG · AxG · xGdiff from xGaura (⚙️ xG), always after the odds columns.
     const xgColumns = createXgColumns({ infoOf, pageDate });
+    // ⚙️ Hide team names: codes in the tables, and the eye beside each match.
+    const hiddenRows = createHiddenRows({ infoOf, onToggle: showNames });
     const panel = createWatchlistPanel({
-        state,
         update: fn => save(fn(loadWatchlist())),
         onPick: pick,
+        onNames: showNames,
         matchBrowser,
-        strip: () => oddsStrip({ pageDate, state, fetchMissing: buying.fetchMissing, refreshAll: buying.refreshAll }),
+        strip: () => oddsStrip({ pageDate, status: buying.status(), fetchMissing: buying.fetchMissing, refreshAll: buying.refreshAll }),
         settings: () =>
             settingsView({
                 version,
                 rerender: () => panel.render(),
                 applyOdds,
                 applyXg: () => xgColumns.apply(),
+                applyNames: showNames,
                 back: () => panel.showList(),
                 onImported: () => {
                     applyOdds();
@@ -87,11 +90,16 @@ export function runDaily({ version }) {
     function showColumns() {
         oddsColumns.render();
         xgColumns.render();
+        hiddenRows.render();
+    }
+    function showNames() {
+        showColumns();
+        panel.renderIfOpen();
     }
     function showHeadings() {
         renderHeadingRefresh({
             pageDate,
-            busy: state.busy,
+            busy: buying.status().busy,
             past: isPastDate(pageDate),
             refresh: buying.refreshLeague,
             buy: buying.buyLeague,
@@ -156,6 +164,8 @@ export function runDaily({ version }) {
         showColumns();
         panel.renderIfOpen();
     });
+    onChange('hiddenNames', remote => remote && showNames());
+    onChange('revealedNames', remote => remote && showNames());
     // A power date found: ⚡ on matches already in the watchlist.
     onChange('powerDates', () => updateSaved(stars.infos()));
 }

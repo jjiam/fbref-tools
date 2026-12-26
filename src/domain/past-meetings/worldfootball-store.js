@@ -38,8 +38,14 @@ export function findGame(fx, games = null) {
     return hit ? hit.candidate.game : null;
 }
 
+// What worldfootball calls the two teams (long and short name), in FBref's home/away order.
+function namesInFBrefOrder(g, swapped) {
+    const { home, away } = candidateOf(g);
+    return swapped ? { home: away, away: home } : { home, away };
+}
+
 // Games to offer when no game matched: same kick-off (±15 minutes) or, without a time,
-// games where at least one team matches. Best first, at most 8.
+// games where at least one team matches. Best first, at most 8. Each with `names`: { home, away } as above.
 export function candidateGames(fx, games) {
     const fixture = fixtureOf(fx);
     const scored = games.map(g => ({ g, sc: pairTeams(fixture, candidateOf(g)) }));
@@ -49,7 +55,7 @@ export function candidateGames(fx, games) {
     return pick
         .sort((a, b) => b.sc.hi + b.sc.lo - a.sc.hi - a.sc.lo)
         .slice(0, 8)
-        .map(x => ({ ...x.g, swapped: x.sc.swapped }));
+        .map(({ g, sc }) => ({ ...g, names: namesInFBrefOrder(g, sc.swapped) }));
 }
 
 // ── The detour to worldfootball (FBref → worldfootball → back) ──

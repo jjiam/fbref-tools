@@ -1,11 +1,10 @@
 // The 📋 button, its count badge and the watchlist panel (list view and ⚙️ settings view).
-import { el, todayISO } from '../../infrastructure/dom/index.js';
+import { el, todayISO, button } from '../../infrastructure/dom/index.js';
 import { loadWatchlist } from './watchlist-store.js';
+import { isHiding, toggleNames } from '../hidden-names/index.js';
 import { selectedOdds } from '../odds/index.js';
 import { isPastMatch, sortMatches, withoutPast } from './saved-matches.js';
 import { matchItem } from './item.js';
-
-const headerButton = (label, title, click, more = {}) => el('button', { type: 'button', title, on: { click }, ...more }, label);
 
 // Replaces the panel's content, keeping the scroll position (panel and league list) when the same view is drawn again,
 // e.g. after ticking a league.
@@ -22,13 +21,14 @@ function redraw(panel, view, header, body) {
 }
 
 // deps:
-//   state                  { view: 'list'|'settings', busy, lastErrors }
 //   update(fn)             change the saved list (fn gets and returns the list)
 //   onPick(id, label)      select/deselect an odd
+//   onNames()              team names of a match were shown or hidden
 //   matchBrowser           { isOn(), toggle() } or null
 //   strip()                odds strip element (or null)
 //   settings()             settings view element
-export function createWatchlistPanel({ state, update, onPick, matchBrowser, strip, settings }) {
+export function createWatchlistPanel({ update, onPick, onNames, matchBrowser, strip, settings }) {
+    let view = 'list'; // or 'settings'
     const badge = el('span', { class: 'fd-badge', hidden: true });
     const panel = el('div', { id: 'fd-saved-list-panel' });
     const isOpen = () => panel.classList.contains('open');
@@ -49,8 +49,8 @@ export function createWatchlistPanel({ state, update, onPick, matchBrowser, stri
         if (e.key === 'Escape') close();
     });
 
-    function show(view) {
-        state.view = view;
+    function show(next) {
+        view = next;
         render();
     }
     function removePast() {
@@ -69,11 +69,11 @@ export function createWatchlistPanel({ state, update, onPick, matchBrowser, stri
             matchBrowser.toggle();
             render();
         };
-        return el('button', { type: 'button', class: on ? 'fd-mb-on' : '', title, on: { click } }, '⇆');
+        return button('⇆', click, { class: on ? 'fd-mb-on' : '', title });
     }
 
     function header(list, today) {
-        const inSettings = state.view === 'settings';
+        const inSettings = view === 'settings';
         const hasPast = list.some(m => isPastMatch(m, today));
         return el(
             'div',
@@ -83,12 +83,12 @@ export function createWatchlistPanel({ state, update, onPick, matchBrowser, stri
                 'div',
                 {},
                 inSettings
-                    ? headerButton('📋', 'Back to watchlist', () => show('list'))
-                    : headerButton('⚙️', 'Settings (odds, leagues, backup)', () => show('settings')),
+                    ? button('📋', () => show('list'), { title: 'Back to watchlist' })
+                    : button('⚙️', () => show('settings'), { title: 'Settings (odds, leagues, backup)' }),
                 matchBrowser ? matchBrowserButton() : null,
-                headerButton('🧹', 'Remove matches from before today', removePast, { disabled: !hasPast }),
-                headerButton('🗑️', 'Clear all', removeAll, { disabled: list.length === 0 }),
-                headerButton('✕', 'Close', close),
+                button('🧹', removePast, { title: 'Remove matches from before today', disabled: !hasPast }),
+                button('🗑️', removeAll, { title: 'Clear all', disabled: list.length === 0 }),
+                button('✕', close, { title: 'Close' }),
             ),
         );
     }
@@ -96,11 +96,17 @@ export function createWatchlistPanel({ state, update, onPick, matchBrowser, stri
     function matches(list, today) {
         if (!list.length) return el('div', { class: 'fd-empty' }, 'No matches saved.', el('br'), 'Click the ☆ on any row to add one.');
         const picked = selectedOdds();
+        const hiding = isHiding();
         return sortMatches(list).map(m =>
             matchItem(m, {
                 today,
                 picked: picked[m.id],
+                hiding,
                 onPick: label => onPick(m.id, label),
+                onNames: () => {
+                    toggleNames(m.id);
+                    onNames();
+                },
                 onRemove: () => update(all => all.filter(x => x.id !== m.id)),
             }),
         );
@@ -108,8 +114,8 @@ export function createWatchlistPanel({ state, update, onPick, matchBrowser, stri
 
     function render(list = loadWatchlist()) {
         const today = todayISO();
-        const content = state.view === 'settings' ? [settings()] : [strip(), matches(list, today)].flat();
-        redraw(panel, state.view, header(list, today), el('div', { class: 'fd-panel-body' }, content));
+        const content = view === 'settings' ? [settings()] : [strip(), matches(list, today)].flat();
+        redraw(panel, view, header(list, today), el('div', { class: 'fd-panel-body' }, content));
     }
 
     return {

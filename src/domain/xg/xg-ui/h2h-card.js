@@ -2,7 +2,7 @@
 // to score and the model pick, as xGaura lists them — and, at the top, the game's odds as already fetched for the
 // day's matches page (1xBet, Marathonbet where 1xBet has none; nothing is bought here). Read from xGaura's day list (the one the day's matches page
 // reads for its xG columns), so usually nothing new is asked. Hidden while ⚙️ xG is Off.
-import { COLOR, el } from '../../../infrastructure/dom/index.js';
+import { COLOR, el, localClock, localStamp } from '../../../infrastructure/dom/index.js';
 import { loadDay, xgFor, xgDiff, fmtDiff } from '../xg.js';
 import { xgSettings } from '../xg-store.js';
 import { XG_ORIGIN, xgDateOf } from '../xgaura.js';
@@ -43,7 +43,6 @@ export const XG_CARD_CSS = `
 `;
 
 const pct = n => (n === null || n === undefined ? '–' : `${n}`);
-const kickoff = utc => (utc ? new Date(utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
 
 // The kick-off to go by, and beside it what other sites say when they differ: "14:00 (FBref: 13:45)".
 function kickOffPart(match, xgaura) {
@@ -54,12 +53,12 @@ function kickOffPart(match, xgaura) {
         { source: 'xGaura', utc: xgaura },
     ]);
     if (!first) return '';
-    const others = rest.map(t => `${t.sources.join(', ')}: ${kickoff(t.utc)}`).join(', ');
+    const others = rest.map(t => `${t.sources.join(', ')}: ${localClock(t.utc)}`).join(', ');
     const age = first.sources.includes('odds site') ? `, fetched ${ago(odds.at)} ago (↻ on the day’s matches page gets the latest)` : '';
     return el(
         'span',
         { title: `Kick-off according to ${first.sources.join(', ')}${age}` },
-        kickoff(first.utc) + (others ? ` (${others})` : ''),
+        localClock(first.utc) + (others ? ` (${others})` : ''),
     );
 }
 
@@ -71,14 +70,6 @@ function cells(labels, values, cls, top = -1) {
             el('span', { class: `fd-xg-c${i === top ? ' fd-top' : ''}` }, el('small', {}, l), el('b', {}, pct(values[i]))),
         ),
     );
-}
-
-// The game on xGaura, turned to FBref's home/away order.
-function view(x) {
-    const g = x.game;
-    const flip = arr => (x.swapped && arr && arr.length === 3 ? [arr[2], arr[1], arr[0]] : arr || []);
-    const score = g.score ? (x.swapped ? [g.score[1], g.score[0]] : g.score) : null;
-    return { g, p: flip(g.p), score };
 }
 
 // The game's odds as kept from the day's matches page (same prices as its odds columns), found by kick-off and
@@ -98,7 +89,7 @@ function oddsRow(match) {
     });
     const matchId = match.matchId || null;
     const picked = matchId ? selectedOdds()[matchId] : null;
-    const at = o.at ? ` · fetched ${new Date(o.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}` : '';
+    const at = o.at ? ` · fetched ${localStamp(o.at)}` : '';
     return el(
         'span',
         { class: 'fd-xg-odds', title: `${o.source} · ${o.league}${at}` },
@@ -140,14 +131,12 @@ function refreshOdds(match) {
 const top = (title, match) => el('div', { class: 'fd-xg-top' }, el('div', { class: 'fd-xg-h' }, title), match ? oddsRow(match) : '');
 
 // Both teams with their xG, and the score once there is one.
-function teamsPart(match, x, score) {
-    const { game: g, swapped } = x;
-    const [home, away] = swapped ? [g.a, g.h] : [g.h, g.a];
+function teamsPart(match, { home, away, names, score }) {
     const line = (name, listed, xg, i) => [
         el('span', { class: 'fd-xg-n', title: `xGaura: ${listed}` }, name),
         el('span', { class: 'fd-xg-v' }, xg.toFixed(2), score ? el('span', { class: 'fd-xg-sc' }, `  ${score[i]}`) : ''),
     ];
-    return el('span', { class: 'fd-xg-teams' }, line(match.home, home, x.home, 0), line(match.away, away, x.away, 1));
+    return el('span', { class: 'fd-xg-teams' }, line(match.home, names.home, home, 0), line(match.away, names.away, away, 1));
 }
 
 // xGaura's own pick for the game, if it has one.
@@ -167,7 +156,7 @@ function pickPart(pk) {
 }
 
 function card(box, match, x) {
-    const { g, p, score } = view(x);
+    const { game: g, p } = x;
     const d = xgDiff(x);
     const fav = p.length === 3 ? p.indexOf(Math.max(...p)) : -1;
     const when = g.status || kickOffPart(match, g.t);
@@ -183,7 +172,7 @@ function card(box, match, x) {
         el(
             'div',
             { class: 'fd-xg-grid' },
-            teamsPart(match, x, score),
+            teamsPart(match, x),
             cells(['1', 'X', '2'], p, 'fd-xg-1x2', fav),
             cells(['O2.5', 'BTTS'], [g.o25, g.btts], 'fd-xg-goals'),
             pickPart(g.pick),

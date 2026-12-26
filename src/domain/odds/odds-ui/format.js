@@ -1,5 +1,5 @@
 // Showing odds: the six outcomes, pills for watchlist entries, and hover text.
-import { el } from '../../../infrastructure/dom/index.js';
+import { el, localStamp } from '../../../infrastructure/dom/index.js';
 
 // The six outcomes, in column order.
 export const OUTCOMES = [
@@ -17,7 +17,7 @@ const fmt = price => (price ? price.toFixed(2) : '–');
 function oddsTitle(o) {
     const lines = [`${o.source} · ${o.league}`];
     if (o.dc) lines.push('Double chance = splitting a stake across both results at these 1X2 prices');
-    if (o.at) lines.push('Fetched ' + new Date(o.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }));
+    if (o.at) lines.push('Fetched ' + localStamp(o.at));
     return lines.join('\n');
 }
 

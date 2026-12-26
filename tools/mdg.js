@@ -29,6 +29,8 @@ const MAY_USE = {
     adapters: ['infrastructure', 'shared'],
     'match-browser': ['infrastructure', 'shared', 'adapters'],
     'domain/past-meetings': ['infrastructure', 'shared', 'adapters'],
+    'domain/hidden-names': ['infrastructure', 'shared', 'adapters'],
+    'domain/form': ['infrastructure', 'shared', 'adapters'],
     'domain/day-numbers': ['infrastructure', 'shared', 'adapters', 'domain/past-meetings'],
     'domain/meetings-summary': ['infrastructure', 'shared', 'adapters', 'domain/past-meetings'],
     domain: ['infrastructure', 'shared', 'adapters', 'match-browser', 'domain'],

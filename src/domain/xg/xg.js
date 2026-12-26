@@ -94,17 +94,32 @@ export async function loadDays(infos, pageDate) {
     return { games, short, errors };
 }
 
-// An FBref row ({ utc, homeNames, awayNames }) → { home, away, game, swapped } or null.
+// A game on xGaura in FBref's home/away order. The rest of the script uses this and need not turn anything round.
+//   home, away: xG; names: the teams as xGaura calls them; p: chances 1 · X · 2; score, or null
+//   game: as xGaura lists it; swapped: that is the other way round
+function inFBrefOrder(game, swapped) {
+    const turned = list => (swapped ? [...list].reverse() : list);
+    const [home, away] = turned([game.xh, game.xa]);
+    const [homeName, awayName] = turned([game.h, game.a]);
+    return {
+        home,
+        away,
+        names: { home: homeName, away: awayName },
+        p: turned(game.p || []),
+        score: game.score && turned(game.score),
+        game,
+        swapped,
+    };
+}
+
+// An FBref row ({ utc, homeNames, awayNames }) → its game (inFBrefOrder) or null.
 // One clearly matching team at the same kick-off is enough here (shared/same-match.js). Finished and live games have no
 // time on xGaura: those are found by names within the day.
 export function xgFor(info, pageDate, games) {
     const fixture = { utc: info.utc, date: pageDate, home: withAliases(info.homeNames), away: withAliases(info.awayNames) };
     const candidates = games.map(g => ({ utc: g.t, near: g.t || Date.parse(g.day + 'T12:00:00Z'), home: [g.h], away: [g.a], game: g }));
     const hit = findSameMatch(fixture, candidates, { oneTeam: true });
-    if (!hit) return null;
-    const { swapped } = hit;
-    const { game } = hit.candidate;
-    return swapped ? { home: game.xa, away: game.xh, game, swapped } : { home: game.xh, away: game.xa, game, swapped };
+    return hit ? inFBrefOrder(hit.candidate.game, hit.swapped) : null;
 }
 
 // The kick-off of a game according to the xGaura list kept for its day (ms), or null. Nothing is asked from xGaura.

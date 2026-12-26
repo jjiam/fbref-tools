@@ -1,5 +1,40 @@
 # Changelog
 
+## 3.7.0 — 2026-12-26
+
+- **Hide team names** covers head-to-head pages too: heading, browser tab, table, crests, grounds, form, xG, average, Day Numbers
+  and Astro. The same codes as on the day's matches; the eye is beside OTHER FIXTURES.
+- Tests: 341 → 348.
+
+## 3.6.0 — 2026-12-26
+
+- **Hide team names** (⚙️, off at first): codes in place of the names on the day's matches and in the watchlist, so you can judge
+  a match before you know who plays. New codes every day; the eye beside a match shows its names.
+- Tests: 335 → 341.
+
+## 3.5.8 — 2026-12-26
+
+- No change on screen. Five things that were done in several places are done in one: extra columns in the tables, turning a game
+  round that a site lists the other way round, buttons and times, the Astro boards' table, and what is being fetched.
+- Tests: 334 → 335. New: the xG card of a game that xGaura lists the other way round.
+
+## 3.5.7 — 2026-12-25
+
+- No change on screen. The code for worldfootball's day lists is split by what can happen: nothing looked for, game found, game
+  not recognised.
+- Tests: 332 → 334. New: a picked game that worldfootball lists the other way round, and no game to offer.
+
+## 3.5.6 — 2026-12-25
+
+- No change on screen. The box on head-to-head pages has a file of its own (`pages/matchup-box.js`): the frame, and which game
+  the page is about. Recent form only makes its own part and no longer knows about xG or the second tab.
+
+## 3.5.5 — 2026-12-25
+
+- The Recent form box goes by your own date. It used the date in UTC, so between midnight and 1:00 (in UTC+1) it could take
+  yesterday's game as the next one, and Other fixtures could open yesterday's matches.
+- Tests: 326 → 328.
+
 ## 3.5.4 — 2026-12-25
 
 - The box with Recent form and xG starts at the same left edge as the Day Numbers panel. It is only moved: its size and
