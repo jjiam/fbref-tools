@@ -62,7 +62,7 @@ in ⚙️ Odds and on the Day Numbers and Astro panels of a women's head-to-head
 
 **HxG · AxG** columns after the odds show each team's expected goals from [xGaura](https://www.xgaura.com)'s
 model, and **xGdiff** = HxG − AxG (positive = home team better, negative = away team better). ⚙️ **xG → Columns**
-chooses all three, HxG · AxG only, or Off (nothing is asked from xGaura then). The page reads xGaura's list for its date when it opens (one request per xGaura day; xGaura's days run on
+chooses all three, HxG · AxG only, xGdiff only, or Off (nothing is asked from xGaura then). The page reads xGaura's list for its date when it opens (one request per xGaura day; xGaura's days run on
 UTC+1, so late kick-offs come from the next day's list) and pairs games by kick-off and team names (at the same kick-off, one clearly matching team is enough when it
 points to a single game). On long days xGaura leaves games out until its "Show all" button is clicked; that rest is asked for (one more request)
 only when a game on your page isn't in the first part. Lists are kept
@@ -103,6 +103,8 @@ between. It describes the results: it doesn't look at the opponents and doesn't 
 Its odds are clickable like those on the day's matches page and in the watchlist: one pick per game, shared by all three.
 **OTHER FIXTURES** (top right of the box) opens the day's matches page for the game's date; in the match browser's second tab it
 shows that day on the matches page side instead.
+The ☆ beside the odds saves the game in the 📋 watchlist, the same as the ☆ on the day's matches. It is there when the page was opened
+from the day's matches; otherwise the script can't tell under which name the watchlist would have the game.
 Beside it, **xG <home> vs <away>** shows xGaura's view of the game: xG, 1 · X · 2, over 2.5, both teams to score,
 the model pick with odds and EV, and xGdiff (from the same xGaura list as the xG columns; hidden when ⚙️ xG is Off).
 Its top right shows the game's odds (1 · X · 2 · 1X · 12 · X2) as already fetched for the day's matches page; under
@@ -219,6 +221,7 @@ src/
     daily-stars.js        the ☆ on every row, and what was read from it
     daily-odds.js         buying odds from the page; "Enable <league>?" after a star
     matchup.js            head-to-head pages: adds the Analyze and Astro tabs and the box above the table
+    matchup-star.js       the ☆ there; match-look.js: what the watchlist takes over about a match
     matchup-names.js      hidden team names there: which texts tell who plays, and the eye
     matchup-box.js        that box: its frame, which game the page is about; puts in form, xG and the average
     tabs.js               the tab row on head-to-head pages, and its replacement when FBref draws none
@@ -318,6 +321,7 @@ test/
   bookmakers.test.js    1xBet first, Marathonbet fallback, on both providers; old settings switch once
   oddspapi.test.js      OddsPapi: 5 leagues per request, bookmaker in tooltips, requests left, costs
   star-odds.test.js     ☆ buys a league's odds; "Enable <league>?" popup for exceptions
+  matchup-star.test.js  the ☆ on head-to-head pages: saves the same as the one on the day's matches
   matchup.test.js       Day Numbers panel, power dates, ⚡ round trip, page routing
   match-browser-session.test.js  its rules, without a browser
   match-browser.test.js ⇆ Match browser: second tab, split message, clicks, modified clicks, closed tab, off
@@ -420,7 +424,7 @@ the new file).
 | `fbt_venueFixes` | your own coordinates for a venue | until you remove them | yes | `astro/place-store.js` |
 | `fbt_teamNames` | team names learned from your picks ("Braga" = "S.C. Braga") | always | yes | `shared/team-names.js` |
 | `fbt_oddsSettings` | odds options, API keys, exceptions | always | yes | `domain/odds/odds-settings.js` |
-| `fbt_xgSettings` | which xG columns are shown (all three, HxG · AxG, or off) | always | yes | `domain/xg/xg-store.js` |
+| `fbt_xgSettings` | which xG columns are shown (all three, HxG · AxG, xGdiff, or off) | always | yes | `domain/xg/xg-store.js` |
 | `fbt_hiddenNames` | team names hidden or not, and the secret number behind the codes | always | no | `domain/hidden-names/hidden-names-store.js` |
 | `fbt_revealedNames` | matches whose names you chose to see | 5 days after the match | no | `domain/hidden-names/hidden-names-store.js` |
 | `fbt_worldfootballSettings` | include worldfootball meetings or not | always | yes | `domain/past-meetings/worldfootball-store.js` |

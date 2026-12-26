@@ -77,6 +77,8 @@ ${worldfootballStyles(D, t, g)}
         ${D} .fd-col-item { font-size: 12px; padding: 4px 0; border-bottom: 1px dashed ${t.border}; }
         ${D} .fd-col-item:last-child { border-bottom: 0; }
         ${D} .fd-col-item strong { color: ${t.text}; }
+        ${D} .fd-power-mark::before { content: '←'; }
+        ${D} .fd-power-mark { margin-left: 5px; color: ${t.loss}; font-size: 17px; font-weight: bold; line-height: 1; cursor: help; }
         ${D} .fd-col-score { color: var(--res); font-weight: bold; }
         ${D} .fd-col-w { --res: ${t.win}; }
         ${D} .fd-col-d { --res: ${t.draw}; }

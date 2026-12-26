@@ -14,6 +14,8 @@ export const XG_CARD_CSS = `
 #fd-xg{flex:1 1 360px;min-width:300px;padding:2px 0 2px 14px;border-left:1px solid ${COLOR.rowLine}}
 #fd-xg .fd-xg-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:4px}
 #fd-xg .fd-xg-h{font-weight:bold}
+/* The star takes no room (its width and the gap are taken back) and stands to the left of the odds: they stay where they are without it. */
+#fd-xg .fd-save-btn{position:relative;left:-34px;align-self:flex-end;box-sizing:border-box;width:30px;margin:0 -40px 0 auto;padding:0 0 3px;font-size:24px}
 #fd-xg .fd-xg-odds{display:flex;align-items:flex-end;gap:6px}
 #fd-xg .fd-xg-odds .fd-xg-c b{background:#fff;border:1px solid ${COLOR.line};min-width:34px}
 #fd-xg .fd-xg-odds .fd-xg-c.fd-pickable b{cursor:pointer}
@@ -128,7 +130,9 @@ function refreshOdds(match) {
     if (old && match) old.replaceWith(oddsRow(match) || '');
 }
 
-const top = (title, match) => el('div', { class: 'fd-xg-top' }, el('div', { class: 'fd-xg-h' }, title), match ? oddsRow(match) : '');
+// star: the ☆ of this game, or null; it stands beside the odds.
+const top = (title, match, star) =>
+    el('div', { class: 'fd-xg-top' }, el('div', { class: 'fd-xg-h' }, title), star, match ? oddsRow(match) : '');
 
 // Both teams with their xG, and the score once there is one.
 function teamsPart(match, { home, away, names, score }) {
@@ -155,13 +159,13 @@ function pickPart(pk) {
     );
 }
 
-function card(box, match, x) {
+function card(box, match, x, star) {
     const { game: g, p } = x;
     const d = xgDiff(x);
     const fav = p.length === 3 ? p.indexOf(Math.max(...p)) : -1;
     const when = g.status || kickOffPart(match, g.t);
     box.replaceChildren(
-        top(`xG ${match.home} vs ${match.away}`, match),
+        top(`xG ${match.home} vs ${match.away}`, match, star),
         el(
             'div',
             { class: 'fd-xg-lg' },
@@ -190,7 +194,8 @@ function card(box, match, x) {
 }
 
 // match: { utc, home, away, homeNames, awayNames } — the game this head-to-head page is about.
-export async function showXgCard(wrap, match) {
+// star: the ☆ of this game, or null.
+export async function showXgCard(wrap, match, star = null) {
     if (xgSettings().show === 'off') return;
     const box = el('div', { id: 'fd-xg' });
     wrap.append(box);
@@ -200,7 +205,7 @@ export async function showXgCard(wrap, match) {
     });
     const note = text =>
         box.replaceChildren(
-            top(match ? `xG ${match.home} vs ${match.away}` : 'xG (xGaura)', match),
+            top(match ? `xG ${match.home} vs ${match.away}` : 'xG (xGaura)', match, star),
             el('p', { class: 'fd-xg-note' }, text),
         );
     if (!match) {
@@ -215,7 +220,7 @@ export async function showXgCard(wrap, match) {
     try {
         const { games, short } = await loadDay(date, [info]);
         const x = xgFor(info, date, games);
-        if (x) card(box, match, x);
+        if (x) card(box, match, x, star);
         else if (short) note('Not found: part of xGaura’s list could not be read. Reload the page to try again.');
         else note('This game is not on xGaura’s list.');
     } catch (err) {

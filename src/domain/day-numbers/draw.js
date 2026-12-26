@@ -106,6 +106,9 @@ export function resultsHTML(result, { input, teams, colors }) {
         `;
 }
 
+// Beside a power date in a list. The arrow is drawn by its style, so it adds no text.
+const POWER_MARK = '<span class="fd-power-mark" role="img" aria-label="Power date" title="Power date: this month and this day"></span>';
+
 const column = (title, icon, cls, list) => `
             <div class="fd-col fd-col-${cls}">
                 <div class="fd-col-title">${icon} ${title} (${list.length})</div>
@@ -115,7 +118,7 @@ const column = (title, icon, cls, list) => `
                               .map(
                                   e => `
                     <div class="fd-col-item">
-                        <strong>${esc(e.date)}</strong><br>
+                        <strong>${esc(e.date)}</strong>${e.power ? POWER_MARK : ''}<br>
                         <span class="fd-muted">vs ${esc(e.opp)}</span>
                         <span class="fd-col-score">${esc(e.score)}</span>
                     </div>`,
@@ -125,16 +128,19 @@ const column = (title, icon, cls, list) => `
                 }
             </div>`;
 
-// The dates behind one team's card. key: 'A' or 'B'.
-export const detailsHTML = (key, name, rec) => `
+// The dates behind one team's card. key: 'A' or 'B'; powerDates: marked with an arrow.
+export function detailsHTML(key, name, rec, powerDates = []) {
+    const marked = list => list.map(e => ({ ...e, power: powerDates.includes(e.date) }));
+    return `
             <div class="fd-box">
                 <div class="fd-box-title">
                     📋 Date details for <span class="fd-team-${key === 'A' ? 'a' : 'b'}">${esc(name)}</span>
                     <span class="fd-tiny">(click team again to collapse)</span>
                 </div>
                 <div class="fd-cols">
-                    ${column('Win', '✅', 'w', rec.wins)}
-                    ${column('Draw', '🤝', 'd', rec.draws)}
-                    ${column('Loss', '❌', 'l', rec.losses)}
+                    ${column('Win', '✅', 'w', marked(rec.wins))}
+                    ${column('Draw', '🤝', 'd', marked(rec.draws))}
+                    ${column('Loss', '❌', 'l', marked(rec.losses))}
                 </div>
             </div>`;
+}

@@ -2,7 +2,6 @@
 // This file puts the parts together and says what is redrawn when something changes.
 import { addStyles } from '../infrastructure/dom/index.js';
 import { onChange } from '../infrastructure/storage/index.js';
-import { Power } from '../domain/day-numbers/index.js';
 import {
     WATCHLIST_CSS,
     createWatchlistPanel,
@@ -11,15 +10,7 @@ import {
     toggleMatch,
     updateMatches,
 } from '../domain/watchlist/index.js';
-import {
-    ODDS_CSS,
-    createOddsColumns,
-    isPastDate,
-    oddsForInfo,
-    oddsStrip,
-    renderHeadingRefresh,
-    toggleSelectedOdd,
-} from '../domain/odds/index.js';
+import { ODDS_CSS, createOddsColumns, isPastDate, oddsStrip, renderHeadingRefresh, toggleSelectedOdd } from '../domain/odds/index.js';
 import { getPageDate, DAILY_PAGES } from '../adapters/fbref/index.js';
 import { HIDDEN_NAMES_CSS, createHiddenRows } from '../domain/hidden-names/index.js';
 import { captureFormLinks } from '../domain/form/index.js';
@@ -28,16 +19,11 @@ import { isViewer, createMatchBrowser, MATCH_BROWSER_CSS } from '../match-browse
 import { settingsView } from './settings-view.js';
 import { createStars, onLateTables } from './daily-stars.js';
 import { createOddsBuying } from './daily-odds.js';
+import { look } from './match-look.js';
 
 const LOG = '[FBref Watchlist]';
 
 export { DAILY_PAGES };
-
-// What is known about a row's match now: its power date (from the head-to-head page) and its kept odds.
-function look(info) {
-    const p = Power.get(info.h2hKey);
-    return { power: p && { date: p.powerDate, count: p.count, url: p.url }, odds: oddsForInfo(info) };
-}
 
 export function runDaily({ version }) {
     const pageDate = getPageDate();

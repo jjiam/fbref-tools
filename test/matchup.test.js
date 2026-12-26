@@ -108,3 +108,27 @@ test('match report pages run neither module', async () => {
     assert.deepEqual(errors, []);
     await ctx.close();
 });
+
+test('the date details mark the power dates, and only those, with an arrow: exact day and family', async () => {
+    // "Now" is December: 1903-12-13 is the one meeting on 13 December.
+    const marked = page =>
+        page.$$eval('.fd-col-item', all =>
+            all.filter(e => e.querySelector('.fd-power-mark')).map(e => e.querySelector('strong').textContent),
+        );
+    for (const mode of ['exact', '']) {
+        const { ctx, page, errors } = await analysed('13', mode);
+        for (const team of [0, 1]) {
+            await page.locator('.fd-team-card').nth(team).click();
+            assert.deepEqual(await marked(page), ['1903-12-13'], `${mode} ${team}`);
+        }
+        assert.equal(await page.locator('.fd-power-mark').evaluate(e => getComputedStyle(e, '::before').content), '"←"');
+        // Another day: no power date, no arrow.
+        await page.fill('#fd-input', '4');
+        await page.click('#fd-analyze-btn');
+        await page.locator('.fd-team-card').first().click();
+        assert.ok((await page.locator('.fd-col-item').count()) > 0);
+        assert.deepEqual(await marked(page), []);
+        assert.deepEqual(errors, []);
+        await ctx.close();
+    }
+});
