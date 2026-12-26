@@ -9,6 +9,7 @@ export const FORM_CSS = `
 #fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
 #fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${COLOR.quiet};text-decoration:none}
 #fd-form .fd-form-h a.fd-form-fixtures:hover{color:${COLOR.green};text-decoration:underline}
+#fd-form .fd-form-h .fd-eye{margin:-3px 0 0 auto}
 #fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid ${COLOR.rowLine}}
 #fd-form .fd-form-team{min-width:190px;max-width:260px}
 #fd-form .fd-form-team a{font-weight:bold;text-decoration:none}

@@ -2,6 +2,9 @@
 
 const KINDS = { win: 'w', draw: 'd', loss: 'l', goal: 'goals' };
 
+// The teams' crests, as a CSS selector.
+export const TEAM_PICTURES = 'img.teamlogo';
+
 export const scoreboxTeamNames = () => [...document.querySelectorAll('#sb_h2h .scorebox_team strong a')].map(a => a.textContent);
 
 // → { boxes: [{ box, name, counts: [{ line, kind: 'w'|'d'|'l'|'goals', n }] }], meta }

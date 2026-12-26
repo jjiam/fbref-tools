@@ -65,6 +65,17 @@ function namesWithoutMeetings(table) {
     );
 }
 
+// Every text on the page that tells who plays: the teams' names (short and full) and the grounds.
+export function tellingTexts(table) {
+    const rows = [...table.querySelectorAll('tbody tr')].map(row => ({ venue: row.querySelector('[data-stat="venue"]'), ...cells(row) }));
+    const teamCells = rows.flatMap(({ homeCell, awayCell }) => [homeCell, awayCell]).filter(Boolean);
+    const [teams, rest] = cellText(document.querySelector('h1')).split(/ (?:Historical|Head-to-Head)/i);
+    const inHeading = rest === undefined ? [] : teams.split(/ vs\.? /i);
+    const names = [...teamCells.flatMap(cell => [cellText(cell), fullNameOf(cell)]), ...scoreboxTeamNames(), ...inHeading];
+    const tidy = texts => [...new Set(texts.map(text => text.trim()).filter(Boolean))];
+    return { names: tidy(names), venues: tidy(rows.map(({ venue }) => cellText(venue))) };
+}
+
 // The rows of the history table that hold a played match (rows without a score are skipped).
 const playedRows = table =>
     [...table.querySelectorAll('tbody tr')]

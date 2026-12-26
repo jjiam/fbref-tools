@@ -26,8 +26,9 @@ export {
     readHistory,
     readUpcoming,
     switcherSpot,
+    tellingTexts,
 } from './matchup-page.js';
-export { readScorebox } from './scorebox.js';
+export { TEAM_PICTURES, readScorebox } from './scorebox.js';
 export { fullNameOfPath, squadIdOf } from './team-links.js';
 export { isChallenge, readTeamGames } from './team-page.js';
 export { isWomenMatchup, isWomenTable } from './women.js';

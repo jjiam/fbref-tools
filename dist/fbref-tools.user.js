@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FBref Tools — Daily Watchlist + Day Numbers
 // @namespace    http://tampermonkey.net/
-// @version      3.6.0
+// @version      3.7.0
 // @description  FBref daily pages: match watchlist with odds, xG and power dates. FBref head-to-head pages: Day Numbers (with older meetings from worldfootball.net) and the Astro board.
 // @author       AI Collaborator
 // @homepageURL  https://github.com/jjiam/matchday-tools
@@ -956,6 +956,7 @@
 
   // src/adapters/fbref/scorebox.js
   var KINDS = { win: "w", draw: "d", loss: "l", goal: "goals" };
+  var TEAM_PICTURES = "img.teamlogo";
   var scoreboxTeamNames = () => [...document.querySelectorAll("#sb_h2h .scorebox_team strong a")].map((a) => a.textContent);
   function readScorebox() {
     const boxes = [...document.querySelectorAll("#sb_h2h .scorebox_team")].flatMap((box2) => {
@@ -1005,6 +1006,15 @@
     const fixtures = [...table2.querySelectorAll("tbody tr")].map(cells).filter((c) => c.dateCell && c.homeCell && c.awayCell);
     const [teams, rest] = cellText(document.querySelector("h1")).split(/ (?:Historical|Head-to-Head)/i);
     return two(fixtures.flatMap((c) => [c.homeCell.textContent, c.awayCell.textContent])) || two(scoreboxTeamNames()) || two(rest === void 0 ? [] : teams.split(/ vs\.? /i)) || [];
+  }
+  function tellingTexts(table2) {
+    const rows = [...table2.querySelectorAll("tbody tr")].map((row3) => ({ venue: row3.querySelector('[data-stat="venue"]'), ...cells(row3) }));
+    const teamCells = rows.flatMap(({ homeCell, awayCell }) => [homeCell, awayCell]).filter(Boolean);
+    const [teams, rest] = cellText(document.querySelector("h1")).split(/ (?:Historical|Head-to-Head)/i);
+    const inHeading = rest === void 0 ? [] : teams.split(/ vs\.? /i);
+    const names = [...teamCells.flatMap((cell) => [cellText(cell), fullNameOf(cell)]), ...scoreboxTeamNames(), ...inHeading];
+    const tidy = (texts) => [...new Set(texts.map((text3) => text3.trim()).filter(Boolean))];
+    return { names: tidy(names), venues: tidy(rows.map(({ venue }) => cellText(venue))) };
   }
   var playedRows = (table2) => [...table2.querySelectorAll("tbody tr")].map((row3) => ({ row: row3, ...cells(row3) })).filter((c) => c.dateCell && c.scoreCell && c.homeCell && c.awayCell && /[–-]/.test(c.scoreCell.textContent));
   var dateText = (cell) => (cell.textContent.match(/\d{4}[-/]\d{1,2}[-/]\d{1,2}/) || [cell.textContent.trim()])[0];
@@ -2454,6 +2464,8 @@ ${worldfootballStyles(D, t, g)}
     [data-fd-code] { font-size: 0 !important; }
     [data-fd-code] > * { display: none !important; }
     [data-fd-code]::before { content: attr(data-fd-code); ${CODE} color: ${COLOR.text}; }
+    .fd-cover { font-size: 0 !important; }
+    .fd-cover::before { content: attr(data-fd-shown); font-size: var(--fd-size); line-height: var(--fd-line); }
     .fd-hidden-note { font-size: 0 !important; }
     .fd-match-title.fd-code { ${CODE} }
     .fd-eye { cursor: pointer; background: transparent; border: none; margin: 0 0 0 4px; padding: 0 4px; font-size: 15px; line-height: 1;
@@ -2461,6 +2473,81 @@ ${worldfootballStyles(D, t, g)}
     .fd-eye::before { content: '👁'; }
     .fd-eye:hover, .fd-eye.fd-eye-open { opacity: 1; }
 `;
+
+  // src/domain/hidden-names/cover.js
+  var SHOWN = "data-fd-shown";
+  var COVER = "fd-cover";
+  var LEAVE = "script, style, noscript, textarea, select";
+  var HINTS = ["title", "aria-label"];
+  function createCover({ swap, silent, mute, muted }) {
+    const hints = /* @__PURE__ */ new Map();
+    let observer = null;
+    function texts() {
+      const walker = document.createTreeWalker(document.body, window.NodeFilter.SHOW_TEXT);
+      const found = [];
+      while (walker.nextNode()) {
+        const node = (
+          /** @type {Text} */
+          walker.currentNode
+        );
+        if (node.data.trim() && !node.parentElement.closest(LEAVE)) found.push(node);
+      }
+      return found;
+    }
+    function coverText(node) {
+      const around = node.parentElement;
+      const shown3 = around.closest(mute) ? muted : swap(node.data);
+      const covered = around.classList.contains(COVER);
+      if (shown3 === node.data) {
+        if (covered) uncover(around);
+        return;
+      }
+      if (covered) {
+        around.setAttribute(SHOWN, shown3);
+        return;
+      }
+      const { fontSize, lineHeight } = getComputedStyle(around);
+      const cover = document.createElement("span");
+      cover.className = COVER;
+      cover.setAttribute(SHOWN, shown3);
+      cover.style.setProperty("--fd-size", fontSize);
+      cover.style.setProperty("--fd-line", lineHeight);
+      node.replaceWith(cover);
+      cover.append(node);
+    }
+    const uncover = (cover) => cover.replaceWith(...cover.childNodes);
+    function coverHints() {
+      for (const e of document.body.querySelectorAll("[title], [aria-label]"))
+        for (const name of HINTS) {
+          const text3 = e.getAttribute(name);
+          const shown3 = e.matches(silent) ? "" : swap(text3 || "");
+          if (!text3 || shown3 === text3) continue;
+          hints.set(e, { ...hints.get(e), [name]: { was: text3, shown: shown3 } });
+          e.setAttribute(name, shown3);
+        }
+    }
+    function coverAll() {
+      texts().forEach(coverText);
+      coverHints();
+      observer.takeRecords();
+    }
+    function start() {
+      if (observer) return;
+      observer = new MutationObserver(coverAll);
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: HINTS });
+      coverAll();
+    }
+    function stop() {
+      if (!observer) return;
+      observer.disconnect();
+      observer = null;
+      document.querySelectorAll(`.${COVER}`).forEach(uncover);
+      for (const [e, all] of hints)
+        for (const [name, { was, shown: shown3 }] of Object.entries(all)) if (e.getAttribute(name) === shown3) e.setAttribute(name, was);
+      hints.clear();
+    }
+    return { start, stop };
+  }
 
   // src/domain/hidden-names/eye.js
   function eyeButton(hidden, onToggle) {
@@ -2565,6 +2652,16 @@ ${worldfootballStyles(D, t, g)}
         "Codes in place of the names, new ones every day, so you judge a match before you know who plays. The eye beside a match shows its names."
       )
     ];
+  }
+
+  // src/domain/hidden-names/swap.js
+  var escaped = (text3) => text3.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  function swapper(pairs) {
+    const known2 = new Map(pairs.filter(([text3]) => text3 && text3.length > 1));
+    if (!known2.size) return (text3) => text3;
+    const any = [...known2.keys()].sort((a, b) => b.length - a.length).map(escaped).join("|");
+    const words2 = new RegExp(`(?<![\\p{L}\\p{N}])(?:${any})(?![\\p{L}\\p{N}])`, "gu");
+    return (text3) => text3.replace(words2, (found) => known2.get(found));
   }
 
   // src/domain/odds/odds-leagues.js
@@ -4108,6 +4205,7 @@ ${worldfootballStyles(D, t, g)}
 #fd-form .fd-form-h{display:flex;justify-content:space-between;gap:12px;font-weight:bold;margin-bottom:6px}
 #fd-form .fd-form-h a.fd-form-fixtures{font:normal 11px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:${COLOR.quiet};text-decoration:none}
 #fd-form .fd-form-h a.fd-form-fixtures:hover{color:${COLOR.green};text-decoration:underline}
+#fd-form .fd-form-h .fd-eye{margin:-3px 0 0 auto}
 #fd-form .fd-form-row{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid ${COLOR.rowLine}}
 #fd-form .fd-form-team{min-width:190px;max-width:260px}
 #fd-form .fd-form-team a{font-weight:bold;text-decoration:none}
@@ -6379,6 +6477,67 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     onHistoryChange(draw);
   }
 
+  // src/pages/matchup-names.js
+  var HIDDEN = "fd-names-hidden";
+  var SILENT = ".fd-fm, .fd-xg-n";
+  var MUTE = ".fa-place .fa-note";
+  function matchOf2(game, table2) {
+    if (game) return { id: game.matchId || `${game.date}|${keyFromHref(location.pathname)}`, ...game };
+    const [home, away] = matchHistory(table2).teams;
+    const date = todayISO();
+    return { id: `${date}|${keyFromHref(location.pathname)}`, date, home, away };
+  }
+  function swapsFor(match, shown3, table2) {
+    const own = [
+      [match.home, ...match.homeNames || []],
+      [match.away, ...match.awayNames || []]
+    ].map(withAliases);
+    const { names, venues } = tellingTexts(table2);
+    const { saved } = matchHistory(table2);
+    const others = [...names, ...saved ? saved.list.teams.map((t) => t.name) : []];
+    const codeFor = (name) => bestSimilarity(own[0], name) >= bestSimilarity(own[1], name) ? shown3.home : shown3.away;
+    return [
+      ...venues.map((venue) => [venue, "–"]),
+      ...others.map((name) => [name, codeFor(name)]),
+      ...own[0].map((name) => [name, shown3.home]),
+      ...own[1].map((name) => [name, shown3.away])
+    ];
+  }
+  function hideMatchupNames({ game, table: table2, eyeBefore }) {
+    const match = matchOf2(game, table2);
+    const title = document.title;
+    let cover = null;
+    let eye = null;
+    function hide() {
+      const swap = swapper(swapsFor(match, shownNames(match), table2));
+      cover = createCover({ swap, silent: SILENT, mute: MUTE, muted: "The place found is hidden with the names." });
+      cover.start();
+      document.title = swap(title);
+    }
+    function show() {
+      if (cover) cover.stop();
+      cover = null;
+      document.title = title;
+    }
+    function update() {
+      addStyles("fd-hidden-names-css", `${HIDDEN_NAMES_CSS} .${HIDDEN} ${TEAM_PICTURES} { visibility: hidden !important; }`);
+      const hidden = isHidden(match.id);
+      document.documentElement.classList.toggle(HIDDEN, hidden);
+      show();
+      if (hidden) hide();
+      if (eye) eye.remove();
+      eye = isHiding() ? eyeButton(hidden, toggle) : null;
+      if (eye) eyeBefore.before(eye);
+    }
+    function toggle() {
+      toggleNames(match.id);
+      update();
+    }
+    if (isHiding()) update();
+    onChange("hiddenNames", (remote) => remote && update());
+    onChange("revealedNames", (remote) => remote && isHiding() && update());
+  }
+
   // src/pages/matchup-box.js
   var FRAME_CSS = `
 #fd-h2h-boxes{position:relative;left:var(--fd-shift,0);display:flex;flex-wrap:wrap;gap:12px;border:1px solid ${COLOR.line};border-top:3px solid var(--fd-accent);border-radius:6px;${LIGHT_PAPER}color:${COLOR.text};padding:6px 12px 8px;margin:10px 0;font-size:13px;max-width:1180px}
@@ -6447,11 +6606,17 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
     const links = linksOfPage();
     const game = gameOfPage(links, table2);
     addStyles("fd-form-css", FRAME_CSS + FORM_CSS + XG_CARD_CSS);
-    const form = formPart(links, fixturesLink(game));
+    const fixtures = fixturesLink(game);
+    const form = formPart(links, fixtures);
     const box2 = el("div", { id: "fd-h2h-boxes" }, form);
     blockOf(table2).before(box2);
     alignLeft(box2, table2.parentElement);
     box2.style.setProperty("--fd-accent", readTheme(table2).accent);
+    try {
+      hideMatchupNames({ game, table: table2, eyeBefore: fixtures });
+    } catch (err) {
+      console.error("[FBref Tools] Hiding the team names failed:", err);
+    }
     showXgCard(box2, game).catch((err) => console.warn("[FBref Tools] xGaura card:", err));
     showSummary({ box: form, table: table2, game });
   }
@@ -6641,7 +6806,7 @@ This replaces what is saved now. Fetched odds are added to yours; the newer pric
   }
 
   // src/main.js
-  var VERSION = "3.6.0";
+  var VERSION = "3.7.0";
   var WORLDFOOTBALL_PAGES = { test: (p) => WORLDFOOTBALL_DAY_PAGES.test(p) || WORLDFOOTBALL_H2H_PAGES.test(p) };
   var MODULES = [
     { name: "Daily Match Watchlist", host: "fbref.com", pages: DAILY_PAGES, run: () => runDaily({ version: VERSION }) },

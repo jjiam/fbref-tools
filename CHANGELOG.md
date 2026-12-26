@@ -1,9 +1,15 @@
 # Changelog
 
+## 3.7.0 — 2026-12-26
+
+- **Hide team names** covers head-to-head pages too: heading, browser tab, table, crests, grounds, form, xG, average, Day Numbers
+  and Astro. The same codes as on the day's matches; the eye is beside OTHER FIXTURES.
+- Tests: 341 → 348.
+
 ## 3.6.0 — 2026-12-26
 
 - **Hide team names** (⚙️, off at first): codes in place of the names on the day's matches and in the watchlist, so you can judge
-  a match before you know who plays. New codes every day; the eye beside a match shows its names. Head-to-head pages follow.
+  a match before you know who plays. New codes every day; the eye beside a match shows its names.
 - Tests: 335 → 341.
 
 ## 3.5.8 — 2026-12-26

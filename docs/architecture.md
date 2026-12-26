@@ -11,7 +11,7 @@ holds no logic. Files inside a module import each other directly.
 | fetch odds without paying twice | `domain/odds/buy-odds.js`, `domain/odds/kept-odds.js` | `pages/daily-odds.js`, `domain/odds/odds-ui/columns.js` |
 | pick an odd | `domain/odds/selected-odds.js` | `domain/odds/odds-ui/columns.js`, `domain/xg/xg-ui/h2h-card.js` |
 | see a game's expected goals | `domain/xg/xg.js` | `domain/xg/xg-ui/columns.js`, `domain/xg/xg-ui/h2h-card.js` |
-| hide the team names | `domain/hidden-names/hidden-names.js` | `domain/hidden-names/rows.js`, `domain/watchlist/item.js` |
+| hide the team names | `domain/hidden-names/hidden-names.js` | `domain/hidden-names/rows.js`, `domain/watchlist/item.js`, `pages/matchup-names.js` |
 | see both teams' recent form and Form score | `domain/form/form.js`, `domain/form/form-score.js` | `domain/form/form-ui/box.js` |
 | look at past meetings by day number, and find power dates | `domain/day-numbers/analysis.js` | `domain/day-numbers/panel.js` |
 | add older meetings from worldfootball | `domain/past-meetings/history-merge.js` | `pages/worldfootball.js`, `domain/past-meetings/worldfootball-ui/line.js` |
@@ -95,4 +95,6 @@ Changing one side breaks the other without any import error:
   country may have a club of the same name.
 - **A game listed the other way round is turned where it is found** (`xg.js`, `find-odds.js`, `worldfootball-store.js`). What
   they return is in FBref's home/away order, so nothing that shows it has to think of it.
+- **Hidden team names are covered, not changed** (`domain/hidden-names/cover.js`): the texts stay in the page and only what is shown is
+  another. So nothing else has to know about it, and new parts of a head-to-head page are covered by themselves.
 - **Tests import files directly**, not through `index.js`.

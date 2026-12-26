@@ -6,6 +6,7 @@ import { askMatchesPageToShow, isViewer } from '../match-browser/index.js';
 import { FORM_CSS, FORM_GAMES, formPart, linksOfPage } from '../domain/form/index.js';
 import { XG_CARD_CSS, showXgCard } from '../domain/xg/index.js';
 import { showSummary } from '../domain/meetings-summary/index.js';
+import { hideMatchupNames } from './matchup-names.js';
 
 const FRAME_CSS = `
 #fd-h2h-boxes{position:relative;left:var(--fd-shift,0);display:flex;flex-wrap:wrap;gap:12px;border:1px solid ${COLOR.line};border-top:3px solid var(--fd-accent);border-radius:6px;${LIGHT_PAPER}color:${COLOR.text};padding:6px 12px 8px;margin:10px 0;font-size:13px;max-width:1180px}
@@ -82,12 +83,18 @@ export function showMatchupBox() {
     const game = gameOfPage(links, table);
 
     addStyles('fd-form-css', FRAME_CSS + FORM_CSS + XG_CARD_CSS);
-    const form = formPart(links, fixturesLink(game));
+    const fixtures = fixturesLink(game);
+    const form = formPart(links, fixtures);
     const box = el('div', { id: 'fd-h2h-boxes' }, form);
     blockOf(table).before(box);
     alignLeft(box, table.parentElement);
     box.style.setProperty('--fd-accent', readTheme(table).accent); // the line on top, as on the Day Numbers panel
 
+    try {
+        hideMatchupNames({ game, table, eyeBefore: fixtures });
+    } catch (err) {
+        console.error('[FBref Tools] Hiding the team names failed:', err); // the box works without it
+    }
     showXgCard(box, game).catch(err => console.warn('[FBref Tools] xGaura card:', err));
     showSummary({ box: form, table, game });
 }

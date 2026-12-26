@@ -3,6 +3,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, fbrefContext, open, settled, fixture, fromOtherTab, gmGet, gmSet } from './helpers/browser.js';
 import { codeOf } from '../src/domain/hidden-names/code.js';
+import { swapper } from '../src/domain/hidden-names/swap.js';
 
 const DAY = 'https://fbref.com/en/matches/2026-12-17';
 const ROUTES = { '/en/matches/2026-12-17': 'daily-2026-12-17.html' };
@@ -171,4 +172,176 @@ test('the switch in ⚙️ works at once, and in the other tabs; the secret stay
     await fromOtherTab(page, 'fbt_hiddenNames', { on: false, secret });
     assert.equal(await page.locator('[data-fd-code]').count(), 0);
     await ctx.close();
+});
+
+test('swapping texts: whole words only, the longest first', () => {
+    const swap = swapper([
+        ['Dundee', 'AAAA'],
+        ['Dundee United', 'BBBB'],
+        ['Nice', 'CCCC'],
+        ['FC (Test)', 'DDDD'],
+        ['Eco-Power Stadium', 'EEEE'],
+        ['1. FC Köln/II + $&', 'FFFF'],
+        ['', 'never'],
+    ]);
+    assert.equal(swap('Dundee v Dundee United, Dundee’s ground'), 'AAAA v BBBB, AAAA’s ground');
+    assert.equal(swap('OGC Nice, Nicely, Venice'), 'OGC CCCC, Nicely, Venice');
+    assert.equal(swap('FC (Test) 2–1'), 'DDDD 2–1');
+    assert.equal(swap('at Eco-Power Stadium: 1. FC Köln/II + $&!'), 'at EEEE: FFFF!');
+    assert.equal(swapper([])('as it is'), 'as it is');
+});
+
+// ── Head-to-head pages ──
+const GAME = '/en/stathead/matchup/teams/69d84c29/3ae11b52/x';
+const PAST = '/en/stathead/matchup/teams/9eb5fbc7/01888db1/x';
+const CRESTS = '/en/stathead/matchup/teams/c8ad3091/37fcbb73/x';
+const PAGES = {
+    [GAME]: 'matchup-braga-egnatia.html',
+    [PAST]: 'matchup-helmond-emmen.html',
+    [CRESTS]: 'matchup-trabzonspor-kocaelispor.html',
+    'https://www.worldfootball.net/match-report/co50/netherlands-eerste-divisie/ma12136399/fc-emmen_helmond-sport/head-to-head/':
+        'wf-h2h-emmen-helmond.html',
+};
+const team = (id, name) => ({ id, name, path: `/en/squads/${id}/${name.replace(' ', '-')}-Stats` });
+const played = result => ({ date: '2026-12-10', utc: null, comp: 'League', venue: 'H', result, gf: '1', ga: '0', opp: 'Porto' });
+const openGame = async (path, { hidden = true, ctx = null } = {}) => {
+    ctx ??= await fbrefContext(browser, PAGES, NOW);
+    const at = Date.parse('2026-12-17T13:30:00Z');
+    const form = path_ => ({ at, path: path_, games: [...'LWDWW'].map(played), next: null });
+    const [home, away] = [team('69d84c29', 'Braga'), team('3ae11b52', 'FK Egnatia')];
+    const seed = async page => {
+        if (hidden) await gmSet(page, 'fbt_hiddenNames', ON);
+        await gmSet(page, 'fbt_teamForm', { [home.id]: form(home.path), [away.id]: form(away.path) });
+        const link = { home, away, utc: Date.parse('2026-12-17T20:00:00Z'), date: '2026-12-17', matchId: BRAGA, at };
+        await gmSet(page, 'fbt_teamLinks', { '3ae11b52/69d84c29': link });
+    };
+    const { page, errors } = await open(ctx, `https://fbref.com${path}`, {
+        mock: [...MOCK, ['wbsearch', { search: [] }], ['nominatim', []]],
+        before: seed,
+    });
+    await settled(page, 900);
+    return { ctx, page, errors };
+};
+
+// The words that can be read on the page: on screen, by hovering, and on the browser's tab.
+const readable = page =>
+    page.evaluate(() => {
+        const texts = [document.title];
+        for (const e of [document.body, ...document.body.querySelectorAll('*')]) {
+            if (/^(SCRIPT|STYLE)$/.test(e.tagName) || !e.checkVisibility({ visibilityProperty: true })) continue;
+            if (Number.parseFloat(getComputedStyle(e).fontSize) > 0)
+                for (const node of e.childNodes) if (node.nodeType === 3) texts.push(node.data);
+            texts.push(getComputedStyle(e, '::before').content, e.getAttribute('title') || '', e.getAttribute('aria-label') || '');
+        }
+        return texts.join('\n');
+    });
+const [BRAGA_CODE, EGNATIA_CODE] = [code('Braga'), code('FK Egnatia')];
+
+test('head-to-head: the codes of the matches page, and no name left: heading, tab, table, form, xG, average', async () => {
+    const { ctx, page, errors } = await openGame(GAME);
+    const words = await readable(page);
+    assert.doesNotMatch(words, /Braga|Egnatia|Porto/);
+    assert.match(words, new RegExp(`${BRAGA_CODE} vs\\. ${EGNATIA_CODE} Historical Head-to-Head`));
+    assert.match(words, new RegExp(`xG ${BRAGA_CODE} vs ${EGNATIA_CODE}`));
+    assert.match(words, new RegExp(`advantage ${BRAGA_CODE}`));
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('head-to-head: what is opened later is hidden too: Day Numbers with its results, Astro', async () => {
+    const { ctx, page, errors } = await openGame(PAST);
+    await page.click('#fd-btn');
+    await page.fill('#fd-input', '13');
+    await page.click('#fd-analyze-btn');
+    await page.locator('.fd-team-card').first().click();
+    const names = /Helmond|Emmen|Staalwerken/;
+    assert.doesNotMatch(await readable(page), names);
+    assert.match(
+        await page.locator('#fd-dashboard').textContent(),
+        /Comparing Emmen vs Helmond Sport|Comparing Helmond Sport vs Emmen/,
+        'still known',
+    );
+    await page.click('#fd-astro-btn');
+    await settled(page, 900);
+    assert.doesNotMatch(await readable(page), names);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+});
+
+test('head-to-head: the crests in FBref’s scorebox are hidden as well', async () => {
+    const { ctx, page } = await openGame(CRESTS);
+    assert.doesNotMatch(await readable(page), /Trabzon|Kocaeli/);
+    assert.equal(await page.locator('img.teamlogo').first().isVisible(), false);
+    await page.locator('#fd-form .fd-eye').click();
+    assert.match(await readable(page), /Trabzonspor vs\. Kocaelispor/);
+    assert.equal(
+        await page
+            .locator('img.teamlogo')
+            .first()
+            .evaluate(img => getComputedStyle(img).visibility),
+        'visible',
+    );
+    await ctx.close();
+});
+
+test('head-to-head: the eye brings back exactly the page as it was, and the match is shown on the matches page too', async () => {
+    const body = page =>
+        page.evaluate(() => {
+            const copy = /** @type {Element} */ (document.body.cloneNode(true));
+            copy.querySelectorAll('.fd-eye, script').forEach(e => e.remove());
+            return copy.innerHTML;
+        });
+    const placeOf = page => page.locator('table.stats_table').evaluate(t => t.getBoundingClientRect().top);
+    const plain = await openGame(GAME, { hidden: false });
+    const asItWas = await body(plain.page);
+    const place = await placeOf(plain.page);
+    await plain.ctx.close();
+
+    const { ctx, page } = await openGame(GAME);
+    assert.notEqual(await body(page), asItWas);
+    assert.equal(await placeOf(page), place, 'hidden names move nothing up or down');
+    await page.locator('#fd-form .fd-eye').click();
+    assert.equal(await body(page), asItWas);
+    assert.deepEqual(Object.keys(await gmGet(page, 'fbt_revealedNames')), [BRAGA]);
+    await page.locator('#fd-form .fd-eye').click();
+    assert.doesNotMatch(await readable(page), /Braga|Egnatia/);
+    await ctx.close();
+});
+
+test('head-to-head, hiding off: nothing is added; switched on in another tab, it works at once', async () => {
+    const { ctx, page } = await openGame(GAME, { hidden: false });
+    assert.equal(await page.locator('.fd-eye, .fd-cover, [data-fd-shown]').count(), 0);
+    await fromOtherTab(page, 'fbt_hiddenNames', ON);
+    assert.doesNotMatch(await readable(page), /Braga|Egnatia/);
+    await ctx.close();
+});
+
+test('head-to-head: every saved page, with names hidden: all parts are there, nothing fails, no name is left', async () => {
+    const files = {
+        'matchup-braga-egnatia': /Braga|Egnatia/,
+        'matchup-helmond-emmen': /Helmond|Emmen|Staalwerken/,
+        'matchup-oxford-doncaster': /Oxford|Doncaster|Kassam|Eco-Power/,
+        'matchup-oxford-doncaster-women': /Oxford|Doncaster/,
+        'matchup-sunderland-forest': /Sunderland|Nottingham|City Ground|Roker/,
+        'matchup-trabzonspor-kocaelispor': /Trabzon|Kocaeli/,
+    };
+    await Promise.all(
+        Object.entries(files).map(async ([file, names]) => {
+            const ctx = await fbrefContext(browser, { [PAST]: `${file}.html` }, NOW);
+            const failures = [];
+            const { page, errors } = await open(ctx, `https://fbref.com${PAST}`, {
+                mock: [...MOCK, ['wbsearch', { search: [] }], ['nominatim', []]],
+                before: async p => {
+                    p.on('console', m => m.type() === 'error' && failures.push(m.text()));
+                    await gmSet(p, 'fbt_hiddenNames', ON);
+                },
+            });
+            await settled(page, 900);
+            await page.click('#fd-btn');
+            assert.deepEqual([errors, failures], [[], []], file);
+            assert.equal(await page.locator('#fd-xg, .fd-h2h-avg, #fd-form .fd-eye').count(), 3, file);
+            assert.doesNotMatch(await readable(page), names, file);
+            await ctx.close();
+        }),
+    );
 });

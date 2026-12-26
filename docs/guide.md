@@ -77,7 +77,7 @@ Open in Split View). A userscript can't create a split or read Firefox's split-v
 second tab whether it is on screen (both sides of a split are) and removes its message when it is; **Continue without
 split** works too. Ctrl/Shift/Alt/middle clicks and Match Report links behave as usual; while ⇆ is on the tables hide Score, Attendance, Referee, Wk and Round to give the games more room; turning ⇆ off brings them back and asks the second tab to close.
 
-## Hidden team names (the day's matches and the watchlist)
+## Hidden team names
 
 ⚙️ → **Hide team names** (off at first) shows a code of four signs in place of each team name, so you can judge a match before you
 know who plays. The venue and the country are hidden too, and so are names in FBref's notes and in the hover texts of the xG
@@ -86,8 +86,12 @@ columns. The eye (👁) beside a match shows its names, there and in the watchli
 A team has the same code all day and another one the next day, and every browser has its own codes, so they can't be learned.
 Only what is shown changes: FBref's cells keep their text, so odds, xG, saved matches and FBref's CSV export work as before.
 
-Still to be seen: the names in the address of a link (at the bottom of the browser when you point at it), for a moment while the
-page loads, and on head-to-head pages.
+On head-to-head pages everything that tells who plays is hidden: the heading, the browser's tab, FBref's table, tabs and
+crests, the grounds, form (also the opponents of the last results), xG, the average, Day Numbers and Astro. The eye is in the box,
+beside OTHER FIXTURES. A match shown there is shown on the day's matches too, and the other way round.
+
+Still to be seen: the names in an address (of the page, and at the bottom of the browser when you point at a link), for a moment
+while the page loads, and on worldfootball and xGaura, which are other sites.
 
 ## Recent form (head-to-head pages)
 
@@ -215,6 +219,7 @@ src/
     daily-stars.js        the ☆ on every row, and what was read from it
     daily-odds.js         buying odds from the page; "Enable <league>?" after a star
     matchup.js            head-to-head pages: adds the Analyze and Astro tabs and the box above the table
+    matchup-names.js      hidden team names there: which texts tell who plays, and the eye
     matchup-box.js        that box: its frame, which game the page is about; puts in form, xG and the average
     tabs.js               the tab row on head-to-head pages, and its replacement when FBref draws none
     worldfootball.js      saves lists on worldfootball.net and shows the small bar there
@@ -250,7 +255,8 @@ src/
       code.js               the code of a team for a day
       hidden-names.js       which matches are hidden, and what to show of them
       hidden-names-store.js the switch, the secret number, the matches you chose to see
-      rows.js, eye.js       the marks in FBref's tables; the eye
+      rows.js, eye.js       the marks in the tables of the day's matches; the eye
+      cover.js, swap.js     any page: shows other words than are in it; which text becomes which
     form/                 recent form
       form.js               team pages: when to read them, request spacing
       form-score.js         the last 5 results as one number
